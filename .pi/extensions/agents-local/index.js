@@ -17,6 +17,8 @@ const STARTER_FILENAME = '.pi/starter/AGENTS.md'
 const WORK_SECTION = '## work/ (projects)'
 const WORK_SYNC_START = '<!-- agents-local:work-sync -->'
 const WORK_SYNC_END = '<!-- /agents-local:work-sync -->'
+/** Section text as a literal in a `RegExp` source. */
+const literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /**
  * @param {string} cwd
  * @returns {string | null}
@@ -56,11 +58,7 @@ const parseWorkDescriptions = content => {
   /** @type {Map<string, string>} */
   const descriptions = new Map()
   const block =
-    content.match(
-      new RegExp(
-        `${WORK_SYNC_START.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([\\s\\S]*?)${WORK_SYNC_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
-      )
-    )?.[1] ?? content
+    content.match(new RegExp(`${literal(WORK_SYNC_START)}([\\s\\S]*?)${literal(WORK_SYNC_END)}`))?.[1] ?? content
   for (const line of block.split('\n')) {
     const match = line.match(/^\|\s*`([^`]+)`\s*\|\s*(.+?)\s*\|$/)
     if (match) descriptions.set(match[1], match[2])
@@ -142,15 +140,10 @@ const syncWorkSection = (harnessRoot, localPath) => {
   const descriptions = parseWorkDescriptions(content)
   const syncBlock = buildWorkSyncBlock(projects, descriptions)
   if (content.includes(WORK_SYNC_START)) {
-    content = content.replace(
-      new RegExp(
-        `${WORK_SYNC_START.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?${WORK_SYNC_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
-      ),
-      syncBlock
-    )
+    content = content.replace(new RegExp(`${literal(WORK_SYNC_START)}[\\s\\S]*?${literal(WORK_SYNC_END)}`), syncBlock)
   } else if (content.includes(WORK_SECTION)) {
     content = content.replace(
-      new RegExp(`${WORK_SECTION}[\\s\\S]*?(?=\\n## |$)`),
+      new RegExp(`${literal(WORK_SECTION)}[\\s\\S]*?(?=\\n## |$)`),
       `${WORK_SECTION}
 
 Code and client work live in \`work/<project>/\`; shipped code apps in \`apps/<name>/\`. Synced from disk by agents-local each session - edit descriptions in the table; rows add and remove automatically.
@@ -158,13 +151,15 @@ Code and client work live in \`work/<project>/\`; shipped code apps in \`apps/<n
 ${syncBlock}`
     )
   } else {
-    const anchor = content.indexOf('\n## ')
+    const base = content.replace(/\n+$/, '')
+    const anchor = base.indexOf('\n## ')
     const insert = `\n\n${WORK_SECTION}
 
 Code and client work live in \`work/<project>/\`; shipped code apps in \`apps/<name>/\`. Synced from disk by agents-local each session - edit descriptions in the table; rows add and remove automatically.
 
 ${syncBlock}\n`
-    content = anchor === -1 ? content + insert : content.slice(0, anchor) + insert + content.slice(anchor)
+    content =
+      anchor === -1 ? `${base}${insert}` : `${base.slice(0, anchor).replace(/\n$/, '')}${insert}${base.slice(anchor)}\n`
   }
   writeFileSync(localPath, content, 'utf-8')
 }
