@@ -6,8 +6,8 @@
  *
  * New HALO_PASS_SECRET and MODEL_PASS_SECRET for development and production,
  * the pasted OpenRouter key into both projects (the proxy reads it), the local
- * copies the Mac stack reads, then a new Cloud Run revision of proxy, sync, and
- * gate so each picks up `:latest`.
+ * copies the Mac stack reads, a new Cloud Run revision of proxy, sync, and
+ * gate so each picks up `:latest`, then the secrets onto every cloud halo.
  */
 import { spawnSync as spawn_sync } from 'node:child_process'
 import { randomBytes as random_bytes } from 'node:crypto'
@@ -181,14 +181,44 @@ for (const [env, { project, region }] of Object.entries(PROJECTS)) {
     ])
     out(`  ${service}: new revision on the new secrets`)
   }
+  const halos = dry
+    ? ['<halo>']
+    : gcloud([
+        'compute',
+        'instances',
+        'list',
+        `--project=${project}`,
+        '--format=value(name)'
+      ])
+        .stdout.split('\n')
+        .filter(Boolean)
+  for (const name of halos) {
+    const done = dry
+      ? (out(`  realness ${env} halo secrets ${name} --approved`),
+        { status: 0 })
+      : spawn_sync(
+          'npm',
+          [
+            'run',
+            '-s',
+            'realness',
+            '--',
+            env,
+            'halo',
+            'secrets',
+            name,
+            '--approved'
+          ],
+          { stdio: 'inherit' }
+        )
+    if (done.status) throw new Error(`${name}: halo secrets failed`)
+    out(`  ${name}: new pass secrets, re-served`)
+  }
 }
 
 out(`
 Left for you:
-  1. Halos re-read the pass secrets on restart:
-       npm run halo -- development halo restart <name>
-       npm run halo -- production halo restart <name>
-     and restart the local stack: npm run local.
+  1. Restart the local stack: npm run local.
   2. Everyone signs in again: old passes no longer verify.
   3. Delete the OLD OpenRouter key at https://openrouter.ai/keys.
   4. Anthropic: revoke sessions at claude.ai, then /login in pi and Claude Code.`)

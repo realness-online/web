@@ -39,6 +39,9 @@ const TWO_WAY = ['vault', 'quarantine']
 /** The Mac's own top files; each goes up only, the Mac's copy winning. */
 const OWN_FILES = ['AGENTS.md', '.ignore', 'rights.html']
 
+/** Vault files the cloud writes, not the Mac: a trusted sync keeps them. */
+const CLOUD_OWN = /^(\.memory\/|Sessions-public\/|Refusals\.html$)/
+
 /** How many files move at the same time; each write is guarded by its own version. */
 const AT_ONCE = 21
 
@@ -85,7 +88,8 @@ const write_local = async (key, path, bytes) => {
  * One name, the Mac's copy winning: a change on the Mac goes up whatever the
  * store holds, a file the Mac no longer has goes from the store when the
  * record knew it, and a file the record never saw stays. Nothing comes down.
- * @param {{ store: any, prefix: string, key: string, name: string, file: string, on_mac: boolean, here: string | null, there: string | null, was: string | undefined, next: Record<string, string>, report: { pushed: string[], deleted: string[], unchanged: string[], too_big: string[], postponed: string[] } }} run
+ * Trusted, a file the Mac does not have goes from the store record or not.
+ * @param {{ store: any, prefix: string, key: string, name: string, file: string, on_mac: boolean, here: string | null, there: string | null, was: string | undefined, trusted?: boolean, next: Record<string, string>, report: { pushed: string[], deleted: string[], unchanged: string[], too_big: string[], postponed: string[] } }} run
  */
 const mac_wins = async ({
   store,
@@ -97,11 +101,12 @@ const mac_wins = async ({
   here,
   there,
   was,
+  trusted = false,
   next,
   report
 }) => {
   if (!on_mac) {
-    if (was === undefined) return
+    if (was === undefined && !(trusted && !CLOUD_OWN.test(name))) return
     if (there !== null) {
       try {
         await store.delete(`${prefix}${name}`, { if_version: there })
@@ -135,7 +140,7 @@ const mac_wins = async ({
 
 /**
  * One folder both ways, or one way when `wins` is `mac`.
- * @param {{ root: string, store: any, base: string, folder: string, shallow?: boolean, wins?: 'mac' | 'both', saved: Record<string, string>, next: Record<string, string>, report: { pushed: string[], pulled: string[], deleted: string[], kept_both: string[], unchanged: string[], too_big: string[], postponed: string[] } }} run
+ * @param {{ root: string, store: any, base: string, folder: string, shallow?: boolean, wins?: 'mac' | 'both', trusted?: boolean, saved: Record<string, string>, next: Record<string, string>, report: { pushed: string[], pulled: string[], deleted: string[], kept_both: string[], unchanged: string[], too_big: string[], postponed: string[] } }} run
  */
 const one_folder = async ({
   root,
@@ -144,6 +149,7 @@ const one_folder = async ({
   folder,
   shallow = false,
   wins = 'both',
+  trusted = false,
   saved,
   next,
   report
@@ -193,6 +199,7 @@ const one_folder = async ({
         here,
         there,
         was,
+        trusted,
         next,
         report
       })
@@ -286,6 +293,40 @@ const one_folder = async ({
     for (const name of queue) await one_name(name)
   }
   await Promise.all(Array.from({ length: AT_ONCE }, lane))
+}
+
+/**
+ * z6: the Mac's whole `vault/` overwrites the store's: every change goes up
+ * and every file the Mac lacks is deleted, record or not.
+ * @param {{ root: string, store: any, phone: string, record: string }} run
+ * @returns {Promise<{ pushed: string[], pulled: string[], deleted: string[], kept_both: string[], unchanged: string[], too_big: string[], postponed: string[] }>}
+ */
+export const trusted_sync = async ({ root, store, phone, record }) => {
+  const saved = await read_record(record)
+  const next = { ...saved }
+  /** @type {{ pushed: string[], pulled: string[], deleted: string[], kept_both: string[], unchanged: string[], too_big: string[], postponed: string[] }} */
+  const report = {
+    pushed: [],
+    pulled: [],
+    deleted: [],
+    kept_both: [],
+    unchanged: [],
+    too_big: [],
+    postponed: []
+  }
+  await one_folder({
+    root,
+    store,
+    base: `people/${phone}/`,
+    folder: 'vault',
+    wins: 'mac',
+    trusted: true,
+    saved,
+    next,
+    report
+  })
+  await save_record(record, next)
+  return report
 }
 
 /**

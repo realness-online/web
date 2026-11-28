@@ -4,6 +4,7 @@
  *   realness development halo up realness-2
  *   realness development halo down realness-2 [--delete] [--no-drain]
  *   realness development halo restart realness-2
+ *   realness development halo secrets realness-2
  *
  * The halo has no credentials at all - it is created with --no-service-account
  * - so it cannot upload its own bundles and cannot be trusted to decide it is
@@ -383,6 +384,13 @@ export const restart = (cloud, config, name) =>
     await install_secrets(cloud, config, name)
     await serve(cloud, config, name)
     return summary(cloud, config, name)
+  })
+
+/** New pass secrets onto the halo and a re-serve; no code push, no image build. */
+export const secrets = (cloud, config, name, options) =>
+  held(cloud, name, async () => {
+    await install_secrets(cloud, config, name, options)
+    await serve(cloud, config, name)
   })
 
 export const provision_record_key = async (

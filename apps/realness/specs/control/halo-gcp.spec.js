@@ -8,7 +8,7 @@
  */
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
-import { down, held, up } from '../../src/control/halo-gcp.js'
+import { down, held, secrets, up } from '../../src/control/halo-gcp.js'
 
 const config = {
   project: 'realness-development',
@@ -229,6 +229,27 @@ it('a deploy wakes a parked halo and holds it until the work ends', async () => 
       'h sudo rm -f /run/realness-hold'
     ]
   )
+})
+
+it('secrets installs both pass secrets and re-serves, with no code push', async () => {
+  const cloud = {
+    ...fake_cloud({ value: () => 'RUNNING' }),
+    sshArgs: (name, command) => [name, command]
+  }
+  const sent = []
+  await secrets(cloud, { ...config, name: 'production' }, 'realness-1', {
+    read: async name => `${name}-${'x'.repeat(40)}`,
+    send: async (argv, input) => sent.push([argv[1], input.slice(0, 4)])
+  })
+  assert.deepEqual(
+    sent.map(([command]) => command.split(' ').at(-1)),
+    ['/etc/realness/halo-pass-secret', '/etc/realness/model-pass-secret']
+  )
+  const ran = cloud.asked
+    .filter(([kind]) => kind === 'ssh')
+    .map(([, line]) => line)
+  assert.ok(ran.some(line => line.includes('halo-restart.sh')))
+  assert.ok(!ran.some(line => line.includes('template-ensure')))
 })
 
 it('a deploy to a running halo does not start it again', async () => {

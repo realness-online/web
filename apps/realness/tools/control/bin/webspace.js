@@ -47,7 +47,8 @@ import {
   up as gcp_up,
   down as gcp_down,
   restart as gcp_restart,
-  revoke as gcp_revoke
+  revoke as gcp_revoke,
+  secrets as gcp_secrets
 } from '#root/src/control/halo-gcp.js'
 import {
   up as lima_up,
@@ -115,6 +116,7 @@ const USAGE = `usage: realness <local|development|production> <command> [options
   halo up [<name>] [--expire=2h]  make a halo, put the code on it, serve (~3 min in GCP)
   halo up --fresh              local only: wipe actor storage first
   halo restart <name>          push the code and re-serve
+  halo secrets <name>          install the current pass secrets and re-serve
   halo down <name> [--delete] [--vm]  park it; --vm also stops the local Lima VM
   halo recover <name> [--yes]  recreate a failed halo's actors elsewhere (hs-f3)
   halo memory <actor> --stages=<file>  sample explicit workloads (hs-mem)
@@ -636,7 +638,8 @@ const main = argv => {
           up: gcp_up,
           down: gcp_down,
           restart: gcp_restart,
-          revoke: gcp_revoke
+          revoke: gcp_revoke,
+          secrets: gcp_secrets
         }
       }
 
@@ -695,6 +698,7 @@ const with_intent = async (envName, config, name, work) => {
 const CHANGES = [
   'up',
   'restart',
+  'secrets',
   'down',
   'drain',
   'revoke',
@@ -1001,6 +1005,11 @@ const halo_commands = {
     return with_intent(envName, config, name, () =>
       mod.restart(target, config, name)
     )
+  },
+  secrets: ({ config, rest, target, mod }) => {
+    const name = requireName(rest, 'usage: realness <env> halo secrets <name>')
+    if (!mod.secrets) throw new Error('local halos read secrets on restart')
+    return mod.secrets(target, config, name)
   },
   drain: ({ config, flags, rest, target }) => {
     if (is_local(config))

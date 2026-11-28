@@ -73,6 +73,9 @@ export const HOME_ONLY = {
   'zoom-to-ableton': "carries Scott's effect rack"
 }
 
+/** Extensions that drive the Mac's own sync; they import the app, which no actor holds. */
+export const MAC_EXTENSIONS = ['sync-check', 'local-sync']
+
 export const UNSHIPPED_PACKAGES = [
   'pi-mcp-adapter',
   'pi-subagents-j0k3r',
@@ -119,6 +122,12 @@ export const ships = path => {
     parts[0] === '.pi' &&
     parts[1] === 'skills' &&
     Object.hasOwn(HOME_ONLY, parts[2])
+  )
+    return false
+  if (
+    parts[0] === '.pi' &&
+    parts[1] === 'extensions' &&
+    MAC_EXTENSIONS.includes(parts[2])
   )
     return false
   if (

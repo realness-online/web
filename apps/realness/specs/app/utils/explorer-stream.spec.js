@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { stream_partials } from '@/utils/explorer'
+import { return_turn, stream_partials } from '@/utils/explorer'
 
 const partial = content => ({
   kind: 'value',
@@ -48,5 +48,13 @@ describe('stream_partials', () => {
         partial([{ type: 'text', text: 'Read it.' }])
       ])
     ).toEqual({ deltas: ['Reading.', 'Read it.'], thoughts: [] })
+  })
+})
+
+describe('return_turn', () => {
+  it('asks the actor to return its changes after a turn', async () => {
+    const calls = []
+    await return_turn({ exec: async (...args) => calls.push(args) })
+    expect(calls).toEqual([[['realness', 'return', '--json'], {}, {}]])
   })
 })

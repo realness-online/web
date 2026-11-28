@@ -44,7 +44,7 @@ Then carry on with the original task.
 - `Areas/` -- ongoing interests
 - `Resources/` -- reference material
 - `Archive/` -- inactive items
-- `journal/` -- yearly journals
+- `Journal/` -- yearly journals
 - `Clippings/` -- saved articles and links inbox (categorize into PARA sections)
 - `Unsorted/` -- secondary inbox for uncategorized links
 

@@ -323,8 +323,17 @@ export const explorer = async (token, user_id) => {
 export const ask = async turn => {
   const reply = await owned(() => answer(turn))
   share()
+  if (open_now) return_turn(open_now.remote)
   return reply
 }
+
+/**
+ * G6: after a turn, the actor returns what changed to quarantine, so a cloud
+ * chat edit reaches the Mac. It runs beside the reply, never before it.
+ * @param {{ exec: Function }} remote
+ */
+export const return_turn = remote =>
+  remote.exec(['realness', 'return', '--json'], {}, {})
 
 /**
  * Hear the writer's transcript after each of its commits, while this tab reads.

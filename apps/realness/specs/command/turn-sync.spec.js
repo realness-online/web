@@ -136,3 +136,24 @@ it('desktop turn-end syncs while the local stack is up', async t => {
   )
   assert.equal(asked, true)
 })
+
+it('an actor turn-end returns its changes; --no-sync keeps them', async t => {
+  const { root, state, io } = await harness(t)
+  const session = join(root, 's.jsonl')
+  const issue = async () => {
+    throw new Error('return reached')
+  }
+  const call = {
+    actor: true,
+    root,
+    state,
+    issue,
+    service_url: 'http://sync.test',
+    ...io
+  }
+  await run_harness(['turn-start', '--session', session], call)
+  const end = ['turn-end', '--session', session, '--turn', '1']
+  assert.equal(await run_harness([...end, '--no-sync'], call), 0)
+  await run_harness(['turn-start', '--session', session], call)
+  await assert.rejects(run_harness(end, call), /return reached/)
+})

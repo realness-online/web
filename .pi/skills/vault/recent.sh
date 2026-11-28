@@ -14,7 +14,7 @@ newest() {
 }
 
 echo "== journal (last 40 lines)"
-for journal in "journal/Journal.md" "journal/Journal $(date +%Y).md"; do
+for journal in "Journal/Journal.md" "Journal/Journal $(date +%Y).md"; do
   [ -f "$journal" ] && { echo "-- $journal"; tail -40 "$journal"; }
 done
 

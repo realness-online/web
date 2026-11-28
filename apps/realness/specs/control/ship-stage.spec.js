@@ -231,6 +231,26 @@ it('home-only skills stay home', () => {
   assert.equal(ships('.bash_history'), false)
 })
 
+it('no shipped extension imports the app, which no actor holds', () => {
+  const dir = join(ROOT, '.pi/extensions')
+  const shipped = readdirSync(dir).filter(name =>
+    ships(join('.pi', 'extensions', name, 'index.js'))
+  )
+  for (const name of shipped) {
+    const file = join(dir, name, 'index.js')
+    if (!existsSync(file)) continue
+    assert.doesNotMatch(
+      readFileSync(file, 'utf8'),
+      /from 'realness\//,
+      `${name} imports realness/ and ships`
+    )
+  }
+  assert.equal(
+    ships(join('.pi', 'extensions', 'sync-check', 'index.js')),
+    false
+  )
+})
+
 it('the starter names its version and every shipped file', () => {
   execFileSync(
     process.execPath,

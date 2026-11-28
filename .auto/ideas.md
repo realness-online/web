@@ -1,4 +1,0 @@
-- Test blocked extensions through pi's loader (`.pi/runtime/.../core/extensions/loader.js`): memory done. Next: files/index.js (picker.js, 66 lines), project-tooling/index.js (41), model-latest.
-- `edit-log` success path for `endTurn`/`agent_start` needs a stubbed spawn; the detached `turn-end` runs the real product command.
-- `read-limits.counted`, `prewalk/taken.taken`, `check-skills.main`, `coverage.js` CLI: constants computed at import, so a spec cannot point them at a fixture tree without a source seam.
-- graphics scripts export nothing and run at import; not testable without a refactor into lib/ helpers.

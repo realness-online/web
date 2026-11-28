@@ -121,7 +121,7 @@ const editLog = pi => {
   /** @type {{ root: string; session: string; } | undefined} */
   let open
 
-  /** Log the finished turn, detached. Sync stays off until One Network lands. */
+  /** Log the finished turn, detached. The Mac's sync stays off until One Network lands; an actor returns its changes. */
   const endTurn = () => {
     if (!open) return
     const { root, session } = open
@@ -130,7 +130,14 @@ const editLog = pi => {
       recursive: true
     })
     const out = open_sync_log(root)
-    const [command, args] = sync_command(['turn-end', '--session', session, '--turn', String(turn), '--no-sync'])
+    const [command, args] = sync_command([
+      'turn-end',
+      '--session',
+      session,
+      '--turn',
+      String(turn),
+      ...(in_actor() ? [] : ['--no-sync'])
+    ])
     spawn(command, args, {
       cwd: root,
       detached: true,

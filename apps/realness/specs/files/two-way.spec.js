@@ -19,7 +19,7 @@ import { it } from 'node:test'
 import { disk } from '#root/src/can/disk.js'
 import { members_html } from '#root/src/can/members.js'
 import { store_of } from '#root/src/can/store.js'
-import { two_way } from '#root/src/files/two-way.js'
+import { trusted_sync, two_way } from '#root/src/files/two-way.js'
 import { zip } from '#root/src/files/zip.js'
 import { PREVIEW_LINK } from '#root/src/files/preview-styles.js'
 import { out_path } from '#root/lib/output.js'
@@ -94,6 +94,31 @@ it('a file only the cloud holds stays in the cloud', async t => {
   assert.deepEqual(report.pulled, [])
   assert.equal(await run.remote('vault/theirs.md'), 'theirs\n')
   await assert.rejects(read_file(join(run.root, 'vault/theirs.md')))
+})
+
+it('trusted sync makes the cloud vault match the Mac', async t => {
+  const run = await mac(t)
+  await run.put('vault/note.md', 'a note\n')
+  await run.put('vault/A/a.md', 'a\n')
+  await run.store.put(`${base}vault/theirs.md`, Buffer.from('theirs\n'))
+  await run.store.put(`${base}vault/A/a.md`, Buffer.from('old\n'))
+  await run.store.put(`${base}quarantine/x.md`, Buffer.from('waits\n'))
+  for (const name of [
+    '.memory/turns/m.html',
+    'Sessions-public/s.html',
+    'Refusals.html'
+  ])
+    await run.store.put(`${base}vault/${name}`, Buffer.from('cloud\n'))
+  const report = await trusted_sync({ ...run, phone: PHONE })
+  assert.deepEqual(report.deleted, ['vault/theirs.md'])
+  assert.deepEqual(report.pushed.sort(), ['vault/A/a.md', 'vault/note.md'])
+  assert.equal(await run.remote('vault/theirs.md'), undefined)
+  assert.equal(await run.remote('vault/A/a.md'), 'a\n')
+  assert.equal(await run.remote('quarantine/x.md'), 'waits\n')
+  assert.equal(await run.remote('vault/Refusals.html'), 'cloud\n')
+  assert.equal(await run.remote('vault/.memory/turns/m.html'), 'cloud\n')
+  const again = await trusted_sync({ ...run, phone: PHONE })
+  assert.deepEqual([...again.pushed, ...again.deleted], [])
 })
 
 it('named folders move alone; vault alone is its top files', async t => {

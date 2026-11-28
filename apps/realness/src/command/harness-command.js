@@ -140,6 +140,7 @@ const end_turn = async ({
   const logged = await turn_end({ root, state, session, turn })
   if (logged.length && !json && !actor)
     stdout.write(`turn ${turn}: ${logged.length} change(s) logged\n`)
+  if (actor && !no_sync) return null
   const syncs = !no_sync && !actor && local
   const claimed = syncs && claim_turn_sync(state)
   if (claimed) return null

@@ -290,7 +290,7 @@ export TMPDIR=/var/tmp
 export PI_SESSION_FORMAT=html.gz
 export PI_SESSION_READER=/usr/local/bin/pi-session-read
 export PI_HARDWARE_CURSOR=1
-exec /realness/.pi/bin/pi "$@"
+exec /realness/.pi/bin/pi --approve "$@"
 WRAPPER
 chmod 0755 "$TREE/usr/local/bin/realness"
 

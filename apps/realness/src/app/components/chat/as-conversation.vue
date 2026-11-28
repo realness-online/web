@@ -398,11 +398,15 @@
   }
   details[data-thinking] {
     color: var(--muted-text);
+    border: round(base-line * 0.1, 2) solid var(--muted-text);
+    border-radius: base-line;
+    padding: (base-line / 2) base-line;
+    margin-block-end: base-line;
     & > summary {
       cursor: pointer;
     }
     & > p {
-      margin: 0;
+      margin: (base-line / 2) 0 0;
       white-space: pre-wrap;
     }
   }
