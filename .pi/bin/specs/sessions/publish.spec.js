@@ -100,3 +100,10 @@ it('s3: this Mac knows its phone from person.local.html', () => {
   write(join(root, '.pi/person.local.html'), `<a itemprop="telephone" href="tel:${PHONE}">Scott</a>`)
   assert.equal(local_phone(root), PHONE)
 })
+
+it('s3: the phone may sit at the harness root, and a missing file is an error', () => {
+  const root = mkdtempSync(join(tmpdir(), 'publish-'))
+  write(join(root, 'person.local.html'), `<a itemprop="telephone" href="tel:${PHONE}">Scott</a>`)
+  assert.equal(local_phone(root), PHONE)
+  assert.throws(() => local_phone(mkdtempSync(join(tmpdir(), 'publish-'))), /No person\.local\.html names this Mac/)
+})

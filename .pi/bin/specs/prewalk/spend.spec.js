@@ -169,3 +169,32 @@ test('models are summarized with tier and cost', () => {
   assert.match(table, /\| claude-opus-5-5 \| frontier \| 2 \|/)
   assert.match(table, /\| deepseek-v4-flash \| cheap \| 1 \|/)
 })
+
+test('session pages are read newest from a date, skipping collisions and other files', async t => {
+  const { mkdirSync, rmSync, utimesSync, writeFileSync } = await import('node:fs')
+  const { gzipSync } = await import('node:zlib')
+  const { join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const { pages, read_page } = await import('../../prewalk/spend.js')
+  const dir = fileURLToPath(new URL('../../../../artifacts/', import.meta.url)) + `spend-pages-${process.pid}`
+  mkdirSync(dir, { recursive: true })
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+
+  const html = '<article>a turn</article>'
+  const write = (name, text) => writeFileSync(join(dir, name), text)
+  write('2026-11-24T18-00-00-000Z_a.html', html)
+  write('2026-11-24T19-00-00-000Z_b.html.gz', gzipSync(html))
+  write('collision-2026-11-24T20-00-00-000Z_c.html', html)
+  write('notes.txt', html)
+  const old = join(dir, '2026-11-01T00-00-00-000Z_old.html')
+  write('2026-11-01T00-00-00-000Z_old.html', html)
+  const past = new Date('2026-11-01T00:00:00Z')
+  utimesSync(old, past, past)
+
+  const found = pages(dir, '2026-11-20')
+    .map(path => path.split('/').pop())
+    .sort()
+  assert.deepEqual(found, ['2026-11-24T18-00-00-000Z_a.html', '2026-11-24T19-00-00-000Z_b.html.gz'])
+  assert.equal(read_page(join(dir, '2026-11-24T18-00-00-000Z_a.html')), html)
+  assert.equal(read_page(join(dir, '2026-11-24T19-00-00-000Z_b.html.gz')), html)
+})
