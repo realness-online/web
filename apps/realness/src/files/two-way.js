@@ -40,7 +40,7 @@ const TWO_WAY = ['vault', 'quarantine']
 const OWN_FILES = ['AGENTS.md', '.ignore', 'rights.html']
 
 /** How many files move at the same time; each write is guarded by its own version. */
-const AT_ONCE = 16
+const AT_ONCE = 21
 
 /** Where the cloud copy of a name lands on the Mac when both sides moved. */
 const conflict_path = name => {
