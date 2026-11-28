@@ -1,12 +1,13 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   check_command,
   check_needs,
   check_skill,
+  main,
   path_claims,
   run_check,
   spec_check,
@@ -136,4 +137,56 @@ it('the spec validator turns a crash into an error message', async t => {
   const result = await spec_check(join(root, 'no-such-skill'))
   assert.equal(result.errors.length, 1)
   assert.match(result.errors[0], /\S/)
+})
+
+it('the checker reports every skill, duplicate names, skipped browser checks, and a failing check', async t => {
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(root, { recursive: true })
+  const retitle = (dir, name, needs) =>
+    writeFileSync(
+      join(dir, 'SKILL.md'),
+      readFileSync(join(dir, 'SKILL.md'), 'utf8')
+        .replace(/^name: .*$/m, `name: ${name}`)
+        .replace('  check: true\n', `  check: true\n  needs: ${needs}\n`)
+    )
+  retitle(skill('twin-a', 'Body.'), 'twin', 'browser')
+  retitle(skill('twin-b', 'Body.'), 'twin', 'browser')
+  retitle(skill('browser-skill', 'Body.'), 'browser-skill', 'browser')
+  skill('bad-check', 'Body.', {}, "'exit 3'")
+
+  const run = async argv => {
+    const logged = []
+    const log = console.log
+    console.log = (...args) => logged.push(args.join(' '))
+    try {
+      return { code: await main(argv, join(root, 'skills')), logged }
+    } finally {
+      console.log = log
+    }
+  }
+
+  const skipped = await run(['--run', '--no-browser'])
+  assert.equal(skipped.code, 1)
+  assert.equal(skipped.logged.filter(line => /name "twin" is also used by/.test(line)).length, 2)
+  assert.match(skipped.logged.join('\n'), /checks not run here: browser-skill \(needs a browser\)/)
+  assert.match(skipped.logged.join('\n'), /bad-check\n {2}error {4}check failed: exit 3/)
+  assert.match(skipped.logged.at(-1), /4 skills: 1 clean, 0 with warnings, 3 with errors$/)
+
+  const one = await run(['twin-a'])
+  assert.equal(one.code, 1)
+  assert.match(one.logged.at(-1), /1 skills: 0 clean, 0 with warnings, 1 with errors$/)
+
+  const failed = await run(['--run', 'bad-check'])
+  assert.equal(failed.code, 1)
+  assert.match(failed.logged.join('\n'), /check failed: exit 3/)
+})
+
+it('the CLI wrapper still exits with the checker code', async t => {
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(root, { recursive: true })
+  const { spawnSync } = await import('node:child_process')
+  const script = fileURLToPath(new URL('../../checks/check-skills.js', import.meta.url))
+  const clean = spawnSync(process.execPath, [script, 'skill-writer', '--run'], { encoding: 'utf8', cwd: root })
+  assert.equal(clean.status, 0)
+  assert.match(clean.stdout, /1 skills: 1 clean/)
 })

@@ -183,19 +183,24 @@ export const spec_check = async skill_dir => {
   }
 }
 
-const main = async () => {
-  const args = process.argv.slice(2)
+/**
+ * Check every skill under `skills_dir` and report it; returns the exit code.
+ * @param {string[]} [argv]
+ * @param {string} [skills_dir]
+ */
+export const main = async (argv = process.argv.slice(2), skills_dir = skills_root) => {
+  const args = argv
   const run_checks = args.includes('--run')
   const no_browser = args.includes('--no-browser')
   const wanted = args.filter(arg => !arg.startsWith('--'))
-  const names = readdir_sync(skills_root)
-    .filter(name => exists_sync(join(skills_root, name, 'SKILL.md')))
+  const names = readdir_sync(skills_dir)
+    .filter(name => exists_sync(join(skills_dir, name, 'SKILL.md')))
     .filter(name => !wanted.length || wanted.includes(name))
     .sort()
 
   const results = await Promise.all(
     names.map(async name => {
-      const dir = join(skills_root, name)
+      const dir = join(skills_dir, name)
       const [spec, house] = await Promise.all([spec_check(dir), check_skill(dir)])
       return {
         name,
@@ -209,7 +214,7 @@ const main = async () => {
 
   if (run_checks)
     for (const result of results) {
-      const dir = join(skills_root, result.name)
+      const dir = join(skills_dir, result.name)
       const markdown = read_file_sync(join(dir, 'SKILL.md'), 'utf8')
       const command = check_command(markdown)
       const browser = check_needs(markdown) === 'browser'
@@ -246,7 +251,8 @@ const main = async () => {
   console.log(
     `\n${results.length} skills: ${results.length - failed - warned} clean, ${warned} with warnings, ${failed} with errors`
   )
-  process.exit(failed ? 1 : 0)
+  return failed ? 1 : 0
 }
 
-if (process.argv[1] && basename(process.argv[1]) === basename(file_url_to_path(import.meta.url))) await main()
+if (process.argv[1] && basename(process.argv[1]) === basename(file_url_to_path(import.meta.url)))
+  process.exit(await main())
