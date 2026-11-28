@@ -42,7 +42,7 @@ test('each skill gets a short command that sends the full one', async () => {
   handlers.session_start()
   assert.deepEqual(Object.keys(registered), ['planning', 'critic'])
   await registered.planning.handler('a garden plan')
-  assert.deepEqual(sent, [['/skill:planning a garden plan', { expandPromptTemplates: true }]])
+  assert.deepEqual(sent, [['/skill:planning a garden plan', { expandPromptTemplates: true, deliverAs: 'steer' }]])
 })
 
 test('a short command carries the skill description', () => {

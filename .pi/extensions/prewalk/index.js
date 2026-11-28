@@ -24,7 +24,7 @@
  */
 /** @typedef {import("@earendil-works/pi-coding-agent").ExtensionAPI} ExtensionAPI */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { plans_path } from '../../bin/lib/harness-settings.js'
 import { approved, nodes_in } from '../../bin/lib/plan-gates.js'
 import { product_import } from '../../bin/lib/product.js'
@@ -177,6 +177,9 @@ const plan_state = file => {
   return { approved: approved(text), active: nodes_in(text, 'active') }
 }
 
+/** The session id a session file name ends with: `<time>_<id>.html.gz`. */
+export const session_id_of = (/** @type {string} */ file) => basename(file).replace(/\..*$/, '').split('_').at(-1)
+
 /** @param {{ provider: string, id: string } | undefined} model */
 const name_of = model => (model ? `${model.provider}/${model.id}` : '')
 
@@ -232,7 +235,7 @@ export default (
 
   /**
    * @param {any} ctx
-   * @param {'start' | 'escalation' | 'outcome' | 'handoff'} kind
+   * @param {'bind' | 'start' | 'escalation' | 'outcome' | 'handoff'} kind
    * @param {Record<string, string>} fields
    */
   const append = (ctx, kind, fields) => {
@@ -349,6 +352,7 @@ export default (
     ctx.ui.setStatus(PLAN_KEY, plan_name(relative(plans, file)))
     read_plan(ctx, own)
     if (moved) for (const id of open_escalations().filter(id => state.active.includes(id))) escalated.add(id)
+    if (moved) append(ctx, 'bind', { node: plan_name(relative(plans, file)) })
     if (moved)
       ctx.ui.notify(
         `Prewalk: bound to ${relative(plans, file)}${state.approved ? ' (Gate 1 approved)' : ', no Gate 1 approval, frontier only'}`,
@@ -510,7 +514,20 @@ export default (
     }
   })
 
-  pi.on('session_start', () => {
+  /**
+   * The plan a session last bound, read from the log.
+   * @param {string} session
+   */
+  const bound_in = session => {
+    if (!session || !existsSync(log)) return null
+    const last = read_items(readFileSync(log, 'utf8'), 'prewalk/bind')
+      .filter(item => item.session === session)
+      .at(-1)
+    const file = last?.plan ? resolve(root, String(last.plan)) : null
+    return file && existsSync(file) ? file : null
+  }
+
+  pi.on('session_start', (event, ctx) => {
     told.clear()
     on = true
     routed = false
@@ -525,6 +542,9 @@ export default (
     errors.clear()
     failed.clear()
     models.clear()
+    const from = event?.previousSessionFile && ['new', 'fork'].includes(event.reason)
+    const file = bound_in(from ? session_id_of(event.previousSessionFile) : session_of(ctx))
+    if (file) bind(file, ctx)
   })
 
   /**

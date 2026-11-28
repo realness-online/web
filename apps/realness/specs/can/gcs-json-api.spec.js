@@ -419,3 +419,18 @@ it('a raw get of an object stored plain reads it as before, not packed', async t
   assert.equal(got.body.toString('utf8'), 'plain-bytes')
   assert.equal(got.packed, false)
 })
+
+it('a 401 fetches a fresh token and asks once more', async t => {
+  const asked = []
+  const token = async ({ fresh = false } = {}) => {
+    asked.push(fresh)
+    return fresh ? 'new' : 'stale'
+  }
+  routed_fetch(t, (url, init) =>
+    init.headers.authorization === 'Bearer new'
+      ? list_page([item('a.md')])
+      : reply('Invalid Credentials', { status: 401 })
+  )
+  assert.deepEqual(Object.keys(await store({ token }).walk('')), ['a.md'])
+  assert.deepEqual(asked, [false, true])
+})

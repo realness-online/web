@@ -33,7 +33,10 @@ export default pi => {
       pi.registerCommand(name, {
         description: commands.find(command => command.name === `skill:${name}`)?.description ?? `Run the ${name} skill`,
         handler: async args => {
-          pi.sendUserMessage(`/skill:${name}${args ? ` ${args}` : ''}`, { expandPromptTemplates: true })
+          pi.sendUserMessage(`/skill:${name}${args ? ` ${args}` : ''}`, {
+            expandPromptTemplates: true,
+            deliverAs: 'steer'
+          })
         }
       })
   })

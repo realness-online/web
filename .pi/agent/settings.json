@@ -12,6 +12,7 @@
   ],
   "extensions": [
     "../extensions",
+    "-../extensions/sync-check/index.js",
     "-builtin:llama.cpp"
   ],
   "prompts": [
@@ -30,8 +31,8 @@
   "showHardwareCursor": true,
   "collapseChangelog": true,
   "enabledModels": [
-    "anthropic/fable",
     "anthropic/opus",
+    "anthropic/fable",
     "anthropic-credits/opus",
     "openai-codex/gpt-6-astra",
     "openai-codex/gpt-sol-latest",
@@ -45,7 +46,8 @@
   "footer": {
     "hideStatuses": [
       "claude-oauth-ready",
-      "claude-oauth-issue"
+      "claude-oauth-issue",
+      "sync"
     ]
   },
   "deviceId": "557cfcc6-cc6c-487a-a377-a7da8b9edb2d",

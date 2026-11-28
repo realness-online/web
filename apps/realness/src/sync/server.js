@@ -58,6 +58,7 @@ import {
   read_org_along
 } from './orgs.js'
 import { read_members } from '#root/src/can/members.js'
+import { public_plans } from './public-plans.js'
 import { admins as admin_list, network_people } from './admins.js'
 import { keeper } from './trash.js'
 import { git_token, GitRefused } from './git.js'
@@ -817,19 +818,30 @@ const answer_vault = async (vault, path, request, response) => {
 }
 
 /**
- * A reader's own vault: its pages, or a stream of its changes.
- * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, events: import('./vault-events.js').VaultEvents, storage: SyncStorage, who: Caller | null, path: string, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse }} call
+ * A reader's own vault: its pages, or a stream of its changes. Signed out
+ * opens only the plans shared with everyone.
+ * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, events: import('./vault-events.js').VaultEvents, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, who: Caller | null, path: string, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse }} call
  */
 const answer_own_vault = async ({
   door_for,
   events,
   storage,
+  rights,
   who,
   path,
   request,
   response
 }) => {
-  const owner = who?.harness ?? who?.phone
+  if (!who) {
+    if (path !== 'v1/vault/projects') throw new Status(HTTP.NOT_FOUND)
+    response.writeHead(HTTP.OK, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': SHORT
+    })
+    response.end(plans_html(await public_plans(storage, rights)))
+    return
+  }
+  const owner = who.harness ?? who.phone
   const door = door_for(owner)
   if (!door?.allows(who)) throw new Status(HTTP.NOT_FOUND)
   if (path === 'v1/vault/events')
@@ -1278,6 +1290,7 @@ export const sync_service = ({
         door_for,
         events,
         storage,
+        rights,
         who,
         path,
         request,

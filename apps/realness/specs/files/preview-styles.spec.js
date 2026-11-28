@@ -23,22 +23,19 @@ import { out_path } from '#root/lib/output.js'
 const ITEM = '<article itemscope itemtype="/grants/grant"></article>\n'
 const SESSION = '<article itemscope itemtype="/sessions/session"></article>\n'
 
-it('links the palette, colour roles, and site styles, in that order', () => {
+it('links the Realness style.css, and only it', () => {
   const styled = with_preview_styles(ITEM)
   assert.deepEqual(
     [...styled.matchAll(/href="([^"]+)"/g)].map(([, href]) => href),
-    PREVIEW_STYLES
+    ['https://realness.online/style.css']
   )
   assert.ok(styled.endsWith(ITEM))
 })
 
-it('adds only what is missing, and leaves a styled file unchanged', () => {
+it('leaves a styled file unchanged', () => {
   const styled = with_preview_styles(ITEM)
   assert.equal(with_preview_styles(styled), styled)
-  const partial = `<link rel="stylesheet" href="${PREVIEW_STYLES[2]}">\n${ITEM}`
-  const filled = with_preview_styles(partial)
-  assert.equal(filled.match(/style\.css/g)?.length, 1)
-  assert.match(filled, /palette\.css/)
+  assert.equal(styled.match(/style\.css/g)?.length, 1)
 })
 
 it('puts the links inside the head of a whole page, after its charset', () => {
@@ -46,7 +43,7 @@ it('puts the links inside the head of a whole page, after its charset', () => {
     '<!doctype html>\n<html>\n  <head>\n    <meta charset="utf-8" />\n    <title>x</title>\n  </head>\n</html>\n'
   const styled = with_preview_styles(page)
   assert.ok(styled.startsWith('<!doctype html>'))
-  assert.ok(styled.indexOf('palette.css') > styled.indexOf('charset'))
+  assert.ok(styled.indexOf('style.css') > styled.indexOf('charset'))
   assert.ok(styled.indexOf('style.css') < styled.indexOf('<title>'))
   assert.equal(with_preview_styles(styled), styled)
 })

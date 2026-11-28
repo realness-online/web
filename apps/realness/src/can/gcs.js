@@ -92,12 +92,12 @@ const upload_of = (name, plain, stored, version, meta = {}) =>
     stored.body
   )
 
-/** Cache a token until a minute before it expires. */
+/** Cache a token until a minute before it expires; `fresh` fetches a new one. */
 const cached = fetch_token => {
   let token = null
   let until = 0
-  return async () => {
-    if (token && Date.now() < until) return token
+  return async ({ fresh = false } = {}) => {
+    if (!fresh && token && Date.now() < until) return token
     const { access_token, expires_in } = await fetch_token()
     token = access_token
     until = Date.now() + (expires_in - 60) * MS_PER_SECOND
@@ -400,11 +400,19 @@ export const create_gcs = ({
   if (prefix && !prefix.endsWith('/')) throw new Error('prefix must end in /')
 
   const object = key => encodeURIComponent(`${prefix}${key}`)
-  const call = async (url, init = {}) =>
+  const send = async (url, init, fresh) =>
     fetch(url, {
       ...init,
-      headers: { ...init.headers, authorization: `Bearer ${await token()}` }
+      headers: {
+        ...init.headers,
+        authorization: `Bearer ${await token({ fresh })}`
+      }
     })
+  const call = async (url, init = {}) => {
+    const response = await send(url, init, false)
+    if (response.status !== HTTP.UNAUTHORIZED) return response
+    return send(url, init, true)
+  }
   const fail = async (what, response) => {
     throw new Error(
       `gcs ${what}: ${response.status} ${(await response.text()).slice(0, HTTP.OK)}`

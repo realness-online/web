@@ -97,7 +97,8 @@ const test_aliases = {
   '/scripts/watch-for-updates.js': path.resolve(
     'packages/pwa/src/watch-for-updates.js'
   ),
-  '/pi-durable.browser.js': frontend_out('pi-durable.browser.js')
+  '/pi-durable.browser.js': frontend_out('pi-durable.browser.js'),
+  '/scripts/template-for-polyfill.js': 'template-for-polyfill'
 }
 const manual_chunk_rules = {
   firebase_auth: ['@firebase/auth'],

@@ -200,3 +200,32 @@ describe('plan-filter', () => {
     ).toBe('false')
   })
 })
+
+describe('detect', () => {
+  it('runs the include when the browser lacks template src', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ text: async () => '<p>Included</p>' }))
+    )
+    document.body.innerHTML = '<template src="/partials/p.html"></template>'
+    vi.resetModules()
+    await import('#root/tools/publish/renderer/static/scripts/detect.js')
+    expect(document.querySelector('template')).toBeNull()
+    expect(document.body.textContent).toBe('Included')
+  })
+
+  it('does nothing when the browser has both', async () => {
+    vi.spyOn(document, 'createElement').mockReturnValueOnce(
+      /** @type {any} */ ({ textContent: 'ok' })
+    )
+    Object.defineProperty(HTMLTemplateElement.prototype, 'src', {
+      configurable: true,
+      value: ''
+    })
+    document.body.innerHTML = '<template src="/partials/p.html"></template>'
+    vi.resetModules()
+    await import('#root/tools/publish/renderer/static/scripts/detect.js')
+    delete HTMLTemplateElement.prototype.src
+    expect(document.querySelector('template')).not.toBeNull()
+  })
+})

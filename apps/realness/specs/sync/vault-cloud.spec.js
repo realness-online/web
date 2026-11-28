@@ -63,8 +63,10 @@ it('a person reads their own uploaded plans from storage', async () => {
   assert.match(await note.text(), /Mine/)
 })
 
-it('a signed-out reader and another person open nothing', async () => {
-  assert.equal((await call('GET', 'v1/vault/projects')).status, 404)
+it('a signed-out reader opens no unshared plan, and another person opens nothing', async () => {
+  const signed_out = await call('GET', 'v1/vault/projects')
+  assert.equal(signed_out.status, 200)
+  assert.deepEqual(read_items(await signed_out.text(), 'plan'), [])
   const theirs = await call('GET', 'v1/vault/note?path=Projects/b.md', {
     headers: as(A)
   })
@@ -72,7 +74,9 @@ it('a signed-out reader and another person open nothing', async () => {
   const item = await call(
     'GET',
     `v1/vault/item?itemid=${encodeURIComponent(`/${B}/plans/1`)}`,
-    { headers: as(A) }
+    {
+      headers: as(A)
+    }
   )
   assert.equal(item.status, 404)
 })

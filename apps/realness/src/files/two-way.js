@@ -36,6 +36,9 @@ import { orgs_of } from '#root/src/sync/orgs.js'
 /** The folders that sync both ways, each at its own path on the Mac and in the store. */
 const TWO_WAY = ['vault', 'quarantine']
 
+/** The Mac's own top files; each goes up only, the Mac's copy winning. */
+const OWN_FILES = ['AGENTS.md', '.ignore', 'rights.html']
+
 /** How many files move at the same time; each write is guarded by its own version. */
 const AT_ONCE = 16
 
@@ -350,6 +353,23 @@ export const two_way = async ({ root, store, phone, record, folders }) => {
       next,
       report
     })
+  for (const name of OWN_FILES) {
+    const file = join(root, name)
+    const on_mac = (await local_paths(root, name)).length > 0
+    await mac_wins({
+      store,
+      prefix: base,
+      key: name,
+      name,
+      file,
+      on_mac,
+      here: on_mac ? await version_local(name, file) : null,
+      there: await store.stat(`${base}${name}`),
+      was: saved[name],
+      next,
+      report
+    })
+  }
   const member = await orgs_of(store, phone)
   const org_folders = folders
     ? folders.filter(

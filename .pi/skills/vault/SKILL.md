@@ -1,6 +1,6 @@
 ---
 name: vault
-description: Read, search, and maintain the user's Obsidian vault at vault, a PARA-structured knowledge base of projects, interests, and reference material. Creates one if none exists. Use when the user asks about their notes or interests, or wants links categorized or feeds rebuilt.
+description: Read, search, and maintain the user's Obsidian vault at vault, a PARA-structured knowledge base of projects, interests, and reference material. Creates one if none exists. Use when the user asks about their notes or interests, or wants links categorized or feeds rebuilt, or asks to pause or resume sync.
 metadata:
   check: 'command -v rg && bash -n rebuild-feeds.sh'
 ---
@@ -86,6 +86,17 @@ Change both together.
 - A note's `layout:` line opens it in that frame: `article`, `canvas`, `deck`, or `print`.
 - HTML tool pages are listed at `/vault/tools`.
 - The app shows an edit live; nothing needs a build.
+
+## Pause sync
+
+Message sync is the `sync-check` extension; it runs at the start of every
+message.
+
+- Pause: add `"-../extensions/sync-check/index.js"` to `extensions` in
+  `.pi/agent/settings.json`, then the person runs `/reload`.
+- Resume: remove that line, then `/reload`.
+- Name the file, `index.js`. Pi ignores a `-` entry that names only the folder.
+- Check: the next message shows no "Sync:" line.
 
 ## Reading the vault
 

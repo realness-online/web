@@ -1,6 +1,8 @@
 # Personal to one checkout; never shared. Full boundary is decided at G2.
 /.pi/person.local.html
 /AGENTS.md
+/rights.html
+/.ignore
 
 /vault/
 /quarantine/

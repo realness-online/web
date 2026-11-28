@@ -85,6 +85,7 @@ const harness = name => {
     seed: shape => writeFileSync(file, plan_text(shape)),
     spec: ok =>
       handlers.tool_result({ toolName: 'bash', input: { command: 'node --test a.spec.js' }, isError: !ok }, ctx),
+    start: event => handlers.session_start(event, ctx),
     turn: (message = { stopReason: 'stop' }) => handlers.turn_end({ entries: [], message }, ctx),
     command: args => commands.prewalk(args, ctx),
     read: () => handlers.tool_result({ toolName: 'read', input: { path: file } }, ctx),
@@ -213,7 +214,7 @@ test('a plan changed by another session logs nothing here', async () => {
   h.read()
   h.seed({ gate: '- Gate 1: approved', done: 'a1' })
   h.read()
-  assert.equal(existsSync(h.log), false)
+  assert.doesNotMatch(readFileSync(h.log, 'utf8'), /prewalk\/(start|outcome)/)
   assert.equal(h.notes.filter(note => note.level === 'warning').length, 0)
 })
 
@@ -573,6 +574,17 @@ test('the session moves to the approved plan it works, and says so', async () =>
   assert.equal(h.ctx.model, CHEAP)
 })
 
+test('a new session after a gap binds the plan the last session bound', () => {
+  const h = harness('gap')
+  h.write({ gate: '- Gate 1: approved' })
+  const fresh = harness('gap')
+  fresh.start({ reason: 'new', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
+  assert.equal(fresh.statuses.plan, 'p')
+  const other = harness('gap-other')
+  other.start({ reason: 'new', previousSessionFile: '/s/2026_session-none.html.gz' })
+  assert.equal(other.statuses.plan, undefined)
+})
+
 test('the bound plan is named in a status the footer shows', () => {
   const h = harness('status')
   h.write({ gate: '- Gate 1: approved' })
@@ -586,6 +598,9 @@ test('each log item also marks the session page', async () => {
   await h.turn()
   assert.deepEqual(
     h.marks.map(mark => [mark.type, mark.data.kind, mark.data.node]),
-    [['prewalk', 'start', 'a1']]
+    [
+      ['prewalk', 'start', 'a1'],
+      ['prewalk', 'bind', 'p']
+    ]
   )
 })

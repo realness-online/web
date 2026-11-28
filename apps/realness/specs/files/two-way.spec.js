@@ -61,6 +61,20 @@ it('a new file goes up, and a second pass is idle', async t => {
   assert.deepEqual(again.unchanged, ['vault/note.md'])
 })
 
+it('the Mac top files go up, the Mac copy winning', async t => {
+  const run = await mac(t)
+  await run.put('AGENTS.md', 'rules\n')
+  await run.put('rights.html', '<article></article>\n')
+  await run.store.put(`${base}AGENTS.md`, Buffer.from('cloud\n'))
+  const first = await run.sync()
+  assert.deepEqual(first.pushed.sort(), ['AGENTS.md', 'rights.html'])
+  assert.equal(await run.remote('AGENTS.md'), 'rules\n')
+  assert.equal(await run.remote('rights.html'), '<article></article>\n')
+  assert.equal(await run.remote('.ignore'), undefined)
+  const again = await run.sync()
+  assert.deepEqual(again.pushed, [])
+})
+
 it('the Mac copy wins when only the cloud moved', async t => {
   const run = await mac(t)
   await run.put('vault/note.md', 'a note\n')

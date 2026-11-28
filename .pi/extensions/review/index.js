@@ -107,7 +107,10 @@ export default pi => {
       const [mode = '', ...rest] = args.trim().split(/\s+/)
       if (mode === 'code') return start_review(rest.join(' '), ctx)
       if (mode === 'done') return end_review(ctx)
-      pi.sendUserMessage(`/skill:soundness${args.trim() ? ` ${args.trim()}` : ''}`, { expandPromptTemplates: true })
+      pi.sendUserMessage(`/skill:soundness${args.trim() ? ` ${args.trim()}` : ''}`, {
+        expandPromptTemplates: true,
+        deliverAs: 'steer'
+      })
     }
   })
 
