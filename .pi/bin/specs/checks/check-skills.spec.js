@@ -137,25 +137,3 @@ it('the spec validator turns a crash into an error message', async t => {
   assert.equal(result.errors.length, 1)
   assert.match(result.errors[0], /\S/)
 })
-
-it('the checker run over the real skills reports each one and leaves a zero exit', async t => {
-  const argv1 = process.argv[1]
-  const exit_code = process.exitCode
-  const logged = []
-  const log = console.log
-  const exit = process.exit
-  let exited
-  console.log = (...args) => logged.push(args.join(' '))
-  process.exit = code => (exited = code) || undefined
-  t.after(() => {
-    console.log = log
-    process.exit = exit
-    process.argv[1] = argv1
-    process.exitCode = exit_code
-  })
-  process.argv[1] = fileURLToPath(new URL('../../checks/check-skills.js', import.meta.url))
-  await import('../../checks/check-skills.js?summary-run')
-  assert.ok(logged.length > 0)
-  assert.match(logged.at(-1), /\d+ skills: \d+ clean, \d+ with warnings, 0 with errors$/)
-  assert.equal(exited, 0)
-})

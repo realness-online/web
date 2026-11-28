@@ -88,25 +88,28 @@ export const meters_from = html =>
  */
 export const cap_of = highs => Object.values(highs).reduce((sum, high) => sum + high, 0)
 
-/** @param {string} since */
-export const taken = since => {
-  const starts = starts_from(read_file_sync(LOG, 'utf8'))
+/**
+ * @param {string} since
+ * @param {{ sessions?: string, log?: string }} [from] where the sessions and the log are read
+ */
+export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
+  const starts = starts_from(read_file_sync(log, 'utf8'))
   /** @type {Record<string, { anthropic: number, prewalk: number, other: number, calls: number, codemode: number, gaps: number, turns: number, anthropic_write: number, cold_writes: number, anthropic_read: number, anthropic_turns: number, prunes: number, cold_turns: number, saved_gap: number, saved_prewalk: number, saved_codemode: number, credits: number, highs: Record<string, number> }>} */
   const weeks = {}
-  const all = readdir_sync(SESSIONS)
+  const all = readdir_sync(sessions)
   /** @param {string} path */
   const last_context = path => {
     const stem = basename(path).replace(/\.html(\.gz)?$|\.jsonl$/, '')
     const name = all.find(file => file.startsWith(`${stem}.`))
     if (!name) return 0
-    const raw = read_file_sync(join(SESSIONS, name))
+    const raw = read_file_sync(join(sessions, name))
     const turn = turns_from((name.endsWith('.gz') ? gunzip_sync(raw) : raw).toString()).at(-1)
     return turn ? turn.input + turn.cache_read + turn.cache_write : 0
   }
   const files = all.filter(name => name >= since && /\.html(\.gz)?$/.test(name))
   for (const name of files) {
     const session = name.replace(/\.html(\.gz)?$/, '').split('_')[1]
-    const raw = read_file_sync(join(SESSIONS, name))
+    const raw = read_file_sync(join(sessions, name))
     const html = (name.endsWith('.gz') ? gunzip_sync(raw) : raw).toString()
     const before = html.match(/itemprop="customType">session-gap<[\s\S]*?This session continues (\S+?),/)?.[1]
     const took = marked_at(html) || starts.get(session) || Infinity
