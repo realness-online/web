@@ -45,3 +45,26 @@ The script reads tests from `.pi/bin/harness/steps.js` `harness_specs`:
   `extensions/agents-local/index.js`, `graphics/make-posters.js`,
   `extensions/review/index.js`, `lib/poster-driver.js`,
   `harness/session-format.js`, `prewalk/taken.js`, `extensions/memory/index.js`.
+
+## What's Been Tried (runs 2-11)
+- Kept: `review/index.test.js`, `agents-local/index.test.js` (also fixed an
+  unescaped `WORK_SECTION` RegExp and an extra blank line), `edit-log/records.test.js`,
+  `memory/extension.test.js`, `project-tooling/extension.test.js`,
+  `poster-driver.spec.js`, check-skills/auto-fix/run-steps additions,
+  `taken.spec.js` week fixture, `read-limits.spec.js` week fixture,
+  spend `pages`/`read_page`, publish `local_phone`, and the check-skills report.
+- Pattern that works: extension factories get a fake `pi` + fake `ctx`; extensions
+  with bare imports are loaded through `.pi/runtime/.../extensions/loader.js`;
+  aggregators that read module-level folders take a defaulted folder argument
+  (`taken(since, { sessions, log })`, `counted(since, sessions)`) and read a
+  fixture folder under `artifacts/`.
+- Blocked: `files/index.js` + `picker.js` (loader's `pi.exec` cannot be faked),
+  `memory/index.js` is done but its `agent_end` fetch path needs a fake service,
+  graphics scripts (`make-animation`, `make-posters`, `gallery`, `mermaid-fit`)
+  export nothing and run at import, `session-format.js` and `coverage.js` are
+  argv-driven CLIs.
+- Do not import a module with a query string to run it again: it creates a
+  second lcov `SF` entry and double-counts the file. The check-skills main test
+  that did this was removed.
+- `log_experiment`'s commit has a 10s timeout and the pre-commit hook runs the
+  full suite, so checkpoint with a direct commit after each keep.
