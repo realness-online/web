@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import {
+  chmodSync as chmod_sync,
   mkdirSync as mkdir_sync,
   mkdtempSync as mkdtemp_sync,
+  readFileSync as read_file_sync,
   rmSync as rm_sync,
   writeFileSync as write_file_sync
 } from 'node:fs'
@@ -83,4 +85,53 @@ it('files under node_modules or missing files are never fixed', async t => {
     changed: [],
     failed: []
   })
+})
+
+it('an ESLint config with a local ESLint fixes from its own project root', t => {
+  const dir = scratch()
+  t.after(() => rm_sync(dir, { recursive: true, force: true }))
+  mkdir_sync(join(dir, 'node_modules/.bin'), { recursive: true })
+  write_file_sync(join(dir, 'node_modules/.bin/eslint'), '')
+  write_file_sync(join(dir, 'eslint.config.js'), '')
+  write_file_sync(join(dir, '.git'), '')
+  const fixer = fixer_for(join(dir, 'a.js'))
+  assert.equal(fixer?.tool, 'eslint')
+  assert.equal(fixer?.cwd, dir)
+  assert.deepEqual(fixer?.steps, [
+    [join(dir, 'node_modules/.bin/eslint'), ['--fix', '--no-error-on-unmatched-pattern']]
+  ])
+})
+
+/** A vp stand-in: `body` runs once with every file it was given. */
+const fake_vp = (dir, body) => {
+  vp_project(dir)
+  write_file_sync(join(dir, 'node_modules/.bin/vp'), `#!/bin/sh\n${body}\n`)
+  chmod_sync(join(dir, 'node_modules/.bin/vp'), 0o755)
+}
+
+it('a fixer that rewrites files counts them as changed', async t => {
+  const dir = scratch()
+  t.after(() => rm_sync(dir, { recursive: true, force: true }))
+  fake_vp(dir, 'for f in "$@"; do [ -f "$f" ] && printf "// fixed\\n" >> "$f"; done')
+  const file = join(dir, 'src/a.js')
+  write_file_sync(file, 'const a = 1\n')
+  const result = await fix([file])
+  assert.deepEqual(result, { total: 1, changed: [file], failed: [] })
+  assert.match(read_file_sync(file, 'utf8'), /\/\/ fixed\n$/)
+})
+
+it('a fixer that fails without rewriting a file is reported, and one that rewrites is not', async t => {
+  const dir = scratch()
+  t.after(() => rm_sync(dir, { recursive: true, force: true }))
+  fake_vp(dir, 'exit 1')
+  const file = join(dir, 'src/a.js')
+  write_file_sync(file, 'const a = 1\n')
+  assert.deepEqual(await fix([file]), { total: 1, changed: [], failed: ['vp (1)'] })
+
+  const other = scratch()
+  t.after(() => rm_sync(other, { recursive: true, force: true }))
+  fake_vp(other, 'for f in "$@"; do [ -f "$f" ] && printf "// fixed\\n" >> "$f"; done\nexit 1')
+  const rewritten = join(other, 'src/b.js')
+  write_file_sync(rewritten, 'const b = 2\n')
+  assert.deepEqual(await fix([rewritten]), { total: 1, changed: [rewritten], failed: [] })
 })

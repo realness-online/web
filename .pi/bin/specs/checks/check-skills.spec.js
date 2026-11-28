@@ -9,6 +9,7 @@ import {
   check_skill,
   path_claims,
   run_check,
+  spec_check,
   split_fences
 } from '../../checks/check-skills.js'
 
@@ -97,4 +98,64 @@ it('check commands unquote as YAML does, and run in the skill folder', async t =
   const dir = skill('runs', 'Prose.', { 'here.txt': 'x\n' })
   assert.equal(await run_check(dir, 'test -f here.txt'), null)
   assert.match(await run_check(dir, 'echo nope >&2; exit 3'), /check failed: .*\(nope\)/)
+})
+
+it('a skill says whether its check needs a browser', () => {
+  const needs = value => `---\nname: a\ndescription: Test.\nmetadata:\n  check: true\n  needs: ${value}\n---\n\nBody.\n`
+  assert.equal(check_needs(needs('browser')), 'browser')
+  assert.equal(check_needs(needs("'browser'")), 'browser')
+  assert.equal(check_needs('---\nname: a\nmetadata:\n  check: true\n---\n'), null)
+  assert.equal(check_needs('no frontmatter'), null)
+})
+
+it('a check that passes is quiet, and one that fails names its last line', async t => {
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(root, { recursive: true })
+  assert.equal(await run_check(root, 'true'), null)
+  const failed = await run_check(root, 'printf "one\\ntwo\\n" >&2; exit 3')
+  assert.equal(failed, 'check failed: printf "one\\ntwo\\n" >&2; exit 3 (two)')
+})
+
+it('a check that runs too long is killed and says so', async t => {
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(root, { recursive: true })
+  const failed = await run_check(root, 'sleep 2', { timeout: 200 })
+  assert.match(failed, /^check failed: sleep 2 \(killed by SIGTERM/)
+})
+
+it('the spec validator reads a real skill folder', async t => {
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = skill('validated', 'A skill body.')
+  const result = await spec_check(dir)
+  assert.ok(Array.isArray(result.errors))
+  assert.ok(Array.isArray(result.warnings))
+})
+
+it('the spec validator turns a crash into an error message', async t => {
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const result = await spec_check(join(root, 'no-such-skill'))
+  assert.equal(result.errors.length, 1)
+  assert.match(result.errors[0], /\S/)
+})
+
+it('the checker run over the real skills reports each one and leaves a zero exit', async t => {
+  const argv1 = process.argv[1]
+  const exit_code = process.exitCode
+  const logged = []
+  const log = console.log
+  const exit = process.exit
+  let exited
+  console.log = (...args) => logged.push(args.join(' '))
+  process.exit = code => (exited = code) || undefined
+  t.after(() => {
+    console.log = log
+    process.exit = exit
+    process.argv[1] = argv1
+    process.exitCode = exit_code
+  })
+  process.argv[1] = fileURLToPath(new URL('../../checks/check-skills.js', import.meta.url))
+  await import('../../checks/check-skills.js?summary-run')
+  assert.ok(logged.length > 0)
+  assert.match(logged.at(-1), /\d+ skills: \d+ clean, \d+ with warnings, 0 with errors$/)
+  assert.equal(exited, 0)
 })

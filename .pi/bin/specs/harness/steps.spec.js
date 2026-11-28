@@ -64,3 +64,13 @@ it('a live step that talks to the halo says so, and the halo address follows API
   assert.equal(halo_api({ API: 'http://10.0.0.2:9000' }).host, '10.0.0.2:9000')
   assert.equal(await listening(new URL('http://127.0.0.1:1'), 500), false)
 })
+
+it('a listener on a port answers, so a live check can start its halo', async t => {
+  const { listening } = await import('../../harness/run-steps.js')
+  const { createServer } = await import('node:net')
+  const server = createServer()
+  await new Promise(done => server.listen(0, '127.0.0.1', done))
+  t.after(() => server.close())
+  const { port } = server.address()
+  assert.equal(await listening(new URL(`http://127.0.0.1:${port}`), 500), true)
+})
