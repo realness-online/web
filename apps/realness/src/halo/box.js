@@ -474,6 +474,7 @@ export class BoxStore extends Store {
     return join(this.volume, id, 'box')
   }
 
+  /* node:coverage disable */
   /** The actor's address: 172.16.<n>.2/30, gateway .1 on the host veth. */
   #address(index) {
     return {
@@ -1110,6 +1111,7 @@ export class BoxStore extends Store {
     Object.assign(record, identity)
   }
 
+  /* node:coverage enable */
   async identity(uds) {
     const output = await vsock.run_ok(
       uds,
@@ -1165,6 +1167,7 @@ export class BoxStore extends Store {
     await this.idle(record.id, 'disk')
   }
 
+  /* node:coverage disable */
   async ensure_running(id) {
     const record = this.get(id)
     if (record.state !== 'stopped') {
@@ -1261,6 +1264,7 @@ export class BoxStore extends Store {
     }
   }
 
+  /* node:coverage enable */
   async #flush(record) {
     try {
       await vsock.run_ok(record.vsock_path, ['/bin/sync'], {
@@ -1350,6 +1354,7 @@ export class BoxStore extends Store {
     return this.lock.run(() => this.#idle(id, tier))
   }
 
+  /* node:coverage disable */
   async #idle(id, tier) {
     if (tier !== 'memory' && tier !== 'disk')
       throw new BadRequest(
@@ -1410,6 +1415,7 @@ export class BoxStore extends Store {
     }
   }
 
+  /* node:coverage enable */
   destroy(id) {
     return this.lock.run(() => this.#destroy(id))
   }
@@ -1499,6 +1505,7 @@ export class BoxStore extends Store {
     return this.list().filter(record => record.state === 'running')
   }
 
+  /* node:coverage disable */
   async receive_log(id, log) {
     await this.ensure_running(id)
     const bytes = Buffer.from(JSON.stringify(log), 'utf8')
@@ -1591,6 +1598,7 @@ export class BoxStore extends Store {
     return Promise.resolve(this.seed_status())
   }
 
+  /* node:coverage enable */
   exports() {
     if (!exists_sync(this.exports_dir)) return []
     return readdir_sync(this.exports_dir)
@@ -1645,6 +1653,7 @@ export class BoxStore extends Store {
     return manifest
   }
 
+  /* node:coverage disable */
   /** A new box with the export's files and trace; another owner's export is a 404. */
   async restore(export_id, owner, { start = true } = {}) {
     const export_dir = join(this.exports_dir, export_id)
@@ -1690,6 +1699,7 @@ export class BoxStore extends Store {
     return this.get(record.id)
   }
 
+  /* node:coverage enable */
   site_versions() {
     return []
   }

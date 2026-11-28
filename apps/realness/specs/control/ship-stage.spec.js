@@ -325,7 +325,7 @@ it('the starter rides in the tarball new actors install', () => {
   execFileSync(
     'bash',
     [join(project, 'tools/control/scripts/harness-stage.sh'), 'development'],
-    {}
+    { env: { ...process.env, HARNESS_ONLY: '1' } }
   )
   const listing = execFileSync(
     'tar',
@@ -366,7 +366,11 @@ it('the ship tree names the Pi it installs, not the one on this Mac', () => {
   const root = mkdtempSync(join(scratch, 'root-test-'))
   try {
     writeFileSync(join(bin, 'pi'), '#!/bin/sh\necho 9.8.7\n', { mode: 0o755 })
-    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` }
+    const env = {
+      ...process.env,
+      HARNESS_ONLY: '1',
+      PATH: `${bin}:${process.env.PATH}`
+    }
     execFileSync(
       process.execPath,
       [

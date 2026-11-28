@@ -96,7 +96,7 @@ describe('@/views/Page', () => {
   it('opens a page that carries a script as its own document', async () => {
     at('#Projects/realness-presentation/presentation.html')
     const deck =
-      '<!doctype html><html><head><link rel="stylesheet" href="https://realness.online/palette.css" /></head><body><ol><li class="active"><iframe src="slide.html"></iframe></li></ol><script>addEventListener("keydown", () => {})</script></body></html>'
+      '<!doctype html><html><head><link rel="stylesheet" href="https://realness.online/palette.css" /></head><body><ol><li class="active"><p>Slide</p></li></ol><script>addEventListener("keydown", () => {})</script></body></html>'
     respond(deck)
     const page = at_page()
     await flush_promises()

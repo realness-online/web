@@ -29,7 +29,7 @@ const KEEP_PATTERNS = [
   /^\s*(@license|@preserve|@generated|@cc_on)/,
   /^\s*\/\*\s*globals?\b/,
   /DO NOT EDIT/,
-  /istanbul ignore|c8 ignore|v8 ignore/,
+  /istanbul ignore|c8 ignore|v8 ignore|node:coverage (ignore|disable|enable)/,
   /^\s*prettier-ignore/,
   /^\s*(shellcheck|stylua:|luacheck|stylelint|htmlhint)/,
   /^\s*@vitest-environment/,

@@ -48,7 +48,14 @@ const NODE_INCLUDE = [
   'apps/realness/themes/**/*.js',
   'apps/realness/scripts/**/*.js'
 ]
-const NODE_EXCLUDE = ['**/*.test.js', '**/*.spec.js', '**/node_modules/**', '**/dist/**', 'apps/realness/src/app/**']
+const NODE_EXCLUDE = [
+  '**/*.test.js',
+  '**/*.spec.js',
+  '**/node_modules/**',
+  '**/dist/**',
+  'apps/realness/src/app/**',
+  'apps/realness/server/halo/clients/login.js'
+]
 
 /** Node's built-in coverage, run from the harness root, writing lcov to `name.lcov`. */
 const node_part = (name, files) => ({

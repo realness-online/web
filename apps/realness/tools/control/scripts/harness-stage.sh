@@ -10,6 +10,7 @@ tar czf "$out/realness-harness.tar.gz" --owner=0 --group=0 --numeric-owner \
   --no-mac-metadata --no-xattrs -C "$out/ship" .
 shasum -a 256 "$out/realness-harness.tar.gz" > "$out/realness-harness.manifest"
 echo "staged $out/realness-harness.tar.gz"
+[ "${HARNESS_ONLY:-}" = 1 ] && exit 0
 apps="$(cd "$project/.." && pwd)"
 tar czf "$out/realness-apps.tar.gz" --owner=0 --group=0 --numeric-owner --no-mac-metadata --no-xattrs \
   --exclude=node_modules --exclude=dist --exclude=.cache --exclude=.fallow \

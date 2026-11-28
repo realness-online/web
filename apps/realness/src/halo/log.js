@@ -1,4 +1,5 @@
 const line = (level, name, parts) => {
+  if (process.env.NODE_TEST_CONTEXT) return
   const text = parts
     .map(part => (part instanceof Error ? part.stack : String(part)))
     .join(' ')

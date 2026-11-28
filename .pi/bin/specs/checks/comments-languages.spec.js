@@ -86,6 +86,7 @@ it('js tool directives are kept, by their first line or their body', () => {
     '/* globals foo */',
     '// DO NOT EDIT',
     '// istanbul ignore next',
+    '/* node:coverage disable */',
     '// prettier-ignore',
     '// shellcheck disable=SC2015',
     '// @vitest-environment node',

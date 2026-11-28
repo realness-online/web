@@ -37,7 +37,11 @@ const launch = (t, running, exit_code = 0, starts_on = 1) => {
   const [command, ...args] = pi_start_argv(initializer)
   return spawn_sync(command, args, {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${directory}:/usr/bin:/bin` }
+    env: {
+      ...process.env,
+      PI_START_ATTEMPTS: '30',
+      PATH: `${directory}:/usr/bin:/bin`
+    }
   })
 }
 

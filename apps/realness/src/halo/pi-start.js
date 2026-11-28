@@ -5,7 +5,7 @@ export const pi_start_argv = initializer => [
   '/bin/sh',
   '-c',
   '"$0" "$@" || exit $?; ' +
-    'for attempt in $(seq 600); do ' +
+    `for attempt in $(seq \${PI_START_ATTEMPTS:-600}); do ` +
     'if pgrep -x pi >/dev/null; then sleep 0.1; pgrep -x pi >/dev/null && exit 0; fi; ' +
     'case $attempt in *0) "$0" "$@" || exit $?;; esac; ' +
     'sleep 0.1; done; ' +
