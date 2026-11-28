@@ -38,11 +38,12 @@ export const flag_of = (name, args) => {
 /**
  * Flagged calls per week, oldest first.
  * @param {string} since
+ * @param {string} [sessions] the folder of session pages to read
  */
-export const counted = since => {
+export const counted = (since, sessions = SESSIONS) => {
   const weeks = {}
-  for (const name of readdir_sync(SESSIONS).filter(file => file >= since && /\.html(\.gz)?$/.test(file))) {
-    const raw = read_file_sync(join(SESSIONS, name))
+  for (const name of readdir_sync(sessions).filter(file => file >= since && /\.html(\.gz)?$/.test(file))) {
+    const raw = read_file_sync(join(sessions, name))
     const html = (name.endsWith('.gz') ? gunzip_sync(raw) : raw).toString()
     const at = html.match(STAMP)?.[1] ?? ''
     const local = new Date(Date.parse(at) - PACIFIC)
