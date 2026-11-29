@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Orgs are added in chat** - The Account page lists your orgs and their
+  people; the forms to add people, hand over, and make an org are gone.
+- **Your avatar in the top bar** - The account icon shows your avatar when you
+  have one, else the silhouette.
+- **Cloud chat returns its edits** - After a turn that ran on the VM, the chat
+  sends its changes back to the Mac; a chat with no VM starts none.
+- **Trusted sync** - The Mac vault and org folders sync two ways; a write the
+  Mac does not own is refused with a warning.
+- **Quieter loading** - Sign-in and plans show a working icon instead of text.
+
 ## v3.0.0-z - 2026-11-16
 
 - **Pricing shows up in search** - Each tier, Endorse, Teams, and
