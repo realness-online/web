@@ -249,3 +249,19 @@ Leave scratch output for the owner to review before deleting it.
 - Agent instructions: `AGENTS.md`
 - Setup: install Node >= 22.19, then run `npm install` and `npm start` from this checkout.
 - Starter build: `apps/realness/tools/control/scripts/ship-stage.js` writes a versioned tree.
+
+## License
+
+Copyright (C) Scott Fryxell.
+
+Realness is free software. You can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, version 2. See [LICENSE](LICENSE) for the full text.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Vector tracing includes a port of potrace by Peter Selinger, derived from
+node-potrace by mattmc. Both are GPL-2.0. The site shows these notices at
+<https://realness.online/license>.

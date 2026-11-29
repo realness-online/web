@@ -211,3 +211,19 @@ restore (r7), and the drain proof in (r8, r9).
 [documentation.md](docs/documentation.md) holds the rest: the design decisions, what
 each milestone proved with its commands, known costs, and the gotchas found
 along the way.
+
+## License
+
+Copyright (C) Scott Fryxell.
+
+Realness is free software. You can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, version 2. See [LICENSE](LICENSE) for the full text.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Vector tracing includes a port of potrace by Peter Selinger, derived from
+node-potrace by mattmc. Both are GPL-2.0. The site shows these notices at
+<https://realness.online/license>.
