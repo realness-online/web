@@ -58,6 +58,10 @@ export const create_vm_env = (
   let target = actor
   return {
     cwd,
+    /** The actor this chat's commands run on, once one has started. */
+    get actor() {
+      return target
+    },
     async exec(command, options = {}, context) {
       const controller = new AbortController()
       const signal = context.abortSignal

@@ -52,9 +52,18 @@ describe('stream_partials', () => {
 })
 
 describe('return_turn', () => {
-  it('asks the actor to return its changes after a turn', async () => {
+  it('starts no actor when the chat has none', async () => {
     const calls = []
     await return_turn({ exec: async (...args) => calls.push(args) })
+    expect(calls).toEqual([])
+  })
+
+  it('asks the actor to return its changes after a turn', async () => {
+    const calls = []
+    await return_turn({
+      actor: 'a-1',
+      exec: async (...args) => calls.push(args)
+    })
     expect(calls).toEqual([
       [
         [

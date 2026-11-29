@@ -347,9 +347,16 @@ describe('chat with the real Durable browser bundle', () => {
     await wait_for(() =>
       expect(page.get('ol').text()).toContain('The VM returned /realness.')
     )
-    expect(
-      requests.filter(request => request.url.endsWith('/exec'))
-    ).toHaveLength(1)
+    await wait_for(() =>
+      expect(
+        requests
+          .filter(request => request.url.endsWith('/exec'))
+          .map(request => request.body.argv.slice(-2))
+      ).toEqual([
+        ['-c', 'pwd'],
+        ['return', '--json']
+      ])
+    )
     expect(
       requests.some(request =>
         /session\/log|chat\/send|chat\/events/.test(request.url)
@@ -530,11 +537,19 @@ describe('chat with the real Durable browser bundle', () => {
     expect(exec?.body.argv).toEqual(['/bin/bash', '-c', 'pwd'])
     expect(exec?.body.cwd).toBe('/realness')
     expect(exec?.init.headers.authorization).toBe('Bearer person-token')
-    expect(
-      requests
-        .filter(request => !request.url.endsWith('/chat/completions'))
-        .map(request => new URL(request.url).pathname)
-    ).toEqual(['/v1/startup', '/v1/actors/a-browser-tools/exec'])
+    await wait_for(() =>
+      expect(
+        requests
+          .filter(request => !request.url.endsWith('/chat/completions'))
+          .map(request => new URL(request.url).pathname)
+      ).toEqual([
+        '/v1/startup',
+        '/v1/actors/a-browser-tools/exec',
+        '/v1/startup',
+        '/v1/actors/a-browser-tools/exec'
+      ])
+    )
+    expect(requests.at(-1).body.argv.slice(-2)).toEqual(['return', '--json'])
     expect(value.messages.value.map(message => message.text)).toEqual([
       'Remember cedar.',
       'I remember cedar.',

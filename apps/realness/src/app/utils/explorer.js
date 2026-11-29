@@ -330,10 +330,12 @@ export const ask = async turn => {
 /**
  * G6: after a turn, the actor returns what changed to quarantine, so a cloud
  * chat edit reaches the Mac. It runs beside the reply, never before it.
- * @param {{ exec: Function }} remote
+ * A chat with no actor made no cloud edits, so it starts none.
+ * @param {{ exec: Function, actor?: string }} remote
  */
-export const return_turn = remote =>
-  remote.exec(
+export const return_turn = remote => {
+  if (!remote.actor) return undefined
+  return remote.exec(
     [
       '/usr/local/bin/node',
       '/usr/local/lib/realness/tools/cli/bin/actor.js',
@@ -343,6 +345,7 @@ export const return_turn = remote =>
     {},
     {}
   )
+}
 
 /**
  * Hear the writer's transcript after each of its commits, while this tab reads.
