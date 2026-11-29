@@ -2,6 +2,7 @@
   import LogoAsLink from '@/components/logo-as-link'
   import AsChatToggle from '@/components/chat/as-chat-toggle.vue'
   import Icon from '@/components/icon.vue'
+  import AsAvatar from '@/components/posters/as-avatar'
   import {
     computed,
     onMounted as mounted,
@@ -25,6 +26,8 @@
   const account_label = computed(
     () => (current_user.value && me.value?.name) || 'Account'
   )
+
+  const avatar = computed(() => (current_user.value && me.value?.avatar) || '')
 
   const from_blog = ref('')
   if (
@@ -100,6 +103,10 @@
         <router-link v-if="!vault_current" to="/vault" replace
           >Vault</router-link
         >
+        <template v-if="vault_current">
+          <router-link to="/blog" replace data-narrow>Articles</router-link>
+          <router-link to="/terminal" replace data-narrow>Terminal</router-link>
+        </template>
         <router-link
           to="/pricing"
           replace
@@ -119,7 +126,8 @@
         replace
         :aria-label="account_label"
         :title="account_label">
-        <icon name="silhouette" />
+        <as-avatar v-if="avatar" :itemid="avatar" />
+        <icon v-else name="silhouette" />
       </router-link>
       <logo-as-link v-if="!is_home" :vault="vault_current" />
       <router-link v-if="is_home" id="about" to="/about" tabindex="-1">
@@ -163,6 +171,10 @@
       flex: 0 0 auto;
 
       summary {
+        display: none;
+      }
+
+      a[data-narrow] {
         display: none;
       }
 
@@ -270,6 +282,14 @@
       menu {
         flex: 0 0 auto;
         gap: calc(var(--base-line) * 0.5);
+      }
+
+      menu[data-vault] > a:is([href='/blog'], [href='/terminal']) {
+        display: none;
+      }
+
+      details[data-nav-more] a[data-narrow] {
+        display: revert;
       }
 
       details[data-nav-more] {

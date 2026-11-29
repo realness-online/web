@@ -36,7 +36,7 @@ before(async () => {
     certs: issuer.certs,
     origins: ['https://realness.example'],
     vault: {
-      allows: who => (who?.harness ?? who?.phone) === A,
+      ready: true,
       plans: () => [
         {
           itemid: '/+1555/plans/1',

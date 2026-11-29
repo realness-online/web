@@ -90,7 +90,6 @@
     "reset:local": "bash tools/control/scripts/reset-local.sh",
     "gz3": "node server/sync/bin/copy-layout.js",
     "mirror:production": "node server/sync/bin/mirror-production.js",
-    "practice-copy": "node server/sync/bin/practice-copy.js",
     "trusted-sync": "node server/sync/bin/trusted-sync.js",
     "realness": "node tools/cli/bin/realness.js",
     "publish": "node tools/publish/bin/publish.js",

@@ -43,7 +43,9 @@
       </nav>
     </header>
     <p v-if="error" role="status">{{ error }}</p>
-    <p v-else-if="loading" role="status">Loading</p>
+    <p v-else-if="loading" role="status" aria-label="Loading">
+      <icon name="working" />
+    </p>
     <section v-else-if="plans.length" ref="body" itemprop="hasPart">
       <PlanCover
         v-for="plan in plans"
@@ -56,8 +58,10 @@
 </template>
 
 <script setup>
+  import icon from '@/components/icon'
   import {
     computed,
+    inject,
     nextTick as next_tick,
     onMounted as on_mounted,
     onUnmounted as on_unmounted,
@@ -161,11 +165,14 @@
 
   const token_for = settled_token
 
+  const set_working = inject('set_working', () => {})
+
   const load = async () => {
     const token = await token_for()
+    set_working(true)
     const response = await fetch('/v1/vault/projects', {
       headers: token ? { authorization: `Bearer ${token}` } : {}
-    })
+    }).finally(() => set_working(false))
     loading.value = false
     if (!response.ok) {
       error.value = 'Your plans could not load.'
@@ -246,6 +253,11 @@
     > p[role='status'] {
       padding-block: calc(var(--base-line) * 3);
       text-align: center;
+      &[aria-label='Loading'] {
+        display: grid;
+        place-items: center;
+        min-block-size: 60vh;
+      }
     }
 
     > section {

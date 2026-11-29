@@ -10,7 +10,9 @@
       </nav>
     </header>
     <p v-if="error" role="status">{{ error }}</p>
-    <p v-else-if="loading" role="status">Loading</p>
+    <p v-else-if="loading" role="status" aria-label="Loading">
+      <icon name="working" />
+    </p>
     <template v-else>
       <p aria-label="Folder">
         <button type="button" :disabled="!folder" @click="up">Up</button>
@@ -27,6 +29,7 @@
 </template>
 
 <script setup>
+  import icon from '@/components/icon'
   import { computed, onMounted as on_mounted, ref } from 'vue'
   import ArtifactList from '@/components/artifact/as-list.vue'
   import { current_user } from '@/utils/serverless'

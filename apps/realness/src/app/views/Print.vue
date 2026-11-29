@@ -1,4 +1,5 @@
 <script setup>
+  import icon from '@/components/icon'
   import { computed, onMounted as mounted, ref, watch } from 'vue'
   import { useRoute as use_route } from 'vue-router'
   import AsFigure from '@/components/posters/as-figure'
@@ -88,7 +89,12 @@
           </button>
         </li>
       </ol>
-      <p v-else-if="loading_editions" role="status">Checking editions</p>
+      <p
+        v-else-if="loading_editions"
+        role="status"
+        aria-label="Checking editions">
+        <icon name="working" />
+      </p>
       <p v-else-if="editions_checked" role="status">Checkout unavailable</p>
       <p v-if="buy_error" role="alert">{{ buy_error }}</p>
 

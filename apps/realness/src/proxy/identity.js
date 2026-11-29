@@ -1,5 +1,6 @@
 import { identify, google_certs } from '#root/src/can/index.js'
 import { create_gcs, gcloud_token, metadata_token } from '#root/src/can/gcs.js'
+import { store_of } from '#root/src/can/store.js'
 import { PINS_REALNESS, storage_pins } from '#root/src/sync/server.js'
 import { token_trust } from '#root/src/sign-in/trust.js'
 
@@ -21,11 +22,14 @@ export const phone_identity = ({
   const pins_storage =
     storage ??
     (bucket
-      ? create_gcs({
-          bucket,
-          token:
-            token ?? (process.env.K_SERVICE ? metadata_token() : gcloud_token())
-        })
+      ? store_of(
+          create_gcs({
+            bucket,
+            token:
+              token ??
+              (process.env.K_SERVICE ? metadata_token() : gcloud_token())
+          })
+        )
       : null)
   if (!project || !pins_storage)
     throw new Error('phone identity needs a project and a pin store')

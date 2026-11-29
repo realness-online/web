@@ -397,11 +397,33 @@
 
   }
   details[data-thinking] {
+    interpolate-size: allow-keywords;
     color: var(--muted-text);
-    border: round(base-line * 0.1, 2) solid var(--muted-text);
+    border: round(base-line * 0.1, 2) solid transparent;
     border-radius: base-line;
-    padding: (base-line / 2) base-line;
-    margin-block-end: base-line;
+    padding: 0;
+    margin-block-end: 0;
+    opacity: 0.5;
+    transition: border-color duration-reveal ease-reveal, padding duration-reveal ease-reveal, margin duration-reveal ease-reveal, opacity duration-reveal ease-reveal;
+    &:hover, &:focus-within {
+      opacity: 1;
+    }
+    &::details-content {
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition: block-size duration-reveal ease-reveal, opacity duration-reveal ease-reveal, content-visibility duration-reveal allow-discrete;
+    }
+    &[open] {
+      opacity: 1;
+      border-color: var(--muted-text);
+      padding: (base-line / 2) base-line;
+      margin-block-end: base-line;
+      &::details-content {
+        block-size: auto;
+        opacity: 1;
+      }
+    }
     & > summary {
       cursor: pointer;
     }

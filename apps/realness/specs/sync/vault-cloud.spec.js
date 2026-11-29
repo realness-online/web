@@ -15,11 +15,13 @@ import { rights } from '#root/src/sync/rights.js'
 import { sync_service } from '#root/src/sync/server.js'
 import { out_path } from '#root/lib/output.js'
 import { members_html } from '#root/src/can/members.js'
+import { issue_harness_pass } from '#root/src/sign-on/node/recovery-pass.js'
 
 const A = '+15555550100'
 const B = '+15555550101'
 const dir = out_path(`vault-cloud-test-${random_uuid()}`)
 const issuer = dev_issuer()
+const secret = 'vault-cloud-test-secret-at-least-thirty-two!'
 const storage = store_of(disk(dir))
 let server
 let base
@@ -30,6 +32,7 @@ before(async () => {
     rights: rights(storage),
     project: issuer.project,
     certs: issuer.certs,
+    halo_pass_secret: secret,
     log: () => {}
   })
   await new Promise(done => server.listen(0, '127.0.0.1', done))
@@ -61,6 +64,20 @@ it('a person reads their own uploaded plans from storage', async () => {
     headers: as(A)
   })
   assert.match(await note.text(), /Mine/)
+})
+
+it('v7: the access check decides a vault read; a pass for one folder reads no plans', async () => {
+  const read = pass =>
+    call('GET', 'v1/vault/projects', {
+      headers: { authorization: `Bearer ${pass}` }
+    })
+  const whole = issue_harness_pass({ phone: A, id: 'a-000000000001' }, secret)
+  assert.equal((await read(whole)).status, 200)
+  const narrow = issue_harness_pass(
+    { phone: A, id: 'a-000000000002', paths: ['work/site'] },
+    secret
+  )
+  assert.equal((await read(narrow)).status, 404)
 })
 
 it('a signed-out reader opens no unshared plan, and another person opens nothing', async () => {

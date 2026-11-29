@@ -24,6 +24,7 @@ const sign = uid => {
 
 it('phone identity shares the sync pin; recycled number is refused', async () => {
   let pinned
+  const uploads = []
   const token = async () => 'storage-token'
   const original = globalThis.fetch
   globalThis.fetch = async (url, options) => {
@@ -31,7 +32,8 @@ it('phone identity shares the sync pin; recycled number is refused', async () =>
     assert.equal(options.headers.authorization, 'Bearer storage-token')
     if (options.method === 'POST') {
       if (pinned) return new Response('', { status: 412 })
-      pinned = Buffer.from(options.body).toString()
+      pinned = Buffer.from(options.body)
+      uploads.push(pinned.toString('latin1'))
       return Response.json({ generation: '1' })
     }
     return new Response(pinned)
@@ -47,6 +49,7 @@ it('phone identity shares the sync pin; recycled number is refused', async () =>
     assert.deepEqual(await identify(sign('first')), { phone })
     await assert.rejects(identify(sign('second')), /another uid/)
     await assert.rejects(identify('shared-pass'), /not a JWT/)
+    assert.match(uploads[0], /"name":"server\/pins\/\+14155550123\.gz"/)
   } finally {
     globalThis.fetch = original
   }

@@ -1,4 +1,5 @@
 <script setup>
+  import icon from '@/components/icon'
   import MobileAsForm from '@/components/profile/as-form-mobile'
   import NameAsForm from '@/components/profile/as-form-name'
   import { use_sign_on } from 'realness/sign-on/flow'
@@ -24,8 +25,12 @@
 
 <template>
   <section id="sign-on">
-    <p v-if="pending" id="sign-on-pending" role="status">
-      Checking your profile...
+    <p
+      v-if="pending"
+      id="sign-on-pending"
+      role="status"
+      aria-label="Checking your profile">
+      <icon name="working" />
     </p>
     <template v-else-if="nameless && current_user">
       <p id="name-prompt">What should we call you?</p>
@@ -35,7 +40,9 @@
       v-else-if="!current_user"
       @signed-on="on_signed_on"
       @working="working = $event" />
-    <p v-else id="sign-on-pending" role="status">Signing you in...</p>
+    <p v-else id="sign-on-pending" role="status" aria-label="Signing you in">
+      <icon name="working" />
+    </p>
   </section>
 </template>
 

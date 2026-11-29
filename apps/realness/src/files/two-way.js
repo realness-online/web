@@ -43,7 +43,7 @@ const OWN_FILES = ['AGENTS.md', '.ignore', 'rights.html']
 const CLOUD_OWN = /^(\.memory\/|Sessions-public\/|Refusals\.html$)/
 
 /** How many files move at the same time; each write is guarded by its own version. */
-const AT_ONCE = 21
+const AT_ONCE = 16
 
 /** Where the cloud copy of a name lands on the Mac when both sides moved. */
 const conflict_path = name => {

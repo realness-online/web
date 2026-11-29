@@ -1,4 +1,5 @@
 <script setup>
+  import icon from '@/components/icon'
   import AsPosterChoice from '@/components/blog/as-poster-choice.vue'
   import { onMounted as mounted, ref } from 'vue'
   import { load } from '@/utils/itemid'
@@ -33,7 +34,9 @@
       <h2>Your posters</h2>
       <button type="button" @click="$emit('close')">Close</button>
     </header>
-    <p v-if="loading" role="status">Loading posters</p>
+    <p v-if="loading" role="status" aria-label="Loading posters">
+      <icon name="working" />
+    </p>
     <p v-else-if="!found" role="status">No posters yet</p>
     <p v-else-if="!choices.length" role="status">Posters could not load</p>
     <ul v-else>

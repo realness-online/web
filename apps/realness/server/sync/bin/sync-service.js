@@ -25,7 +25,7 @@ import { watch_vault_disk } from '#root/src/sync/vault-watch.js'
 import { store_of } from '#root/src/can/store.js'
 import { flush_marks, rebuild_all } from '#root/src/can/marks.js'
 import { MS_PER_DAY } from '#root/lib/units.js'
-import { routed } from '#root/src/can/routed.js'
+import { mac_owned } from '#root/src/can/owners.js'
 import { gce_statuses } from '#root/src/sync/halo-power.js'
 import { icloud_sync, sync_dir } from '#root/src/settings/output.js'
 import { dirname, join } from 'node:path'
@@ -66,20 +66,22 @@ const vault_dir = process.env.VAULT_DIR ?? null
 const vault_index = process.env.VAULT_INDEX ?? null
 const vault_owner = process.env.VAULT_OWNER ?? null
 const quarantine_dir = process.env.QUARANTINE_DIR ?? null
+const orgs_dir = process.env.ORGS_DIR ?? null
 
 /** gz1, st1, st2: every file is `name.gz`, grouped under people and server/. */
 const { storage: bytes, where, copies } = open_store()
 /** h1: only the cloud bucket keeps each person's hash page. */
 const marks = { marks: process.env.STORE === 'gcs' }
-/** l2: on the Mac, the owner's quarantine is a plain folder in the vault. */
-const storage =
-  quarantine_dir && vault_owner
-    ? routed(
-        store_of(bytes, marks),
-        `people/${vault_owner}/quarantine/`,
-        disk(quarantine_dir)
-      )
-    : store_of(bytes, marks)
+/** w1: on the Mac, the owner's vault, quarantine, and org folders are read from disk. */
+const storage = vault_owner
+  ? mac_owned({
+      storage: store_of(bytes, marks),
+      owner: vault_owner,
+      vault: vault_dir,
+      quarantine: quarantine_dir,
+      orgs: orgs_dir
+    })
+  : store_of(bytes, marks)
 let project = process.env.PROJECT
 let certs
 let issuer

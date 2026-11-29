@@ -2,7 +2,9 @@
   <article itemscope itemtype="https://schema.org/Blog" aria-label="Articles">
     <AsBlogHeader />
     <p v-if="error" role="status">{{ error }}</p>
-    <p v-else-if="loading" role="status">Loading</p>
+    <p v-else-if="loading" role="status" aria-label="Loading">
+      <icon name="working" />
+    </p>
     <section
       v-else-if="html"
       itemprop="blogPost"
@@ -14,6 +16,7 @@
 </template>
 
 <script setup>
+  import icon from '@/components/icon'
   import {
     onMounted as on_mounted,
     onUnmounted as on_unmounted,

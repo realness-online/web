@@ -230,11 +230,6 @@ export const vault_door = ({ source, owner, dir = null, artifacts = null }) => {
   }
   return {
     ready,
-    /**
-     * The caller is the vault owner, through a person or harness pass.
-     * @param {{ harness?: string, phone?: string } | null | undefined} who
-     */
-    allows: who => ready && (who?.harness ?? who?.phone) === owner,
     /** A write went through sync; the next read lists the source again. */
     changed: () => notes?.changed(),
     /**

@@ -333,7 +333,16 @@ export const ask = async turn => {
  * @param {{ exec: Function }} remote
  */
 export const return_turn = remote =>
-  remote.exec(['realness', 'return', '--json'], {}, {})
+  remote.exec(
+    [
+      '/usr/local/bin/node',
+      '/usr/local/lib/realness/tools/cli/bin/actor.js',
+      'return',
+      '--json'
+    ],
+    {},
+    {}
+  )
 
 /**
  * Hear the writer's transcript after each of its commits, while this tab reads.

@@ -55,6 +55,17 @@ describe('return_turn', () => {
   it('asks the actor to return its changes after a turn', async () => {
     const calls = []
     await return_turn({ exec: async (...args) => calls.push(args) })
-    expect(calls).toEqual([[['realness', 'return', '--json'], {}, {}]])
+    expect(calls).toEqual([
+      [
+        [
+          '/usr/local/bin/node',
+          '/usr/local/lib/realness/tools/cli/bin/actor.js',
+          'return',
+          '--json'
+        ],
+        {},
+        {}
+      ]
+    ])
   })
 })

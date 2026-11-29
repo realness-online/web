@@ -12,14 +12,13 @@
   ],
   "extensions": [
     "../extensions",
-    "-../extensions/sync-check/index.js",
     "-builtin:llama.cpp"
   ],
   "prompts": [
     "../prompts"
   ],
   "theme": "realness-light/realness-dark",
-  "hideThinkingBlock": false,
+  "hideThinkingBlock": true,
   "quietStartup": "header",
   "warnings": {
     "anthropicExtraUsage": false

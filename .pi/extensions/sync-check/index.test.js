@@ -70,3 +70,26 @@ test('a failed check says so on the next turn', async () => {
   const out = await handlers.before_agent_start({ messageType: 'user' })
   assert.equal(out.message.content, 'Sync failed: offline')
 })
+
+test('a settled turn uploads once, and a second waits for the first', async () => {
+  let calls = 0
+  let finish
+  const handlers = {}
+  wire(
+    { on: (name, handler) => (handlers[name] = handler) },
+    {
+      turn: async () => null,
+      upload: () => {
+        calls += 1
+        return new Promise(resolve => (finish = resolve))
+      }
+    }
+  )
+  await handlers.agent_settled()
+  await handlers.agent_settled()
+  assert.equal(calls, 1)
+  finish()
+  await settle()
+  await handlers.agent_settled()
+  assert.equal(calls, 2)
+})

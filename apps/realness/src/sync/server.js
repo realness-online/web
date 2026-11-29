@@ -842,8 +842,24 @@ const answer_own_vault = async ({
     return
   }
   const owner = who.harness ?? who.phone
+  if (!owner) throw new Status(HTTP.NOT_FOUND)
   const door = door_for(owner)
-  if (!door?.allows(who)) throw new Status(HTTP.NOT_FOUND)
+  const folder = `people/${owner}/vault/`
+  const { grants, member_of } = await caller_grants(
+    { rights, storage },
+    owner,
+    who,
+    folder
+  )
+  const allowed = caller_allowed({
+    action: 'list',
+    grants,
+    member_of,
+    org: null,
+    path: folder,
+    who
+  })
+  if (!door?.ready || !allowed) throw new Status(HTTP.NOT_FOUND)
   if (path === 'v1/vault/events')
     events.listen(response, `people/${owner}/vault/`)
   else if (path === 'v1/vault/projects') {
@@ -1140,6 +1156,27 @@ const answer_vault_file = async (vault, path, response) => {
 }
 
 /**
+ * Answers a request that threw, logs what it must, and returns the status.
+ * @param {any} error
+ * @param {import('node:http').ServerResponse} response
+ * @param {(line: string) => void} log
+ */
+const answer_failure = (error, response, log) => {
+  const status = Number.isInteger(error.status)
+    ? error.status
+    : HTTP.INTERNAL_ERROR
+  if (status === HTTP.INTERNAL_ERROR)
+    log(hash_phones(`error ${error.stack ?? error}`))
+  if (error.warning) log(hash_phones(`refused: ${error.warning}`))
+  if (!response.headersSent)
+    response
+      .writeHead(status, { 'cache-control': 'no-store' })
+      .end(error.warning)
+  else response.destroy()
+  return status
+}
+
+/**
  * The sync service.
  * @param {object} options
  * @param {SyncStorage} options.storage
@@ -1345,14 +1382,7 @@ export const sync_service = ({
       who = await dispatch(request, response, path)
       status = response.statusCode
     } catch (error) {
-      status = Number.isInteger(error.status)
-        ? error.status
-        : HTTP.INTERNAL_ERROR
-      if (status === HTTP.INTERNAL_ERROR)
-        log(hash_phones(`error ${error.stack ?? error}`))
-      if (!response.headersSent)
-        response.writeHead(status, { 'cache-control': 'no-store' }).end()
-      else response.destroy()
+      status = answer_failure(error, response, log)
     } finally {
       if (!(status === HTTP.OK && routine(request.method, path)))
         log(hash_phones(request_line(who, request, path, status, started)))

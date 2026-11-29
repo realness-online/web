@@ -4,7 +4,9 @@
   <template v-else>
     <header aria-label="Vault"></header>
     <p v-if="error" role="status">{{ error }}</p>
-    <p v-else-if="loading" role="status">Loading</p>
+    <p v-else-if="loading" role="status" aria-label="Loading">
+      <icon name="working" />
+    </p>
     <NoteArticle
       v-else-if="html"
       :html="html"
@@ -17,6 +19,7 @@
 </template>
 
 <script setup>
+  import icon from '@/components/icon'
   import {
     computed,
     onMounted as on_mounted,

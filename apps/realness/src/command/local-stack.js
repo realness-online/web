@@ -83,6 +83,7 @@ const vault_env = () => {
   return {
     VAULT_DIR: path.join(home, 'vault'),
     QUARANTINE_DIR: path.join(home, 'quarantine'),
+    ORGS_DIR: path.join(home, 'orgs'),
     VAULT_INDEX: index,
     VAULT_OWNER: owner
   }

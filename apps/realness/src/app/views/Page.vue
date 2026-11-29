@@ -11,7 +11,9 @@
       </nav>
     </header>
     <p v-if="error" role="status">{{ error }}</p>
-    <p v-else-if="loading" role="status">Loading</p>
+    <p v-else-if="loading" role="status" aria-label="Loading">
+      <icon name="working" />
+    </p>
     <PageArticle
       v-else
       :html="html"
@@ -21,6 +23,7 @@
 </template>
 
 <script setup>
+  import icon from '@/components/icon'
   import {
     onMounted as on_mounted,
     onUnmounted as on_unmounted,

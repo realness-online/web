@@ -89,6 +89,26 @@ describe('@/components/site-nav', () => {
     expect(account.element.nextElementSibling.tagName).toBe('LOGO-AS-LINK-STUB')
   })
 
+  it('shows my avatar in place of the silhouette when I have one', () => {
+    mock_route.path = '/docs'
+    mock_current_user.value = { uid: 'person-1' }
+    mock_me.value = { name: 'Scott', avatar: '/+1/posters/2' }
+    const account = mount().get('a#account')
+    expect(account.find('as-avatar-stub').attributes('itemid')).toBe(
+      '/+1/posters/2'
+    )
+    expect(account.find('icon-stub').exists()).toBe(false)
+  })
+
+  it('shows the silhouette when I have no avatar', () => {
+    mock_route.path = '/docs'
+    mock_current_user.value = { uid: 'person-1' }
+    mock_me.value = { name: 'Scott' }
+    const account = mount().get('a#account')
+    expect(account.find('icon-stub').attributes('name')).toBe('silhouette')
+    expect(account.find('as-avatar-stub').exists()).toBe(false)
+  })
+
   it('keeps one top bar on the home route, with the version link at the end', () => {
     const wrapper = mount()
     const identity = wrapper.get('nav > span[data-identity]')
@@ -159,6 +179,14 @@ describe('@/components/site-nav', () => {
       ).toBeUndefined()
       wrapper.unmount()
     }
+  })
+
+  it('in the vault, the overflow also holds Articles and Terminal for narrow screens', () => {
+    mock_route.path = '/vault'
+    const wrapper = mount()
+    const narrow = wrapper.findAll('details[data-nav-more] menu a[data-narrow]')
+    expect(narrow.map(link => link.text())).toEqual(['Articles', 'Terminal'])
+    wrapper.unmount()
   })
 
   it('types the nav with an absolute itemtype, as microdata requires', () => {

@@ -101,8 +101,8 @@ pre.mermaid {
   html[data-site='plans'] section pre.mermaid,
   section pre.mermaid[aria-pressed]
 ) {
-  width: 100vw;
-  margin-inline: calc(50% - 50vw);
+  width: 100cqi;
+  margin-inline: calc(50% - 50cqi);
   padding-inline: var(--base-line);
   box-sizing: border-box;
   background: none;

@@ -667,8 +667,5 @@
         display: none;
       }
     }
-    svg[data-icon='working'] {
-     fill: var(--accent);
-    }
   }
 </style>

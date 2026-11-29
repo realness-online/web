@@ -126,6 +126,20 @@ const at_page = () =>
   mount(Planning, { global: { stubs: { 'router-link': router_link_stub } } })
 
 describe('@/views/Planning', () => {
+  it('shows the working border while the plans load, and clears it after', async () => {
+    at('')
+    respond()
+    const calls = []
+    mount(Planning, {
+      global: {
+        stubs: { 'router-link': router_link_stub },
+        provide: { set_working: active => calls.push(active) }
+      }
+    })
+    await flush_promises()
+    expect(calls).toEqual([true, false])
+  })
+
   it('draws each plan as the old cover: a figure holding its diagram, then its title', async () => {
     at('')
     const fetch = respond()

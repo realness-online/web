@@ -10,7 +10,9 @@
       </nav>
     </header>
     <p v-if="error" role="status">{{ error }}</p>
-    <p v-else-if="loading" role="status">Loading</p>
+    <p v-else-if="loading" role="status" aria-label="Loading">
+      <icon name="working" />
+    </p>
     <section v-else-if="pages.length" itemprop="hasPart">
       <ol>
         <li
@@ -29,6 +31,7 @@
 </template>
 
 <script setup>
+  import icon from '@/components/icon'
   import { onMounted as on_mounted, ref } from 'vue'
   import { current_user } from '@/utils/serverless'
   import { read_pages } from '@/utils/vault-items'

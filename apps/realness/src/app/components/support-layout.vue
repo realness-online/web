@@ -31,6 +31,7 @@
   section[aria-label='Current page'] {
     inline-size: 100%;
     min-inline-size: 0;
+    container-type: inline-size;
     &:focus-visible {
       outline: none;
     }
