@@ -1,11 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync as exec_file_sync } from 'node:child_process'
-import {
-  PLAN,
-  PRICE_KEY,
-  WEBHOOK_EVENTS,
-  stripe_api
-} from '#root/src/proxy/billing.js'
+import { WEBHOOK_EVENTS, stripe_api } from '#root/src/proxy/billing.js'
 
 const project = process.env.PROJECT ?? 'realness-development'
 const region = process.env.REGION ?? 'us-central1'
@@ -38,25 +33,6 @@ const live = key.startsWith('sk_live_') || key.startsWith('rk_live_')
 console.info(`stripe: ${live ? 'LIVE' : 'test'} mode`)
 const stripe = stripe_api(key)
 
-const prices = await stripe.get(
-  `/prices?active=true&lookup_keys[]=${PRICE_KEY}`
-)
-let [price] = prices.data
-if (!price) {
-  const product = await stripe.post('/products', {
-    name: PLAN.name,
-    description: 'House model with model use at cost'
-  })
-  price = await stripe.post('/prices', {
-    product: product.id,
-    unit_amount: PLAN.amount,
-    currency: PLAN.currency,
-    recurring: { interval: PLAN.interval },
-    lookup_key: PRICE_KEY
-  })
-  console.info(`price: created ${price.id}`)
-} else console.info(`price: ${price.id} exists`)
-
 const proxy = gcloud([
   'run',
   'services',
@@ -69,8 +45,12 @@ const url = `${proxy}/pay/webhook`
 const endpoints = await stripe.get('/webhook_endpoints?limit=100')
 const existing = endpoints.data.find(endpoint => endpoint.url === url)
 const stored = secret('STRIPE_WEBHOOK_SECRET')
-if (existing && stored) console.info(`webhook: ${existing.id} exists`)
-else {
+if (existing && stored) {
+  await stripe.post(`/webhook_endpoints/${existing.id}`, {
+    enabled_events: WEBHOOK_EVENTS
+  })
+  console.info(`webhook: ${existing.id} exists; events ${WEBHOOK_EVENTS}`)
+} else {
   if (existing)
     await stripe.post(`/webhook_endpoints/${existing.id}`, { disabled: true })
   const endpoint = await stripe.post('/webhook_endpoints', {

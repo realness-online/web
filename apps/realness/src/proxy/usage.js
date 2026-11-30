@@ -354,11 +354,14 @@ export const usage_ledger = (storage, append = {}) => {
   return ledger
 }
 
-/** Free use runs a free model, so its limits count tokens. A day is about one cent on it. */
+/** Free limits count dollars, so cached tokens count at their price. */
 export const FREE_LIMITS = {
-  day: { tokens: 440_000 },
-  month: { tokens: 12_000_000 }
+  day: { cost: 0.05 },
+  month: { cost: 1 }
 }
+
+/** What free use cost: all cost less what paid credit carried. */
+export const free_cost = used => used.cost - (used.paid ?? 0)
 
 /** Free limits after env overrides; "Infinity" lifts one. */
 export const free_limits = (env = {}) => {
@@ -366,12 +369,12 @@ export const free_limits = (env = {}) => {
     env[name] ? Number(env[name]) : fallback
   return {
     day: {
-      tokens: pick('FREE_TOKENS_PER_DAY', FREE_LIMITS.day.tokens),
-      cost: pick('FREE_COST_PER_DAY')
+      tokens: pick('FREE_TOKENS_PER_DAY'),
+      cost: pick('FREE_COST_PER_DAY', FREE_LIMITS.day.cost)
     },
     month: {
-      tokens: pick('FREE_TOKENS_PER_MONTH', FREE_LIMITS.month.tokens),
-      cost: pick('FREE_COST_PER_MONTH')
+      tokens: pick('FREE_TOKENS_PER_MONTH'),
+      cost: pick('FREE_COST_PER_MONTH', FREE_LIMITS.month.cost)
     }
   }
 }
@@ -383,7 +386,7 @@ export const free_limits = (env = {}) => {
  */
 export const over_limit = (spent, limits = {}) => {
   const over = (used, { tokens = Infinity, cost = Infinity } = {}) =>
-    used.tokens >= tokens || used.cost >= cost
+    used.tokens >= tokens || free_cost(used) >= cost
   if (over(spent.month, limits.month)) return 'month'
   if (over(spent.day, limits.day)) return 'day'
   return null

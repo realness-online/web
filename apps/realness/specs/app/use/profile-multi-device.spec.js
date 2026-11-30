@@ -89,7 +89,6 @@ vi.mock('@/persistence/Storage', () => ({
       save: vi.fn(() => Promise.resolve())
     }
   }),
-  Relation: vi.fn(),
   Statements: vi.fn(),
   Event: vi.fn(),
   Poster: vi.fn()
@@ -101,8 +100,7 @@ vi.mock('@/use/people', () => ({
     return '/+14151234356'
   }),
   use_me: () => ({
-    me: mock_me_ref,
-    relations: ref([])
+    me: mock_me_ref
   })
 }))
 

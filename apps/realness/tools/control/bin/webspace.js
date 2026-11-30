@@ -87,7 +87,8 @@ import { project_root } from '#root/src/settings/layout.js'
 import { disk } from '#root/src/can/disk.js'
 import { store_of } from '#root/src/can/store.js'
 import { create_gcs, gcloud_token } from '#root/src/can/gcs.js'
-import { billing_store, grant_plan } from '#root/src/proxy/billing.js'
+import { grant_pack } from '#root/src/proxy/billing.js'
+import { balance_store } from '#root/src/proxy/balance.js'
 import {
   deployment_settings,
   local_settings
@@ -95,7 +96,7 @@ import {
 import { sync_records } from '#root/src/gate/sync-records.js'
 import { out_path, sync_dir } from '#root/src/settings/output.js'
 import { secret_path } from '#root/src/settings/secrets.js'
-import { ISO_DATE, KIB } from '#root/lib/units.js'
+import { KIB } from '#root/lib/units.js'
 
 let json_output = false
 
@@ -145,7 +146,7 @@ const USAGE = `usage: realness <local|development|production> <command> [options
   usage <phone> [--day=DATE]   one UTC day of the ledger; default today
   report [--day=DATE] [--days=N]   all people: errors, p50/p95, cache, cost by model/provider/client
   limit <phone>                limits, use, and what is left: today and month
-  plan grant <phone> --credit=<dollars> --days=<n>   house-model credit, starting today
+  plan grant <phone> --credit=<dollars>   a credit pack, added to the balance
   status                       everything at once, attention last; exits 2 on attention
   service list                 Cloud Run services: ready, revision, deployed
   logs <service> [--since=1h] [--errors] [--limit=50]
@@ -501,21 +502,22 @@ const commands = {
     const [verb, phone] = args
     if (verb !== 'grant' || args.length !== 2)
       throw new Error(
-        'usage: realness <env> plan grant <phone> --credit=<dollars> --days=<n>'
+        'usage: realness <env> plan grant <phone> --credit=<dollars>'
       )
-    const billing = billing_store(
-      create_gcs({
-        bucket: deployment_settings(envName, process.env).bucket,
-        token: gcloud_token()
-      })
+    const balances = balance_store(
+      store_of(
+        create_gcs({
+          bucket: deployment_settings(envName, process.env).bucket,
+          token: gcloud_token()
+        })
+      )
     )
-    const plan = await grant_plan(billing, phone, {
-      credit: Number(flags.credit),
-      days: Number(flags.days)
+    const pack = await grant_pack(balances, phone, {
+      credit: Number(flags.credit)
     })
     return finish({
-      records: plan,
-      text: `${plan.phone}: $${plan.credit.toFixed(2)} house credit until ${plan.end.slice(0, ISO_DATE)}`
+      records: pack,
+      text: `${pack.phone}: $${pack.amount.toFixed(2)} pack added`
     })
   },
   usage: async ({ envName, args, flags }) => {

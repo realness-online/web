@@ -138,3 +138,24 @@ it('manifest generation reads the selected output rather than the old dist folde
   assert.deepEqual(Object.keys(manifest.files), ['/index.html'])
   assert.match(manifest.files['/index.html'], /^sha256:/)
 })
+
+it('the dev server rebuilds the Durable bundle when a build removed it', context => {
+  const { env, run } = fixture(context)
+  const source = `
+    import { createServer as create_server } from 'vite-plus'
+    const server = await create_server({
+      mode: 'development', logLevel: 'silent',
+      server: { port: 0, hmr: false, watch: null },
+      optimizeDeps: { noDiscovery: true, include: [] }
+    })
+    await server.listen()
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
+    try {
+      const reply = await fetch(server.resolvedUrls.local[0] + 'pi-durable.browser.js')
+      process.stdout.write(JSON.stringify({ status: reply.status, type: reply.headers.get('content-type') }))
+    } finally { await server.close() }
+  `
+  const result = JSON.parse(run('--input-type=module', '-e', source))
+  assert.deepEqual(result, { status: 200, type: 'text/javascript' })
+  assert.ok(read_file_sync(join(env.DIST_DIR, 'pi-durable.browser.js')).length)
+})

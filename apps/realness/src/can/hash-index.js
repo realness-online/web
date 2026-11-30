@@ -1,8 +1,8 @@
 /**
  * Which paths hold a version, per person: `people/+A/` is one scope. The
  * index splits by the version's first two characters, so a lookup reads one
- * small piece and a write rewrites one. Keys outside `people/` are not
- * indexed.
+ * small piece and a write rewrites one. Keys outside `people/`, and a
+ * person's usage, billing, and subscriptions, are not indexed.
  *
  * Adapters give it two primitives over a piece:
  *   read(piece)                 { entries, generation } ; entries { version: [key] }
@@ -27,10 +27,15 @@ const pause = attempt =>
     )
   })
 
-/** `people/+A/` for a person's key, else null. */
+/** Folders whose files never move, written by servers that may not read the index. */
+const UNINDEXED = new Set(['usage', 'billing', 'subscriptions'])
+
+/** `people/+A/` for a person's key, else null; usage, billing, and subscriptions stay out. */
 export const index_scope = key => {
   const [top, owner, ...rest] = key.split('/')
-  return top === 'people' && owner && rest.length ? `people/${owner}/` : null
+  return top === 'people' && owner && rest.length && !UNINDEXED.has(rest[0])
+    ? `people/${owner}/`
+    : null
 }
 
 /**

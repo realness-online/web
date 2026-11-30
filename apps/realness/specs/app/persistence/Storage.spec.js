@@ -3,7 +3,6 @@ import {
   Storage,
   Poster,
   Me,
-  Relation,
   Thought,
   Offline,
   History,
@@ -233,25 +232,6 @@ describe('@/persistence/Storage', () => {
       save_spy.mockRestore()
     })
   })
-  describe('Relation Class', () => {
-    let relation
-
-    beforeEach(() => {
-      Object.defineProperty(window, 'localStorage', {
-        value: {
-          me: '/+1234567890'
-        },
-        writable: true
-      })
-      relation = new Relation()
-    })
-
-    it('extends Storage with relations path', () => {
-      expect(relation).toBeInstanceOf(Storage)
-      expect(relation.id).toBe('/+1234567890/relations')
-    })
-  })
-
   describe('Thought Class', () => {
     let thought
 

@@ -8,7 +8,6 @@ export const vocabulary = {
   requires_timestamp: ['posters'],
   networkable: [
     'person',
-    'relations',
     'thoughts',
     'posters',
     'shadows',

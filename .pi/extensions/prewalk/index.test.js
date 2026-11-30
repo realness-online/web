@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import prewalk, {
   MAX_SWITCHES,
   is_spec_run,
@@ -65,7 +65,8 @@ const harness = name => {
     setModel: async model => ((ctx.model = model), true),
     appendEntry: (type, data) => marks.push({ type, data })
   }
-  prewalk(/** @type {any} */ (pi), { plans, log })
+  const orgs = join(dir, name, 'orgs')
+  prewalk(/** @type {any} */ (pi), { plans, orgs, log })
   const file = join(plans, 'p.md')
   const api = {
     ctx,
@@ -120,18 +121,24 @@ test('spec runs, routes, and plan paths', () => {
   assert.equal(route({ on: true, approved: true, active: ['a1'], escalated, proven: true }), 'cheap')
   assert.equal(route({ on: true, approved: true, active: ['b2'], escalated, proven: true }), 'frontier')
   assert.equal(route({ on: true, approved: true, active: [], escalated, proven: true }), 'frontier')
-  assert.equal(route({ on: true, approved: false, active: ['a1'], escalated, proven: true }), 'frontier')
+  assert.equal(route({ on: true, approved: false, active: ['a1'], escalated, proven: true }), 'cheap')
   assert.equal(route({ on: false, approved: true, active: ['a1'], escalated, proven: true }), 'frontier')
   assert.equal(route({ on: true, approved: true, active: ['a1'], escalated }), 'frontier')
   assert.equal(plan_of('vault/Projects/p.md', '/r', '/r/vault/Projects'), '/r/vault/Projects/p.md')
   assert.equal(plan_of('/r/README.md', '/r', '/r/vault/Projects'), null)
 })
 
-test('an unapproved plan stays on the frontier model', async () => {
+test('an unapproved plan asks for Gate 1 once, and a passing node approves it', async () => {
   const h = harness('unapproved')
   h.write({ active: 'a1' })
-  assert.equal(await h.turn(), undefined)
+  const asked = await h.turn()
+  assert.match(asked.entries.at(-1).content, /no Gate 1 approval\. Stop, show the person the plan/)
   assert.equal(h.ctx.model, FRONTIER)
+  assert.equal(await h.turn(), undefined)
+  h.spec(true)
+  h.write({ done: 'a1', active: 'b2' })
+  await h.turn()
+  assert.equal(h.ctx.model, CHEAP)
 })
 
 test('the frontier works the first node; later nodes run cheap', async () => {
@@ -514,6 +521,15 @@ test('/planning <name> finds the plan by folder, file, or part of its name', () 
   assert.equal(plan_named('/planninqg presentation', plans), join(plans, 'realness-presentation.md'))
 })
 
+test('/planning <name> binds a plan in an org folder', async () => {
+  const h = harness('org-plan')
+  const org_plan = join(dir, 'org-plan', 'orgs', '+crew', 'Projects', 'seeq-jev', 'index.md')
+  mkdirSync(dirname(org_plan), { recursive: true })
+  writeFileSync(org_plan, '- Gate 1: approved\n')
+  await h.planning('seeq-jev')
+  assert.equal(h.statuses.plan, 'seeq-jev')
+})
+
 test('reading an approved plan with an active node binds an unbound session', async () => {
   const h = harness('read-only')
   await h.prove()
@@ -564,7 +580,7 @@ test('an edited approved plan takes over from an unapproved or idle one', () => 
 test('the session moves to the approved plan it works, and says so', async () => {
   const h = harness('takeover')
   h.other({})
-  assert.match(h.notes.at(-1).text, /bound to other\.md, no Gate 1 approval/)
+  assert.match(h.notes.at(-1).text, /bound to other\.md, no Gate 1 line; a passing node approves it/)
   h.write({ gate: '- Gate 1: approved', active: 'a1' })
   assert.match(h.notes.at(-1).text, /bound to p\.md \(Gate 1 approved\)/)
   await h.turn()

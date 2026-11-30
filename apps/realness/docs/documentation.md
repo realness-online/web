@@ -788,9 +788,9 @@ The ledger sits outside `people/`, so sync never writes it: `can()` lets the
 owner `get` and `list` their own `usage/+A/`, and nothing else. One file per
 call because Storage has no append; racing calls never conflict.
 
-Limits are per payer, per UTC day and per UTC month: 440k tokens a day (about one cent) and 12M a
-month free (`FREE_LIMITS` in `src/proxy/usage.js`). Free use runs a free model,
-so free limits count tokens. `FREE_TOKENS_PER_DAY`, `FREE_TOKENS_PER_MONTH`,
+Limits are per payer, per UTC day and per UTC month: $0.05 a day and $1 a
+month free (`FREE_LIMITS` in `src/proxy/usage.js`). Free limits count cost, so
+a cached token counts at its cached price. `FREE_TOKENS_PER_DAY`, `FREE_TOKENS_PER_MONTH`,
 `FREE_COST_PER_DAY`, and `FREE_COST_PER_MONTH` override them. The first call
 lists the month's day folders, then the proxy counts in memory. The count is
 exact for one instance.

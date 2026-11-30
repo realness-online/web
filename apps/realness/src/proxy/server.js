@@ -6,7 +6,9 @@ import { MODEL, HOUSE_MODEL, call_upstream, read_body } from './agent.js'
 import { call_span } from '#root/src/telemetry/otlp.js'
 import { verify_model_pass } from './model-pass.js'
 import { over_limit, usage_meter } from './usage.js'
+import { charge } from './balance.js'
 import {
+  PACKS,
   PAY_URL,
   apply_event,
   checkout,
@@ -21,10 +23,10 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 const MAX_REPORT_DAYS = 31
 
 const quota_messages = (pay_url = PAY_URL) => ({
-  day: `Today's free model use is spent: quota exceeded. It resets at midnight UTC. Subscribe for more at ${pay_url}`,
-  month: `This month's free model use is spent: quota exceeded. It resets on the 1st, UTC. Subscribe for more at ${pay_url}`,
-  plan: `The house model needs a paid plan: quota exceeded. Subscribe at ${pay_url}`,
-  credit: `This period's model credit is spent: quota exceeded. It tops up when your plan renews; manage it at ${pay_url}`
+  day: `Today's free model use is spent: quota exceeded. It resets at midnight UTC. Buy credit at ${pay_url}`,
+  month: `This month's free model use is spent: quota exceeded. It resets on the 1st, UTC. Buy credit at ${pay_url}`,
+  plan: `The house model needs credit: quota exceeded. Buy credit at ${pay_url}`,
+  credit: `Your model credit is spent: quota exceeded. Buy credit at ${pay_url}`
 })
 export const QUOTA_MESSAGES = quota_messages()
 
@@ -91,7 +93,7 @@ export const agent_handler = ({
   const credit_for = async (phone, paid) => {
     if (!paid) return 'plan'
     const spent = await ledger.spent_since(phone, paid.start)
-    return spent.paid >= paid.credit ? 'credit' : undefined
+    return charge(spent.paid) >= paid.credit ? 'credit' : undefined
   }
   /**
    * The lane a call runs in, or the limit it breaks. Free tokens go first;
@@ -284,31 +286,34 @@ export const usage_handler = ({ ledger, secret, warn = console.error }) => {
   }
 }
 
-/** POST /pay/checkout: a signed-in person starts a subscription. */
+/** POST /pay/checkout `{ amount }`: a signed-in person buys a credit pack. */
 export const checkout_handler = ({
   identify_phone,
   secret,
   stripe,
-  price,
   pay_url = PAY_URL
 }) => {
   const who_is = bearer_identity({ identify_phone, secret })
   return async (request, response) => {
-    if (!stripe || !price)
+    if (!stripe)
       return json(response, HTTP.UNAVAILABLE, {
         error: 'payments are not set up'
       })
     const who = await who_is(request)
     if (!who) return response.writeHead(HTTP.UNAUTHORIZED).end()
+    let amount
+    try {
+      ;({ amount } = (await read_body(request)).body ?? {})
+    } catch {
+      return response.writeHead(HTTP.BAD_REQUEST).end()
+    }
+    if (!PACKS.includes(amount))
+      return json(response, HTTP.BAD_REQUEST, { error: 'unknown pack' })
     try {
       json(
         response,
         HTTP.OK,
-        await checkout(stripe, {
-          phone: who.phone,
-          price: typeof price === 'function' ? await price() : price,
-          pay_url
-        })
+        await checkout(stripe, { phone: who.phone, amount, pay_url })
       )
     } catch (error) {
       json(response, HTTP.BAD_GATEWAY, { error: error.message })
@@ -316,11 +321,11 @@ export const checkout_handler = ({
   }
 }
 
-/** POST /pay/webhook: Stripe tells us an invoice is paid. */
+/** POST /pay/webhook: Stripe tells us a payment went through. */
 export const webhook_handler =
   ({
     stripe,
-    billing,
+    balances,
     webhook_secret,
     warn = console.error,
     log = console.info
@@ -341,7 +346,7 @@ export const webhook_handler =
       return response.writeHead(HTTP.BAD_REQUEST).end()
     }
     try {
-      const changed = await apply_event(event, { stripe, billing })
+      const changed = await apply_event(event, { balances })
       if (changed) log(`billing: ${event.type} ${changed.status ?? ''}`.trim())
       json(response, HTTP.OK, { received: true })
     } catch (error) {

@@ -133,6 +133,44 @@ describe('@/components/as-days', () => {
     })
   })
 
+  describe('thoughts', () => {
+    it('groups a day into the thoughts that hold its posters and statements', async () => {
+      const author = '/+14155550142'
+      const thoughts = []
+      wrapper = shallowMount(AsDays, {
+        props: {
+          statements: [
+            {
+              id: `${author}/statements/60000`,
+              type: 'thoughts',
+              statement: 'Cafe'
+            }
+          ],
+          posters: [
+            { id: `${author}/posters/0`, type: 'posters' },
+            { id: `${author}/posters/120000`, type: 'posters' },
+            { id: `${author}/posters/9000000`, type: 'posters' }
+          ],
+          paginate: false
+        },
+        global: { stubs: { icon: false } },
+        slots: {
+          default: props => {
+            thoughts.push(...props.thoughts)
+            return ''
+          }
+        }
+      })
+      await wrapper.vm.$nextTick()
+      expect(
+        thoughts.map(({ itemid, slots }) => [itemid, slots.length])
+      ).toEqual([
+        [`${author}/thoughts/0`, 3],
+        [`${author}/thoughts/9000000`, 1]
+      ])
+    })
+  })
+
   describe('storytelling flattened_items', () => {
     const thought = {
       id: '/+14155550142/statements/100',

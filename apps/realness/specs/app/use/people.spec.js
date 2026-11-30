@@ -206,11 +206,6 @@ describe('people composable', () => {
       document.body.removeChild(me_el)
     })
 
-    it('returns relations ref', () => {
-      const { relations } = use_me()
-      expect(relations).toBeDefined()
-    })
-
     it('is_valid_name trims whitespace and requires 3 characters', async () => {
       const { me } = await import('@/utils/serverless')
       const { is_valid_name } = use_me()

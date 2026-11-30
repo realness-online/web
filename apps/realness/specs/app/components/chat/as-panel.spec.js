@@ -280,6 +280,28 @@ describe('@/components/chat/as-panel', () => {
     expect(box.get('p[role="status"]').text()).toBe('Model connection failed')
   })
 
+  it('a spent limit offers the credit packs in place of a pay link', async () => {
+    home_view.value = 'chat'
+    const panel = open_panel({ actor: null })
+    await flush_promises()
+    expect(panel.find('menu[data-buy-credit]').exists()).toBe(false)
+    ask.mockRejectedValueOnce(
+      new Error(
+        "Today's free model use is spent. It resets at midnight UTC. Subscribe for more at https://realness.online/pay"
+      )
+    )
+    await panel.get('textarea').setValue('Hi')
+    await panel.get('form').trigger('submit')
+    await flush_promises()
+    const box = panel.get('aside#chat-panel > aside')
+    expect(box.get('p[role="status"]').text()).toBe(
+      "Today's free model use is spent. It resets at midnight UTC."
+    )
+    expect(
+      box.findAll('menu[data-buy-credit] button').map(button => button.text())
+    ).toEqual(['Buy $5', 'Buy $20', 'Buy $50'])
+  })
+
   it('starts chat after the slide and the chevron swing, not after endless motion', async () => {
     let finish
     const swing = {

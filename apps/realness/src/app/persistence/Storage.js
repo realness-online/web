@@ -85,13 +85,6 @@ export class Me extends Cloud(Local(Storage)) {
 }
 
 /** @extends {Storage} */
-export class Relation extends Cloud(Local(Storage)) {
-  constructor() {
-    super(/** @type {Id} */ (`${localStorage.me}/relations`))
-  }
-}
-
-/** @extends {Storage} */
 export class Thought extends Paged(Cloud(Local(Storage))) {
   constructor() {
     super(/** @type {Id} */ (`${localStorage.me}/thoughts`))

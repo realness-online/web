@@ -166,7 +166,7 @@ export const run_scout = async ({
         profile,
         sources,
         source: one,
-        nodes: scout_nodes(scout_vault, join(vault_dir, 'Projects')),
+        nodes: scout_nodes(scout_vault, page.projects),
         run_dir: join(actor_vault, relative(vault_dir, run_dir)),
         vault_dir: actor_vault,
         folder: page.path

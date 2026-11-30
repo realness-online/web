@@ -3,27 +3,15 @@
 /** @typedef {import('@/types').Sync_Offline_Item} Sync_Offline_Item */
 import { get, del, set } from 'idb-keyval'
 import { update_checked } from '#root/packages/pwa/src/watch-for-updates.js'
-import {
-  as_created_at,
-  load,
-  load_from_network,
-  type_as_list
-} from '@/utils/itemid'
+import { as_created_at, load, load_from_network } from '@/utils/itemid'
 import { as_filename } from '@/persistence/store-paths'
-import { get_item } from '@/utils/item'
 import {
   as_directory,
   build_local_directory,
   clear_author_dirs,
   load_directory_from_network
 } from '@/persistence/Directory'
-import {
-  Offline,
-  Relation,
-  Statements,
-  Poster,
-  Me
-} from '@/persistence/Storage'
+import { Offline, Statements, Poster, Me } from '@/persistence/Storage'
 import { get_my_itemid, use_me, from_e64 } from '@/use/people'
 import { use as use_statements } from '@/use/statements'
 import {
@@ -176,12 +164,8 @@ const create_play = deps => async () => {
     if (!navigator.onLine || !current_user.value) return
 
     await sync_me()
-    const [relations, statements] = await Promise.all([
-      sync_relations(deps),
-      sync_statements(deps)
-    ])
-    let contacts_changed = !!relations
-    let mine_changed = !!statements
+    let contacts_changed = false
+    let mine_changed = !!(await sync_statements(deps))
 
     const sync_was_due = !i_am_fresh()
     if (sync_was_due) {
@@ -298,52 +282,6 @@ export const sync_contact_statements = async id => {
   return false
 }
 
-/** @param {Sync_Deps} deps @returns {Promise<boolean>} */
-const sync_relations = async deps => {
-  const itemid = get_my_itemid('relations')
-  if (!itemid) return false
-  await fresh_metadata(itemid)
-  const index_hash = await get_index_hash(itemid)
-  const local_html = localStorage.getItem(itemid) ?? (await get(itemid))
-  const local_hash =
-    typeof local_html === 'string' ? await hash_of(local_html) : null
-
-  if (local_html && !index_hash) {
-    const local_item = get_item(local_html, itemid)
-    if (local_item) {
-      deps.relations.value = /** @type {import('@/types').Relation[]} */ (
-        type_as_list(local_item)
-      )
-      await tick()
-      const elements = deps.sync_element.value?.querySelector(
-        `[itemid="${itemid}"]`
-      )
-      if (elements) await new Relation().save(elements)
-    }
-    return false
-  }
-
-  if (!index_hash) return false
-
-  if (local_hash !== index_hash) {
-    localStorage.removeItem(itemid)
-    await del(itemid)
-    const cloud_item = await load_from_network(itemid)
-    if (cloud_item) {
-      deps.relations.value = /** @type {import('@/types').Relation[]} */ (
-        type_as_list(cloud_item)
-      )
-      await tick()
-      const elements = deps.sync_element.value?.querySelector(
-        `[itemid="${itemid}"]`
-      )
-      if (elements) await new Relation().save(elements)
-    }
-    return true
-  }
-  return false
-}
-
 /**
  * The print author's posters are the only ones that change in place: the
  * webhook appends a sale to the poster's own file and moves its stored hash.
@@ -450,7 +388,7 @@ export const sync_phonebook_people = async deps => {
 export const use = (component_emit, options = {}) => {
   const instance = current_instance()
   const emit = component_emit ?? instance?.emit ?? (() => {})
-  const { me, relations } = use_me()
+  const { me } = use_me()
   const { my_statements } = use_statements()
   const sync_element = ref(null)
   const sync_poster = ref(null)
@@ -458,7 +396,6 @@ export const use = (component_emit, options = {}) => {
 
   const deps = /** @type {Sync_Deps} */ ({
     sync_element,
-    relations,
     my_statements,
     me,
     emit,
@@ -466,13 +403,9 @@ export const use = (component_emit, options = {}) => {
   })
   const play = create_play(deps)
 
-  mounted(async () => {
+  mounted(() => {
     document.addEventListener('visibilitychange', play)
     window.addEventListener('online', play)
-    const item = await load(/** @type {Id} */ (`${localStorage.me}/relations`))
-    relations.value = /** @type {import('@/types').Relation[]} */ (
-      type_as_list(item)
-    )
   })
 
   dismount(() => {
@@ -511,11 +444,7 @@ export const sync_offline_actions = async () => {
         const item = offline?.pop()
         if (!item) return
 
-        if (item.action === 'save')
-          if (item.id.endsWith('/relations')) {
-            const html = localStorage.getItem(item.id)
-            if (html) await new Relation().save({ outerHTML: html })
-          } else await new Offline(item.id).save()
+        if (item.action === 'save') await new Offline(item.id).save()
         else if (item.action === 'delete') await new Offline(item.id).delete()
         return sync_next()
       }

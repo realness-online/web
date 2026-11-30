@@ -7,7 +7,7 @@ import { dev_issuer } from '#root/src/sync/dev-token.js'
 import { rights } from '#root/src/sync/rights.js'
 import { sync_service } from '#root/src/sync/server.js'
 import { usage_row } from '#root/src/proxy/usage.js'
-import { plan_html } from '#root/src/proxy/billing.js'
+import { balance_html } from '#root/src/proxy/balance.js'
 import {
   reader,
   actors,
@@ -162,7 +162,7 @@ it('b1e: limit sums today and the month against free limits', async () => {
       status: 200,
       request_bytes: 1,
       reply_bytes: 1,
-      usage: { prompt_tokens: 1000, completion_tokens: 0, cost: 0 }
+      usage: { prompt_tokens: 1000, completion_tokens: 0, cost: 0.2 }
     })
   )
   await storage.put(
@@ -173,20 +173,20 @@ it('b1e: limit sums today and the month against free limits', async () => {
       status: 200,
       request_bytes: 1,
       reply_bytes: 1,
-      usage: { prompt_tokens: 9999, completion_tokens: 0, cost: 0 }
+      usage: { prompt_tokens: 9999, completion_tokens: 0, cost: 5 }
     })
   )
   const sync = await as(admin)
   const found = await limit(sync, owner, new Date(now))
   assert.equal(found.plan, 'free')
-  assert.equal(found.free.day.used, 300)
-  assert.equal(found.free.month.used, 1300)
-  assert.equal(found.free.day.left, 439_700)
-  assert.equal(found.free.month.limit, 12_000_000)
+  assert.equal(found.free.day.used.toFixed(2), '0.03')
+  assert.equal(found.free.month.used.toFixed(2), '0.23')
+  assert.equal(found.free.day.left.toFixed(2), '0.02')
+  assert.equal(found.free.month.limit, 1)
   assert.equal(found.paid, null)
   assert.match(
     text.limit(found),
-    /today: 300 of 440,000 free tokens \(0%\), 439,700 left/
+    /today: \$0\.0300 of \$0\.0500 free use \(60%\), \$0\.0200 left/
   )
   const fresh = await limit(sync, '+15555550109', new Date(now))
   assert.equal(fresh.free.month.used, 0)
@@ -244,7 +244,7 @@ it('report sums every person, by day and by model and client', async () => {
   await assert.rejects(report(sync, { days: 99 }), /days must be 1 to 31/)
 })
 
-it('b1e: a paid plan shows the credit paid calls spent since the period start', async () => {
+it('b5: a balance shows the credit paid calls spent at cost plus margin', async () => {
   await storage.put(
     `usage/${owner}/2026-09-01/000000001Z-phone-paid01.html`,
     usage_row({
@@ -258,21 +258,18 @@ it('b1e: a paid plan shows the credit paid calls spent since the period start', 
     })
   )
   await storage.put(
-    `billing/${owner}/plan.html`,
-    plan_html({
-      status: 'active',
-      credit: 5,
-      start: '2026-08-31',
-      end: '2026-09-30T23:00:00.000Z',
-      subscription: 'sub_1'
+    `billing/${owner}/balance.html`,
+    balance_html({
+      packs: [{ id: 'pi_1', amount: 5, at: '2026-08-31T10:00:00.000Z' }],
+      settled: { amount: 0, through: '' }
     })
   )
   const found = await limit(await as(admin), owner, new Date(now))
   assert.equal(found.plan, 'paid')
-  assert.equal(found.paid.used.toFixed(2), '0.02')
+  assert.equal(found.paid.used.toFixed(3), '0.024')
   assert.match(
     text.limit(found),
-    /credit: \$0\.02 of \$5\.00 \(0%\), renews 2026-09-30/
+    /credit: \$0\.02 of \$5\.00 \(0%\), \$4\.98 left/
   )
-  await storage.delete?.(`billing/${owner}/plan.html`)
+  await storage.delete?.(`billing/${owner}/balance.html`)
 })

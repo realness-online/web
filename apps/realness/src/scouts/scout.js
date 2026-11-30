@@ -3,7 +3,7 @@ import {
   readdirSync as readdir_sync,
   readFileSync as read_file_sync
 } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { escape, item_html, read_items } from '#root/lib/items.js'
 
 /** A plan can hold plans, and a scout sits beside the plan it watches. */
@@ -15,6 +15,7 @@ const DEPTH = 3
  * @typedef {object} Scout
  * @property {string} path the plan folder, relative to `Projects`
  * @property {string} folder the plan folder, absolute
+ * @property {string} projects the `Projects` folder it sits in
  * @property {string} file the `scout.html` it was read from
  * @property {string} itemid
  * @property {string} org
@@ -44,8 +45,8 @@ export const read_scout = html => read_items(html, 'scout')[0] ?? null
  * @param {number} depth
  * @returns {Scout[]}
  */
-const walk = (dir, base, depth) => {
-  if (depth === 0) return []
+const walk = (dir, base, depth, projects = dir) => {
+  if (depth === 0 || !exists_sync(dir)) return []
   return readdir_sync(dir, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
     .sort((a, b) => (a.name < b.name ? -1 : 1))
@@ -53,8 +54,10 @@ const walk = (dir, base, depth) => {
       const folder = join(dir, entry.name)
       const path = base ? `${base}/${entry.name}` : entry.name
       const file = join(folder, 'scout.html')
-      const found = exists_sync(file) ? [scout_of(file, folder, path)] : []
-      return [...found, ...walk(folder, path, depth - 1)]
+      const found = exists_sync(file)
+        ? [{ ...scout_of(file, folder, path), projects }]
+        : []
+      return [...found, ...walk(folder, path, depth - 1, projects)]
     })
 }
 
@@ -76,12 +79,24 @@ const scout_of = (file, folder, path) => {
 }
 
 /**
- * The scouts a vault holds: one per `scout.html` below `Projects`.
+ * The scouts a vault holds: one per `scout.html` below `Projects`, then each
+ * org beside the vault, as `+name/<folder>`.
  * @param {string} vault_dir
  * @returns {Scout[]}
  */
-export const scout_pages = vault_dir =>
-  walk(join(vault_dir, 'Projects'), '', DEPTH)
+export const scout_pages = vault_dir => {
+  const orgs = join(dirname(vault_dir), 'orgs')
+  const names = exists_sync(orgs)
+    ? readdir_sync(orgs, { withFileTypes: true })
+        .filter(entry => entry.isDirectory() && entry.name.startsWith('+'))
+        .map(entry => entry.name)
+        .sort()
+    : []
+  return [
+    ...walk(join(vault_dir, 'Projects'), '', DEPTH),
+    ...names.flatMap(name => walk(join(orgs, name, 'Projects'), name, DEPTH))
+  ]
+}
 
 /** `Scouts/Realness`, `Scouts/Realness/`, or `Scouts/Realness/scout.html`. */
 const plain = name =>

@@ -17,6 +17,7 @@ import {
   watch_chat
 } from '@/utils/chat'
 import { chat_commands, parse_chat_command } from '@/utils/chat-commands'
+import { answer_page_request } from '@/utils/chat-page'
 import { computed, ref } from 'vue'
 import {
   contextual_message,
@@ -393,6 +394,12 @@ const make_record_handler =
       if (record.error) status.value = readable_error(record.error)
       else check_limit(actor, status)
       return null
+    }
+    if (record.type === 'page_request') {
+      void answer_page_request(record, localStorage.me).then(answer =>
+        run_chat_command(current_user.value, actor.value, 'page', answer)
+      )
+      return reply
     }
     if (record.type === 'assistant') return null
     if (record.type === 'error') throw new Error(record.text)

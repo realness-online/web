@@ -8,11 +8,11 @@ then a cheaper model finishes it in the same context, so nothing is read twice.
 
 ## How it works
 
-1. `/planning <plan>` binds the session to that plan: its folder, its file, or the one
+1. `/planning <plan>` binds the session to that plan, in `vault/Projects/` or any `orgs/+name/Projects/`: its folder, its file, or the one
    plan whose name holds the word. A mistyped `/plan…` command binds the same way.
    Reading other plans never moves the session off it. With no `/planning`, the first
    plan the session edits, or reads while approved with an active node, is bound instead.
-2. With `- Gate 1: approved` in the plan and a node marked `active`, the frontier
+2. With a node marked `active`, the frontier
    works that node only: it sets the pattern, and nothing switches yet.
 3. When that node's spec passes and it leaves `active`, the pattern counts as set.
    Every later active node runs on the cheap model
@@ -27,7 +27,11 @@ then a cheaper model finishes it in the same context, so nothing is read twice.
    plan; active nodes in other plans are ignored. A new
    session whose plan log already holds a passing spec runs its nodes cheap.
 
-Editing files on an approved plan with no active node gets one hidden reminder to mark the
+A plan with active work and no `- Gate 1: approved` line gets one hidden message telling the
+agent to stop and ask the person to approve. A node that passes its spec approves the plan
+all the same, so routing never waits on a line the agent forgot.
+
+Editing files on a bound plan with no active node gets one hidden reminder to mark the
 node `active`. Plan changes made through bash are read too. A node that leaves `active`
 without a passing spec raises a warning. Spec failures, model errors, and those
 warnings are logged as items in `vault/Projects/realness-planning-performance/escalations.html`. Only the session that changed the plan logs it. Each node entering

@@ -193,10 +193,6 @@ export const as_filename = async (itemid, options) => {
     if (searched) return `${searched}.html`
     return `${filename}.html`
   } else if (is_history(itemid)) return `${filename}.html`
-  else if (item_type === 'relations') {
-    const base = filename.replace(/\/relations$/, '')
-    return `${base}/relations.html`
-  }
 
   return `${filename}/index.html`
 }

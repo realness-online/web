@@ -58,9 +58,6 @@ vi.mock('@/persistence/Storage', () => ({
   Offline: vi.fn(function () {
     return { save: vi.fn(), delete: vi.fn() }
   }),
-  Relation: vi.fn(function () {
-    return { save: vi.fn() }
-  }),
   Statements: vi.fn(function () {
     return { sync: vi.fn(), save: vi.fn(), optimize: vi.fn() }
   }),
@@ -80,7 +77,7 @@ vi.mock('@/use/people', () => ({
   get_my_itemid: vi.fn(type =>
     type ? `/+14151234356/${type}` : '/+14151234356'
   ),
-  use_me: () => ({ me: ref({ id: '/+14151234356' }), relations: ref([]) })
+  use_me: () => ({ me: ref({ id: '/+14151234356' }) })
 }))
 
 vi.mock('@/use/statements', () => ({ use: () => ({ my_statements: ref([]) }) }))

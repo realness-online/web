@@ -63,7 +63,8 @@ const serve = status =>
       calls.push({
         url,
         method: init.method ?? 'GET',
-        auth: init.headers?.authorization
+        auth: init.headers?.authorization,
+        body: init.body
       })
       if (url === '/pay/limit') return new Response(JSON.stringify(status))
       if (url === '/pay/checkout')
@@ -75,54 +76,49 @@ const serve = status =>
   )
 
 describe('pay page', () => {
-  it('shows the offer and subscribes through Stripe', async () => {
+  it('sells three packs and buys the one clicked through Stripe', async () => {
     serve(free_status(230000))
     const page = mount(Pay)
     await flush_promises()
-    expect(page.text()).not.toContain('free')
-    expect(page.text()).toContain('a month')
-    await page.find('button').trigger('click')
+    expect(page.findAll('button').map(button => button.text())).toEqual([
+      'Buy $5',
+      'Buy $20',
+      'Buy $50'
+    ])
+    await page.get('button[value="20"]').trigger('click')
     await flush_promises()
     expect(calls.at(-1)).toMatchObject({
       url: '/pay/checkout',
       method: 'POST',
-      auth: 'Bearer token'
+      auth: 'Bearer token',
+      body: '{"amount":20}'
     })
     expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/x')
   })
 
-  it('a paid person sees credit and renewal, no subscribe button', async () => {
+  it('a person with credit sees what is left, and can buy more', async () => {
     serve({
       ...free_status(),
       plan: 'paid',
-      paid: {
-        credit: 5,
-        used: 1.25,
-        left: 3.75,
-        percent: 25,
-        renews: '2026-11-01T00:00:00.000Z',
-        ends: '2026-11-01T00:00:00.000Z'
-      }
+      paid: { credit: 5, used: 1.25, left: 3.75, percent: 25 }
     })
     const page = mount(Pay)
     await flush_promises()
-    expect(page.text()).toContain('$1.25 of $5.00 used')
-    expect(page.text()).toContain('Renews 2026-11-01')
-    expect(page.find('button').exists()).toBe(false)
+    expect(page.get('data').text()).toBe('$3.75')
+    expect(page.findAll('button')).toHaveLength(3)
   })
 
-  it('signed out: shows the offer, and Subscribe goes to sign-in first', async () => {
+  it('signed out: a pack goes to sign-in first', async () => {
     current_user.value = null
     serve(free_status())
     const page = mount(Pay)
     await flush_promises()
     expect(calls).toHaveLength(0)
-    expect(page.text()).toContain('a month')
     await page.get('button').trigger('click')
     expect(assign).toHaveBeenCalledWith('/sign-on?next=/pay')
   })
 
-  it('a failed limits read still shows the offer', async () => {
+  it('a failed limits read still sells the packs', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('<!doctype html>', { status: 200 }))
@@ -130,7 +126,7 @@ describe('pay page', () => {
     const page = mount(Pay)
     await flush_promises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
-    expect(page.get('button').text()).toBe('Subscribe')
+    expect(page.get('button').text()).toBe('Buy $5')
   })
 
   it('reads limits past any cache', async () => {

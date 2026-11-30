@@ -18,7 +18,9 @@ describe('page context', () => {
     ).toEqual({
       path: '/docs#posters',
       title: 'Docs',
-      text: 'Docs Poster controls'
+      text: 'Docs Poster controls',
+      items: [],
+      thoughts: []
     })
   })
 
@@ -28,7 +30,9 @@ describe('page context', () => {
     expect(page_context({ path: '/' })).toEqual({
       path: '/',
       title: 'Thoughts',
-      text: 'Wednesday, October 21'
+      text: 'Wednesday, October 21',
+      items: [],
+      thoughts: []
     })
   })
 
@@ -38,7 +42,9 @@ describe('page context', () => {
     expect(page_context({ path: '/vault' })).toEqual({
       path: '/vault',
       title: 'Plans',
-      text: 'Organizations Realness 20 open 1 done'
+      text: 'Organizations Realness 20 open 1 done',
+      items: [],
+      thoughts: []
     })
   })
 
@@ -52,5 +58,37 @@ describe('page context', () => {
     document.body.innerHTML =
       '<section aria-label="Current page"><article aria-label="Note"><section itemprop="articleBody"><h1>Pi footer in chat</h1><p>Body</p></section></article></section>'
     expect(page_context({ path: '/vault' }).title).toBe('Pi footer in chat')
+  })
+
+  it('lists each microdata item on the page once, pictures included', () => {
+    document.body.innerHTML =
+      '<section aria-label="Current page"><figure><svg itemscope itemtype="/posters" itemid="/+1/posters/1"></svg></figure><svg itemscope itemtype="/posters" itemid="/+1/posters/1"></svg><p itemscope itemtype="/statements" itemid="/+1/statements/2">Hi</p></section>'
+    expect(page_context({ path: '/' }).items).toEqual([
+      { itemid: '/+1/posters/1', itemtype: '/posters' },
+      { itemid: '/+1/statements/2', itemtype: '/statements' }
+    ])
+  })
+
+  it('reads each thought and the posters and statements it holds', () => {
+    document.body.innerHTML =
+      '<section aria-label="Current page"><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/0"><svg itemscope itemtype="/posters" itemid="/+1/posters/60000"></svg><div itemscope itemid="/+1/thoughts/0"><p itemprop="statement">Cafe</p></div><svg itemscope itemtype="/posters" itemid="/+1/posters/120000"></svg></section><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/9000000"><svg itemscope itemtype="/posters" itemid="/+1/posters/9000000"></svg></section></section>'
+    expect(page_context({ path: '/' }).thoughts).toEqual([
+      {
+        itemid: '/+1/thoughts/0',
+        posters: ['/+1/posters/60000', '/+1/posters/120000'],
+        statements: [{ itemid: '/+1/thoughts/0', statement: 'Cafe' }]
+      },
+      {
+        itemid: '/+1/thoughts/9000000',
+        posters: ['/+1/posters/9000000'],
+        statements: []
+      }
+    ])
+  })
+
+  it('names the page past a delete dialog', () => {
+    document.body.innerHTML =
+      '<section aria-label="Current page"><dialog><article><header><h1>Delete Poster</h1></header></article></dialog><h1>Thoughts</h1></section>'
+    expect(page_context({ path: '/' }).title).toBe('Thoughts')
   })
 })

@@ -30,6 +30,8 @@ function fake_pi() {
     on: (name, handler) => (handlers[name] = handler),
     emit: (name, event = {}) => handlers[name]?.({ type: name, ...event }, pi.ctx),
     registerCommand: (name, options) => (commands[name] = options),
+    tools: {},
+    registerTool: tool => (pi.tools[tool.name] = tool),
     sendUserMessage: (message, options) => {
       if (options?.expandPromptTemplates && message.startsWith('/')) {
         const [name, ...rest] = message.slice(1).split(' ')
@@ -228,6 +230,47 @@ test('stop aborts a working Pi and says so when idle', async () => {
   assert.deepEqual(await command(path, 'stop'), [{ type: 'done', text: 'Stopped' }])
   assert.deepEqual(pi.calls, [['abort']])
   close()
+})
+
+test('the page tool asks the open page and returns its answer', async () => {
+  const { pi, path, close } = setup()
+  const requests = []
+  const socket = connect(path, () => socket.write(JSON.stringify({ watch: true }) + '\n'))
+  socket.setEncoding('utf8')
+  socket.on('data', chunk =>
+    requests.push(
+      ...chunk
+        .trim()
+        .split('\n')
+        .map(line => JSON.parse(line))
+        .filter(record => record.type === 'page_request')
+    )
+  )
+  try {
+    await new Promise(resolve => setTimeout(resolve, 50))
+    const running = pi.tools.page.execute('call', { action: 'read', itemid: '/+1/thoughts/0' })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.deepEqual(requests, [{ type: 'page_request', id: '1', action: 'read', itemid: '/+1/thoughts/0' }])
+    const answer = { id: '1', result: { id: '/+1/thoughts/0', posters: ['/+1/posters/1'] } }
+    const replies = await command(path, 'page', JSON.stringify(answer))
+    assert.deepEqual(replies, [{ type: 'done', text: 'Answered' }])
+    assert.deepEqual((await running).details, answer.result)
+  } finally {
+    socket.destroy()
+    close()
+  }
+})
+
+test('the page tool says when no page is open', async () => {
+  const { pi, close } = setup()
+  try {
+    await assert.rejects(
+      pi.tools.page.execute('call', { action: 'read', itemid: '/+1/thoughts/0' }),
+      /No Realness page/
+    )
+  } finally {
+    close()
+  }
 })
 
 test('a watcher gets the footer on connect and on each change', async () => {

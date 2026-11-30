@@ -218,7 +218,12 @@ const AsDaysStub = defineComponent({
       h(
         'section',
         { class: 'as-days-stub' },
-        slots.default ? slots.default({ day: day_items }) : []
+        slots.default
+          ? slots.default({
+              day: day_items,
+              thoughts: [{ itemid: '/+1/thoughts/1', slots: day_items }]
+            })
+          : []
       )
   }
 })

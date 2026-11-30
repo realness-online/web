@@ -4,6 +4,8 @@
   import AsChatFooter from '@/components/chat/as-chat-footer.vue'
   import AsConnectionFeedback from '@/components/chat/as-connection-feedback.vue'
   import AsConversation from '@/components/chat/as-conversation.vue'
+  import AsBuyCredit from '@/components/pay/as-buy-credit.vue'
+  import { pay_offer } from '@/utils/chat'
   import { info } from '@/utils/preference'
   import { use_deferred_flag } from '@/use/deferred-unmount'
   import { page_context } from '@/utils/chat-context'
@@ -128,7 +130,11 @@
   const branch = computed(() => shown_footer.value?.branch ?? null)
   const footer_parts = computed(() => shown_footer.value?.parts ?? [])
   const status_line = computed(() =>
-    failed.value || chat.status.value === 'Starting...' ? '' : chat.status.value
+    pay_offer(
+      failed.value || chat.status.value === 'Starting...'
+        ? ''
+        : chat.status.value
+    )
   )
 
   const retry = () => chat.retry()
@@ -183,7 +189,8 @@
         :problem="chat.connection_problem.value"
         :progress="chat.startup_events.value.at(-1)"
         @retry="retry" />
-      <p role="status">{{ status_line }}</p>
+      <p role="status">{{ status_line.text }}</p>
+      <as-buy-credit v-if="status_line.offer" />
       <as-fps v-if="fps_mounted" :data-leaving="fps_leaving || undefined" />
     </aside>
   </aside>

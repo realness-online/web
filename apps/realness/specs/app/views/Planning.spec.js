@@ -140,6 +140,29 @@ describe('@/views/Planning', () => {
     expect(calls).toEqual([true, false])
   })
 
+  it('keeps the page and its working signs visible until the plans arrive', async () => {
+    at('')
+    let answer = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(resolve => (answer = resolve)))
+    )
+    const calls = []
+    const wrapper = mount(Planning, {
+      global: {
+        stubs: { 'router-link': router_link_stub },
+        provide: { set_working: active => calls.push(active) }
+      }
+    })
+    await flush_promises()
+    expect(calls).toEqual([true])
+    expect(hide_until_drawn).not.toHaveBeenCalled()
+    expect(wrapper.find('[aria-label="Loading"]').exists()).toBe(true)
+    answer({ ok: true, status: 200, text: async () => plans_html(PLANS) })
+    await flush_promises()
+    expect(hide_until_drawn).toHaveBeenCalled()
+  })
+
   it('draws each plan as the old cover: a figure holding its diagram, then its title', async () => {
     at('')
     const fetch = respond()

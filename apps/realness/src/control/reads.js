@@ -13,12 +13,13 @@ import {
   read_rows,
   sum_rows
 } from '#root/src/proxy/usage.js'
+import { limit_status } from '#root/src/proxy/billing.js'
 import {
-  billing_key,
-  limit_status,
-  paid_now,
-  read_plan
-} from '#root/src/proxy/billing.js'
+  balance_key,
+  empty_balance,
+  paid_from,
+  read_balance
+} from '#root/src/proxy/balance.js'
 import { usage_stats } from '#root/src/proxy/report.js'
 import { env_token, URLS } from './status.js'
 import { randomUUID as random_uuid } from 'node:crypto'
@@ -187,9 +188,11 @@ export const limit = async (sync, phone, now = new Date()) => {
     .ls(`can://usage/${phone}/`)
     .catch(error => (missing(error), []))
   const record = await sync
-    .cat(`can://${billing_key(phone)}`)
+    .cat(`can://${balance_key(phone)}`)
     .catch(error => (missing(error), null))
-  const paid = paid_now(record ? read_plan(record.toString('utf8')) : null, now)
+  const paid = paid_from(
+    record ? read_balance(record.toString('utf8')) : empty_balance()
+  )
   const month = month_days(now)
   const wanted = [
     ...new Set([...(paid ? days_since(paid.start, now) : []), ...month])
@@ -326,9 +329,9 @@ export const text = {
     const n = value =>
       value === null || value === undefined
         ? 'no limit'
-        : value.toLocaleString('en-US')
+        : `$${value.toFixed(MONEY_PLACES)}`
     const line = (name, part) =>
-      `${name}: ${n(part.used)} of ${n(part.limit)} free tokens (${part.percent ?? 0}%), ${n(part.left)} left`
+      `${name}: ${n(part.used)} of ${n(part.limit)} free use (${part.percent ?? 0}%), ${n(part.left)} left`
     const lines = [
       `${l.phone} on ${l.plan}`,
       line('today', l.free.day),
@@ -336,7 +339,7 @@ export const text = {
     ]
     if (l.paid)
       lines.push(
-        `credit: $${l.paid.used.toFixed(2)} of $${l.paid.credit.toFixed(2)} (${l.paid.percent ?? 0}%), ${l.paid.renews ? `renews ${l.paid.renews.slice(0, ISO_DATE)}` : `ends ${l.paid.ends.slice(0, ISO_DATE)}`}`
+        `credit: $${l.paid.used.toFixed(2)} of $${l.paid.credit.toFixed(2)} (${l.paid.percent ?? 0}%), $${l.paid.left.toFixed(2)} left`
       )
     if (l.warn) lines.push(`warning: ${l.warn.message}`)
     return lines.join('\n')

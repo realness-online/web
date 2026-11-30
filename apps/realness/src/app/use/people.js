@@ -1,9 +1,8 @@
 /** @typedef {import('@/types').Id} Id */
 /** @typedef {import('@/types').Item} Item */
 /** @typedef {import('@/types').Person} Person */
-/** @typedef {import('@/types').Relation} Relation */
 import { ref, computed, nextTick as tick } from 'vue'
-import { list, load } from '@/utils/itemid'
+import { load } from '@/utils/itemid'
 import { current_user, me, directory } from '@/utils/serverless'
 import { recent_visit_first } from '@/utils/sorting'
 import { Me } from '@/persistence/Storage'
@@ -16,7 +15,6 @@ export { name_error } from '@/utils/valid-name'
 
 const is_browser =
   typeof window !== 'undefined' && typeof localStorage !== 'undefined'
-const relations = ref(/** @type {Relation[]} */ ([]))
 const blocked = ref(/** @type {Id[]} */ ([]))
 
 /** Shared across all `use()` callers so sync can refresh the same list as PhoneBook / feed. */
@@ -148,12 +146,7 @@ export const use = () => {
   }
 }
 export const use_me = () => {
-  if (is_browser) {
-    list(/** @type {Id} */ (`${localStorage.me}/relations`)).then(items => {
-      relations.value = /** @type {Relation[]} */ (items)
-    })
-    load_blocked()
-  }
+  if (is_browser) load_blocked()
 
   const block_person = /** @param {Id} person_id */ person_id => {
     if (!localStorage.me) return
@@ -181,7 +174,6 @@ export const use_me = () => {
 
   return {
     is_valid_name,
-    relations,
     save,
     me,
     blocked,

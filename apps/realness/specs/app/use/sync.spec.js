@@ -130,11 +130,6 @@ vi.mock('@/persistence/Storage', () => ({
       delete: vi.fn(() => Promise.resolve())
     }
   }),
-  Relation: vi.fn(function () {
-    return {
-      save: vi.fn(() => Promise.resolve())
-    }
-  }),
   Statements: vi.fn(function () {
     return {
       sync: vi.fn(() => Promise.resolve([])),
@@ -170,8 +165,7 @@ vi.mock('@/use/people', () => ({
     me: ref({
       id: '/+14151234356',
       visited: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString()
-    }),
-    relations: ref([])
+    })
   })
 }))
 
@@ -301,27 +295,6 @@ describe('sync composable', () => {
       await sync_offline_actions()
 
       expect(Offline).toHaveBeenCalledWith('/+1234/thoughts/1000')
-    })
-
-    it('saves offline relations via Relation when html is present', async () => {
-      const { get } = await import('idb-keyval')
-      const { Relation } = await import('@/persistence/Storage')
-      const relations_id = '/+14151234356/relations'
-      const save = vi.fn(() => Promise.resolve())
-      Relation.mockImplementationOnce(function () {
-        return { save }
-      })
-
-      get.mockResolvedValueOnce([{ action: 'save', id: relations_id }])
-      localStorage.getItem.mockReturnValueOnce(
-        '<div itemid="relations">r</div>'
-      )
-
-      await sync_offline_actions()
-
-      expect(save).toHaveBeenCalledWith({
-        outerHTML: '<div itemid="relations">r</div>'
-      })
     })
 
     it('skips anonymous poster block when offline empty and signed in', async () => {
@@ -993,8 +966,9 @@ describe('sync composable', () => {
         window.dispatchEvent(new Event('online'))
         await flushPromises()
 
-        for (const mine of ['statements', 'relations'])
-          expect(metadata).toHaveBeenCalledWith(expect.stringContaining(mine))
+        expect(metadata).toHaveBeenCalledWith(
+          expect.stringContaining('statements')
+        )
         expect(directory).not.toHaveBeenCalledWith('people/')
       })
 
@@ -1427,7 +1401,6 @@ describe('sync composable', () => {
       sync.sync_element.value = {
         querySelector: vi.fn(sel => {
           if (sel.includes('statements')) return statements_el
-          if (sel.includes('relations')) return null
           return null
         })
       }
@@ -1484,65 +1457,6 @@ describe('sync composable', () => {
         vi.useRealTimers()
         metadata.mockReset()
       }
-    })
-
-    it('sync_relations replaces stale local cache from network', async () => {
-      const { current_user, metadata } = await import('@/utils/serverless')
-      const { get, set, del } = await import('idb-keyval')
-      const { create_hash } = await import('@/utils/upload-processor')
-      const { load_from_network, type_as_list } = await import('@/utils/itemid')
-      const { Relation } = await import('@/persistence/Storage')
-      const save = vi.fn(() => Promise.resolve())
-      Relation.mockImplementation(function () {
-        return { save }
-      })
-
-      localStorage.sync_time = new Date(
-        Date.now() - 1000 * 60 * 60 * 9
-      ).toISOString()
-      current_user.value = { uid: 'test-user' }
-      metadata.mockResolvedValue({
-        updated: new Date().toISOString(),
-        customMetadata: { hash: 'cloud_hash' }
-      })
-      create_hash.mockResolvedValue('local_hash')
-      load_from_network.mockResolvedValue({
-        id: '/+14151234356/relations',
-        type: 'relations'
-      })
-      type_as_list.mockReturnValue([{ id: '/+1999' }])
-
-      let index = /** @type {Record<string, unknown>} */ ({})
-      get.mockImplementation(key => {
-        if (key === 'sync:index') return Promise.resolve(index)
-        if (key === '/+14151234356/relations')
-          return Promise.resolve('<div>local relations</div>')
-        return Promise.resolve(null)
-      })
-      set.mockImplementation((key, val) => {
-        if (key === 'sync:index')
-          index = /** @type {Record<string, unknown>} */ (val)
-        return Promise.resolve()
-      })
-      localStorage.getItem.mockImplementation(key =>
-        key === '/+14151234356/relations' ? '<div>local relations</div>' : null
-      )
-
-      const mounted = with_setup(() => use_sync(emit))
-      wrapper = mounted.wrapper
-      const sync = mounted.result
-      await flushPromises()
-      sync.sync_element.value = {
-        querySelector: vi.fn(() => ({
-          outerHTML: '<div itemid="/+14151234356/relations"></div>'
-        }))
-      }
-
-      window.dispatchEvent(new Event('online'))
-      await flushPromises()
-
-      expect(del).toHaveBeenCalledWith('/+14151234356/relations')
-      expect(save).toHaveBeenCalled()
     })
   })
 })

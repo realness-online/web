@@ -202,6 +202,8 @@
       & > svg {
         width: calc(var(--base-line) * 1.33);
         height: calc(var(--base-line) * 1.33);
+        min-height: inherit;
+        border-radius: calc(var(--base-line) * 1.33);
         fill: currentColor;
       }
     }

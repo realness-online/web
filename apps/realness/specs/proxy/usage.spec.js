@@ -434,14 +434,15 @@ it('b1b: spent sums the month; the day is today only', async () => {
 })
 
 it('b1b: either limit refuses; month wins when both are spent', () => {
-  const at = (day, month) => ({
-    day: { tokens: day, cost: 0 },
-    month: { tokens: month, cost: 0 }
+  const at = (day, month, paid = 0) => ({
+    day: { tokens: 0, cost: day, paid },
+    month: { tokens: 0, cost: month, paid }
   })
-  assert.equal(over_limit(at(249_999, 2_999_999), FREE_LIMITS), null)
-  assert.equal(over_limit(at(440_000, 440_000), FREE_LIMITS), 'day')
-  assert.equal(over_limit(at(0, 12_000_000), FREE_LIMITS), 'month')
-  assert.equal(over_limit(at(440_000, 12_000_000), FREE_LIMITS), 'month')
+  assert.equal(over_limit(at(0.049, 0.99), FREE_LIMITS), null)
+  assert.equal(over_limit(at(0.05, 0.05), FREE_LIMITS), 'day')
+  assert.equal(over_limit(at(0, 1), FREE_LIMITS), 'month')
+  assert.equal(over_limit(at(0.05, 1), FREE_LIMITS), 'month')
+  assert.equal(over_limit(at(0.5, 0.5, 0.5), FREE_LIMITS), null)
   assert.equal(
     over_limit(
       { day: { tokens: 0, cost: 1 }, month: { tokens: 0, cost: 1 } },

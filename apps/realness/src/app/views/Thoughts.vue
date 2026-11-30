@@ -28,7 +28,7 @@
     clear_author_dirs,
     load_directory_from_network
   } from '@/persistence/Directory'
-  import { as_day_time_year } from '@/utils/date'
+  import { as_day_time_year, as_time } from '@/utils/date'
   import { Poster } from '@/persistence/Storage'
   import { current_user } from '@/utils/serverless'
   import { use as use_statements } from '@/use/statements'
@@ -560,41 +560,55 @@
     </section>
 
     <as-days
-      v-slot="{ day }"
+      v-slot="{ day, thoughts }"
       :working="working"
       :posters="posters"
       :statements="statements"
       :storytelling="storytelling"
       itemscope
       @focusin="on_focus">
-      <template v-for="item in day" :key="feed_slot_itemid(item)">
-        <poster-as-figure
-          v-if="
-            (item.type === 'posters' ||
-              as_type(feed_slot_itemid(item)) === 'posters') &&
-            !posting
-          "
-          :itemid="feed_slot_itemid(item)"
-          :menu="menu"
-          :slice="aspect_ratio_mode !== 'auto'"
-          :overlay_statements="overlay_statements_for_poster(day, item)"
-          :overlay_editable="overlay_editable_for_poster(day, item)"
-          tabindex="0"
-          @show="poster => on_poster_show(day, item, poster)"
-          @remove="on_remove_poster"
-          @missing="on_remove_missing_poster" />
-        <thought-as-article
-          v-else-if="
-            item.type !== 'posters' &&
-            !overlay_for_day(day).merged_thought_keys.has(
-              feed_slot_itemid(item)
-            )
-          "
-          :statements="item"
-          :editable="is_editable(item)"
-          verbose
-          @show="statement_shown" />
-      </template>
+      <section
+        v-for="thought in thoughts"
+        :key="thought.itemid"
+        itemscope
+        itemtype="/thoughts"
+        :itemid="thought.itemid"
+        data-thought-group>
+        <header>
+          <time
+            :datetime="new Date(as_created_at(thought.itemid)).toISOString()">
+            {{ as_time(as_created_at(thought.itemid)) }}
+          </time>
+        </header>
+        <template v-for="item in thought.slots" :key="feed_slot_itemid(item)">
+          <poster-as-figure
+            v-if="
+              (item.type === 'posters' ||
+                as_type(feed_slot_itemid(item)) === 'posters') &&
+              !posting
+            "
+            :itemid="feed_slot_itemid(item)"
+            :menu="menu"
+            :slice="aspect_ratio_mode !== 'auto'"
+            :overlay_statements="overlay_statements_for_poster(day, item)"
+            :overlay_editable="overlay_editable_for_poster(day, item)"
+            tabindex="0"
+            @show="poster => on_poster_show(day, item, poster)"
+            @remove="on_remove_poster"
+            @missing="on_remove_missing_poster" />
+          <thought-as-article
+            v-else-if="
+              item.type !== 'posters' &&
+              !overlay_for_day(day).merged_thought_keys.has(
+                feed_slot_itemid(item)
+              )
+            "
+            :statements="item"
+            :editable="is_editable(item)"
+            verbose
+            @show="statement_shown" />
+        </template>
+      </section>
     </as-days>
   </section>
 </template>
@@ -632,9 +646,16 @@
     & > section[data-days] {
       padding-left: 0;
       padding-right: 0;
+      &[role='feed'] > article > section[data-thought-group] > header,
       &[role='feed'] > article > header {
         padding-left: base-line;
         padding-right: base-line;
+      }
+      & section[data-thought-group] article[data-thought] > header:not(:has(address)) {
+        display: none;
+      }
+      & section[data-thought-group] article[data-thought] address > time {
+        display: none;
       }
       & article[data-thought] {
         padding-left: base-line;

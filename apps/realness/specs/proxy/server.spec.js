@@ -268,8 +268,7 @@ const paid_plan = {
   status: 'active',
   credit: 5,
   start: '2026-10-01',
-  end: '2999-01-01T00:00:00.000Z',
-  subscription: 'sub_1'
+  end: '9999-12-31T00:00:00.000Z'
 }
 async function routed({ paid = null, cost = 0, stripe = null, used = 10 }) {
   const sent = [],
@@ -278,19 +277,22 @@ async function routed({ paid = null, cost = 0, stripe = null, used = 10 }) {
   const identify_phone = async () => ({ phone: '+14155550123' })
   const ledger = {
     spent: async () => ({
-      day: { tokens: used, cost: 0 },
-      month: { tokens: used, cost: 0 }
+      day: { tokens: 0, cost: used, paid: 0 },
+      month: { tokens: 0, cost: used, paid: 0 }
     }),
     spent_since: async () => ({ tokens: 0, cost, paid: cost }),
     record: async (phone, row) => recorded.push(row)
   }
   const plan_for = async () => ({
-    free: { day: { tokens: 100 }, month: { tokens: 1000 } },
+    free: { day: { cost: 100 }, month: { cost: 1000 } },
     paid
   })
-  const billing = {
-    get: async () => paid,
-    put: async (phone, plan) => put.push({ phone, ...plan })
+  const balances = {
+    update: async (phone, change) => {
+      const next = change({ packs: [], settled: { amount: 0, through: '' } })
+      put.push({ phone, ...next })
+      return next
+    }
   }
   const handler = proxy_handler({
     agent: agent_handler({
@@ -306,10 +308,10 @@ async function routed({ paid = null, cost = 0, stripe = null, used = 10 }) {
       )
     }),
     limit: limit_handler({ identify_phone, secret, ledger, plan_for }),
-    pay: checkout_handler({ identify_phone, secret, stripe, price: 'price_1' }),
+    pay: checkout_handler({ identify_phone, secret, stripe }),
     webhook: webhook_handler({
       stripe,
-      billing,
+      balances,
       webhook_secret: 'whsec_t',
       log: () => {},
       warn: () => {}
@@ -371,8 +373,8 @@ it('b1d: free people get the free model; the house model needs a plan', async ()
   await s.close()
 })
 
-it('b1d: paid people reach the house model until the credit is spent', async () => {
-  const s = await routed({ paid: paid_plan, cost: 4.99 })
+it('b2: paid people reach the house model until cost plus margin spends the credit', async () => {
+  const s = await routed({ paid: paid_plan, cost: 4.16 })
   const ok = await fetch(`${s.at}/v1/chat/completions`, {
     method: 'POST',
     headers: s.auth,
@@ -382,7 +384,7 @@ it('b1d: paid people reach the house model until the credit is spent', async () 
   await settle()
   assert.deepEqual([s.sent[0].model, s.recorded[0].plan], [HOUSE_MODEL, 'paid'])
   await s.close()
-  const spent = await routed({ paid: paid_plan, cost: 5 })
+  const spent = await routed({ paid: paid_plan, cost: 4.17 })
   const refused = await fetch(`${spent.at}/chat/completions`, {
     method: 'POST',
     headers: spent.auth,
@@ -507,11 +509,22 @@ it('b1d: checkout is off without Stripe, on with it', async () => {
       await (
         await fetch(`${on.at}/pay/checkout`, {
           method: 'POST',
-          headers: on.auth
+          headers: on.auth,
+          body: JSON.stringify({ amount: 20 })
         })
       ).json()
     ).url,
     'https://checkout.stripe.com/c/x'
+  )
+  assert.equal(
+    (
+      await fetch(`${on.at}/pay/checkout`, {
+        method: 'POST',
+        headers: on.auth,
+        body: JSON.stringify({ amount: 7 })
+      })
+    ).status,
+    400
   )
   assert.equal(
     (await fetch(`${on.at}/pay/checkout`, { method: 'POST' })).status,
@@ -520,20 +533,21 @@ it('b1d: checkout is off without Stripe, on with it', async () => {
   await on.close()
 })
 
-it('b1d: a signed webhook writes the plan; an unsigned one does nothing', async () => {
-  const stripe = {
-    get: async () => ({
-      id: 'sub_1',
-      customer: 'cus_1',
-      metadata: { phone: '+14155550123' },
-      current_period_start: 1_790_812_800,
-      current_period_end: 1_793_491_200
-    })
-  }
-  const s = await routed({ stripe })
+it('b3: a signed webhook adds the pack; an unsigned one does nothing', async () => {
+  const s = await routed({ stripe: {} })
   const raw = JSON.stringify({
-    type: 'invoice.paid',
-    data: { object: { id: 'in_1', amount_paid: 500, subscription: 'sub_1' } }
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_1',
+        mode: 'payment',
+        payment_status: 'paid',
+        payment_intent: 'pi_1',
+        amount_total: 2000,
+        created: 1_795_000_000,
+        metadata: { phone: '+14155550123' }
+      }
+    }
   })
   const time = Math.floor(Date.now() / 1000)
   const signature = `t=${time},v1=${createHmac('sha256', 'whsec_t').update(`${time}.${raw}`).digest('hex')}`
@@ -553,8 +567,8 @@ it('b1d: a signed webhook writes the plan; an unsigned one does nothing', async 
     200
   )
   assert.deepEqual(
-    [s.put[0].phone, s.put[0].credit, s.put[0].start],
-    ['+14155550123', 5, '2026-10-01']
+    [s.put[0].phone, s.put[0].packs[0].id, s.put[0].packs[0].amount],
+    ['+14155550123', 'pi_1', 20]
   )
   await s.close()
 })

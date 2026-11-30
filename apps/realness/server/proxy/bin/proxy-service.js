@@ -16,13 +16,8 @@ import {
   webhook_handler
 } from '#root/src/proxy/server.js'
 import { usage_ledger } from '#root/src/proxy/usage.js'
-import {
-  PAY_URL,
-  billing_store,
-  plan_source,
-  price_lookup,
-  stripe_api
-} from '#root/src/proxy/billing.js'
+import { balance_store } from '#root/src/proxy/balance.js'
+import { PAY_URL, plan_source, stripe_api } from '#root/src/proxy/billing.js'
 import { export_traces, otel_config } from '#root/src/telemetry/otlp.js'
 import { disk } from '#root/src/can/disk.js'
 import { store_of } from '#root/src/can/store.js'
@@ -50,8 +45,8 @@ const storage = store_of(
       })
 )
 const ledger = usage_ledger(storage)
-const billing = billing_store(storage)
-const plan_for = plan_source(billing, env)
+const balances = balance_store(storage)
+const plan_for = plan_source(env, { balances, ledger })
 const identify_phone = phone_identity({
   project,
   bucket,
@@ -61,7 +56,6 @@ const pay_url = env.PAY_URL ?? PAY_URL
 const stripe = env.STRIPE_SECRET_KEY?.trim()
   ? stripe_api(env.STRIPE_SECRET_KEY.trim())
   : null
-const price = stripe ? price_lookup(stripe) : null
 const webhook_secret = env.STRIPE_WEBHOOK_SECRET?.trim()
 /** @type {string[]} */
 const origins = (env.ORIGINS ?? '')
@@ -90,8 +84,8 @@ const handler = proxy_handler({
     recorder
   }),
   limit: limit_handler({ identify_phone, secret, ledger, plan_for, pay_url }),
-  pay: checkout_handler({ identify_phone, secret, stripe, price, pay_url }),
-  webhook: webhook_handler({ stripe, billing, webhook_secret }),
+  pay: checkout_handler({ identify_phone, secret, stripe, pay_url }),
+  webhook: webhook_handler({ stripe, balances, webhook_secret }),
   usage: operator_secret
     ? usage_handler({ ledger, secret: operator_secret })
     : undefined,

@@ -14,7 +14,8 @@ const COMMANDS = new Set([
   'compact',
   'model',
   'thinking',
-  'commands'
+  'commands',
+  'page'
 ])
 const NDJSON = {
   'content-type': 'application/x-ndjson; charset=utf-8',

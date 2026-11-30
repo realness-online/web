@@ -85,6 +85,27 @@ const model_name = model => (model ? `${model.provider}/${model.id}` : 'none')
 /** Event footer-filter emits with the footer's values. */
 const FOOTER_EVENT = 'footer:parts'
 
+const PAGE_WAIT_MS = 20_000
+
+const PAGE_TOOL = {
+  name: 'page',
+  label: 'Page',
+  description:
+    'Read or save items on the Realness page the person has open. The page is the database: every item is ' +
+    'HTML microdata with an itemid. read returns the item as its microdata fields; for a thought, its posters ' +
+    "and statements. save copies the item into the person's vault as the page shows it, posters as SVG, and " +
+    'returns the vault paths.',
+  promptSnippet: 'Read or save items from the Realness page the person has open',
+  parameters: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['read', 'save'] },
+      itemid: { type: 'string', description: 'The itemid, as in page context: /+person/thoughts/<start>' }
+    },
+    required: ['action', 'itemid']
+  }
+}
+
 const PRINT_REASON = 'This is a chat turn. The browser never sees tool output; write this text in your reply instead.'
 
 export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HANDOVER_PATH }) {
@@ -101,6 +122,30 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
   const broadcast = value => {
     for (const socket of watchers) send(socket, value)
   }
+
+  /** Requests to the open page, by id, until it answers through the page command. */
+  const page_waits = new Map()
+  let page_count = 0
+  const ask_page = (action, itemid) =>
+    new Promise((resolve, reject) => {
+      if (!watchers.size) return reject(new Error('No Realness page is open'))
+      const id = String(++page_count)
+      const timer = setTimeout(() => {
+        page_waits.delete(id)
+        reject(new Error('The page did not answer'))
+      }, PAGE_WAIT_MS)
+      timer.unref?.()
+      page_waits.set(id, { resolve, reject, timer })
+      broadcast({ type: 'page_request', id, action, itemid })
+    })
+
+  pi.registerTool?.({
+    ...PAGE_TOOL,
+    async execute(_id, params) {
+      const result = await ask_page(params.action, params.itemid)
+      return { content: [{ type: 'text', text: JSON.stringify(result) }], details: result }
+    }
+  })
 
   pi.on('session_start', (_event, context) => {
     ctx = context
@@ -218,6 +263,21 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
         description: command.description ?? ''
       }))
       finish(socket, { type: 'done', text: `${list.length} commands`, commands: list })
+    },
+    page: (socket, args) => {
+      let reply = null
+      try {
+        reply = JSON.parse(args)
+      } catch {
+        return finish(socket, { type: 'error', text: 'invalid page answer' })
+      }
+      const wait = page_waits.get(reply?.id)
+      if (!wait) return finish(socket, { type: 'done', text: 'Already answered' })
+      page_waits.delete(reply.id)
+      clearTimeout(wait.timer)
+      if (reply.error) wait.reject(new Error(reply.error))
+      else wait.resolve(reply.result)
+      finish(socket, { type: 'done', text: 'Answered' })
     },
     thinking: (socket, args) => {
       if (args) {

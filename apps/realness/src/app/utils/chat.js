@@ -63,6 +63,19 @@ export const chat_warning = async (user, actor) => {
   }
 }
 
+const PAY_SENTENCE =
+  /\s*(Buy credit|Subscribe for more|Manage your plan) at \S+\/pay\S*/
+
+/**
+ * A status line that points at the pay page loses that sentence; the panel
+ * offers the credit packs in its place.
+ * @param {string} text
+ */
+export const pay_offer = text => ({
+  text: text.replace(PAY_SENTENCE, '').trim(),
+  offer: PAY_SENTENCE.test(text)
+})
+
 export const readable_error = text => {
   let message = text
   try {

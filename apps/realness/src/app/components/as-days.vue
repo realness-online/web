@@ -9,7 +9,8 @@
     computed,
     watch,
     onMounted as mounted,
-    onBeforeUnmount as before_unmount
+    onBeforeUnmount as before_unmount,
+    toRaw as to_raw
   } from 'vue'
 
   const props = defineProps({
@@ -138,9 +139,32 @@
     return items
   })
 
+  /** @type {WeakMap<object, string>} */
+  let thought_of_slot = new WeakMap()
+
+  /**
+   * A day's slots grouped into the thoughts that hold them, in feed order.
+   * @param {unknown[]} day
+   * @returns {Array<{ itemid: string, slots: unknown[] }>}
+   */
+  const thoughts_in = day => {
+    /** @type {Array<{ itemid: string, slots: unknown[] }>} */
+    const thoughts = []
+    for (const slot of day) {
+      const itemid =
+        thought_of_slot.get(to_raw(/** @type {object} */ (slot))) ??
+        feed_slot_itemid(/** @type {any} */ (slot))
+      const last = thoughts.at(-1)
+      if (last?.itemid === itemid) last.slots.push(slot)
+      else thoughts.push({ itemid, slots: [slot] })
+    }
+    return thoughts
+  }
+
   const thought_feed_slots_list = computed(() => {
     /** @type {unknown[]} */
     const slots = []
+    thought_of_slot = new WeakMap()
     const ordered_authors = []
     const seen = new Set()
     const note_author = id => {
@@ -157,7 +181,13 @@
         ...(props.posters ?? []).filter(p => as_author(p.id) === author_id)
       ]
       for (const th of thoughts_for_author(items))
-        slots.push(...thought_feed_slots(th))
+        for (const slot of thought_feed_slots(th)) {
+          thought_of_slot.set(
+            to_raw(slot),
+            `${th.author_id}/thoughts/${th.started_at}`
+          )
+          slots.push(slot)
+        }
     }
     return slots
   })
@@ -275,20 +305,24 @@
     })
     day.length = 0
     for (const [, bucket] of ordered_authors) day.push(...bucket.slots)
-    if (is_today(day_name))
-      day.sort(
-        (a, b) =>
-          slot_newest_timestamp(
-            /** @type {import('@/types').Statements | import('@/types').Item} */ (
-              b
-            )
-          ) -
-          slot_newest_timestamp(
-            /** @type {import('@/types').Statements | import('@/types').Item} */ (
-              a
-            )
-          )
-      )
+    if (!is_today(day_name)) return
+    /** @type {Map<string, unknown[]>} */
+    const by_thought = new Map()
+    for (const slot of day) {
+      const key =
+        thought_of_slot.get(to_raw(/** @type {object} */ (slot))) ??
+        feed_slot_itemid(/** @type {any} */ (slot))
+      by_thought.set(key, [...(by_thought.get(key) ?? []), slot])
+    }
+    const newest = slots =>
+      Math.max(...slots.map(slot => slot_newest_timestamp(slot)))
+    const by_newest = (a, b) =>
+      slot_newest_timestamp(b) - slot_newest_timestamp(a)
+    day.length = 0
+    for (const slots of [...by_thought.values()].sort(
+      (a, b) => newest(b) - newest(a)
+    ))
+      day.push(...slots.sort(by_newest))
   }
 
   watch(feed_source_signature, () => refill_days(), { immediate: true })
@@ -331,7 +365,7 @@
           <header v-if="!is_today(date)">
             <h4 role="heading" aria-level="2">{{ as_day(date) }}</h4>
           </header>
-          <slot :day="[item]" :date="date" />
+          <slot :day="[item]" :date="date" :thoughts="thoughts_in([item])" />
         </section>
       </article>
     </template>
@@ -340,7 +374,7 @@
         <header v-if="!is_today(date)">
           <h4 role="heading" aria-level="2">{{ as_day(date) }}</h4>
         </header>
-        <slot :day="day" :date="date" />
+        <slot :day="day" :date="date" :thoughts="thoughts_in(day)" />
       </article>
       <div
         v-if="paginate"
@@ -376,6 +410,12 @@
       justify-content: safe center;
       flex: 1;
       & > section {
+        & > section[data-thought-group] {
+          display: contents;
+          & > header {
+            display: none;
+          }
+        }
         height: 100vh;
         min-height: 100vh;
         flex-shrink: 0;
@@ -396,15 +436,15 @@
             text-shadow: 0 0 2px var(--graphite);
           }
         }
-        & > article,
-        & > figure {
+        & > section > article,
+        & > section > figure {
           width: 100%;
           height: 100%;
           display: flex;
           align-items: center;
           justify-content: center;
         }
-        & > figure {
+        & > section > figure {
           animation: none;
         }
       }
@@ -426,22 +466,42 @@
     &[role='feed'] > article {
       min-width: 0;
       standard-grid: hi;
-      &:focus {
-        outline: none;
+      &:has(> section[data-thought-group]) {
+        display: flex;
+        flex-direction: column;
+        gap: base-line * 2;
       }
       & > header {
         @media (min-width: pad-begins) {
           grid-column: 1 / -1;
         }
-        & > h4 {
-          margin-top: 0;
-        }
       }
       @media (min-width: page-width-4k) {
-        grid-template-columns: repeat(auto-fit, minmax(poster-wide-min, 1fr));
+        &:not(:has(> section[data-thought-group])) {
+          grid-template-columns: repeat(auto-fit, minmax(poster-wide-min, 1fr));
+        }
+      }
+      &:focus {
+        outline: none;
+      }
+      & > header > h4 {
+        margin-top: 0;
+      }
+      & > section[data-thought-group] {
+        standard-grid: hi;
+        & > header {
+          grid-column: 1 / -1;
+          & > time {
+            color: var(--accent);
+          }
+        }
+        @media (min-width: page-width-4k) {
+          grid-template-columns: repeat(auto-fit, minmax(poster-wide-min, 1fr));
+        }
       }
       @media (min-width: page-width) {
-        &:has(> figure):not(:has(> figure:nth-of-type(2))) > figure {
+        &:has(> figure):not(:has(> figure:nth-of-type(2))) > figure,
+        & > section:has(> figure:only-of-type) > figure {
           grid-column: 1 / -1;
           justify-self: center;
           inline-size: s('calc(66.66% - %s)', base-line / 2);

@@ -38,6 +38,27 @@ export const PLAN_KEY = 'plan'
 /** A plan's name from its path in the plans folder: `a/index.md` and `a.md` are both `a`. */
 export const plan_name = path => path.replace(/\/index\.md$|\.md$/, '')
 
+/**
+ * The plans folders: the vault's, then each org's `Projects`.
+ * @param {string} plans
+ * @param {string} orgs
+ */
+export const plan_folders = (plans, orgs) => [
+  plans,
+  ...(existsSync(orgs) ? readdirSync(orgs) : [])
+    .filter(entry => entry.startsWith('+'))
+    .map(entry => join(orgs, entry, 'Projects'))
+    .filter(existsSync)
+]
+
+/**
+ * A plan file's path inside the plans folder that holds it.
+ * @param {string[]} folders
+ * @param {string} file
+ */
+export const plan_path = (folders, file) =>
+  folders.map(folder => relative(folder, file)).find(path => !path.startsWith('..')) ?? file
+
 export const DEFAULT_TARGET = 'openrouter/deepseek/deepseek-v4.1-flash-1017'
 
 /** Mid-session switches one session may make: out to the cheap model, back once for a lost Scott. */
@@ -58,8 +79,8 @@ export const is_spec_run = command =>
  * @param {{ on: boolean, approved: boolean, active: string[], escalated: Set<string>, proven?: boolean }} state
  * @returns {'cheap' | 'frontier'}
  */
-export const route = ({ on, approved, active, escalated, proven = false }) =>
-  on && approved && proven && active.length > 0 && !active.some(id => escalated.has(id)) ? 'cheap' : 'frontier'
+export const route = ({ on, active, escalated, proven = false }) =>
+  on && proven && active.length > 0 && !active.some(id => escalated.has(id)) ? 'cheap' : 'frontier'
 
 /** Scott asking for plain words, which brings the frontier model back mid-node. */
 const LOST = new RegExp(
@@ -127,35 +148,39 @@ export const upset = async (registry, message, earlier = [], notify = () => {}) 
 export const lost = prompt => LOST.test(String(prompt ?? '').replace(/```[\s\S]*?```/g, ''))
 
 /**
- * The plan file a tool path names, or null outside the plans folder.
+ * The plan file a tool path names, or null outside the plans folders.
  * @param {unknown} path
  * @param {string} cwd
- * @param {string} plans
+ * @param {string | string[]} plans
  */
 export const plan_of = (path, cwd, plans) => {
   if (typeof path !== 'string') return null
   const file = isAbsolute(path) ? path : resolve(cwd, path)
-  return file.endsWith('.md') && !relative(plans, file).startsWith('..') ? file : null
+  const inside = [plans].flat().some(folder => !relative(folder, file).startsWith('..'))
+  return file.endsWith('.md') && inside ? file : null
 }
 
 /**
  * The plan a `/planning <name>` prompt names: `<name>/index.md` or `<name>.md`
- * in the plans folder, else the one plan whose name holds `<name>`.
+ * in a plans folder, else the one plan whose name holds `<name>`.
  * @param {string | undefined} prompt
- * @param {string} plans
+ * @param {string | string[]} plans
  */
 export const plan_named = (prompt, plans) => {
   const match = /^(?:<skill name="planning"[\s\S]*?<\/skill>\n\n|\/plan\w*\s+)(\S+)/.exec(prompt ?? '')
   if (!match) return null
   const name = match[1].replace(/\.md$/, '').replace(/\/$/, '')
-  const file_of = entry =>
-    [join(plans, entry, 'index.md'), join(plans, `${entry.replace(/\.md$/, '')}.md`)].find(existsSync)
-  const exact = file_of(name)
+  const folders = [plans].flat()
+  const file_of = (folder, entry) =>
+    [join(folder, entry, 'index.md'), join(folder, `${entry.replace(/\.md$/, '')}.md`)].find(existsSync)
+  const exact = folders.map(folder => file_of(folder, name)).find(Boolean)
   if (exact) return exact
-  const found = readdirSync(plans)
-    .filter(entry => entry.toLowerCase().includes(name.toLowerCase()))
-    .map(file_of)
-    .filter(Boolean)
+  const found = folders.flatMap(folder =>
+    readdirSync(folder)
+      .filter(entry => entry.toLowerCase().includes(name.toLowerCase()))
+      .map(entry => file_of(folder, entry))
+      .filter(Boolean)
+  )
   return found.length === 1 ? found[0] : null
 }
 
@@ -185,15 +210,17 @@ const name_of = model => (model ? `${model.provider}/${model.id}` : '')
 
 /**
  * @param {ExtensionAPI} pi
- * @param {{ plans?: string, log?: string }} [where]
+ * @param {{ plans?: string, orgs?: string, log?: string }} [where]
  */
 export default (
   pi,
   {
     plans = join(root, plans_path(root)),
+    orgs = join(root, 'orgs'),
     log = join(root, 'vault/Projects/realness-planning-performance/escalations.html')
   } = {}
 ) => {
+  const folders = () => plan_folders(plans, orgs)
   let on = true
   let target = DEFAULT_TARGET
   /** @type {any} */
@@ -219,6 +246,8 @@ export default (
   /** @type {string[]} */
   let said = []
   let nudge = 'none'
+  /** Plans already told they lack a Gate 1 approval, once each. */
+  const asked = new Set()
   /** Reasons this session already asked for `/prewalk next`. */
   const told = new Set()
 
@@ -349,19 +378,19 @@ export default (
     const moved = file !== plan
     if (moved) state = { approved: false, active: [] }
     plan = file
-    ctx.ui.setStatus(PLAN_KEY, plan_name(relative(plans, file)))
+    ctx.ui.setStatus(PLAN_KEY, plan_name(plan_path(folders(), file)))
     read_plan(ctx, own)
     if (moved) for (const id of open_escalations().filter(id => state.active.includes(id))) escalated.add(id)
-    if (moved) append(ctx, 'bind', { node: plan_name(relative(plans, file)) })
+    if (moved) append(ctx, 'bind', { node: plan_name(plan_path(folders(), file)) })
     if (moved)
       ctx.ui.notify(
-        `Prewalk: bound to ${relative(plans, file)}${state.approved ? ' (Gate 1 approved)' : ', no Gate 1 approval, frontier only'}`,
+        `Prewalk: bound to ${plan_path(folders(), file)}${state.approved ? ' (Gate 1 approved)' : ', no Gate 1 line; a passing node approves it'}`,
         'info'
       )
   }
 
   pi.on('before_agent_start', async (event, ctx) => {
-    const file = plan_named(event.prompt, plans)
+    const file = plan_named(event.prompt, folders())
     if (file) {
       named = true
       bind(file, ctx)
@@ -401,7 +430,7 @@ export default (
 
   pi.on('tool_result', (event, ctx) => {
     if (!on) return
-    const file = ['read', 'edit', 'write'].includes(event.toolName) && plan_of(event.input?.path, ctx.cwd, plans)
+    const file = ['read', 'edit', 'write'].includes(event.toolName) && plan_of(event.input?.path, ctx.cwd, folders())
     if (file) {
       if (file === plan) read_plan(ctx, event.toolName !== 'read')
       else if (!plan && event.toolName === 'read' && ready(plan_state(file))) bind(file, ctx)
@@ -409,12 +438,12 @@ export default (
         bind(file, ctx, true)
       return
     }
-    const working = ['edit', 'write'].includes(event.toolName) && plan && state.approved && !state.active.length
+    const working = ['edit', 'write'].includes(event.toolName) && plan && !state.active.length
     if (working && nudge === 'none') nudge = 'due'
     if (event.toolName !== 'bash') return
     const command = String(event.input?.command ?? '')
     if (!state.active.length || !is_spec_run(command))
-      return read_plan(ctx, Boolean(plan) && command.includes(plan_name(relative(plans, plan ?? ''))))
+      return read_plan(ctx, Boolean(plan) && command.includes(plan_name(plan_path(folders(), plan ?? ''))))
     for (const id of state.active) {
       if (!event.isError) {
         verified.add(id)
@@ -440,6 +469,20 @@ export default (
       }
     }
     const want = route({ on, ...state, escalated, proven: proven_plan() })
+    if (on && plan && !state.approved && state.active.length && !proven_plan() && !asked.has(plan)) {
+      asked.add(plan)
+      return {
+        entries: [
+          ...event.entries,
+          {
+            type: 'custom_message',
+            customType: 'prewalk',
+            display: false,
+            content: `Prewalk: ${relative(root, plan)} has active work and no Gate 1 approval. Stop, show the person the plan, and ask them to approve it. When they agree, add \`- Gate 1: approved\` under Decisions before the next change.`
+          }
+        ]
+      }
+    }
     if (nudge === 'due' && want === 'frontier') {
       nudge = 'sent'
       return {
@@ -560,7 +603,7 @@ export default (
     if (model && name_of(model) !== name_of(ctx.model)) await pi.setModel(model)
     const failed = state.active.filter(id => escalated.has(id))
     const kickoff = [
-      `/planning ${plan_name(relative(plans, plan))}`,
+      `/planning ${plan_name(plan_path(folders(), plan))}`,
       state.active.length
         ? `Continue node ${state.active.join(', ')}.${failed.length ? ` Its spec failed on the cheaper model; find the cause.` : ''}`
         : 'No node is active: this is a gate. Show Scott the plan state and ask how to go on.',

@@ -60,6 +60,9 @@ it('only a person scope is indexed', () => {
   assert.equal(index_scope('people/+1/vault/a.md'), 'people/+1/')
   assert.equal(index_scope('people/+1'), null)
   assert.equal(index_scope('halos/h/status.html'), null)
+  assert.equal(index_scope('people/+1/usage/2026-11-30/a.html'), null)
+  assert.equal(index_scope('people/+1/billing/balance.html'), null)
+  assert.equal(index_scope('people/+1/subscriptions/s.json'), null)
 })
 
 it('a lookup stays under 1 ms on disk and flat from 1k to 100k files', async () => {

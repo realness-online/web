@@ -2,6 +2,7 @@
   import AsFieldsetNotifications from '@/components/account/as-fieldset-notifications'
   import AsFieldsetWipe from '@/components/account/as-fieldset-wipe'
   import AsFieldsetOrgs from '@/components/account/as-fieldset-orgs'
+  import AsFieldsetCredit from '@/components/account/as-fieldset-credit'
   import NameAsForm from '@/components/profile/as-form-name'
   import Preference from '@/components/preference'
   import {
@@ -87,6 +88,7 @@
       <name-as-form />
 
       <section itemprop="preferences">
+        <as-fieldset-credit v-if="signed_in" />
         <as-fieldset-notifications v-if="signed_in" />
         <as-fieldset-orgs v-if="signed_in" />
         <preference

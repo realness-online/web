@@ -2,120 +2,54 @@ import {
   createHmac as create_hmac,
   timingSafeEqual as timing_safe_equal
 } from 'node:crypto'
-import { free_limits } from './usage.js'
+import { free_cost, free_limits } from './usage.js'
+import { add_pack, charge, paid_from, settle_due } from './balance.js'
 import { person_settings } from '#root/src/settings/environments.js'
-import { ISO_DATE, MS_PER_SECOND, PERCENT } from '#root/lib/units.js'
-import { item_html, read_item } from '#root/lib/items.js'
+import { MS_PER_SECOND, PERCENT } from '#root/lib/units.js'
+import { PACKS } from '#root/lib/packs.js'
+
+export { PACKS }
 
 const FIRST_WARNING = 75
-const CACHE_MS = 30_000
 const CENTS = 100
 
 const PHONE = /^\+[1-9]\d{6,14}$/
-const DAY = /^\d{4}-\d{2}-\d{2}$/
 const STRIPE = 'https://api.stripe.com/v1'
 const TOLERANCE_S = 300
 /** The ramp: a warning at each step, once per limit per day; 100 is the cutoff. */
 export const WARN_AT = [FIRST_WARNING, 90, PERCENT]
 export const PAY_URL = `${person_settings.public_url}/pay`
 
-export const billing_key = phone => `billing/${phone}/plan.html`
-
-const PLAN_FIELDS = [
-  'phone',
-  'status',
-  'credit',
-  'start',
-  'end',
-  'subscription',
-  'customer',
-  'invoice'
-]
-
-/** A plan as one `/plan` item. Its phone is for reading; the key `billing/+A/` decides whose it is. */
-export const plan_html = plan =>
-  item_html(
-    'plan',
-    Object.fromEntries(PLAN_FIELDS.map(name => [name, plan[name] ?? '']))
-  )
-
-/** @returns {{ credit: number, [name: string]: string | number } | null} */
-export const read_plan = html => {
-  const plan = read_item(html, 'plan')
-  if (!plan) return null
-  return { ...plan, credit: Number(plan.credit) }
-}
-
-/** Paid now: the period has started and not ended. A canceled plan keeps its period. */
-export const paid_now = (plan, now = new Date()) => {
-  if (!plan || !['active', 'canceled'].includes(plan.status)) return null
-  if (!DAY.test(plan.start ?? '') || !(plan.credit > 0)) return null
-  if (now < new Date(`${plan.start}T00:00:00Z`) || now >= new Date(plan.end))
-    return null
-  return plan
-}
-
-/** Plan records in storage, cached briefly per instance. */
-export const billing_store = (storage, { ttl_ms = CACHE_MS } = {}) => {
-  const cache = new Map()
-  return {
-    async get(phone) {
-      const hit = cache.get(phone)
-      if (hit && hit.at > Date.now() - ttl_ms) return hit.plan
-      const page = await storage.get(billing_key(phone))
-      const plan = page ? read_plan(page.body.toString('utf8')) : null
-      cache.set(phone, { plan, at: Date.now() })
-      return plan
-    },
-    async put(phone, plan) {
-      if (!PHONE.test(phone ?? '')) throw new Error('plan needs a phone')
-      const html = plan_html({ ...plan, phone })
-      await storage.put(billing_key(phone), html)
-      cache.set(phone, { plan: read_plan(html), at: Date.now() })
-    }
-  }
-}
-
-const MS_PER_DAY = 86_400_000
-
 /**
- * An admin grant: house-model credit for a number of days, starting today.
- * It never replaces a Stripe subscription that is still paid.
- * @param {{ get: (phone: string) => Promise<any>, put: (phone: string, plan: object) => Promise<void> }} billing
- * @param {string} phone
- * @param {{ credit: number, days: number, now?: Date }} options
+ * What limits a person has now: free always, and paid from their balance.
+ * @param {Record<string, string | undefined>} env
+ * @param {{ balances: any, ledger: any }} prepaid
  */
-export const grant_plan = async (
-  billing,
-  phone,
-  { credit, days, now = new Date() }
-) => {
-  if (!PHONE.test(phone ?? '')) throw new Error('grant needs a phone')
-  if (!(credit > 0)) throw new Error('--credit must be more than 0 dollars')
-  if (!(Number.isInteger(days) && days > 0))
-    throw new Error('--days must be a whole number above 0')
-  const current = paid_now(await billing.get(phone), now)
-  if (current?.subscription)
-    throw new Error(
-      `${phone} has a paid Stripe subscription until ${current.end}`
-    )
-  const plan = {
-    status: 'active',
-    credit,
-    start: now.toISOString().slice(0, ISO_DATE),
-    end: new Date(now.getTime() + days * MS_PER_DAY).toISOString()
-  }
-  await billing.put(phone, plan)
-  return { phone, ...plan }
-}
-
-/** What limits a person has now: free always, paid while a period runs. */
-export const plan_source = (billing, env = {}) => {
+export const plan_source = (env, { balances, ledger }) => {
   const free = free_limits(env)
   return async (phone, now = new Date()) => ({
     free,
-    paid: paid_now(await billing.get(phone), now)
+    paid: paid_from(await settle_due(balances, ledger, phone, now))
   })
+}
+
+/**
+ * An admin grant: a pack of credit, added to the balance today.
+ * @param {{ get: (phone: string) => Promise<any>, update: (phone: string, change: Function) => Promise<any> }} balances
+ * @param {string} phone
+ * @param {{ credit: number, now?: Date }} options
+ */
+export const grant_pack = async (
+  balances,
+  phone,
+  { credit, now = new Date() }
+) => {
+  if (!PHONE.test(phone ?? '')) throw new Error('grant needs a phone')
+  if (!(credit > 0)) throw new Error('--credit must be more than 0 dollars')
+  const at = now.toISOString()
+  const pack = { id: `grant-${at}`, amount: credit, at }
+  await balances.update(phone, stored => add_pack(stored, pack))
+  return { phone, ...pack }
 }
 
 /** Stripe's form encoding, with nested keys as a[b][c]. */
@@ -155,44 +89,30 @@ export const stripe_api = (key, fetcher = fetch) => {
   }
 }
 
-export const PRICE_KEY = 'realness-plan-monthly'
-export const PLAN = {
-  amount: 500,
-  currency: 'usd',
-  interval: 'month',
-  name: 'Realness plan'
-}
-export const WEBHOOK_EVENTS = ['invoice.paid', 'customer.subscription.deleted']
+export const WEBHOOK_EVENTS = ['checkout.session.completed']
 
-/** The plan's price id, looked up once. */
-export const price_lookup = (stripe, key = PRICE_KEY) => {
-  let found
-  return () =>
-    (found ??= stripe
-      .get(`/prices?active=true&lookup_keys[]=${key}`)
-      .then(({ data }) => {
-        if (!data?.[0]?.id)
-          throw new Error(
-            `no active Stripe price ${key}; run server/proxy/scripts/stripe-setup.js`
-          )
-        return data[0].id
-      })
-      .catch(error => {
-        found = null
-        throw error
-      }))
-}
-
-/** A Checkout Session for the paid plan; returns Stripe's hosted URL. */
-export const checkout = async (stripe, { phone, price, pay_url = PAY_URL }) => {
+/** A Checkout Session for one credit pack, paid once; returns Stripe's hosted URL. */
+export const checkout = async (
+  stripe,
+  { phone, amount, pay_url = PAY_URL }
+) => {
   if (!PHONE.test(phone ?? '')) throw new Error('checkout needs a phone')
-  if (!price) throw new Error('checkout needs a price')
+  if (!PACKS.includes(amount))
+    throw new Error(`a pack is ${PACKS.map(one => `$${one}`).join(', ')}`)
   const session = await stripe.post('/checkout/sessions', {
-    mode: 'subscription',
-    line_items: { 0: { price, quantity: 1 } },
+    mode: 'payment',
+    line_items: {
+      0: {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: amount * CENTS,
+          product_data: { name: `Realness credit, $${amount}` }
+        }
+      }
+    },
     client_reference_id: phone,
-    metadata: { phone },
-    subscription_data: { metadata: { phone } },
+    metadata: { phone, amount },
     success_url: `${pay_url}?paid=1`,
     cancel_url: pay_url
   })
@@ -227,56 +147,26 @@ export const verify_stripe = (raw, header, secret, now = Date.now()) => {
   return JSON.parse(raw)
 }
 
-const day_of = seconds =>
-  new Date(seconds * MS_PER_SECOND).toISOString().slice(0, ISO_DATE)
 const iso_of = seconds => new Date(seconds * MS_PER_SECOND).toISOString()
 
-/** The billing period on a subscription, old or new API shape. */
-const period = subscription => {
-  const item = subscription.items?.data?.[0] ?? {}
-  const start = subscription.current_period_start ?? item.current_period_start
-  const end = subscription.current_period_end ?? item.current_period_end
-  if (!start || !end) throw new Error('subscription has no period')
-  return { start: day_of(start), end: iso_of(end) }
-}
-
-const subscription_of = invoice =>
-  invoice.subscription?.id ??
-  invoice.subscription ??
-  invoice.parent?.subscription_details?.subscription ??
-  null
-
 /**
- * Applies one verified Stripe event. A paid invoice tops the credit up to the
- * amount paid for the new period; a deleted subscription keeps what is paid.
- * Returns what changed, or null for events it ignores.
+ * Applies one verified Stripe event: a paid checkout adds its pack. Returns
+ * what changed, or null for events it ignores.
  */
-export const apply_event = async (event, { stripe, billing }) => {
+export const apply_event = async (event, { balances }) => {
   const object = event?.data?.object ?? {}
-  if (event?.type === 'invoice.paid') {
-    const id = subscription_of(object)
-    if (!id) return null
-    const subscription = await stripe.get(`/subscriptions/${id}`)
-    const phone = subscription.metadata?.phone
-    if (!PHONE.test(phone ?? '')) throw new Error('subscription has no phone')
-    const plan = {
-      status: 'active',
-      credit: object.amount_paid / CENTS,
-      ...period(subscription),
-      subscription: id,
-      customer: subscription.customer,
-      invoice: object.id
-    }
-    await billing.put(phone, plan)
-    return { phone, ...plan }
-  }
-  if (event?.type === 'customer.subscription.deleted') {
+  if (event?.type === 'checkout.session.completed') {
+    if (object.mode !== 'payment' || object.payment_status !== 'paid')
+      return null
     const phone = object.metadata?.phone
-    if (!PHONE.test(phone ?? '')) return null
-    const plan = await billing.get(phone)
-    if (!plan || plan.subscription !== object.id) return null
-    await billing.put(phone, { ...plan, status: 'canceled' })
-    return { phone, status: 'canceled' }
+    if (!PHONE.test(phone ?? '')) throw new Error('checkout has no phone')
+    const pack = {
+      id: object.payment_intent ?? object.id,
+      amount: object.amount_total / CENTS,
+      at: iso_of(object.created)
+    }
+    await balances.update(phone, stored => add_pack(stored, pack))
+    return { phone, status: 'pack', ...pack }
   }
   return null
 }
@@ -297,15 +187,15 @@ export const limit_status = (
   { pay_url = PAY_URL } = {}
 ) => {
   const part = (used, cap) => ({
-    used: used.tokens,
-    limit: finite(cap.tokens),
-    left: finite(Math.max(0, cap.tokens - used.tokens)),
-    percent: percent(used.tokens, cap.tokens)
+    used: free_cost(used),
+    limit: finite(cap.cost),
+    left: finite(Math.max(0, cap.cost - free_cost(used))),
+    percent: percent(free_cost(used), cap.cost)
   })
   /**
    * @typedef {{ used: number, limit: number | null, left: number | null, percent: number | null }} SpendPart
    *
-   * @type {{ plan: string, free: { day: SpendPart, month: SpendPart }, paid: { credit: number, used: number, left: number, percent: number | null, renews: string | null, ends: string } | null, pay_url: string, warn: { limit: string, percent: number, at: number | undefined, message: string } | null }}
+   * @type {{ plan: string, free: { day: SpendPart, month: SpendPart }, paid: { credit: number, used: number, left: number, percent: number | null } | null, pay_url: string, warn: { limit: string, percent: number, at: number | undefined, message: string } | null }}
    */
   const status = {
     plan: paid ? 'paid' : 'free',
@@ -313,12 +203,9 @@ export const limit_status = (
     paid: paid
       ? {
           credit: paid.credit,
-          used: period.paid,
-          left: Math.max(0, paid.credit - period.paid),
-          percent: percent(period.paid, paid.credit),
-          renews:
-            paid.status === 'active' && paid.subscription ? paid.end : null,
-          ends: paid.end
+          used: charge(period.paid),
+          left: Math.max(0, paid.credit - charge(period.paid)),
+          percent: percent(charge(period.paid), paid.credit)
         }
       : null,
     pay_url,
@@ -334,9 +221,9 @@ export const limit_status = (
       ? [
           'credit',
           status.paid.percent,
-          "this period's model credit",
-          `it tops up on ${paid.end.slice(0, ISO_DATE)}`,
-          `Manage your plan at ${pay_url}`
+          'your model credit',
+          'you buy more',
+          `Buy credit at ${pay_url}`
         ]
       : null,
     [
@@ -344,14 +231,14 @@ export const limit_status = (
       status.free.month.percent,
       "this month's free model use",
       'the 1st, UTC',
-      `Subscribe for more at ${pay_url}`
+      `Buy credit at ${pay_url}`
     ],
     [
       'day',
       status.free.day.percent,
       "today's free model use",
       'midnight UTC',
-      `Subscribe for more at ${pay_url}`
+      `Buy credit at ${pay_url}`
     ]
   ]
   /** @type {{ limit: string, percent: number, at: number | undefined, message: string }[]} */
@@ -365,7 +252,7 @@ export const limit_status = (
     const message =
       at === PERCENT
         ? `${cap} is spent. Model calls stop until ${back}. ${pay}`
-        : `You've used ${percent}% of ${what}.${limit === 'credit' ? ` It tops up on ${paid.end.slice(0, ISO_DATE)}.` : ''} ${pay}`
+        : `You've used ${percent}% of ${what}. ${pay}`
     candidates.push({ limit, percent, at, message })
   }
   status.warn = candidates[0] ?? null

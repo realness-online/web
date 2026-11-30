@@ -151,6 +151,12 @@
     ~ p[role='status'] {
       padding-block: calc(var(--base-line) * 3);
       text-align: center;
+      &[aria-label='Loading'] {
+        display: grid;
+        max-inline-size: none;
+        place-items: center;
+        min-block-size: 60vh;
+      }
     }
   }
 

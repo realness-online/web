@@ -84,3 +84,29 @@ it('an empty vault says so instead of naming nothing', () => {
     /the vault holds no scout\.html/
   )
 })
+
+it('finds the scouts in each org beside the vault, by name', async () => {
+  const root = await vault_of(['realness-leads'])
+  const org = join(
+    root,
+    'orgs',
+    '+share-more-stories',
+    'Projects',
+    'seeq-leads'
+  )
+  await mkdir(org, { recursive: true })
+  await writeFile(join(org, 'scout.html'), scout_page('seeq-leads', FIELDS))
+  const pages = scout_pages(join(root, 'vault'))
+  assert.deepEqual(
+    pages.map(page => [page.path, page.projects]),
+    [
+      ['realness-leads', join(root, 'vault', 'Projects')],
+      [
+        '+share-more-stories/seeq-leads',
+        join(root, 'orgs', '+share-more-stories', 'Projects')
+      ]
+    ]
+  )
+  assert.equal(find_scout(pages, 'seeq-leads').folder, org)
+  await rm(root, { recursive: true })
+})

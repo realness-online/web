@@ -1,4 +1,5 @@
-import { billing_key, PLAN, read_plan } from '#root/src/proxy/billing.js'
+import { balance_key, read_balance } from '#root/src/proxy/balance.js'
+import { MS_PER_DAY } from '#root/lib/units.js'
 import {
   aggregate_trend,
   cache_bounds,
@@ -11,7 +12,6 @@ import {
 const DAYS = 30
 const WEEK = 7
 const WEEKS = 2
-const CENTS = 100
 const DATE_END = 10
 
 /**
@@ -48,40 +48,41 @@ export const traffic_summary = (
   }
 }
 
+const PAID_DAYS = 30
+
 /**
- * Paying people from their plan records: a plan is a Stripe subscription when
- * it carries a subscription id, since granted credit has none. No Stripe call.
+ * Paying people from their balance pages: a bought pack has a Stripe payment
+ * id, a granted one starts \`grant-\`. Revenue is packs bought in the last 30
+ * days. No Stripe call.
  * @param {{ ls: (path: string) => Promise<string[]>, cat: (path: string) => Promise<Buffer> }} store
  * @param {number} [now]
  */
 export const read_plans = async (store, now = Date.now()) => {
-  const at = new Date(now)
+  const since = now - PAID_DAYS * MS_PER_DAY
   const listed = await store.ls('can://billing/').catch(() => [])
-  const rows = await Promise.all(
+  const balances = await Promise.all(
     listed
       .filter(name => name.endsWith('/'))
       .map(async name => {
-        const phone = name.replace(/\/$/, '')
         const html = await store
-          .cat(`can://${billing_key(phone)}`)
+          .cat(`can://${balance_key(name.replace(/\/$/, ''))}`)
           .catch(() => null)
-        return html ? read_plan(html.toString('utf8')) : null
+        return html ? read_balance(html.toString('utf8')) : null
       })
   )
-  const live = /** @type {NonNullable<ReturnType<typeof read_plan>>[]} */ (
-    rows.filter(Boolean)
-  ).filter(
-    plan =>
-      ['active', 'canceled'].includes(String(plan.status)) &&
-      (plan.credit ?? 0) > 0 &&
-      !(plan.start && at < new Date(`${plan.start}T00:00:00Z`)) &&
-      !(plan.end && at >= new Date(plan.end))
+  const held = balances.flatMap(balance =>
+    balance?.packs.length ? [balance] : []
   )
-  const paying = live.filter(plan => plan.subscription)
+  const bought = held.map(balance =>
+    balance.packs.filter(
+      pack => !pack.id.startsWith('grant-') && Date.parse(pack.at) >= since
+    )
+  )
+  const paying = bought.filter(packs => packs.length).length
   return {
-    paying: paying.length,
-    granted: live.length - paying.length,
-    revenue: (paying.length * PLAN.amount) / CENTS
+    paying,
+    granted: held.length - paying,
+    revenue: bought.flat().reduce((sum, pack) => sum + pack.amount, 0)
   }
 }
 

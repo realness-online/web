@@ -168,11 +168,14 @@
   const set_working = inject('set_working', () => {})
 
   const load = async () => {
-    const token = await token_for()
     set_working(true)
-    const response = await fetch('/v1/vault/projects', {
-      headers: token ? { authorization: `Bearer ${token}` } : {}
-    }).finally(() => set_working(false))
+    const response = await token_for()
+      .then(token =>
+        fetch('/v1/vault/projects', {
+          headers: token ? { authorization: `Bearer ${token}` } : {}
+        })
+      )
+      .finally(() => set_working(false))
     loading.value = false
     if (!response.ok) {
       error.value = 'Your plans could not load.'
@@ -184,14 +187,13 @@
       reveal_diagrams()
       return
     }
+    hide_until_drawn()
     await next_tick()
     await draw_diagrams(body.value)
     reveal_diagrams()
   }
 
   let stop_watching = () => {}
-
-  hide_until_drawn()
 
   on_mounted(async () => {
     await load()
@@ -255,6 +257,7 @@
       text-align: center;
       &[aria-label='Loading'] {
         display: grid;
+        max-inline-size: none;
         place-items: center;
         min-block-size: 60vh;
       }

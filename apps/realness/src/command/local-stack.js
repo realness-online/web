@@ -100,8 +100,8 @@ export const own_key = env => {
   if (!key) return {}
   return {
     OPENROUTER_API_KEY: key,
-    FREE_TOKENS_PER_DAY: 'Infinity',
-    FREE_TOKENS_PER_MONTH: 'Infinity'
+    FREE_COST_PER_DAY: 'Infinity',
+    FREE_COST_PER_MONTH: 'Infinity'
   }
 }
 

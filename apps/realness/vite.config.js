@@ -6,6 +6,8 @@ import vue from '@vitejs/plugin-vue'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { existsSync as exists_sync, readFileSync as read_file_sync } from 'fs'
 import path from 'path'
+import { execFile as exec_file } from 'node:child_process'
+import { promisify } from 'node:util'
 import {
   product_paths,
   project_root as product_root
@@ -36,7 +38,14 @@ const http_port = 5173
 import wasm from 'vite-plugin-wasm'
 import { explorer_brief } from '#root/scripts/lib/explorer-brief.js'
 
-/** The durable bundle is built by `build:durable`; dev serves it from the output folder. */
+/** One durable build at a time, shared by every request that finds it missing. */
+let durable_build
+const build_durable = () =>
+  (durable_build ??= promisify(exec_file)('npm', ['run', 'build:durable'], {
+    cwd: product_root
+  }).finally(() => (durable_build = undefined)))
+
+/** The durable bundle is built by `build:durable`; dev serves it from the output folder and rebuilds it when a build removed it. */
 const durable_bundle = () => ({
   name: 'durable-bundle',
   apply: 'serve',
@@ -45,7 +54,7 @@ const durable_bundle = () => ({
       return { id: source, external: true }
   },
   configureServer(server) {
-    server.middlewares.use((request, response, next) => {
+    server.middlewares.use(async (request, response, next) => {
       const [url] = (request.url ?? '').split('?')
       if (
         url !== '/pi-durable.browser.js' &&
@@ -53,11 +62,7 @@ const durable_bundle = () => ({
       )
         return next()
       const file = frontend_out(url.slice(1))
-      if (!exists_sync(file)) {
-        response.statusCode = 404
-        response.end('missing durable bundle: run npm run build:durable\n')
-        return
-      }
+      if (!exists_sync(file)) await build_durable()
       response.setHeader(
         'content-type',
         url.endsWith('.map') ? 'application/json' : 'text/javascript'

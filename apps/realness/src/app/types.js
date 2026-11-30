@@ -182,7 +182,6 @@ export { types, has_archive, has_history }
 /**
  * @typedef {Object} Sync_Deps
  * @property {import('vue').Ref<HTMLElement|null>} sync_element
- * @property {import('vue').Ref<Relation[]>} relations
  * @property {import('vue').Ref<Item[]>} my_statements
  * @property {import('vue').Ref<{visited?: string}|undefined>} me
  * @property {(event: string, ...args: unknown[]) => void} emit

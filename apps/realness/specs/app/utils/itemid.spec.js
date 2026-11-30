@@ -277,13 +277,6 @@ describe('@/utils/itemid', () => {
       )
     })
 
-    it('generates correct path for relations', async () => {
-      get.mockResolvedValue(null)
-
-      const result = await as_filename('/+14155550142/relations')
-      expect(result).toBe('people/+14155550142/relations.html')
-    })
-
     it('generates correct path for history-type item with 3 parts', async () => {
       get.mockResolvedValue(null)
 
