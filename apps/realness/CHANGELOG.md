@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.1 - 2026-11-30
+
 - **Orgs are added in chat** - The Account page lists your orgs and their
   people; the forms to add people, hand over, and make an org are gone.
 - **Your avatar in the top bar** - The account icon shows your avatar when you
