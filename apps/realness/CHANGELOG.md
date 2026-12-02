@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Edit a poster's shapes** - `/vault/poster` opens a poster beside a
+  plan with the mask pen and saves it back to the plan's folder.
+- **Chat saves posters with the page tool** - Chat treats the page as the
+  database and runs on the actor a plan names.
+- **Item links open in the vault** - A link such as `/+A/plans/...` opens at
+  `/vault/+A/plans/...`.
+- **`realness link`** - On the Mac, takes the jobs realness.online asks for
+  once a minute while the local halo is up; it never wakes the halo.
+- **Scouts skip a repeat role** - A find with the same company and role as
+  one on the page is a repeat, even at a new link.
+- **Lighter poster viewer** - The live shadow texture and HTML-in-canvas code
+  are gone.
+
 ## v3.0.1 - 2026-11-30
 
 - **Orgs are added in chat** - The Account page lists your orgs and their
