@@ -1,11 +1,11 @@
 {
   "fork": {
-    "commit": "52a89a05",
-    "version": "1.5.2"
+    "commit": "fbf12c30",
+    "version": "1.7.0"
   },
   "module": {
-    "commit": "25f61a10",
+    "commit": "1ed31024",
     "version": "0.1.0"
   },
-  "built": "2026-11-21T22:43:01.892Z"
+  "built": "2026-12-01T23:49:43.700Z"
 }

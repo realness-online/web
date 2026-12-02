@@ -21,6 +21,7 @@ vi.mock('vue-router', () => ({ useRoute: () => route }))
 
 vi.mock('@/utils/serverless', () => ({
   me: { value: undefined },
+  upload: vi.fn(),
   current_user: {
     value: {
       uid: 'durable-chat-person',
