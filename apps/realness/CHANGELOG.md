@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.2 - 2026-12-02
+
 - **Edit a poster's shapes** - `/vault/poster` opens a poster beside a
   plan with the mask pen and saves it back to the plan's folder.
 - **Chat saves posters with the page tool** - Chat treats the page as the
