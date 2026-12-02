@@ -33,7 +33,7 @@ const local_id = (subject_id, itemid) => {
  * Parse a poster's subjects from its stored index markup.
  * @param {string} poster_html
  * @param {Id} itemid
- * @returns {{ id: string, name: string, keys: Set<string> }[]}
+ * @returns {{ id: string, name: string, by: string, keys: Set<string> }[]}
  */
 export const read_subjects = (poster_html, itemid) => {
   const item = /** @type {Record<string, unknown> | null} */ (
@@ -44,10 +44,13 @@ export const read_subjects = (poster_html, itemid) => {
   const list = Array.isArray(raw) ? raw : [raw]
   return list.map(entry => {
     const subject =
-      /** @type {{ id?: string, name?: unknown, members?: unknown }} */ (entry)
+      /** @type {{ id?: string, name?: unknown, by?: unknown, members?: unknown }} */ (
+        entry
+      )
     return {
       id: local_id(subject.id, itemid),
       name: typeof subject.name === 'string' ? subject.name : '',
+      by: typeof subject.by === 'string' ? subject.by : '',
       keys: new Set(split_members(subject.members))
     }
   })
@@ -58,7 +61,7 @@ export const read_subjects = (poster_html, itemid) => {
  * only (`<layer>:<index>`), never geometry. Replaces any subjects we previously wrote.
  * @param {Element | null | undefined} poster_el
  * @param {Id} itemid
- * @param {{ id: string, name: string, keys: Set<string> }[]} subjects
+ * @param {{ id: string, name: string, by?: string, keys: Set<string> }[]} subjects
  */
 export const write_subjects = (poster_el, itemid, subjects) => {
   if (!poster_el) return
@@ -91,6 +94,12 @@ export const write_subjects = (poster_el, itemid, subjects) => {
     members.textContent = [...subject.keys].join(' ')
 
     group.append(name, members)
+    if (subject.by) {
+      const by = doc.createElementNS(SVG_NS, 'desc')
+      by.setAttribute('itemprop', 'by')
+      by.textContent = subject.by
+      group.append(by)
+    }
     metadata.appendChild(group)
   }
 }

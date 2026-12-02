@@ -50,6 +50,27 @@ describe('create_parts', () => {
     expect(root.querySelector('img')).toBeNull()
   })
 
+  it('draws a job as a small card with its state and last line', async () => {
+    const root = conversation(
+      fence('job', 'job: leads\nstate: done\nlast: found <three> leads & more')
+    )
+    await create_parts(fake_mermaid().load)(root)
+    const job = root.querySelector('figure[itemprop="job"]')
+    expect(job.querySelector('[itemprop="name"]').textContent).toBe('leads')
+    expect(job.querySelector('[itemprop="status"]').textContent).toBe('done')
+    expect(job.querySelector('[itemprop="said"]').textContent).toBe(
+      'found <three> leads & more'
+    )
+    expect(job.querySelector('script')).toBeNull()
+  })
+
+  it('a job fence with no name stays text', async () => {
+    const root = conversation(fence('job', 'state: running'))
+    await create_parts(fake_mermaid().load)(root)
+    expect(root.querySelector('figure')).toBeNull()
+    expect(root.querySelector('pre.job')).not.toBeNull()
+  })
+
   it('leaves a card without a web url as text', async () => {
     const root = conversation(fence('cardlink', 'url: javascript:alert(1)'))
     await create_parts(fake_mermaid().load)(root)

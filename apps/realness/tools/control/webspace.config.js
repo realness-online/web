@@ -89,7 +89,7 @@ export const ENVIRONMENTS = {
     /** Default zone. Capacity is per machine type per zone; `probe` says which. */
     zone: 'us-east1-b',
     imageFamily: 'realness-halo',
-    machineType: 'n2-standard-4',
+    machineType: 'n2-highmem-4',
     bootSize: '20GB',
     actorsSize: '30GB',
     /** Where bundles ship before a halo is dropped. */
@@ -151,7 +151,7 @@ export const ENVIRONMENTS = {
     storage: production.services.bucket,
     zone: 'us-west2-a',
     imageFamily: 'realness-halo',
-    machineType: 'n2-standard-4',
+    machineType: 'n2-highmem-4',
     bootSize: '20GB',
     actorsSize: '30GB',
     bucket: 'realness-online-realness',

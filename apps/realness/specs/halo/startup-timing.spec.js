@@ -400,10 +400,10 @@ const created_dirs = store =>
 
 it('hs-over: a create past free memory fails clearly before any disk or TAP', async t => {
   const store = fixture(t)
-  store.mem_available = () => 2.25 * GIB
+  store.mem_available = () => 5.5 * GIB
   await assert.rejects(store.create('+14156667777'), error => {
     assert.ok(error instanceof Full)
-    assert.match(error.message, /^halo full: 2\.25 GiB free, 2\.75 GiB needed/)
+    assert.match(error.message, /^halo full: 5\.50 GiB free, 6\.00 GiB needed/)
     return true
   })
   assert.deepEqual(created_dirs(store), [])
@@ -412,7 +412,7 @@ it('hs-over: a create past free memory fails clearly before any disk or TAP', as
 
 it('hs-over: creates in flight hold their memory; a finished create gives it back', async t => {
   const store = fixture(t)
-  store.mem_available = () => 2.75 * GIB
+  store.mem_available = () => 6 * GIB
   const first = store.create('+14156667777')
   await assert.rejects(store.create('+14156667777'), Full)
   await first

@@ -99,3 +99,14 @@ describe('@/utils/subjects', () => {
     expect(() => write_subjects(null, itemid, [])).not.toThrow()
   })
 })
+
+it('keeps the recipe mark on a subject it did not touch', () => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('itemid', '/+1/posters/1')
+  const subjects = [
+    { id: 'car-1', name: 'car', by: 'recipe', keys: new Set(['sand:0']) },
+    { id: 'car-2', name: 'dumpster', by: '', keys: new Set(['sand:1']) }
+  ]
+  write_subjects(svg, '/+1/posters/1', subjects)
+  expect(read_subjects(svg.outerHTML, '/+1/posters/1')).toEqual(subjects)
+})

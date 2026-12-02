@@ -215,6 +215,14 @@ export const cli_families = [
         'Mac only; writes local and remote files.'
       ],
       [
+        'link',
+        'Sign-in and files',
+        'Take the jobs realness.online asks for, once a minute, while the local halo is up.',
+        '',
+        'Mac only; calls the local halo and writes vault files.'
+      ],
+      ['job', 'Sign-in and files', 'Put one waiting scout job in the vault.', '<scout>', 'Writes vault files.'],
+      [
         'return',
         'Actor commands',
         'Send the files an actor changed since its start copy to quarantine.',

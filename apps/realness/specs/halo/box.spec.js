@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BoxStore, org_mounts } from '../../src/halo/box.js'
+import { BoxStore, models_mounts, org_mounts } from '../../src/halo/box.js'
 import * as vsock from '../../src/halo/vsock.js'
 import { DISK_AFTER, MEMORY_AFTER } from '../../src/halo/lifecycle.js'
 import {
@@ -58,6 +58,23 @@ const chat_command = async record => {
     await new Promise(done => setTimeout(done, 500))
   }
 }
+
+test('k1: local boxes see the shared model disk at /models, read-only', () => {
+  const root = mkdtemp_sync(join(tmpdir(), 'models-mount-'))
+  assert.deepEqual(models_mounts(null), [])
+  assert.deepEqual(models_mounts(join(root, 'missing')), [])
+  const disk = join(root, 'models')
+  mkdir_sync(disk)
+  assert.deepEqual(models_mounts(disk), [
+    {
+      destination: '/models',
+      type: 'none',
+      source: disk,
+      options: ['bind', 'ro']
+    }
+  ])
+  rm_sync(root, { recursive: true })
+})
 
 maybe('BoxStore: create, chat, idle, reload, destroy', async t => {
   const store = new BoxStore({

@@ -60,7 +60,7 @@ const DEFAULT_COLS = 80
 const SHELL_POLL_MS = 20
 const SHELL_TRIES = 250
 const DEFAULT_ROWS = 24
-const OPENER = 'realness\r'
+const OPENER = 'realness -c\r'
 /** Modes an app sets once at startup, replayed to a browser that attaches later. */
 /**
  * Modes an app sets once at startup: alternate screen, mouse reports, focus,

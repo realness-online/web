@@ -50,6 +50,35 @@ it('a repeat is caught even through a tracking link', () => {
   assert.equal(repeats.length, 1)
 })
 
+it('the same role at a company repeats, whatever its link; a new role does not', () => {
+  const finds = [
+    {
+      url: 'https://vuejobs.com/jobs/toolkit-1',
+      org: 'Native',
+      title: 'Engineer'
+    }
+  ]
+  const { fresh, repeats } = split_fresh(finds, [
+    {
+      url: 'https://vuejobs.com/jobs/toolkit-2',
+      org: 'native (withnative.ai)',
+      title: 'engineer'
+    },
+    {
+      url: 'https://vuejobs.com/jobs/designer',
+      org: 'Native',
+      title: 'Designer'
+    },
+    { url: 'https://vuejobs.com/jobs/other', org: 'Other', title: 'Engineer' },
+    { url: 'https://vuejobs.com/jobs/other-2', org: 'Other', title: 'Engineer' }
+  ])
+  assert.deepEqual(
+    fresh.map(lead => lead.url),
+    ['https://vuejobs.com/jobs/designer', 'https://vuejobs.com/jobs/other']
+  )
+  assert.equal(repeats.length, 2)
+})
+
 it('fresh finds join the page as new items; earlier finds keep their status', async () => {
   const dir = await scratch()
   const path = join(dir, 'Finds/finds.html')

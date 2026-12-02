@@ -33,6 +33,14 @@
           {{ area }}
         </button>
       </nav>
+      <nav aria-label="Order">
+        <button
+          type="button"
+          :aria-pressed="String(by_created)"
+          @click="toggle_created">
+          Newest created
+        </button>
+      </nav>
       <nav v-if="plans.some(plan => plan.archived)" aria-label="Archive">
         <button
           type="button"
@@ -48,7 +56,7 @@
     </p>
     <section v-else-if="plans.length" ref="body" itemprop="hasPart">
       <PlanCover
-        v-for="plan in plans"
+        v-for="plan in ordered"
         :key="plan.itemid"
         :plan="plan"
         :hidden="!keeps(plan)" />
@@ -89,6 +97,14 @@
   const chosen = ref(params.get('area') ?? '')
   const chosen_state = ref(params.get('state') ?? '')
   const show_archived = ref(params.has('archived'))
+  const by_created = ref(params.has('created'))
+
+  /** Last updated first, as sync sends them; or newest created first. */
+  const ordered = computed(() =>
+    by_created.value
+      ? plans.value.toSorted((a, b) => b.created.localeCompare(a.created))
+      : plans.value
+  )
 
   const areas = computed(() =>
     [
@@ -115,7 +131,8 @@
     { value: 'close', label: 'Close to done' },
     { value: 'blocked', label: 'Blocked' },
     { value: 'many', label: 'Many nodes' },
-    { value: 'scouts', label: 'Scouts' }
+    { value: 'scouts', label: 'Scouts' },
+    { value: 'actors', label: 'On actors' }
   ]
 
   const in_state = (plan, state) => {
@@ -126,6 +143,7 @@
       return plan.nodes.open > 0 && share_done(plan) >= CLOSE_SHARE
     if (state === 'blocked') return plan.nodes.blocked.length > 0
     if (state === 'scouts') return plan.scout === true
+    if (state === 'actors') return Boolean(plan.actor)
     return total_of(plan) >= MANY_NODES
   }
 
@@ -140,6 +158,7 @@
     if (chosen.value) params.set('area', chosen.value)
     if (chosen_state.value) params.set('state', chosen_state.value)
     if (show_archived.value) params.set('archived', '')
+    if (by_created.value) params.set('created', '')
     const query = params.toString()
     history.replaceState(
       history.state,
@@ -158,6 +177,11 @@
     write_filters()
   }
 
+  const toggle_created = () => {
+    by_created.value = !by_created.value
+    write_filters()
+  }
+
   const toggle_archived = () => {
     show_archived.value = !show_archived.value
     write_filters()
@@ -167,30 +191,50 @@
 
   const set_working = inject('set_working', () => {})
 
+  let loads = 0
+
   const load = async () => {
+    const run = ++loads
+    const steps = [['start', performance.now()]]
+    const step = name => steps.push([name, performance.now()])
     set_working(true)
     const response = await token_for()
-      .then(token =>
-        fetch('/v1/vault/projects', {
+      .then(token => {
+        step('token')
+        return fetch('/v1/vault/projects', {
           headers: token ? { authorization: `Bearer ${token}` } : {}
         })
-      )
+      })
       .finally(() => set_working(false))
+    step('response')
     loading.value = false
     if (!response.ok) {
       error.value = 'Your plans could not load.'
       reveal_diagrams()
       return
     }
-    plans.value = read_plans(await response.text())
+    const text = await response.text()
+    step('body')
+    plans.value = read_plans(text)
+    step('parsed')
     if (!plans.value.length) {
       reveal_diagrams()
       return
     }
     hide_until_drawn()
     await next_tick()
+    step('rendered')
     await draw_diagrams(body.value)
+    step('drawn')
     reveal_diagrams()
+    step('shown')
+    const rows = steps.map(([name, at], index) => ({
+      load: run,
+      step: name,
+      since_page_open: Math.round(at),
+      took: index ? Math.round(at - steps[index - 1][1]) : 0
+    }))
+    globalThis.vault_loads = [...(globalThis.vault_loads ?? []), ...rows]
   }
 
   let stop_watching = () => {}

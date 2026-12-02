@@ -5,7 +5,6 @@
   import AsThought from '@/components/thoughts/as-thought'
   import AsAuthorMenu from '@/components/posters/as-menu-author'
   import { defineAsyncComponent as define_async_component } from 'vue'
-  import { useMediaQuery as use_media_query } from '@vueuse/core'
 
   const AsViewer3d = define_async_component(
     () => import('@/components/posters/as-viewer-3d.vue')
@@ -38,6 +37,7 @@
     enable_geology_layers
   } from '@/utils/preference'
   import { use_mask_pen, subject_hue } from '@/use/mask-pen'
+  import { use_poster_save } from '@/use/poster-save'
   import { load_cutout_flags, GEOLOGY_DATE } from '@/utils/geology'
   import { load_shadow_into_vector } from '@/utils/poster-layers'
   import { poster_delete_log } from '@/utils/poster-delete-log'
@@ -112,6 +112,7 @@
   const instance = current_instance()
   const mask_pen = use_mask_pen()
   provide('mask-pen', mask_pen)
+  provide('poster-save', use_poster_save())
   const poster = ref(null)
   provide('pan_delegator', use_delegated_pan(poster))
   const vector = ref(null)
@@ -121,22 +122,6 @@
   const SVG_ZOOM_SCALE = 1.59
   const canvas_alive = ref(false)
   const canvas_leaving = ref(false)
-  const layer_comparison =
-    import.meta.env.DEV &&
-    typeof window !== 'undefined' &&
-    window.matchMedia('(hover: hover)').matches
-  const layer_view = ref('both')
-  const reduced_motion = use_media_query('(prefers-reduced-motion: reduce)')
-  const focus_pull = ref(true)
-  const focus_pull_active = computed(
-    () =>
-      layer_comparison &&
-      canvas_alive.value &&
-      layer_view.value === 'both' &&
-      focus_pull.value &&
-      animate_pref.value &&
-      !reduced_motion.value
-  )
   const viewer_ref = ref(null)
 
   const overlay_text_visible = computed(() => {
@@ -631,8 +616,6 @@
 <template>
   <figure
     ref="poster"
-    :data-layer-view="layer_comparison && canvas_alive ? layer_view : undefined"
-    :data-focus-pull="focus_pull_active || undefined"
     :aria-expanded="
       overlay_statements?.length ? overlay_text_visible : undefined
     "
@@ -678,7 +661,7 @@
       :sync_poster="sync_poster_for_svg"
       :show_cutout_layers="cutouts_active && mosaic"
       :pin="props.pin"
-      :paused="!poster_in_view || (canvas_alive && !layer_comparison)"
+      :paused="!poster_in_view || canvas_alive"
       :behind_canvas="canvas_alive"
       :focusable="false"
       @show="on_show"
@@ -717,29 +700,6 @@
       :on_svg_zoom="set_svg_zoom"
       data-mode="inline"
       @select="on_poster_svg_click" />
-    <fieldset
-      v-if="layer_comparison && canvas_alive"
-      aria-label="Poster layers"
-      @pointerdown.stop
-      @pointerup.stop
-      @click.stop
-      @keydown.stop>
-      <select v-model="layer_view" aria-label="Poster layers">
-        <option value="svg">SVG only</option>
-        <option value="3d">3D only</option>
-        <option value="both">SVG + 3D</option>
-      </select>
-      <label>
-        <input
-          v-model="focus_pull"
-          type="checkbox"
-          aria-label="Focus pull"
-          :disabled="
-            layer_view !== 'both' || !animate_pref || reduced_motion
-          " />
-        Focus pull
-      </label>
-    </fieldset>
     <figcaption
       v-if="figcaption_visible"
       @pointerdown.stop
@@ -875,15 +835,6 @@
 </template>
 
 <style lang="stylus">
-  @keyframes poster-focus-pull {
-    0%, 10%, 33.3333%, 43.3333%, 66.6667%, 76.6667%, 100% {
-      opacity: 0.5;
-    }
-    16.6667%, 26.6667%, 50%, 60%, 83.3333%, 93.3333% {
-      opacity: 0.15;
-    }
-  }
-
   figure:has([itemtype$='/posters']):not([itemtype]) {
     position: relative;
     display: grid;
@@ -1009,56 +960,6 @@
     }
     @media (prefers-reduced-motion: reduce) {
       transition-duration: 0.01ms;
-    }
-    & > fieldset:has(> select[aria-label='Poster layers']) {
-      position: absolute;
-      top: base-line;
-      left: base-line;
-      z-index: 5;
-      display: flex;
-      align-items: center;
-      gap: base-line * 0.5;
-      padding: base-line * 0.5;
-      font-size: 0.78em;
-      color: var(--text);
-      border: 0;
-      margin: 0;
-      frosted-glass();
-      border-radius: base-line * 0.25;
-      select {
-        appearance: auto;
-        background: transparent;
-        cursor: pointer;
-      }
-      label {
-        display: flex;
-        align-items: center;
-        gap: base-line * 0.25;
-        white-space: nowrap;
-      }
-      input[type='checkbox'] {
-        appearance: auto;
-        width: 1em;
-        height: 1em;
-        margin: 0;
-        accent-color: var(--accent);
-        background: transparent;
-      }
-    }
-    &[data-layer-view='3d'] > svg[itemid] {
-      visibility: hidden;
-    }
-    &[data-layer-view='svg'] > [data-mode='inline'] {
-      visibility: hidden;
-    }
-    &[data-layer-view='both'] > [data-mode='inline'] {
-      opacity: 0.5;
-    }
-    &[data-focus-pull] > [data-mode='inline'] {
-      animation: poster-focus-pull 30s ease-in-out infinite;
-      @media (prefers-reduced-motion: reduce) {
-        animation: none;
-      }
     }
     [data-mode='inline'] {
       position: absolute;

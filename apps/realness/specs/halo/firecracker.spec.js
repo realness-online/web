@@ -268,3 +268,15 @@ it('load_snapshot leaves the vsock alone for a VM that has none', async () => {
   assert.equal('vsock_override' in body, false)
   assert.equal(body.resume_vm, true)
 })
+
+it('a snapshot outlasts the API timeout; a 4 GiB guest takes longer than 30s to write', async t => {
+  const socket = await serve_socket(t, (request, response) => {
+    setTimeout(() => {
+      response.writeHead(204)
+      response.end()
+    }, 1500)
+  })
+  const api = new Api(socket, 1)
+  await assert.rejects(api.put('/vm', {}), /timed out/)
+  assert.deepEqual(await create_snapshot(api, '/run/state', '/run/mem'), {})
+})

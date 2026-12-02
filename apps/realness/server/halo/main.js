@@ -48,6 +48,7 @@ const { positionals, values } = parse_args({
     template: { type: 'string', default: '/opt/fc/template.ext4' },
     'app-image': { type: 'string', default: '/opt/fc/app.ext4' },
     kernel: { type: 'string', default: '/opt/fc/vmlinux-6.1.155' },
+    models: { type: 'string', default: '/opt/fc/models.ext4' },
     firecracker: { type: 'string', default: '/opt/fc/firecracker' },
     'guest-mac': { type: 'string', default: '06:00:AC:10:00:02' },
     'guest-cid': { type: 'string', default: '3' },
@@ -99,6 +100,7 @@ const store =
         boot_timeout: Number(values['boot-timeout']),
         api_timeout: Number(values['api-timeout']),
         sync_url: environment?.services?.actor_sync_url ?? sync_url,
+        models: values.models,
         host_vault:
           values['host-vault'] && values['host-owner']
             ? { path: values['host-vault'], owner: values['host-owner'] }
@@ -108,6 +110,7 @@ const store =
         volume: values.volume,
         template: values.template,
         kernel: values.kernel,
+        models: values.models,
         firecracker: values.firecracker,
         guest_mac: values['guest-mac'],
         guest_cid: Number(values['guest-cid']),

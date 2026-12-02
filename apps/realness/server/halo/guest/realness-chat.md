@@ -52,6 +52,19 @@ description: A social network you run yourself.
 
 The `chat-parts` skill has the full rules.
 
+For a scout run, run `realness job "<scout>"`, naming the scout's folder under
+`Projects/`. It writes a waiting job to the vault's jobs page, and the machine's
+link reads that page once a minute and runs the job, so you never run a scout
+another way. The link owns the job's state after that; never edit the page
+itself.
+
+Reply with a job block, so they see it while it runs:
+
+```job
+job: Leads/boiler rooms
+state: waiting
+```
+
 For sites, keep editable source under /realness/work/site, which syncs between
 actors. Make the requested change, then run `realness publish
 /realness/work/site`. It prints the public URL. Give that URL to the person.

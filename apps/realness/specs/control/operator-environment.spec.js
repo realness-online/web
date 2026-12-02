@@ -72,3 +72,9 @@ it('production halos register keys in the production sync bucket only', async ()
     /realness-development|639469569733/
   )
 })
+
+it('GCP halos are 32 GB, room for seven 4 GB boxes', async () => {
+  const { environment } = await import('../../tools/control/webspace.config.js')
+  for (const name of ['development', 'production'])
+    assert.equal(environment(name).machineType, 'n2-highmem-4')
+})

@@ -19,9 +19,10 @@ A git checkout or worktree (a folder holding `.git`) is never touched. Elsewhere
 `node_modules`, a build `dist` beside a `package.json`, `.DS_Store`,
 and numbered screenshot twins (`shot-4402.png` when `shot-4401.png` sits
 beside it at the same size). When `artifacts/` is over 2 GB, it then
-removes files oldest first until the total is under 2 GB. There is no
-day limit. Empty folders remain. Files changed in the last 60 minutes are
-kept.
+removes files untouched for a day, oldest first, until the total is under
+2 GB. A day of work always stays, even over the cap; `--cap-age-hours N`
+changes that. Empty folders remain. Other files changed in the last 60
+minutes are kept.
 
 A `.live` file containing a running process ID protects its folder and all
 contents. Tools must create this marker to protect active work from cleanup.

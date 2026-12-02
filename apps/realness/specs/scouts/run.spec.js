@@ -221,6 +221,28 @@ it('the second run reports the same lead as already seen', async () => {
   await rm(root, { recursive: true })
 })
 
+it('a lead already on the finds page stays out of the day digest', async () => {
+  const root = await scratch()
+  const index = join(root, SCOUTS, 'Realness/index.md')
+  await write_file(index, '# Realness\n\n### Finds\n')
+  await seed(root, 'https://vuejobs.com/jobs/old')
+  await run_scout({
+    scout: 'realness',
+    vault_dir: join(root, 'vault'),
+    person: '/+1',
+    date: '2026-11-08',
+    spawn_pi: pi_writing([
+      lead('https://vuejobs.com/jobs/old', 8),
+      lead('https://vuejobs.com/jobs/new', 7)
+    ])
+  })
+  const markdown = await read_file(index, 'utf8')
+  assert.match(markdown, /jobs\/new/)
+  assert.doesNotMatch(markdown, /jobs\/old/)
+  assert.match(markdown, /<span>1 lead<\/span>/)
+  await rm(root, { recursive: true })
+})
+
 it('a run writes its day into the plan digest, and the page keeps the older days', async () => {
   const root = await scratch()
   const index = join(root, SCOUTS, 'Realness/index.md')
@@ -458,7 +480,9 @@ it('runs that finish at once each keep their row and their find', async () => {
       run_scout({
         ...options,
         clock: () => 1794000000000 + at * 10,
-        spawn_pi: pi_writing([lead(`https://example.com/${at}`, 7)])
+        spawn_pi: pi_writing([
+          { ...lead(`https://example.com/${at}`, 7), title: `Role ${at}` }
+        ])
       })
     )
   )

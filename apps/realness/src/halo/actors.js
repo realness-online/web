@@ -82,10 +82,11 @@ const CHEAP_FIELDS = [
   'template_size',
   'template_mtime_ns',
   'vcpu_count',
-  'mem_size_mib'
+  'mem_size_mib',
+  'models_size'
 ]
-/** Measured in hs-mem: a 512 MiB guest was killed by a 384 MiB workload; 768 MiB held every stage. */
-export const ACTOR_MIB = 768
+/** Room for the poster recipe, which peaks at 3.3 GB. */
+export const ACTOR_MIB = 4096
 const ARTIFACT_PATHS = ['realness']
 const TRACES = 'traces'
 const EXPORTS = 'exports'
@@ -383,6 +384,7 @@ const warm_pi = async (uds, seconds = PI_WARM_SECONDS) => {
  * @property {number} memory_reserve bytes a create must leave free (hs-over)
  * @property {() => number | null} mem_available free memory in bytes, null when unknown
  * @property {string | null} [sync_url]
+ * @property {string | null} [models] the shared model disk, attached read-only
  * @property {{ publish: (owner: string, site: string, staging: string, source: string) => Promise<object>, versions: (owner: string, site: string) => Promise<object[]>, restore: (owner: string, site: string, version: string) => Promise<object>, remove: (owner: string, site: string) => Promise<object> } | null} [sync_sites]
  */
 
@@ -420,6 +422,8 @@ export class ActorStore extends Store {
   mem_available
   /** @type {string | null} */
   sync_url = null
+  /** @type {string | null} */
+  models = null
   /** @type {import('./sync-sites.js').SyncSites | null} */
   sync_sites
   /** @type {string} */
@@ -504,8 +508,22 @@ export class ActorStore extends Store {
       template_size: Number(stat.size),
       template_mtime_ns: Number(stat.mtimeNs),
       vcpu_count: this.vcpus,
-      mem_size_mib: this.mib
+      mem_size_mib: this.mib,
+      models_size:
+        this.models && exists_sync(this.models)
+          ? stat_sync(this.models).size
+          : 0
     }
+  }
+
+  /**
+   * The model disk as a read-only drive, when there is one.
+   * @returns {Record<string, string>}
+   */
+  read_only_drives() {
+    return this.models && exists_sync(this.models)
+      ? { models: this.models }
+      : {}
   }
 
   /** Whether a seed exists and matches the build; a stale seed forks quietly, so say so. */
@@ -586,7 +604,8 @@ export class ActorStore extends Store {
         mac: this.guest_mac,
         cid: this.guest_cid,
         vcpus: this.vcpus,
-        mib: this.mib
+        mib: this.mib,
+        read_only: this.read_only_drives()
       })
       await vsock.wait_for_agent(uds, this.boot_timeout, this.vsock_port)
       await vsock.exec_in_guest(
@@ -930,7 +949,8 @@ export class ActorStore extends Store {
           mac: this.guest_mac,
           cid: this.guest_cid,
           vcpus: this.vcpus,
-          mib: this.mib
+          mib: this.mib,
+          read_only: this.read_only_drives()
         })
       })
       const vm_ms = performance.now() - started

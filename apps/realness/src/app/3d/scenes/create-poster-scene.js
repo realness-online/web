@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { oklch_to_hex, parse_css_oklch_string } from '@/utils/color-converters'
 import {
   parse_poster_svg,
   parse_svg_layers_from_context
@@ -46,6 +47,15 @@ const create_reduced_motion_reader = () => {
     '(prefers-reduced-motion: reduce)'
   )
   return () => reduced_motion_query.matches
+}
+
+/**
+ * A color three.js can read; it has no `oklch()`, so that becomes hex.
+ * @param {string} color
+ */
+export const three_color = color => {
+  const oklch = parse_css_oklch_string(color)
+  return oklch ? oklch_to_hex(oklch.l, oklch.c, oklch.h) : color
 }
 
 /**
@@ -122,7 +132,7 @@ const create_poster_scene_appliers = ({
           entry.base_opacity * (state.stroke_visible ? 1 : 0)
   },
   apply_atmosphere() {
-    fog.color.set(state.atmosphere_color)
+    fog.color.set(three_color(state.atmosphere_color))
   }
 })
 

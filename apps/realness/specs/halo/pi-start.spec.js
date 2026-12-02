@@ -68,7 +68,7 @@ const actor_init = file_url_to_path(
 )
 
 /** Run `realness-actor-init start-pi` with `pgrep` answering `running` for those patterns. */
-const start_pi = (t, running, { pty = '', seconds } = {}) => {
+const start_pi = (t, running, { pty = '', seconds, read = false } = {}) => {
   mkdir_sync(scratch, { recursive: true })
   const directory = mkdtemp_sync(join(scratch, 'opener-'))
   t.after(() => rm_sync(directory, { recursive: true, force: true }))
@@ -95,7 +95,10 @@ const start_pi = (t, running, { pty = '', seconds } = {}) => {
     }
   })
   try {
-    return read_file_sync(typed, 'utf8').trim().split('\n').length
+    const lines = read_file_sync(typed, 'utf8').trim().split('\n')
+    if (read)
+      return Buffer.from(JSON.parse(lines[0]).data_b64, 'base64').toString()
+    return lines.length
   } catch {
     return 0
   }
@@ -103,6 +106,10 @@ const start_pi = (t, running, { pty = '', seconds } = {}) => {
 
 it('types the opener once when no Pi is starting', t => {
   assert.equal(start_pi(t, []), 1)
+})
+
+it('b1: the opener continues the newest session', t => {
+  assert.equal(start_pi(t, [], { read: true }), 'realness -c\r')
 })
 
 it('a terminal client that never exits cannot hold start-pi past its bound', t => {

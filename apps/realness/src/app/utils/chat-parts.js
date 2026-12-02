@@ -1,5 +1,6 @@
 import {
   card_html,
+  job_html,
   mermaid_config,
   plain_shapes
 } from '#root/tools/publish/renderer/static/scripts/parts.js'
@@ -54,6 +55,10 @@ export const create_parts = (load = load_mermaid) => {
   return async root => {
     for (const pre of root.querySelectorAll('pre.cardlink:not([aria-busy])')) {
       const html = card_html(pre.textContent, { images: false })
+      if (html) pre.outerHTML = html
+    }
+    for (const pre of root.querySelectorAll('pre.job:not([aria-busy])')) {
+      const html = job_html(pre.textContent)
       if (html) pre.outerHTML = html
     }
     const waiting = []

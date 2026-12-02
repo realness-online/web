@@ -20,7 +20,7 @@ const AREAS = {
 const PLAN_PATH = /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+\/index\.md)$/
 
 /**
- * @typedef {{ itemid: string, path: string, title: string, area: string, scout: boolean, archived: boolean, diagram: string | null, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
+ * @typedef {{ itemid: string, path: string, title: string, area: string, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
  */
 
 /**
@@ -80,6 +80,8 @@ export const plan_summary = (path, raw, scout = false) => {
     area: area_of(path),
     scout,
     archived: path.startsWith('Archive/') || String(data.archived) === 'true',
+    actor: data.actor ? String(data.actor) : '',
+    created: data.created ? String(data.created) : '',
     diagram,
     nodes: {
       open: rows.length - done,

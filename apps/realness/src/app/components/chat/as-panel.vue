@@ -24,7 +24,8 @@
 
   const props = defineProps({
     actor: { type: String, default: null },
-    startup_id: { type: String, default: null }
+    startup_id: { type: String, default: null },
+    follows_actor: { type: Boolean, default: false }
   })
   const emit = defineEmits(['leave'])
 
@@ -67,6 +68,7 @@
     on_change: () => talk.value?.to_end(),
     set_working: inject('set_working', () => {}),
     get_startup_id: () => props.startup_id,
+    follows_actor: () => props.follows_actor,
     get_context: () => (route ? page_context(route) : null)
   })
   let started = false

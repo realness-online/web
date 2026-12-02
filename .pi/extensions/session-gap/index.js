@@ -6,8 +6,19 @@
  * and every turn sends fewer tokens. `/gap-new` does the same by hand.
  */
 
-/** Idle time that starts a new session: the life of Anthropic's long cache. */
+/** Idle time that starts a new session when the model does not say how long its cache lives. */
 export const GAP_MS = 60 * 60 * 1000
+
+/**
+ * Idle time that starts a new session: the life of the model's prompt cache
+ * for the retention tier pi sends.
+ * @param {{ promptCache?: { short?: number, long?: number } } | undefined} model
+ * @param {string | undefined} retention
+ */
+export const gap_ms = (model, retention = process.env.PI_CACHE_RETENTION) => {
+  const seconds = model?.promptCache?.[retention === 'long' ? 'long' : 'short']
+  return seconds ? seconds * 1000 : GAP_MS
+}
 const CLIP = 400
 
 const clip = text => (text.length > CLIP ? `${text.slice(0, CLIP)}…` : text)
@@ -93,7 +104,7 @@ export default function (pi) {
       return { action: 'continue' }
     if (event.text.startsWith('/')) return { action: 'continue' }
     const idle = idle_ms(ctx.sessionManager.getBranch())
-    if (idle === null || idle < GAP_MS) return { action: 'continue' }
+    if (idle === null || idle < gap_ms(ctx.model)) return { action: 'continue' }
     held = event.images?.length ? [{ type: 'text', text: event.text }, ...event.images] : event.text
     const notify = ctx.ui?.notify?.bind(ctx.ui)
     switching = setTimeout(() => {

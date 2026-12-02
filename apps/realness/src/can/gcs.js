@@ -19,10 +19,11 @@ import { get as https_get } from 'node:https'
 import { execFile as exec_file } from 'node:child_process'
 import { promisify } from 'node:util'
 import { gunzipSync as gunzip_sync, gzipSync as gzip_sync } from 'node:zlib'
-import { guard } from './disk.js'
+import { guard, serializer } from './disk.js'
 import { Conflict } from './contract.js'
 import { merged_meta } from './contract.js'
 import { hash_index, index_scope } from './hash-index.js'
+import { entries_of, page_of } from './index-page.js'
 import { version_of as hash_of } from '#root/src/files/version.js'
 import { HTTP } from '#root/lib/http.js'
 import { MS_PER_SECOND, SECONDS_PER_MINUTE } from '#root/lib/units.js'
@@ -167,31 +168,43 @@ const hidden = name => name.startsWith(INDEX)
 /** Reads and writes an unguarded put makes before a lost race is an error. */
 const UNGUARDED_TRIES = 3
 
-/** The hash index, kept as JSON pieces in the bucket. */
-const gcs_index = ({ bucket, call, fail, object }) =>
-  hash_index({
+/**
+ * The hash index, kept as pages in the bucket. One change per piece runs at a
+ * time here, so files that share a version's piece wait instead of racing it
+ * out of its retries.
+ */
+const gcs_index = ({ bucket, call, fail, object }) => {
+  const serial = serializer()
+  const older = piece => `${INDEX}${piece.replace(/\.html$/, '.json')}`
+  return hash_index({
     async read(piece) {
-      const response = await call(
-        `${API}/${bucket}/o/${object(`${INDEX}${piece}`)}?alt=media`
-      )
-      if (response.status === HTTP.NOT_FOUND)
-        return { entries: {}, generation: '0' }
-      if (!response.ok) await fail(`index ${piece}`, response)
-      return {
-        entries: await response.json(),
-        generation: response.headers.get('x-goog-generation') ?? '0'
+      for (const at of [`${INDEX}${piece}`, older(piece)]) {
+        const response = await call(
+          `${API}/${bucket}/o/${object(at)}?alt=media`
+        )
+        if (response.status === HTTP.NOT_FOUND) continue
+        if (!response.ok) await fail(`index ${piece}`, response)
+        const generation = response.headers.get('x-goog-generation') ?? '0'
+        const legacy = at === older(piece)
+        return {
+          entries: entries_of(await response.text()),
+          generation: legacy ? `legacy:${generation}` : generation
+        }
       }
+      return { entries: {}, generation: '0' }
     },
     async write(piece, entries, generation) {
       const name = object(`${INDEX}${piece}`)
-      const match = `ifGenerationMatch=${encodeURIComponent(String(generation))}`
+      /** A piece written before pages is replaced by this one, never matched. */
+      const before = String(generation).replace(/^legacy:/, '')
+      const match = `ifGenerationMatch=${encodeURIComponent(String(generation).startsWith('legacy:') ? '0' : before)}`
       const response = Object.keys(entries).length
         ? await call(
             `${UPLOAD}/${bucket}/o?uploadType=media&name=${name}&${match}`,
             {
               method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(entries)
+              headers: { 'content-type': 'text/html; charset=utf-8' },
+              body: page_of(entries)
             }
           )
         : await call(`${API}/${bucket}/o/${name}?${match}`, {
@@ -204,8 +217,17 @@ const gcs_index = ({ bucket, call, fail, object }) =>
         throw new Conflict(`${piece} moved`)
       if (!response.ok && response.status !== HTTP.NOT_FOUND)
         await fail(`index ${piece}`, response)
-    }
+      if (String(generation).startsWith('legacy:'))
+        await call(
+          `${API}/${bucket}/o/${object(older(piece))}?ifGenerationMatch=${encodeURIComponent(before)}`,
+          {
+            method: 'DELETE'
+          }
+        ).catch(() => null)
+    },
+    exclusive: (piece, work) => serial(piece, work)
   })
+}
 
 /** list, walk, and walk_meta over the bucket, hiding the index. */
 const gcs_listing = ({ bucket, call, fail, prefix }) => ({

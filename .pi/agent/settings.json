@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.5.2",
+  "lastChangelogVersion": "1.7.0",
   "defaultProvider": "anthropic",
   "defaultModel": "opus",
   "defaultThinkingLevel": "minimal",
@@ -18,7 +18,7 @@
     "../prompts"
   ],
   "theme": "realness-light/realness-dark",
-  "hideThinkingBlock": true,
+  "hideThinkingBlock": false,
   "quietStartup": "header",
   "warnings": {
     "anthropicExtraUsage": false

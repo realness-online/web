@@ -49,8 +49,8 @@ Two runs answer two different questions, and the second one is hs-tap.
   distinct addresses. 200 actors at 512 MiB each need about 100 GiB of memory, so
   this run wants a highmem machine, and the TAP count is the limit it is testing.
 
-Halo size is a separate choice from the level count. `n2-standard-4` is 4 vCPU
-and 16 GiB; `n2-standard-2` is 2 vCPU and 8 GiB, so it holds roughly half the
+Halo size is a separate choice from the level count. Halos run `n2-highmem-4`,
+4 vCPU and 32 GiB, for 4 GiB boxes. `n2-standard-4` is 4 vCPU and 16 GiB; `n2-standard-2` is 2 vCPU and 8 GiB, so it holds roughly half the
 actors and costs roughly half. Actors are limited by memory, not by cores, so a
 smaller machine buys money, not density. Measure the size you intend to run, and
 see hs-d1 for what its price means against the monthly ceiling.

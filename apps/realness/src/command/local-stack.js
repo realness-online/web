@@ -97,12 +97,13 @@ const vault_env = () => {
  */
 export const own_key = env => {
   const key = env.OPENROUTER_API_KEY?.trim()
-  if (!key) return {}
-  return {
-    OPENROUTER_API_KEY: key,
-    FREE_COST_PER_DAY: 'Infinity',
-    FREE_COST_PER_MONTH: 'Infinity'
-  }
+  return key ? { OPENROUTER_API_KEY: key } : {}
+}
+
+/** The local proxy calls with the person's own key file, so no free limit applies. */
+export const NO_FREE_LIMIT = {
+  FREE_COST_PER_DAY: 'Infinity',
+  FREE_COST_PER_MONTH: 'Infinity'
 }
 
 /**
@@ -174,10 +175,12 @@ export const local_plan = (env = process.env) => {
           SIGN_IN_URL: sign_in_url,
           OPENROUTER_API_KEY_FILE: secret_path('openrouter-key'),
           ORIGINS: origins(),
+          ...NO_FREE_LIMIT,
           ...own_key(env)
         }
       },
       { name: 'workers', args: ['run', 'dev:frontend:workers'] },
+      { name: 'link', args: ['run', 'realness', '--', 'link'] },
       ...(named
         ? [
             {
@@ -309,6 +312,10 @@ export const probe_local = async service => {
     const pid = worker_pid()
     return { running: Boolean(pid), ready: Boolean(pid) }
   }
+  if (service.name === 'link') {
+    const alive = Boolean(service.pid) && !service.exited
+    return { running: alive, ready: alive }
+  }
   const reply = await local_request(service.url)
   if (!reply) return { running: false, ready: false }
   if (reply.status !== HTTP_OK) {
@@ -415,6 +422,7 @@ const stop_local = async (child, service) => {
  * @property {number} [pid]
  * @property {boolean} [reused]
  * @property {boolean} [persistent]
+ * @property {boolean} [exited]
  * @property {string} [error]
  */
 

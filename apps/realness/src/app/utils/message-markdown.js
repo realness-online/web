@@ -3,7 +3,7 @@ import { Marked } from 'marked'
 const SAFE_LINK = /^(https?:|mailto:)/i
 
 /** Fences chat may show as parts; the publish renderer draws the same ones. */
-export const PARTS = ['mermaid', 'cardlink']
+export const PARTS = ['mermaid', 'cardlink', 'job']
 
 /** A fence that has its closing line; a streaming reply may not yet. */
 const CLOSED = /\n[ \t]*(`{3,}|~{3,})[ \t]*\n?$/

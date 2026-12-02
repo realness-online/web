@@ -36,6 +36,7 @@ import { gzipSync as gzip_sync, gunzipSync as gunzip_sync } from 'node:zlib'
 import { version_of } from '#root/src/files/version.js'
 import { Conflict, merged_meta } from './contract.js'
 import { hash_index, index_scope } from './hash-index.js'
+import { entries_of, page_of } from './index-page.js'
 /* eslint-disable no-await-in-loop -- tree walks go one entry at a time to bound open files */
 
 /**
@@ -77,7 +78,7 @@ const path_in = (root, key) => {
 }
 
 /** Runs work for one key at a time, in arrival order. */
-const serializer = () => {
+export const serializer = () => {
   const locks = new Map()
   return (key, work) => {
     const run = (locks.get(key) ?? Promise.resolve()).then(work)
@@ -89,6 +90,40 @@ const serializer = () => {
 }
 
 /** Writes beside the target, then renames over it. */
+/**
+ * The hash index over a folder's `.index/`: a piece's text is its generation,
+ * so a write lands only on what it read. A piece written before pages holds
+ * JSON, and reads until it is written again.
+ * @param {string} root
+ * @param {(key: string, work: () => Promise<any>) => Promise<any>} serial
+ */
+const index_at = (root, serial) => {
+  const read_piece = async piece => {
+    for (const name of [piece, piece.replace(/\.html$/, '.json')]) {
+      const text = await read_file(join(root, INDEX, name), 'utf8').catch(
+        error => {
+          if (!missing(error)) throw error
+          return null
+        }
+      )
+      if (text !== null) return { entries: entries_of(text), generation: text }
+    }
+    return { entries: {}, generation: null }
+  }
+  return hash_index({
+    read: read_piece,
+    exclusive: (piece, work) => serial(`${INDEX}/${piece}`, work),
+    async write(piece, entries, generation) {
+      const path = join(root, INDEX, piece)
+      if ((await read_piece(piece)).generation !== generation)
+        throw new Conflict(`${piece} moved`)
+      if (!Object.keys(entries).length) return rm(path, { force: true })
+      await rm(path.replace(/\.html$/, '.json'), { force: true })
+      await atomic_write(path, page_of(entries))
+    }
+  })
+}
+
 const atomic_write = async (path, data) => {
   await mkdir(dirname(path), { recursive: true })
   const temp = join(dirname(path), `${random_uuid()}.tmp`)
@@ -178,27 +213,7 @@ export const disk = root_path => {
     return version
   }
 
-  /** A piece's text is its generation: a write lands only on what it read. */
-  const read_piece = async piece => {
-    try {
-      const text = await read_file(join(root, INDEX, piece), 'utf8')
-      return { entries: JSON.parse(text), generation: text }
-    } catch (error) {
-      if (missing(error)) return { entries: {}, generation: null }
-      throw error
-    }
-  }
-  const index = hash_index({
-    read: read_piece,
-    exclusive: (piece, work) => serial(`${INDEX}/${piece}`, work),
-    async write(piece, entries, generation) {
-      const path = join(root, INDEX, piece)
-      if ((await read_piece(piece)).generation !== generation)
-        throw new Conflict(`${piece} moved`)
-      if (!Object.keys(entries).length) return rm(path, { force: true })
-      await atomic_write(path, JSON.stringify(entries))
-    }
-  })
+  const index = index_at(root, serial)
   /** The stored version before a change, read only for indexed keys. */
   const before = async key => {
     if (!index_scope(key)) return null

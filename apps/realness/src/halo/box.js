@@ -86,7 +86,7 @@ const VERSIONS = 'published-versions'
 const EXPORTS = 'exports'
 const ARTIFACT_PATHS = ['realness']
 /** Per-box cgroup limits: one runaway box cannot starve the others. */
-export const BOX_MIB = 2048
+export const BOX_MIB = 4096
 export const BOX_CPUS = 2
 const BOX_PIDS = 1024
 const CPU_PERIOD = 100_000
@@ -419,6 +419,22 @@ export const org_mounts = ({ host_vault, owner }) => {
 }
 
 /**
+ * k1: the shared model disk, read-only at `/models`, so no box downloads a model.
+ * @param {string | null | undefined} path
+ */
+export const models_mounts = path =>
+  path && exists_sync(path)
+    ? [
+        {
+          destination: '/models',
+          type: 'none',
+          source: path,
+          options: ['bind', 'ro']
+        }
+      ]
+    : []
+
+/**
  * @typedef {object} BoxStoreOptions
  * @property {string} volume where actor folders live
  * @property {string} template the root filesystem every box starts from
@@ -427,6 +443,7 @@ export const org_mounts = ({ host_vault, owner }) => {
  * @property {number} [vsock_port]
  * @property {number} [boot_timeout] seconds
  * @property {number} [api_timeout] seconds
+ * @property {string | null} [models] the shared model disk, mounted read-only at /models
  * @property {{ owner: string, path: string } | null} [host_vault] the owner's own vault, mounted into their box, with the `orgs` folder beside it
  * @property {boolean} [userns] run the box in its own user namespace
  * @property {number} [mib] memory limit
@@ -454,6 +471,7 @@ export class BoxStore extends Store {
     this.boot_timeout = options.boot_timeout ?? BOOT_TIMEOUT_S
     this.api_timeout = options.api_timeout ?? API_TIMEOUT_S
     this.host_vault = options.host_vault ?? null
+    this.models = options.models ?? null
     this.userns = options.userns ?? true
     this.mib = options.mib ?? BOX_MIB
     this.cpus = options.cpus ?? BOX_CPUS
@@ -896,6 +914,7 @@ export class BoxStore extends Store {
         },
         ...this.#vault_mounts(record),
         ...this.#org_mounts(record),
+        ...models_mounts(this.models_mount),
         {
           destination: '/usr/local/lib/realness',
           type: 'none',
@@ -935,7 +954,18 @@ export class BoxStore extends Store {
     write_json(join(record.dir, 'config.json'), config)
   }
 
+  /** k1: mount the model disk once on the halo; boxes bind its contents. */
+  async #mount_models() {
+    if (!this.models || !exists_sync(this.models)) return null
+    const where = join(this.volume, 'models')
+    mkdir_sync(where, { recursive: true })
+    const mounted = spawn_sync('mountpoint', ['-q', where]).status === 0
+    if (!mounted) await run('mount', ['-o', 'loop,ro', this.models, where])
+    return where
+  }
+
   async #boot(record) {
+    this.models_mount = await this.#mount_models()
     await this.#prepare(record, this.#free_index())
     await this.#runc_create(record)
     await this.runc(record.id, ['start'])
@@ -1082,7 +1112,7 @@ export class BoxStore extends Store {
     const pty = await vsock.connect(record.pty_path, PTY_PORT)
     const frame = {
       op: 'data',
-      data_b64: Buffer.from('realness\r').toString('base64')
+      data_b64: Buffer.from('realness -c\r').toString('base64')
     }
     await new Promise(done => {
       pty.socket.write(`${JSON.stringify(frame)}\n`, done)

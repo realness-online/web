@@ -3,6 +3,8 @@ import { create_vm_env } from './vm-env.js'
 import { current_user } from './serverless.js'
 import { create_vm_files } from './vm-files.js'
 import { explorer_instructions } from './explorer-brief.js'
+import { page_tool } from './chat-page.js'
+import { actor_tool } from './chat-actor.js'
 import {
   claim_view,
   compare_tails,
@@ -260,7 +262,9 @@ const open_explorer = async (token, database, owner) => {
           pi.createBashTool(),
           pi.createReadTool(),
           pi.createWriteTool(),
-          pi.createEditTool()
+          pi.createEditTool(),
+          page_tool(() => localStorage.me),
+          actor_tool({ getIdToken: token }, remote)
         ]
       })
     )

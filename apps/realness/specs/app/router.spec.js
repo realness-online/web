@@ -24,6 +24,18 @@ describe('@/router', () => {
     expect(router.currentRoute.value.params.itemid).toBeUndefined()
   })
 
+  it('opens a plan at its bare address, with or without a trailing slash', async () => {
+    await router.push('/+1555/plans/1796018587027/')
+    expect(router.currentRoute.value.fullPath).toBe(
+      '/vault/+1555/plans/1796018587027'
+    )
+    expect(router.currentRoute.value.params.itemid).toBe(
+      '+1555/plans/1796018587027'
+    )
+    await router.push('/+1555/plans/2')
+    expect(router.currentRoute.value.fullPath).toBe('/vault/+1555/plans/2')
+  })
+
   it('makes /sign-on a page of its own', () => {
     expect(route_for('/sign-on').component).toBeTypeOf('function')
     expect(route_for('/sign-on').redirect).toBeUndefined()

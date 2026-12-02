@@ -13,6 +13,9 @@
   import { subject_hue } from '@/use/mask-pen'
   import { read_subjects, write_subjects } from '@/utils/subjects'
 
+  /** Set where the poster is a file beside a plan; the pen then saves to it. */
+  const save_poster = inject('poster-save', null)
+
   const props = defineProps({
     itemid: { type: String, required: true }
   })
@@ -43,6 +46,7 @@
       /** @type {import('@/types').Id} */ (props.itemid),
       mask_pen?.subjects.value ?? []
     )
+    void save_poster?.(svg)
   }
   watch(
     () => mask_pen?.subjects.value,

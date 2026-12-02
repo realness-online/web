@@ -15,6 +15,8 @@ import { run_control } from './control-command.js'
 import { run_task } from './task-command.js'
 import { run_vault } from './vault-command.js'
 import { run_admit } from './admit-command.js'
+import { run_job } from './job-command.js'
+import { run_link } from './link-command.js'
 import { run_door } from './door-command.js'
 import { run_upload } from './upload-command.js'
 import { actor_client, actor_url } from '#root/src/harness/actor.js'
@@ -40,6 +42,8 @@ const USAGE = `usage: realness sync [--deletes] [--dry-run] [plan ...]
        realness upload [--json]        (Mac: its files up to its own lane, one way)
        realness admit                  (Mac: actors' returned changes that pass, into its files)
        realness door                   (Mac: pull both ways once, admit)
+       realness link                   (Mac: check realness.online for jobs each minute)
+       realness job <scout>            (put one waiting scout job in the vault)
        realness fold [--dry-run]       (merge .conflict session copies into their originals)
        realness fetch <harness-path>   (light VM: pull a file left in storage)
        realness git-credential get     (VM: git's helper for GitHub repos)
@@ -420,6 +424,14 @@ export const run = async (
     if (args[0] === 'admit') {
       command = 'admit'
       return await run_admit(args.slice(1), { stdout })
+    }
+    if (args[0] === 'job') {
+      command = 'job'
+      return await run_job(args.slice(1), { stdout, root })
+    }
+    if (args[0] === 'link') {
+      command = 'link'
+      return await run_link(args.slice(1), { stdout })
     }
     if (args[0] === 'upload') {
       command = 'upload'

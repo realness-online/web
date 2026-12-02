@@ -18,7 +18,8 @@ export const source_folders = {
   telemetry: 'src/telemetry',
   gate: 'src/gate',
   app: 'src/app',
-  scouts: 'src/scouts'
+  scouts: 'src/scouts',
+  link: 'src/link'
 }
 
 /** Absolute paths for checkout tools; runtime modules never need a harness root. */
@@ -62,6 +63,7 @@ export const actor_folders = () => [
   'tools/cli/bin',
   source_folders.control,
   source_folders.scouts,
+  source_folders.link,
   'tools/control',
   'tools/ops'
 ]

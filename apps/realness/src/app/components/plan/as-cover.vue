@@ -26,6 +26,10 @@
         <dd>{{ id }}</dd>
       </template>
     </dl>
+    <nav v-if="plan.actor" :aria-label="`${plan.title} on its actor`">
+      <a :href="`/?actor=${plan.actor}&chat`">Chat</a>
+      <a :href="`/terminal?actor=${plan.actor}`">Terminal</a>
+    </nav>
   </article>
 </template>
 

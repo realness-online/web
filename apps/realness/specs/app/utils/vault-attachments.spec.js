@@ -36,3 +36,41 @@ it('loads each image beside the note with the token, and leaves the rest', async
   expect(html).toContain('src="https://x.test/b.png"')
   expect(urls).toEqual(['blob:one'])
 })
+
+it('links a poster beside a plan to the page that edits its file', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(new Blob(['x'])))
+  )
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: () => 'blob:one' })
+  )
+  const { html } = await with_attachments(
+    '<img src="poster.svg" alt="Poster">',
+    '/+1555/plans/1',
+    'token',
+    'people/+1555/vault/Projects/Haight/index.md'
+  )
+  expect(html).toContain(
+    'href="/vault/poster?note=%2F%2B1555%2Fplans%2F1&amp;name=poster.svg&amp;path=people%2F%2B1555%2Fvault%2FProjects%2FHaight%2Fposter.svg"'
+  )
+  expect(html).toContain('src="blob:one"')
+})
+
+it('leaves a poster beside a note unlinked when the note has no path', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(new Blob(['x'])))
+  )
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: () => 'blob:one' })
+  )
+  const { html } = await with_attachments(
+    '<img src="poster.svg">',
+    '/+1555/plans/1',
+    'token'
+  )
+  expect(html).not.toContain('/vault/poster')
+})

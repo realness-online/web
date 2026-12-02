@@ -40,6 +40,8 @@ it('reads a plan: title, area, diagram, and node states', () => {
     area: 'Realness',
     scout: false,
     archived: false,
+    actor: '',
+    created: '2026-11-13T14:19:24-08:00',
     diagram:
       'flowchart LR\n  h1["h1 one"] --> h2["h2 two"]\n  class h1 active;\n  class h2 blocked;\n',
     nodes: { open: 1, done: 1, active: ['h1'], blocked: ['h2'] }
@@ -74,4 +76,12 @@ it('marks a plan archived from its front matter', () => {
 it('names an area from its prefix, and keeps an unknown one readable', () => {
   assert.equal(area_of('Projects/seeq-leads/index.md'), 'SEEQ')
   assert.equal(area_of('Projects/site.md'), 'Site')
+})
+
+it('c1: names the actor a plan runs on, from its front matter', () => {
+  const on_actor = PLAN.replace('---\n\n', 'actor: a-12ab\n---\n\n')
+  assert.equal(
+    plan_summary('Projects/realness-hosting.md', on_actor).actor,
+    'a-12ab'
+  )
 })

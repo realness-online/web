@@ -5,7 +5,7 @@ import {
   it,
   vi
 } from 'vite-plus/test'
-import { answer_page_request } from '@/utils/chat-page'
+import { answer_page_request, page_tool } from '@/utils/chat-page'
 import { upload } from '@/utils/serverless'
 
 vi.mock('@/utils/serverless', () => ({
@@ -89,5 +89,17 @@ describe('chat page', () => {
       id: '4',
       error: '/+1/thoughts/9 is not on the page'
     })
+  })
+})
+
+describe('page_tool', () => {
+  it('saves a poster from the page for Explorer', async () => {
+    show_thought()
+    const tool = page_tool(() => '/+1')
+    const { output } = await tool.execute({ action: 'save', itemid: POSTER })
+    expect(JSON.parse(output[0].text).saved[0]).toMatch(
+      /^people\/\+1\/vault\/Thoughts\//
+    )
+    expect(upload).toHaveBeenCalledOnce()
   })
 })

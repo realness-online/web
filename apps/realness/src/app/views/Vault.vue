@@ -34,6 +34,7 @@
   import { read_note } from '@/utils/vault-items'
   import { highlight_code, markdown_html } from '@/utils/markdown'
   import { with_attachments } from '@/utils/vault-attachments'
+  import { vault_file_path } from '@/utils/poster-plan'
   import { watch_vault } from '@/utils/vault-events'
   import '@/style/mermaid.css'
   import '#root/tools/publish/renderer/static/scripts/diagrams.css'
@@ -96,7 +97,8 @@
       const shown = await with_attachments(
         await highlight_code(markdown_html(note.text)),
         value,
-        token
+        token,
+        vault_file_path(`/${String(value).split('/')[1] ?? ''}`, note.path)
       )
       image_urls.forEach(url => URL.revokeObjectURL(url))
       image_urls = shown.urls

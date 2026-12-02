@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cap_of, local_of, marked_at, meters_from, starts_from, weighted, week_of } from '../../prewalk/taken.js'
+import {
+  cap_of,
+  local_of,
+  long_cache_saved,
+  marked_at,
+  meters_from,
+  starts_from,
+  weighted,
+  week_of
+} from '../../prewalk/taken.js'
 
 test('a turn is weighted as the cap counts it', () => {
   assert.equal(weighted({ input: 100, output: 50, cache_read: 1000, cache_write: 40 }), 300)
@@ -131,4 +140,12 @@ test('a week counts prewalk against other cheap work, credits, cold turns, prune
   assert.equal(week.saved_codemode, weighted({ input: 2, output: 100, cache_read: 0, cache_write: 90000 }))
   assert.equal(week.saved_gap, Math.max(0, 1.25 * 5002 - 10 - 1.25 * 20))
   assert.equal(readFileSync(join(sessions, '2026-11-01T00-00-00-000Z_old.html'), 'utf8').includes('usage'), true)
+})
+
+test('the one-hour cache saves a warm read after a pause, less its dearer writes', () => {
+  const turn = { cache_read: 1000, cache_write: 100, cold: false }
+  assert.equal(long_cache_saved(turn, 10 * 60_000), 1150 - 75)
+  assert.equal(long_cache_saved(turn, 60_000), -75)
+  assert.equal(long_cache_saved(turn, 90 * 60_000), -75)
+  assert.equal(long_cache_saved({ ...turn, cold: true }, 10 * 60_000), -75)
 })

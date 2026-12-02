@@ -68,7 +68,7 @@ it('one command works from another directory and leaves npm start as the harness
   assert.doesNotMatch(result.stdout, /sk-or-/)
   assert.deepEqual(
     plan.services.map(service => service.name),
-    ['sign-in', 'sync', 'halo', 'proxy', 'workers', 'gate', 'frontend']
+    ['sign-in', 'sync', 'halo', 'proxy', 'workers', 'link', 'gate', 'frontend']
   )
   assert.ok(
     plan.services.every(service => service.cwd === root + 'apps/realness/')
@@ -98,7 +98,7 @@ it('one command works from another directory and leaves npm start as the harness
   assert.equal(
     local_plan({}).services.find(service => service.name === 'proxy').env
       .FREE_COST_PER_DAY,
-    undefined
+    'Infinity'
   )
   const own = local_plan({ OPENROUTER_API_KEY: ' sk-or-own \n' }).services.find(
     service => service.name === 'proxy'
@@ -136,6 +136,7 @@ it('starts existing service commands and stops only its children in reverse orde
     'halo',
     'proxy',
     'workers',
+    'link',
     'gate',
     'frontend'
   ])
@@ -144,6 +145,7 @@ it('starts existing service commands and stops only its children in reverse orde
   assert.deepEqual(stopped, [
     'frontend',
     'gate',
+    'link',
     'workers',
     'proxy',
     'sync',
@@ -173,6 +175,7 @@ it('a slow halo does not hold the other services back', async () => {
   assert.deepEqual(stopped, [
     'frontend',
     'gate',
+    'link',
     'workers',
     'proxy',
     'sync',
@@ -187,6 +190,7 @@ it('never restarts or stops an already running service', async () => {
     'halo',
     'proxy',
     'workers',
+    'link',
     'gate',
     'frontend'
   ])
@@ -203,6 +207,7 @@ it('waits for an existing halo to finish becoming ready without starting another
     'sync',
     'proxy',
     'workers',
+    'link',
     'gate',
     'frontend'
   ])
@@ -238,8 +243,8 @@ it('startup failure cleans up earlier children and leaves reused services alone'
     return original(service)
   }
   await assert.rejects(start_local(services, options), /gate cannot start/)
-  assert.deepEqual(launched, ['sign-in', 'sync', 'proxy', 'workers'])
-  assert.deepEqual(stopped, ['workers', 'proxy', 'sync', 'sign-in'])
+  assert.deepEqual(launched, ['sign-in', 'sync', 'proxy', 'workers', 'link'])
+  assert.deepEqual(stopped, ['link', 'workers', 'proxy', 'sync', 'sign-in'])
 })
 
 it('cancellation during startup cleans up only owned processes', async () => {

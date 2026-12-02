@@ -46,7 +46,7 @@ export const index_scope = key => {
 export const piece_of = (scope, version) =>
   `${scope}${Array.from(version.slice(0, PIECE_CHARS), char =>
     char.charCodeAt(0).toString(HEX)
-  ).join('')}.json`
+  ).join('')}.html`
 
 /**
  * @param {{

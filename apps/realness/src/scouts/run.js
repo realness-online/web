@@ -73,7 +73,10 @@ export const keep_leads = async ({
     label,
     with_finds(finds, split.fresh, { person, now })
   )
-  await save_digest(join(scout_vault, 'index.md'), { date, leads })
+  await save_digest(join(scout_vault, 'index.md'), {
+    date,
+    leads: split.fresh
+  })
   return split
 }
 

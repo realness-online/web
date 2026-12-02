@@ -26,6 +26,22 @@ const ANTHROPIC = /claude|opus|fable|sonnet|mythos/i
 const CHEAP = /deepseek/i
 const READ = 0.1
 const WRITE = 1.25
+/** The one-hour cache writes at 2x input, not 1.25x. */
+const LONG_WRITE = 2
+/** Day the one-hour cache became the default. */
+const LONG_FROM = Date.parse('2026-11-08T00:00:00Z')
+const SHORT_TTL = 5 * 60_000
+const LONG_TTL = 60 * 60_000
+
+/**
+ * What the one-hour cache saved on one Claude turn: a warm read after a pause
+ * a five-minute cache would not survive, less the higher price of its writes.
+ * @param {{ cache_read: number, cache_write: number, cold: boolean }} turn
+ * @param {number} pause milliseconds since the same model's last turn
+ */
+export const long_cache_saved = (turn, pause) =>
+  (!turn.cold && pause >= SHORT_TTL && pause < LONG_TTL ? (WRITE - READ) * turn.cache_read : 0) -
+  (LONG_WRITE - WRITE) * turn.cache_write
 
 /** @param {{ input: number, output: number, cache_read: number, cache_write: number }} turn */
 export const weighted = turn => turn.input + turn.output + READ * turn.cache_read + WRITE * turn.cache_write
@@ -94,7 +110,7 @@ export const cap_of = highs => Object.values(highs).reduce((sum, high) => sum + 
  */
 export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
   const starts = starts_from(read_file_sync(log, 'utf8'))
-  /** @type {Record<string, { anthropic: number, prewalk: number, other: number, calls: number, codemode: number, gaps: number, turns: number, anthropic_write: number, cold_writes: number, anthropic_read: number, anthropic_turns: number, prunes: number, cold_turns: number, saved_gap: number, saved_prewalk: number, saved_codemode: number, credits: number, highs: Record<string, number> }>} */
+  /** @type {Record<string, { anthropic: number, prewalk: number, other: number, calls: number, codemode: number, gaps: number, turns: number, anthropic_write: number, cold_writes: number, anthropic_read: number, anthropic_turns: number, prunes: number, cold_turns: number, saved_gap: number, saved_prewalk: number, saved_codemode: number, saved_cache: number, credits: number, highs: Record<string, number> }>} */
   const weeks = {}
   const all = readdir_sync(sessions)
   /** @param {string} path */
@@ -115,6 +131,8 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
     const took = marked_at(html) || starts.get(session) || Infinity
     const meters = meters_from(html)
     let gap = Boolean(before)
+    /** @type {{ at: number, model: string } | null} */
+    let previous = null
     const stale = before ? last_context(before) : 0
     const edits = [
       ...html.matchAll(
@@ -145,6 +163,7 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
         saved_gap: 0,
         saved_prewalk: 0,
         saved_codemode: 0,
+        saved_cache: 0,
         credits: 0,
         highs: {}
       })
@@ -170,6 +189,12 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
         week.anthropic_read += turn.cache_read
         week.anthropic_turns++
         week.saved_codemode += Math.max(0, turn.batched - 1) * tokens
+        const pause = previous?.model === turn.model ? at - previous.at : Infinity
+        if (at >= LONG_FROM) {
+          week.saved_cache += long_cache_saved(turn, pause)
+          week.anthropic += (LONG_WRITE - WRITE) * turn.cache_write
+        }
+        previous = { at, model: turn.model }
         if (turn.cold) {
           week.cold_writes += turn.cache_write
           week.cold_turns++

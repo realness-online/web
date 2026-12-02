@@ -23,7 +23,7 @@ it('the proxy chooses the model and keeps the other request fields', async () =>
   assert.equal(sent.options.headers['HTTP-Referer'], 'https://pi.dev')
   assert.equal(sent.options.headers['X-OpenRouter-Title'], 'pi')
   assert.deepEqual(JSON.parse(sent.options.body), {
-    model: 'deepseek/deepseek-v4-flash',
+    model: 'deepseek/deepseek-v4.1-flash-1017',
     stream: true,
     messages: [{ role: 'user', content: 'hi' }],
     provider: {

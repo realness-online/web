@@ -67,7 +67,8 @@ printf '  %s unpacked: %s\n' "$UBUNTU_BASE" "$(du -sh "$TREE" | cut -f1)"
 
 log "boot config"
 echo realness > "$TREE/etc/hostname"
-printf '# no fstab: Firecracker passes root=/dev/vda rw on the cmdline\n' > "$TREE/etc/fstab"
+printf '# root: Firecracker passes root=/dev/vda rw on the cmdline\nLABEL=models /models ext4 ro,nosuid,nodev,nofail,x-systemd.device-timeout=1s 0 0\n' > "$TREE/etc/fstab"
+mkdir -p "$TREE/models"
 : > "$TREE/etc/resolv.conf"
 
 printf '#!/bin/sh\nexit 101\n' > "$TREE/usr/sbin/policy-rc.d"

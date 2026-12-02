@@ -96,6 +96,12 @@ const routes = [
     meta: { note: true }
   },
   {
+    path: '/vault/poster',
+    component: () => import('@/views/Poster'),
+    meta: { note: true },
+    beforeEnter: signed_in_first
+  },
+  {
     path: '/vault/:itemid(\\+.*)',
     component: () => import('@/views/Vault'),
     meta: { note: true }
@@ -108,6 +114,12 @@ const routes = [
       to.hash.startsWith('#/+')
         ? { path: `/vault${decodeURIComponent(to.hash.slice(1))}`, hash: '' }
         : true
+  },
+  {
+    path: '/:itemid(\\+.*)',
+    redirect: to => ({
+      path: `/vault/${to.params.itemid.replace(/\/+$/, '')}`
+    })
   },
   {
     path: '/sign-on',

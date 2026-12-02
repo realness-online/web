@@ -32,13 +32,34 @@ export const load_finds = async path => {
   return read_items(html, 'find')
 }
 
-/** The leads not on the page, and the ones that repeat it. */
+/** A company and role as finds compare them: case and bracketed notes dropped. */
+const role_of = find =>
+  [find.org, find.title]
+    .map(part =>
+      String(part ?? '')
+        .toLowerCase()
+        .replace(/\(.*?\)/g, '')
+        .trim()
+    )
+    .join('|')
+
+/** The leads not on the page by link or by company and role, and the repeats. */
 export const split_fresh = (finds, leads) => {
-  const known = new Set(finds.map(find => key_of(find.url)))
-  return {
-    fresh: leads.filter(lead => !known.has(key_of(lead.url))),
-    repeats: leads.filter(lead => known.has(key_of(lead.url)))
+  const links = new Set(finds.map(find => key_of(find.url)))
+  const roles = new Set(finds.map(role_of).filter(role => role !== '|'))
+  const fresh = []
+  const repeats = []
+  for (const lead of leads) {
+    const role = role_of(lead)
+    if (links.has(key_of(lead.url)) || roles.has(role)) {
+      repeats.push(lead)
+      continue
+    }
+    fresh.push(lead)
+    links.add(key_of(lead.url))
+    if (role !== '|') roles.add(role)
   }
+  return { fresh, repeats }
 }
 
 /**

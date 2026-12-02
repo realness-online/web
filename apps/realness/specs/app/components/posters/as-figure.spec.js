@@ -309,7 +309,7 @@ describe('@/component/posters/as-figure.vue', () => {
       }
     })
 
-    it('removes the overlay and cancels a pending hold for mask editing and 3D', async () => {
+    it('removes the overlay and cancels a pending hold for mask editing', async () => {
       vi.useFakeTimers()
       const w = mount_ios()
       try {
@@ -329,202 +329,9 @@ describe('@/component/posters/as-figure.vue', () => {
         w.vm.mask_pen.active.value = false
         await nextTick()
         expect(w.find('input[data-haptic]').exists()).toBe(true)
-        w.vm.canvas_alive = true
-        await nextTick()
-        expect(w.find('input[data-haptic]').exists()).toBe(false)
       } finally {
         w.unmount()
         vi.useRealTimers()
-      }
-    })
-  })
-
-  describe('layer comparison', () => {
-    const mount_3d = async () => {
-      const w = shallowMount(as_figure, {
-        props: { itemid: poster.id },
-        global: {
-          provide: { 'key-commands': mock_key_commands },
-          stubs: {
-            AsDownload: true,
-            AsViewer3d: false
-          }
-        }
-      })
-      await flushPromises()
-      w.vm.poster_in_view = true
-      w.vm.canvas_alive = true
-      await flushPromises()
-      return w
-    }
-
-    it('only shows the comparison control while 3D is mounted', async () => {
-      expect(wrapper.find('select[aria-label="Poster layers"]').exists()).toBe(
-        false
-      )
-      const w = await mount_3d()
-      try {
-        const select = w.find('select[aria-label="Poster layers"]')
-        expect(select.element.value).toBe('both')
-        expect(w.attributes('data-layer-view')).toBe('both')
-        expect(select.findAll('option').map(option => option.text())).toEqual([
-          'SVG only',
-          '3D only',
-          'SVG + 3D'
-        ])
-      } finally {
-        w.unmount()
-      }
-    })
-
-    it('switches all three modes without replacing the SVG or canvas', async () => {
-      const w = await mount_3d()
-      try {
-        const svg = w.findComponent({ name: 'AsSvg' }).element
-        const canvas = w.find('canvas').element
-        const select = w.find('select[aria-label="Poster layers"]')
-        await select.setValue('svg')
-        expect(w.attributes('data-layer-view')).toBe('svg')
-        await select.setValue('both')
-        expect(w.attributes('data-layer-view')).toBe('both')
-        await select.setValue('3d')
-        expect(w.attributes('data-layer-view')).toBe('3d')
-        expect(w.find('canvas').element).toBe(canvas)
-        expect(w.findComponent({ name: 'AsSvg' }).element).toBe(svg)
-      } finally {
-        w.unmount()
-      }
-    })
-
-    it('runs focus pull only with animation and the combined view enabled', async () => {
-      mock_animate.value = true
-      let w = await mount_3d()
-      try {
-        const toggle = w.find('input[aria-label="Focus pull"]')
-        expect(toggle.element.checked).toBe(true)
-        expect(w.attributes('data-focus-pull')).toBe('true')
-        await toggle.setValue(false)
-        expect(w.attributes('data-focus-pull')).toBeUndefined()
-        await toggle.setValue(true)
-        const select = w.find('select[aria-label="Poster layers"]')
-        await select.setValue('svg')
-        expect(w.attributes('data-focus-pull')).toBeUndefined()
-        expect(toggle.element.disabled).toBe(true)
-        await select.setValue('3d')
-        expect(w.attributes('data-focus-pull')).toBeUndefined()
-        await select.setValue('both')
-        expect(w.attributes('data-focus-pull')).toBe('true')
-        mock_animate.value = false
-        w.unmount()
-        w = await mount_3d()
-        expect(w.attributes('data-focus-pull')).toBeUndefined()
-        expect(w.find('canvas').exists()).toBe(true)
-      } finally {
-        w.unmount()
-      }
-    })
-
-    it('leaves the pull off when reduced motion is preferred', async () => {
-      mock_animate.value = true
-      window.matchMedia = vi.fn(query => ({
-        ...hover_match_media(query),
-        matches:
-          query === '(hover: hover)' ||
-          query === '(prefers-reduced-motion: reduce)'
-      }))
-      let w
-      try {
-        w = await mount_3d()
-        expect(w.find('select[aria-label="Poster layers"]').exists()).toBe(true)
-        const toggle = w.find('input[aria-label="Focus pull"]')
-        expect(toggle.element.disabled).toBe(true)
-        expect(w.attributes('data-focus-pull')).toBeUndefined()
-      } finally {
-        w?.unmount()
-        window.matchMedia = vi.fn(hover_match_media)
-      }
-    })
-
-    it('hides the comparison on a touch device', async () => {
-      window.matchMedia = vi.fn(query => ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
-      }))
-      let w
-      try {
-        w = await mount_3d()
-        expect(w.find('select[aria-label="Poster layers"]').exists()).toBe(
-          false
-        )
-        expect(w.attributes('data-layer-view')).toBeUndefined()
-        expect(w.attributes('data-focus-pull')).toBeUndefined()
-        expect(w.findComponent({ name: 'AsSvg' }).props('paused')).toBe(true)
-      } finally {
-        w?.unmount()
-        window.matchMedia = vi.fn(hover_match_media)
-      }
-    })
-
-    it('keeps the source animation active in view and paused offscreen', async () => {
-      const w = await mount_3d()
-      try {
-        const source = w.findComponent({ name: 'AsSvg' })
-        expect(source.props('paused')).toBe(false)
-        expect(source.props('behind_canvas')).toBe(true)
-        w.vm.poster_in_view = false
-        await nextTick()
-        expect(source.props('paused')).toBe(true)
-      } finally {
-        w.unmount()
-      }
-    })
-
-    it('does not let comparison controls activate the poster', async () => {
-      mock_use_reference.value = true
-      const w = await mount_3d()
-      try {
-        const select = w.find('select[aria-label="Poster layers"]')
-        const toggle = vi.spyOn(document, 'dispatchEvent')
-        try {
-          await select.trigger('pointerdown', { pointerType: 'mouse' })
-          await select.trigger('pointerup', { pointerType: 'mouse' })
-          await select.trigger('keydown', { key: 'Enter' })
-          await select.trigger('click')
-          expect(
-            toggle.mock.calls.filter(
-              ([event]) => event.type === POSTER_MEET_TOGGLE_ONLY
-            )
-          ).toHaveLength(0)
-          expect(w.vm.menu_open).toBe(false)
-        } finally {
-          toggle.mockRestore()
-        }
-      } finally {
-        w.unmount()
-      }
-    })
-
-    it('keeps production layer visibility and pausing unchanged', async () => {
-      vi.stubEnv('DEV', false)
-      let w
-      try {
-        w = await mount_3d()
-        expect(w.find('select[aria-label="Poster layers"]').exists()).toBe(
-          false
-        )
-        expect(w.attributes('data-layer-view')).toBeUndefined()
-        expect(w.find('input[aria-label="Focus pull"]').exists()).toBe(false)
-        expect(w.attributes('data-focus-pull')).toBeUndefined()
-        expect(w.findComponent({ name: 'AsSvg' }).props('paused')).toBe(true)
-      } finally {
-        w?.unmount()
-        vi.unstubAllEnvs()
       }
     })
   })
@@ -1494,12 +1301,6 @@ describe('@/component/posters/as-figure computed guards', () => {
 
     expect(wrapper.vm.is_my_poster).toBe(false)
   })
-
-  it('does not want the 3D canvas until the poster is ready and in view', async () => {
-    const wrapper = await mount_figure()
-
-    expect(wrapper.vm.want_3d).toBe(false)
-  })
 })
 
 describe('@/component/posters/as-figure event guards', () => {
@@ -1542,30 +1343,5 @@ describe('@/component/posters/as-figure event guards', () => {
     wrapper.vm.on_haptic_pointer({ type: 'pointerdown' })
 
     expect(wrapper.find('svg[itemtype$="/posters"]').exists()).toBe(true)
-  })
-
-  it('clears the poster zoom when asked for zero', async () => {
-    const wrapper = await mount_figure()
-    wrapper.vm.as_svg_ref = { $el: { style: { scale: '1.4' } } }
-
-    wrapper.vm.set_svg_zoom(0)
-
-    expect(wrapper.vm.as_svg_ref.$el.style.scale).toBe('')
-  })
-
-  it('scales the poster svg while entering', async () => {
-    const wrapper = await mount_figure()
-    wrapper.vm.as_svg_ref = { $el: { style: { scale: '' } } }
-
-    wrapper.vm.set_svg_zoom(1)
-
-    expect(wrapper.vm.as_svg_ref.$el.style.scale).not.toBe('')
-  })
-
-  it('ignores a zoom call before the svg is mounted', async () => {
-    const wrapper = await mount_figure()
-    wrapper.vm.as_svg_ref = null
-
-    expect(() => wrapper.vm.set_svg_zoom(1)).not.toThrow()
   })
 })

@@ -9,6 +9,7 @@ import { version_sync } from '#root/src/files/version-node.js'
 
 /** Pages an actor may return into the vault. */
 const PAGE = /\.(md|html|svg)$/
+const PLAN_FOLDER = /^(vault|orgs\/\+[^/]+)\/Projects\/[^/]+\/.+$/
 const SCRIPT = /<script\b|\son[a-z]+\s*=/i
 const ITEMID_LINE = /^itemid:\s*"?([^"\n]+)"?\s*$/m
 const ITEMID_ATTRIBUTE = /\bitemid="([^"]+)"/
@@ -21,6 +22,7 @@ const ITEMID_ATTRIBUTE = /\bitemid="([^"]+)"/
 const type_reason = path => {
   if (path === 'AGENTS.md' || path.startsWith('.pi/agent/sessions/'))
     return null
+  if (PLAN_FOLDER.test(path)) return null
   if (path.startsWith('vault/'))
     return PAGE.test(path) ? null : 'only pages move into the vault'
   if (path.startsWith('work/')) return 'code comes back as a patch'

@@ -18,6 +18,7 @@ import {
 } from '@/utils/chat'
 import { chat_commands, parse_chat_command } from '@/utils/chat-commands'
 import { answer_page_request } from '@/utils/chat-page'
+import { skills } from '@/utils/explorer-brief'
 import { computed, ref } from 'vue'
 import {
   contextual_message,
@@ -42,9 +43,15 @@ const reply_status = reply =>
 /**
  * Chat commands run against the actor and report through the status line.
  * Reloading the view after \`/new\` needs the messages ref, so the setter comes in.
- * @param {{ actor: import('vue').Ref<string | null>, messages: { value: Array<{ sender: string, text: string }> }, status: { value: string }, set_messages: (next: never[]) => void }} options
+ * @param {{ actor: import('vue').Ref<string | null>, messages: { value: Array<{ sender: string, text: string }> }, status: { value: string }, set_messages: (next: never[]) => void, in_browser: () => boolean }} options
  */
-const make_command_runner = ({ actor, messages, status, set_messages }) => {
+const make_command_runner = ({
+  actor,
+  messages,
+  status,
+  set_messages,
+  in_browser
+}) => {
   const last_reply = () =>
     messages.value.findLast(message => message.sender === 'Realness')?.text
 
@@ -59,8 +66,10 @@ const make_command_runner = ({ actor, messages, status, set_messages }) => {
         status.value = 'Copied'
         return
       }
-      const user = current_user.value
-      const reply = user
+      const user = /** @type {NonNullable<typeof current_user.value>} */ (
+        current_user.value
+      )
+      const reply = in_browser()
         ? await explorer_command({
             ...command,
             user_id: user.uid,
@@ -346,7 +355,7 @@ const check_limit = async (actor, status) => {
  * The actor's one Pi session as a conversation: the watch draws both sides
  * of every turn, and sending hands Pi the message with its page snapshot.
  * @param {import('vue').Ref<string | null>} actor
- * @param {{ on_change?: () => void, get_context?: () => {path: string, title: string, text: string} | null, set_working?: (active: boolean) => void, get_startup_id?: () => string | null }} [options]
+ * @param {{ on_change?: () => void, get_context?: () => {path: string, title: string, text: string} | null, set_working?: (active: boolean) => void, get_startup_id?: () => string | null, follows_actor?: () => boolean }} [options]
  */
 /** Apply streamed actor records to the current chat view. */
 const make_record_handler =
@@ -418,7 +427,8 @@ const create_message_preparer =
     status,
     working,
     waiting_state,
-    pi_commands
+    pi_commands,
+    in_browser
   }) =>
   async message => {
     const command = parse_chat_command(message, pi_commands.value)
@@ -433,7 +443,7 @@ const create_message_preparer =
     }
     const context = get_context()
     const sent_message = contextual_message(message, context)
-    if (current_user.value)
+    if (in_browser())
       return explorer_turn({
         message,
         context,
@@ -451,7 +461,7 @@ const create_message_preparer =
 /**
  * The chat watch: history, then one live stream per actor. A stream the halo
  * closes on purpose waits for the user; only a failure reconnects, with backoff.
- * @param {{ actor: import('vue').Ref<string | null>, messages: import('vue').Ref<Array<object>>, working: import('vue').Ref<boolean>, status: import('vue').Ref<string>, on_change: () => void, startup: ReturnType<typeof create_startup_status>, waiting_state: ReturnType<typeof make_waiting>, apply: (record: any, streaming: any) => any }} options
+ * @param {{ actor: import('vue').Ref<string | null>, messages: import('vue').Ref<Array<object>>, working: import('vue').Ref<boolean>, status: import('vue').Ref<string>, on_change: () => void, startup: ReturnType<typeof create_startup_status>, waiting_state: ReturnType<typeof make_waiting>, apply: (record: any, streaming: any) => any, in_browser: () => boolean }} options
  */
 const make_watch = ({
   actor,
@@ -461,7 +471,8 @@ const make_watch = ({
   on_change,
   startup,
   waiting_state,
-  apply
+  apply,
+  in_browser
 }) => {
   let in_flight = false
   /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -475,7 +486,7 @@ const make_watch = ({
   const watch = async (target = null) => {
     if (stopped) return
     const user = current_user.value
-    if (user) {
+    if (user && in_browser()) {
       try {
         const history = await explorer_history({
           user_id: user.uid,
@@ -554,9 +565,12 @@ export const use_chat = (
     on_change = () => {},
     get_context = () => null,
     set_working = () => {},
-    get_startup_id = () => null
+    get_startup_id = () => null,
+    follows_actor = () => false
   } = {}
 ) => {
+  /** Signed in, chat answers in the browser unless it follows a plan's actor. */
+  const in_browser = () => Boolean(current_user.value) && !follows_actor()
   const messages = ref(
     /** @type {Array<{sender: string, text: string, context?: {path: string, title: string, text?: string}}>} */ ([])
   )
@@ -605,9 +619,11 @@ export const use_chat = (
     on_change,
     startup,
     waiting_state,
-    apply
+    apply,
+    in_browser
   })
   const { watch } = watcher
+  /** @type {import('vue').Ref<Array<{ name: string, description: string }>>} */
   const pi_commands = ref([])
   /** @type {string | null} */
   let pi_commands_actor = null
@@ -617,7 +633,8 @@ export const use_chat = (
     status,
     set_messages: next => {
       messages.value = next
-    }
+    },
+    in_browser
   })
 
   const prepare = create_message_preparer({
@@ -631,16 +648,24 @@ export const use_chat = (
     status,
     working,
     waiting_state,
-    pi_commands
+    pi_commands,
+    in_browser
   })
 
-  /** Pi's own commands, asked for once per actor; the browser's list stays without them. */
+  /** Pi's own commands, asked for once per actor; signed-in chat offers the harness skills. */
   const load_pi_commands = async () => {
-    if (pi_commands_actor === actor.value || current_user.value || !actor.value)
+    if (in_browser()) {
+      pi_commands.value = skills
       return
+    }
+    if (pi_commands_actor === actor.value || !actor.value) return
     pi_commands_actor = actor.value
     try {
-      const reply = await run_chat_command(null, actor.value, 'commands')
+      const reply = await run_chat_command(
+        current_user.value,
+        actor.value,
+        'commands'
+      )
       pi_commands.value = reply?.commands ?? []
     } catch {
       pi_commands_actor = null
@@ -691,7 +716,7 @@ export const use_chat = (
     watcher?.stop()
     waiting_state.clear()
     startup.stop()
-    if (current_user.value)
+    if (in_browser())
       return stop_explorer().catch(error => {
         status.value = readable_error(error.message)
       })

@@ -26,6 +26,8 @@ const cap_at = args.indexOf('--cap-mb')
 const cap = (cap_at >= 0 ? Number(args[cap_at + 1]) : 2000) * 1_000_000
 const stale_at = args.indexOf('--stale-days')
 const stale_ms = (stale_at >= 0 ? Number(args[stale_at + 1]) : 7) * 86_400_000
+const cap_age_at = args.indexOf('--cap-age-hours')
+const cap_age_ms = (cap_age_at >= 0 ? Number(args[cap_age_at + 1]) : 24) * 3_600_000
 
 const twin = /^(.*)-(\d{4})(\.[^.]*)?$/
 const leftover_file = /^pi-bash-.*\.log$|\.tar\.gz$/
@@ -126,7 +128,7 @@ if (over > 0) {
   const oldest = files
     .filter(path => !seen.has(path))
     .map(path => ({ path, mtime: lstat_sync(path).mtimeMs }))
-    .filter(file => all || Date.now() - file.mtime >= grace_ms)
+    .filter(file => all || Date.now() - file.mtime >= Math.max(grace_ms, cap_age_ms))
     .sort((a, b) => a.mtime - b.mtime)
   for (const { path } of oldest) {
     if (over <= 0) break

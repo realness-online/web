@@ -18,6 +18,8 @@ export const plans_html = plans =>
         area: plan.area,
         scout: plan.scout,
         archived: plan.archived,
+        actor: plan.actor ?? '',
+        created: plan.created ?? '',
         diagram: plan.diagram ?? '',
         nodes: plan.nodes
       })

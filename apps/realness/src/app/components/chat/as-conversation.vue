@@ -244,8 +244,22 @@
         color: var(--muted-text);
       }
     }
+    & figure[itemprop='job'] {
+      margin: 0 0 base-line;
+      padding: (base-line / 2) base-line;
+      border: round(base-line * 0.1, 2) solid var(--muted-text);
+      border-radius: (base-line / 2);
+      display: grid;
+      & > span[itemprop='status'] {
+        color: var(--muted-text);
+      }
+      & > p[itemprop='said'] {
+        margin: 0;
+      }
+    }
     & pre.mermaid[aria-busy='true'],
-    & pre.cardlink[aria-busy='true'] {
+    & pre.cardlink[aria-busy='true'],
+    & pre.job[aria-busy='true'] {
       color: transparent;
       user-select: none;
       min-block-size: base-line * 4;

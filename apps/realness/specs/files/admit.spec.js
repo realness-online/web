@@ -172,6 +172,32 @@ it('a file that moves as the change arrives keeps the Mac copy', async () => {
   )
 })
 
+it('a script in a folder plan moves in; one loose in the vault waits', () => {
+  const bytes = Buffer.from('#!/bin/sh\necho hi\n')
+  const change = { action: 'write', base: 'new' }
+  assert.deepEqual(
+    reasons_to_wait(
+      { ...change, path: 'vault/Projects/Scan/run.sh' },
+      { bytes, local: null, phone }
+    ),
+    []
+  )
+  assert.deepEqual(
+    reasons_to_wait(
+      { ...change, path: 'orgs/+crew/Projects/Scan/run.sh' },
+      { bytes, local: null, phone }
+    ),
+    []
+  )
+  assert.deepEqual(
+    reasons_to_wait(
+      { ...change, path: 'vault/Projects/run.sh' },
+      { bytes, local: null, phone }
+    ),
+    ['only pages move into the vault']
+  )
+})
+
 it('a page keeps its itemid, and a new page names its owner', () => {
   const page = itemid => Buffer.from(`---\nitemid: "${itemid}"\n---\n\n# A\n`)
   const mine = page(`/${phone}/plans/1`)

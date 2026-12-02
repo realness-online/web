@@ -22,6 +22,9 @@
   const route = use_route()
   const requested_actor =
     typeof route?.query?.actor === 'string' ? route.query.actor : undefined
+  /** A plan's chat link, `/?actor=<id>&chat`, follows that actor's Pi. */
+  const follows_actor =
+    Boolean(requested_actor) && route?.query?.chat !== undefined
   const startup = use_actor_startup(current_user, {
     set_working: inject('set_working', () => {})
   })
@@ -51,7 +54,9 @@
       if (!uid) return
       if (path === '/terminal') set_view(shows.value.chat ? 'chat-tui' : 'tui')
       else if (path === '/')
-        set_view(shows.value.chat ? 'chat-thoughts' : 'thoughts')
+        set_view(
+          shows.value.chat || follows_actor ? 'chat-thoughts' : 'thoughts'
+        )
       else if (view.value === 'chat') set_view('chat-thoughts')
       else if (shows.value.tui)
         set_view(shows.value.chat ? 'chat-thoughts' : 'thoughts')
@@ -65,13 +70,14 @@
   }
 
   /**
-   * Only the terminal wakes the halo. Chat answers in the browser, and its
-   * bash tool starts the actor itself on the first command.
+   * Only the terminal, or a plan's link to its actor, wakes the halo. Chat
+   * answers in the browser, and its bash tool starts the actor itself on the
+   * first command.
    */
   watch(
     () => [shows.value.tui, current_user.value?.uid],
     ([needed]) => {
-      if (needed) find_actor()
+      if (needed || follows_actor) find_actor()
     },
     { immediate: true }
   )
@@ -131,7 +137,11 @@
 </script>
 
 <template>
-  <as-panel :actor="actor" :startup_id="startup_id" @leave="toggle_chat">
+  <as-panel
+    :actor="actor"
+    :startup_id="startup_id"
+    :follows_actor="follows_actor"
+    @leave="toggle_chat">
     <as-chat-toggle inside />
   </as-panel>
   <as-tui

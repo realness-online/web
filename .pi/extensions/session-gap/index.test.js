@@ -1,9 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import gap, { GAP_MS, gap_note, idle_ms } from './index.js'
+import gap, { GAP_MS, gap_ms, gap_note, idle_ms } from './index.js'
 
 test('the gap ends when the one-hour cache ends', () => {
   assert.equal(GAP_MS, 60 * 60 * 1000)
+})
+
+test('the gap follows the model cache life for the retention pi sends', () => {
+  const claude = { promptCache: { short: 300, long: 3600 } }
+  assert.equal(gap_ms(claude, 'long'), 3600 * 1000)
+  assert.equal(gap_ms(claude, 'short'), 300 * 1000)
+  assert.equal(gap_ms({ promptCache: { short: 300 } }, 'long'), GAP_MS)
+  assert.equal(gap_ms(undefined, 'long'), GAP_MS)
 })
 
 const at = minutes => new Date(Date.UTC(2026, 9, 7, 12, minutes)).toISOString()

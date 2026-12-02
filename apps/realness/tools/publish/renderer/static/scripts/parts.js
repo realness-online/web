@@ -8,6 +8,29 @@ const escape = text =>
     .replace(/"/g, '&quot;')
 const WEB = /^https?:\/\//
 
+/** The states a job part may show; anything else reads as waiting. */
+const JOB_STATES = new Set(['waiting', 'running', 'done', 'failed'])
+
+/**
+ * A job fence's `key: value` lines, rendered as one small card: the job's
+ * name, its state, and the last line it said. Every value is escaped, so a
+ * reply can name a job and nothing more.
+ * @param {string} text Raw fence text, unescaped.
+ * @returns {string | null} Job HTML, or null when the fence names no job.
+ */
+export const job_html = text => {
+  const fields = {}
+  for (const line of text.split('\n')) {
+    const found = /^\s*([a-z_]+)\s*:\s*(.*)$/i.exec(line)
+    if (found)
+      fields[found[1].toLowerCase()] = found[2].trim().replace(/^"|"$/g, '')
+  }
+  const name = fields.job || fields.name
+  if (!name) return null
+  const state = JOB_STATES.has(fields.state ?? '') ? fields.state : 'waiting'
+  return `<figure itemprop="job" itemscope itemtype="/job"><strong itemprop="name">${escape(name)}</strong><span itemprop="status">${escape(state)}</span>${fields.last ? `<p itemprop="said">${escape(fields.last)}</p>` : ''}</figure>`
+}
+
 /**
  * A cardlink fence's `key: value` lines, as the Obsidian plugin writes them
  * from the page's own metadata, rendered as a link card. No fetch.

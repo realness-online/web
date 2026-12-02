@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import {
   card_html,
   draw_diagrams,
+  job_html,
   match_theme,
   mermaid_config,
   plain_shapes,
@@ -288,6 +289,26 @@ it('drawing strips classDefs before Pele sees the source', async t => {
   }))
   assert.doesNotMatch(drawn, /classDef/)
   assert.match(drawn, /a1 x/)
+})
+
+it('a job fence draws its name, state, and last line, escaped', () => {
+  const html = job_html(
+    fence({ job: 'leads', state: 'done', last: 'found <three> & more' })
+  )
+  assert.match(html, /<strong itemprop="name">leads<\/strong>/)
+  assert.match(html, /<span itemprop="status">done<\/span>/)
+  assert.match(html, /<p itemprop="said">found &lt;three&gt; &amp; more<\/p>/)
+})
+
+it('a job state outside the four reads as waiting', () => {
+  assert.match(
+    job_html(fence({ job: 'leads', state: '<script>' })),
+    /<span itemprop="status">waiting<\/span>/
+  )
+})
+
+it('a job fence with no name draws nothing', () => {
+  assert.equal(job_html(fence({ state: 'done' })), null)
 })
 
 it('a drawn node drops the inline fills so the stylesheet can style it', () => {

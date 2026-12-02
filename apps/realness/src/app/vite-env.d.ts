@@ -37,7 +37,10 @@ declare module 'country-code-emoji' {
 
 /** p1: the harness files app chat starts with: heading, path, text. */
 declare module 'virtual:explorer-brief' {
-  const brief: [string, string, string][]
+  const brief: {
+    files: [string, string, string][]
+    skills: { name: string; description: string; path: string }[]
+  }
   export default brief
 }
 

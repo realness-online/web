@@ -18,6 +18,8 @@ import { MS_PER_SECOND } from '#root/lib/units.js'
 /* eslint-disable no-await-in-loop -- polling waits between tries; drives attach in order */
 
 const API_TIMEOUT_S = 30
+/** A full snapshot writes all guest memory; 4 GiB on a standard disk took over 30s. */
+const SNAPSHOT_TIMEOUT_S = 600
 const WAIT_S = 10
 const POLL_MS = 100
 
@@ -33,7 +35,13 @@ export class Api {
     this.timeout = timeout_seconds * MS_PER_SECOND
   }
 
-  call(method, path, body) {
+  /**
+   * @param {string} method
+   * @param {string} path
+   * @param {object} [body]
+   * @param {number} [timeout] milliseconds, this call only
+   */
+  call(method, path, body, timeout = this.timeout) {
     const payload = body === undefined ? undefined : JSON.stringify(body)
     const where = `${method} ${path}`
     return new Promise((done, fail) => {
@@ -48,7 +56,7 @@ export class Api {
                 'content-length': Buffer.byteLength(payload)
               }
             : {},
-          timeout: this.timeout
+          timeout
         },
         response => {
           const chunks = []
@@ -72,7 +80,12 @@ export class Api {
     })
   }
 
-  put = (path, body) => this.call('PUT', path, body)
+  /**
+   * @param {string} path
+   * @param {object} [body]
+   * @param {number} [timeout] milliseconds, this call only
+   */
+  put = (path, body, timeout) => this.call('PUT', path, body, timeout)
   patch = (path, body) => this.call('PATCH', path, body)
 }
 
@@ -229,11 +242,11 @@ export const boot = async (
 export const pause = api => api.patch('/vm', { state: 'Paused' })
 
 export const create_snapshot = (api, state, mem) =>
-  api.put('/snapshot/create', {
-    snapshot_type: 'Full',
-    snapshot_path: state,
-    mem_file_path: mem
-  })
+  api.put(
+    '/snapshot/create',
+    { snapshot_type: 'Full', snapshot_path: state, mem_file_path: mem },
+    SNAPSHOT_TIMEOUT_S * MS_PER_SECOND
+  )
 
 /** Resume a snapshot, running on return. Actors pass a vsock; a Chrome VM has none (c1). */
 export const load_snapshot = (api, state, mem, tap, uds) =>

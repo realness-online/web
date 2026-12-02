@@ -105,6 +105,34 @@ const save_page_item = async (itemid, me) => {
 }
 
 /**
+ * Explorer's `page` tool: the same reads and saves, called in this tab.
+ * @param {() => string} me
+ */
+export const page_tool = me => ({
+  name: 'page',
+  description:
+    "Read or save items on the Realness page the person has open. read returns the item as its microdata fields; for a thought, its posters and statements. save copies the item into the person's vault as the page shows it, posters as SVG, and returns the vault paths.",
+  parameters: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['read', 'save'] },
+      itemid: {
+        type: 'string',
+        description: 'The itemid, as in page context: /+person/thoughts/<start>'
+      }
+    },
+    required: ['action', 'itemid']
+  },
+  async execute({ action, itemid }) {
+    const result =
+      action === 'save'
+        ? await save_page_item(itemid, me())
+        : read_page_item(itemid)
+    return { output: [{ type: 'text', text: JSON.stringify(result) }] }
+  }
+})
+
+/**
  * The page's answer to chat: `{ id, result }` or `{ id, error }`, as one line.
  * @param {{ id: string, action: string, itemid: string }} request
  * @param {string} me

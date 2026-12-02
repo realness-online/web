@@ -40,6 +40,8 @@ export const read_plans = html =>
     area: plan.area ?? '',
     scout: plan.scout === 'true',
     archived: plan.archived === 'true',
+    actor: plan.actor ?? '',
+    created: plan.created ?? '',
     diagram: plan.diagram || null,
     nodes: {
       open: Number(plan.nodes?.open ?? 0),

@@ -114,4 +114,35 @@ describe('browser chat during actor startup', () => {
     expect(chat.messages.value.at(-1).text).toBe('We can still talk')
     await chat.stop()
   })
+
+  it('a0: a signed-in /planning reaches Explorer as the skill call', async () => {
+    ask.mockResolvedValueOnce({ text: 'Planning' })
+    const chat = use_chat(ref(null))
+    await chat.load_pi_commands()
+    chat.draft.value = '/planning plan-actors'
+    await chat.send()
+    expect(chat.status.value).toBe('')
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({ text: '/planning plan-actors' })
+    )
+    await chat.stop()
+  })
+
+  it("c3: chat that follows a plan's actor sends to its Pi, not Explorer", async () => {
+    const chat = use_chat(ref('a-plan'), { follows_actor: () => true })
+    send_chat.mockResolvedValueOnce('done')
+    watch_chat.mockResolvedValueOnce([{ type: 'history', messages: [] }])
+    await chat.watch()
+    expect(watch_chat).toHaveBeenCalled()
+    expect(history).not.toHaveBeenCalled()
+    chat.draft.value = 'how far along?'
+    await chat.send()
+    expect(ask).not.toHaveBeenCalled()
+    expect(send_chat).toHaveBeenCalledWith(
+      expect.anything(),
+      'a-plan',
+      expect.stringContaining('how far along?')
+    )
+    await chat.stop()
+  })
 })

@@ -256,7 +256,8 @@ describe('@/views/Planning', () => {
       'Close to done',
       'Blocked',
       'Many nodes',
-      'Scouts'
+      'Scouts',
+      'On actors'
     ])
     const titles = () =>
       page
@@ -365,5 +366,34 @@ describe('@/views/Planning', () => {
       'Your plans could not load.'
     )
     expect(reveal_diagrams).toHaveBeenCalled()
+  })
+
+  it('c1, c2, c3, d1: shows plans on actors, orders by created, and links chat and terminal', async () => {
+    at('')
+    respond([
+      { ...PLANS[0], created: '2026-11-01T00:00:00Z', actor: 'a-1' },
+      { ...PLANS[1], created: '2026-11-20T00:00:00Z', actor: '' }
+    ])
+    const page = at_page()
+    await flush_promises()
+    const shown = () =>
+      page
+        .findAll('section > article')
+        .filter(cover => cover.attributes('hidden') === undefined)
+        .map(cover => cover.get('[itemprop="headline"]').text())
+    const pills = page.get('nav[aria-label="Plans by state"]').findAll('button')
+    await pills.at(-1).trigger('click')
+    expect(shown()).toEqual(['Hosting'])
+    const links = page
+      .get('nav[aria-label="Hosting on its actor"]')
+      .findAll('a')
+    expect(links.map(link => link.attributes('href'))).toEqual([
+      '/?actor=a-1&chat',
+      '/terminal?actor=a-1'
+    ])
+    await pills[0].trigger('click')
+    expect(shown()).toEqual(['Hosting', 'SEEQ leads'])
+    await page.get('nav[aria-label="Order"] button').trigger('click')
+    expect(shown()).toEqual(['SEEQ leads', 'Hosting'])
   })
 })

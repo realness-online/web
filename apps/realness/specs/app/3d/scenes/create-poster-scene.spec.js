@@ -3,7 +3,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as THREE from 'three'
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test'
-import { create_poster_scene } from '@/3d/scenes/create-poster-scene.js'
+import {
+  create_poster_scene,
+  three_color
+} from '@/3d/scenes/create-poster-scene.js'
 
 vi.mock('@/3d/scenes/build-poster-layer-geometry.js', () => ({
   build_poster_layer_geometry: vi.fn(() => new THREE.BufferGeometry())
@@ -180,5 +183,17 @@ describe('create_poster_scene', () => {
     const positions = mesh.geometry.attributes.position.array
 
     expect(Array.from(positions).every(Number.isFinite)).toBe(true)
+  })
+})
+
+describe('three_color', () => {
+  it('turns an oklch color into hex three.js can read', () => {
+    const color = new THREE.Color(three_color('oklch(0.29 0.01 107)'))
+    expect(color.getHexString()).not.toBe('ffffff')
+    expect(color.r).toBeLessThan(0.2)
+  })
+
+  it('passes other colors through', () => {
+    expect(three_color('#123456')).toBe('#123456')
   })
 })

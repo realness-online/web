@@ -4,6 +4,7 @@ import { ref, computed } from 'vue'
  * @typedef {object} Subject
  * @property {string} id - local id; the persisted itemid is `${poster}/subjects/${id}`
  * @property {string} name
+ * @property {string} [by]
  * @property {Set<string>} keys - geology cell references, `"<layer>:<index>"`
  */
 
@@ -125,6 +126,7 @@ export const use_mask_pen = () => {
     const subject = subjects.value.find(s => s.id === id)
     if (!subject) return
     subject.name = name
+    if (subject.by) subject.by = ''
     sync()
   }
 
@@ -155,6 +157,7 @@ export const use_mask_pen = () => {
   /** @param {string} key */
   const toggle_path = key => {
     const subject = ensure_active_subject()
+    if (subject.by) subject.by = ''
     if (subject.keys.has(key)) subject.keys.delete(key)
     else {
       const other = owner_of(key)
@@ -167,6 +170,7 @@ export const use_mask_pen = () => {
   /** Union a set of cells into the active subject (exclusive), for grow-selection. */
   const add_members = keys => {
     const subject = ensure_active_subject()
+    if (subject.by) subject.by = ''
     for (const key of keys) {
       if (subject.keys.has(key)) continue
       const other = owner_of(key)
@@ -180,6 +184,7 @@ export const use_mask_pen = () => {
   const remove_members = keys => {
     const subject = active_subject.value
     if (!subject) return
+    if (subject.by) subject.by = ''
     for (const key of keys) subject.keys.delete(key)
     sync()
   }

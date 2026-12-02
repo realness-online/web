@@ -4,7 +4,7 @@
  *
  *     node scripts/scout-compare.js realness-leads --source vuejobs
  *     node scripts/scout-compare.js realness-leads --source vuejobs \
- *       --mac-model openrouter/deepseek/deepseek-v4-flash \
+ *       --mac-model openrouter/deepseek/deepseek-v4.1-flash-1017 \
  *       --box-model realness/standard
  *
  * Both sides start from the same plan, with no finds, runs, or leads, so the
@@ -51,7 +51,7 @@ const value_of = (args, flag) => {
 
 const RUNS_IN_A_ROW = 3
 
-const DEFAULT_MAC_MODEL = 'openrouter/deepseek/deepseek-v4-flash'
+const DEFAULT_MAC_MODEL = 'openrouter/deepseek/deepseek-v4.1-flash-1017'
 const DEFAULT_BOX_MODEL = 'realness/standard'
 
 /** A halo pass for the owner, so the comparison may use the box. */

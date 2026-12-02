@@ -11,8 +11,8 @@ const dom = html => {
 }
 
 describe('message_html', () => {
-  it('allows only mermaid and cardlink parts', () => {
-    expect(PARTS).toEqual(['mermaid', 'cardlink'])
+  it('allows only mermaid, cardlink, and job parts', () => {
+    expect(PARTS).toEqual(['mermaid', 'cardlink', 'job'])
   })
 
   it('turns a mermaid fence into an inert diagram part', () => {
@@ -27,6 +27,12 @@ describe('message_html', () => {
     const part = dom(message_html(fence('cardlink', body))).querySelector(
       'pre.cardlink'
     )
+    expect(part.textContent).toBe(body)
+  })
+
+  it('turns a job fence into an inert job part', () => {
+    const body = 'job: leads\nstate: running'
+    const part = dom(message_html(fence('job', body))).querySelector('pre.job')
     expect(part.textContent).toBe(body)
   })
 

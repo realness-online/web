@@ -280,3 +280,25 @@ it('known leftovers go: bash output logs, bundles, compile caches', t => {
   assert.ok(!existsSync(join(dir, 'pi/node-compile-cache')))
   assert.ok(existsSync(join(dir, 'pi/notes.log')), 'other logs stay')
 })
+
+it('over the cap, a day of work stays; only files untouched a day go', t => {
+  const dir = scratch('day')
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const put = (name, hoursAgo) => {
+    const path = join(dir, name)
+    writeFileSync(path, '')
+    truncateSync(path, 1_000_000)
+    const when = new Date(Date.now() - hoursAgo * 3_600_000)
+    utimesSync(path, when, when)
+  }
+  put('yesterday.bin', 30)
+  put('this-morning.bin', 3)
+  const result = spawnSync(process.execPath, [script, '--apply', '--quiet', '--cap-mb', '0.5'], {
+    env: { ...process.env, ARTIFACTS_ROOT: dir },
+    encoding: 'utf8'
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(!existsSync(join(dir, 'yesterday.bin')), 'a day old goes')
+  assert.ok(existsSync(join(dir, 'this-morning.bin')), 'three hours old stays')
+  assert.match(result.stdout, /warning: artifacts exceed/)
+})

@@ -23,6 +23,8 @@ describe('@/utils/vault-items', () => {
       area: 'Realness',
       scout: false,
       archived: true,
+      actor: 'a-1',
+      created: '2026-11-17T15:33:32-08:00',
       diagram: 'flowchart TD',
       nodes: { open: 2, done: 0, active: ['s1'], blocked: [] }
     }
@@ -72,6 +74,8 @@ describe('@/utils/vault-items', () => {
         area: '',
         scout: false,
         archived: false,
+        actor: '',
+        created: '',
         diagram: null,
         nodes: { open: 0, done: 0, active: [], blocked: [] }
       }

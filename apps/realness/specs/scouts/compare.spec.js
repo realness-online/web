@@ -24,7 +24,7 @@ import {
 
 it('runs the house model on a box through the proxy', () => {
   assert.equal(
-    box_model_for('openrouter/deepseek/deepseek-v4-flash'),
+    box_model_for('openrouter/deepseek/deepseek-v4.1-flash-1017'),
     'realness/standard'
   )
   assert.equal(box_model_for('realness/house'), 'realness/house')

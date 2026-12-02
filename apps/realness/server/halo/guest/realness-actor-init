@@ -18,13 +18,14 @@
 # audit first, then this list.
 set -eu
 
-# o0: `realness-actor-init start-pi` starts the terminal's Pi, once the halo
+# o0: `realness-actor-init start-pi` starts the terminal's Pi on its newest
+# session (b1: a plan's actor keeps its session), once the halo
 # has recovered the harness: extensions read plans and memory when Pi starts.
 pty="${REALNESS_PTY:-/usr/local/bin/realness-pty}"
 pty_sock="${REALNESS_PTY_SOCK:-/run/realness-pty.sock}"
 type_opener() {
   for _ in $(seq 50); do [ -e "$pty_sock" ] && break; sleep 0.1; done
-  opener="$(printf 'realness\r' | base64)"
+  opener="$(printf 'realness -c\r' | base64)"
   # The client can outlive its one line; bound it so start-pi returns and retries.
   printf '{"op":"data","data_b64":"%s"}\n' "$opener" |
     timeout "${REALNESS_OPENER_SECONDS:-5}" "$pty" > /dev/null 2>&1 || true
