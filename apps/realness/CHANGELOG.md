@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Chat keeps its sessions** - After each turn, a chat is saved as a
+  session page in `vault/Sessions/`, where `remember` reads it.
+- **Chat runs pi's own tools** - Chat lists every tool pi's extensions
+  register and runs them on the person's VM, with code mode in the browser.
+- **Skills name their rooms** - A skill marked `rooms: mac` stays out of
+  chat; chat offers pi's prompts as slash commands.
+- **Posters save whole from chat** - Chat draws each poster in its own
+  box, so a saved poster holds every layer.
+- **One home link** - The logo always links to the Realness home.
+
 ## v3.0.2 - 2026-12-02
 
 - **Edit a poster's shapes** - `/vault/poster` opens a poster beside a
