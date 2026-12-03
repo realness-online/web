@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.2-a - 2026-12-03
+
 - **Chat keeps its sessions** - After each turn, a chat is saved as a
   session page in `vault/Sessions/`, where `remember` reads it.
 - **Chat runs pi's own tools** - Chat lists every tool pi's extensions
