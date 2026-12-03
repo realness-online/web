@@ -529,7 +529,7 @@ const save_on_leave = () => {
   if (document.visibilityState === 'hidden' && open_now) keep_session(open_now)
 }
 document.addEventListener('visibilitychange', save_on_leave)
-globalThis.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', () => {
   if (open_now) keep_session(open_now)
 })
 
