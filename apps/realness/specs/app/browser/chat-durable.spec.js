@@ -120,7 +120,12 @@ before_each(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url, init) => {
-      if (new URL(String(url)).pathname.startsWith('/v1/view')) {
+      const { pathname } = new URL(String(url), location.origin)
+      if (pathname === '/quickjs.wasm')
+        return new Response(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]), {
+          headers: { 'content-type': 'application/wasm' }
+        })
+      if (pathname.startsWith('/v1/view')) {
         views.push({ url: String(url), init })
         if (init?.method === 'POST') {
           if (views_offline) throw new TypeError('Failed to fetch')
