@@ -11,6 +11,7 @@ Allow: /privacy
 Allow: /prints
 Allow: /llms.txt
 Allow: /documentation.md
+Allow: /vault-docs.md
 Allow: /assets/
 Allow: /fonts/
 Allow: /og.jpg

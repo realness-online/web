@@ -2,6 +2,7 @@
 name: zoom-to-ableton
 description: Generate Ableton Live Set (.als) files for Zoom H6 recording sessions in batch, without opening Live. Use when the user wants to "set up Ableton projects from H6 recordings", "generate .als files", "auto-create Live Sets for sessions", turn Zoom H6 multitrack folders into mixable projects, backfill missing .als files, add Scott 2024 Effect Rack to generated tracks, or when a generated .als fails to load and the generator needs fixing.
 metadata:
+  rooms: mac
   check: 'python3 -c "import ast; ast.parse(open(''h6-to-als.py'').read())"'
 ---
 

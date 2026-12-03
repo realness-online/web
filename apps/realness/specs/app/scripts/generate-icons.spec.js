@@ -69,8 +69,10 @@ describe('main', () => {
   it('draws both icon sizes, drops stale icons, and copies docs', async () => {
     writeFileSync(path.join(public_dir, '180.png'), 'old')
     const documentation_md = path.join(public_dir, 'docs-source.md')
+    const vault_docs_md = path.join(public_dir, 'vault-docs-source.md')
     writeFileSync(documentation_md, '# Docs\n')
-    await main({ public_dir, documentation_md })
+    writeFileSync(vault_docs_md, '# Vault\n')
+    await main({ public_dir, documentation_md, vault_docs_md })
     for (const size of [192, 512]) {
       const icon = readFileSync(path.join(public_dir, `${size}.png`))
       expect(icon.subarray(0, 4)).toEqual(png)
@@ -80,5 +82,8 @@ describe('main', () => {
     expect(
       readFileSync(path.join(public_dir, 'documentation.md'), 'utf8')
     ).toBe('# Docs\n')
+    expect(readFileSync(path.join(public_dir, 'vault-docs.md'), 'utf8')).toBe(
+      '# Vault\n'
+    )
   })
 })

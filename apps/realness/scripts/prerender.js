@@ -42,6 +42,7 @@ const ISO_DATE_LENGTH = 10
  * @param {typeof fetch_print_pages} [options.fetch_prints]
  * @param {string} [options.prints_url]
  * @param {string} [options.documentation_md]
+ * @param {string} [options.vault_docs_md]
  * @param {() => Date} [options.now]
  */
 export const main = async ({
@@ -50,6 +51,7 @@ export const main = async ({
   fetch_prints = fetch_print_pages,
   prints_url = process.env.PRINTS_LIST_URL ?? `${site_origin}/prints-list`,
   documentation_md = path.join(product_paths().app, 'content/documentation.md'),
+  vault_docs_md = path.join(product_paths().app, 'content/vault-docs.md'),
   now = () => new Date()
 } = {}) => {
   const server_entry = path.join(dist_dir, 'server', 'entry-server.js')
@@ -130,9 +132,14 @@ export const main = async ({
   fs.writeFileSync(path.join(dist_dir, 'sitemap.xml'), sitemap)
   console.info(`prerender: wrote ${path.join(dist_dir, 'sitemap.xml')}`)
 
-  const documentation_out = path.join(dist_dir, 'documentation.md')
-  fs.copyFileSync(documentation_md, documentation_out)
-  console.info(`prerender: wrote ${documentation_out}`)
+  for (const [source, name] of [
+    [documentation_md, 'documentation.md'],
+    [vault_docs_md, 'vault-docs.md']
+  ]) {
+    const out = path.join(dist_dir, name)
+    fs.copyFileSync(source, out)
+    console.info(`prerender: wrote ${out}`)
+  }
   return pages
 }
 

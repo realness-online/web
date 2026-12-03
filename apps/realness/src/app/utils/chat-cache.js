@@ -1,0 +1,35 @@
+/**
+ * d8: chat's cache lives in the provider, and it lapses. After a long gap the
+ * next request would carry the whole history at full price, so chat starts a
+ * new context with a handoff of the last turns and caches a small prompt again.
+ */
+
+/** The provider's short cache window; a longer gap means the prefix is gone. */
+const MS_PER_SECOND = 1000
+const MS_PER_MINUTE = 60 * MS_PER_SECOND
+export const CACHE_WINDOW_MS = 5 * MS_PER_MINUTE
+
+/** How much of the last turns the handoff carries. */
+const HANDOFF = 1_200
+const KEPT_TURNS = 2
+
+/**
+ * @param {number | undefined} last when the last turn was sent
+ * @param {number} now
+ */
+export const lapsed = (last, now) =>
+  last !== undefined && now - last >= CACHE_WINDOW_MS
+
+/** The last turns as one short note, or undefined to start from nothing. */
+export const handoff_of = messages => {
+  const turns = messages.filter(message => message.role !== 'system')
+  if (!turns.length) return undefined
+  const kept = turns.slice(-KEPT_TURNS * 2).map(message => {
+    const text = String(message.content ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    return `${message.role === 'user' ? 'They asked' : 'You answered'}: ${text}`
+  })
+  const note = `Earlier in this chat. ${kept.join(' ')}`
+  return note.length > HANDOFF ? `${note.slice(0, HANDOFF - 1)}…` : note
+}

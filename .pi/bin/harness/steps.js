@@ -17,6 +17,7 @@ export const steps = {
       area: 'harness',
       run: 'node .pi/bin/checks/comment-check.js apps/realness .pi/bin .pi/skills .pi/extensions'
     },
+    { name: 'learnings', area: 'harness', run: 'node .pi/bin/checks/learnings.js' },
     { name: 'plan-shape', area: 'harness', run: 'node .pi/bin/plans/plan-shape.js' },
     {
       name: 'palette',

@@ -2,9 +2,13 @@ import { browser_settings } from '../../settings/environments.js'
 import { create_vm_env } from './vm-env.js'
 import { current_user } from './serverless.js'
 import { create_vm_files } from './vm-files.js'
-import { explorer_instructions } from './explorer-brief.js'
+import { explorer_sections } from './explorer-brief.js'
 import { page_tool } from './chat-page.js'
 import { actor_tool } from './chat-actor.js'
+import { pi_tools } from './chat-pi-tools.js'
+import { page_once } from './chat-context.js'
+import { handoff_of, lapsed } from './chat-cache.js'
+import { save_chat_session } from './chat-session.js'
 import {
   claim_view,
   compare_tails,
@@ -264,10 +268,41 @@ const open_explorer = async (token, database, owner) => {
           pi.createWriteTool(),
           pi.createEditTool(),
           page_tool(() => localStorage.me),
-          actor_tool({ getIdToken: token }, remote)
+          actor_tool({ getIdToken: token }, remote),
+          ...pi_tools(remote)
         ]
       })
     )
+    registry.install(pi.createToolSearchExtension())
+    registry.install(
+      pi.createCodemodeExtension({
+        sandbox: new pi.InlineCodemodeSandbox({
+          wasm: WebAssembly.compileStreaming(fetch('/quickjs.wasm'))
+        }),
+        models: false,
+        inlineBudget: 1
+      })
+    )
+    registry.install(
+      pi.defineExtension({
+        name: 'page-once',
+        hooks: [
+          pi.hook(pi.GenerationTask, {
+            beforeRequest: request => ({
+              messages: page_once([...request.messages])
+            })
+          })
+        ]
+      })
+    )
+    const sections = explorer_sections()
+    registry.install(
+      pi.defineExtension({
+        name: 'explorer-self',
+        sections: sections.map(({ key, text }) => pi.section(key, () => text))
+      })
+    )
+    let files
     harness = await pi.Harness.open(
       storage,
       {
@@ -275,7 +310,8 @@ const open_explorer = async (token, database, owner) => {
         registry,
         env: ({ cwd }) => {
           const shell = { ...remote, cwd: cwd ?? '/realness' }
-          return { ...create_vm_files(pi, shell), ...shell }
+          files = create_vm_files(pi, shell)
+          return { ...files, ...shell }
         }
       },
       pi.BACKGROUND_CONTEXT
@@ -283,11 +319,8 @@ const open_explorer = async (token, database, owner) => {
     const root = await harness.root(pi.BACKGROUND_CONTEXT, {
       agent: { model: EXPLORER_MODEL, cwd: '/realness' }
     })
-    await root.configure(
-      { model: EXPLORER_MODEL, instructions: explorer_instructions() },
-      pi.BACKGROUND_CONTEXT
-    )
-    return { pi, storage, harness, root, database, remote }
+    await root.configure({ model: EXPLORER_MODEL }, pi.BACKGROUND_CONTEXT)
+    return { pi, storage, harness, root, database, remote, files: () => files }
   } catch (error) {
     if (harness) await harness.close(pi.BACKGROUND_CONTEXT)
     await remote.cleanup()
@@ -415,6 +448,24 @@ export const stream_partials = (on_delta, on_thinking) => {
 }
 
 /** @param {{ text: string, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
+/** The last turn's time, so a gap longer than the provider's cache starts a new context. */
+const LAST_TURN = 'realness.explorer.last-turn'
+
+/**
+ * d8: after the cache lapses, start a new context with a short handoff, so the
+ * next request is small and caches again instead of carrying all history.
+ * @param {{ pi: any, root: any, storage: any }} session
+ */
+const restart_if_lapsed = async ({ pi, root, storage }) => {
+  const now = Date.now()
+  const last = Number(localStorage.getItem(LAST_TURN)) || undefined
+  localStorage.setItem(LAST_TURN, String(now))
+  if (!lapsed(last, now)) return
+  const messages = await pi.readTranscript(storage, pi.BACKGROUND_CONTEXT)
+  await root.reset(handoff_of(messages), pi.BACKGROUND_CONTEXT)
+}
+
+/** @param {{ text: string, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
 const answer = async ({
   text,
   token,
@@ -422,7 +473,9 @@ const answer = async ({
   on_delta = () => {},
   on_thinking = () => {}
 }) => {
-  const { pi, root } = await explorer(token, user_id)
+  const session = await explorer(token, user_id)
+  await restart_if_lapsed(session)
+  const { pi, root } = session
   const stream = await root.watch(pi.BACKGROUND_CONTEXT)
   stream.start(stream_partials(on_delta, on_thinking))
   try {
@@ -445,14 +498,40 @@ const answer = async ({
     const line = to_lines(
       view.value.entries.flatMap(entry => entry.model ?? [])
     ).at(-1)
-    return {
+    const reply = {
       text: latest ? assistant_text(latest) : '',
       ...(line?.thinking ? { thinking: line.thinking } : {})
     }
+    void keep_session(session)
+    return reply
   } finally {
     await view.stop()
   }
 }
+
+/** d9: after a turn, the chat sits in `vault/Sessions/` where `remember` reads. */
+const keep_session = async session => {
+  try {
+    const saved = await save_chat_session(session, {
+      owner: current_user.value?.phoneNumber ?? undefined
+    })
+    if (saved)
+      console.info(
+        `chat session: ${saved.turns} turns, ${saved.bytes} bytes sent to ${saved.path}`
+      )
+  } catch (error) {
+    console.warn('chat session not saved', error)
+  }
+}
+
+/** d9: a hidden or shown tab saves too, so no turn waits on the write. */
+const save_on_leave = () => {
+  if (document.visibilityState === 'hidden' && open_now) keep_session(open_now)
+}
+document.addEventListener('visibilitychange', save_on_leave)
+globalThis.addEventListener('pagehide', () => {
+  if (open_now) keep_session(open_now)
+})
 
 /**
  * Run against the log, turning a lost pen into TakenError.

@@ -18,7 +18,7 @@ import {
 } from '@/utils/chat'
 import { chat_commands, parse_chat_command } from '@/utils/chat-commands'
 import { answer_page_request } from '@/utils/chat-page'
-import { skills } from '@/utils/explorer-brief'
+import { commands } from '@/utils/explorer-brief'
 import { computed, ref } from 'vue'
 import {
   contextual_message,
@@ -405,9 +405,9 @@ const make_record_handler =
       return null
     }
     if (record.type === 'page_request') {
-      void answer_page_request(record, localStorage.me).then(answer =>
+      const send = answer =>
         run_chat_command(current_user.value, actor.value, 'page', answer)
-      )
+      void answer_page_request(record, localStorage.me, send).then(send)
       return reply
     }
     if (record.type === 'assistant') return null
@@ -655,7 +655,7 @@ export const use_chat = (
   /** Pi's own commands, asked for once per actor; signed-in chat offers the harness skills. */
   const load_pi_commands = async () => {
     if (in_browser()) {
-      pi_commands.value = skills
+      pi_commands.value = commands
       return
     }
     if (pi_commands_actor === actor.value || !actor.value) return

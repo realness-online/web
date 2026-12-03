@@ -357,10 +357,16 @@
       margin: 0 0 (base-line / 2);
       padding: 0;
       max-width: page-width;
+      max-block-size: 40vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       & button {
         display: block;
         inline-size: 100%;
         text-align: start;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
         padding: (base-line / 4) (base-line / 2);
         color: var(--muted-text);
         background: none;

@@ -58,14 +58,19 @@ const durable_bundle = () => ({
       const [url] = (request.url ?? '').split('?')
       if (
         url !== '/pi-durable.browser.js' &&
-        url !== '/pi-durable.browser.js.map'
+        url !== '/pi-durable.browser.js.map' &&
+        url !== '/quickjs.wasm'
       )
         return next()
       const file = frontend_out(url.slice(1))
       if (!exists_sync(file)) await build_durable()
       response.setHeader(
         'content-type',
-        url.endsWith('.map') ? 'application/json' : 'text/javascript'
+        url.endsWith('.map')
+          ? 'application/json'
+          : url.endsWith('.wasm')
+            ? 'application/wasm'
+            : 'text/javascript'
       )
       response.end(read_file_sync(file))
     })
@@ -103,6 +108,7 @@ const test_aliases = {
     'packages/pwa/src/watch-for-updates.js'
   ),
   '/pi-durable.browser.js': frontend_out('pi-durable.browser.js'),
+  '/quickjs.wasm': frontend_out('quickjs.wasm'),
   '/scripts/template-for-polyfill.js': 'template-for-polyfill'
 }
 const manual_chunk_rules = {
@@ -464,7 +470,8 @@ export default define_config(({ mode }) => ({
           'sitemap.xml',
           'robots.txt',
           'llms.txt',
-          'documentation.md'
+          'documentation.md',
+          'vault-docs.md'
         ]
       }
     })

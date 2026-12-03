@@ -91,7 +91,7 @@ export const mount_poster = async (itemid, figure, container, run) => {
         pin: true,
         onShow: async () => {
           await tick()
-          const svg = document.getElementById(as_query_id(itemid))
+          const svg = container.querySelector(`[id="${as_query_id(itemid)}"]`)
           if (svg instanceof SVGSVGElement) finish(null, svg)
           else finish(new Error(`Poster SVG missing after show: ${itemid}`))
         },

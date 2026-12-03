@@ -92,7 +92,8 @@ export const marketing_paths = new Set([
   '/terms',
   '/privacy',
   '/llms.txt',
-  '/documentation.md'
+  '/documentation.md',
+  '/vault-docs.md'
 ])
 
 const bot_ua_re =

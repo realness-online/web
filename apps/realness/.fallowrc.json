@@ -75,6 +75,7 @@
     "pele",
     "@earendil-works/chord",
     "@earendil-works/pi-durable",
+    "@earendil-works/pi-codemode",
     "pi-durable-storage-idb",
     "pi-durable-storage-html"
   ],

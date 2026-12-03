@@ -84,9 +84,15 @@ const poster_figure = {
   props: ['itemid', 'menu', 'pin'],
   emits: ['show', 'missing', 'remove', 'vector-click'],
   mounted() {
+    const fixture = document.getElementById('poster_svg_id')?.closest('figure')
+    if (fixture) this.$el.appendChild(fixture)
     mock_figure_props.push({ ...this.$props })
     if (mock_figure_missing.value) this.$emit('missing', this.itemid)
     else if (mock_figure_show.value) this.$emit('show', { id: this.itemid })
+  },
+  beforeUnmount() {
+    const fixture = this.$el.querySelector('figure')
+    if (fixture) document.body.appendChild(fixture)
   },
   template: '<div class="poster-stub" />'
 }
@@ -280,7 +286,9 @@ describe('@/use/sync-folder', () => {
 
     expect(get_directory_handle).toHaveBeenCalledWith(
       '07-18 Saturday morning — hello',
-      { create: true }
+      {
+        create: true
+      }
     )
     expect(get_file_handle).toHaveBeenCalledWith(
       '2026-07-18 morning 0930.svg',
@@ -312,7 +320,9 @@ describe('@/use/sync-folder', () => {
 
     expect(get_file_handle).toHaveBeenCalledWith(
       '07-18 Saturday morning — hello.md',
-      { create: true }
+      {
+        create: true
+      }
     )
     const text = await write.mock.calls[0][0].text()
     expect(text.startsWith(`---\nitemid: ${me}/thoughts/1000\n`)).toBe(true)
@@ -392,7 +402,9 @@ describe('@/use/sync-folder', () => {
 
     expect(get_file_handle).toHaveBeenCalledWith(
       '07-18 Saturday morning — hello.md',
-      { create: true }
+      {
+        create: true
+      }
     )
     expect(mock_build_download_svg).not.toHaveBeenCalled()
   })
@@ -526,7 +538,9 @@ describe('@/use/sync-folder', () => {
     })
     expect(get_directory_handle).toHaveBeenCalledWith(
       '07-18 Saturday morning — hello',
-      { create: true }
+      {
+        create: true
+      }
     )
   })
 

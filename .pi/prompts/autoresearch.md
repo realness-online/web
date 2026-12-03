@@ -1,5 +1,7 @@
 ---
 description: Start or resume autoresearch in a Realness VM
+metadata:
+  rooms: mac
 argument-hint: '<goal and project details>'
 ---
 

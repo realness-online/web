@@ -8,6 +8,7 @@ Realness traces photos into animatable vector posters. Export SVG, PNG, PSD, vid
 
 - [User guide (HTML)](https://realness.online/docs): Full how-to — interface, posters, Thoughts feed, exports, sync, install
 - [User guide (Markdown)](https://realness.online/documentation.md): Same guide as plain markdown for tools and crawlers
+- [Vault guide (Markdown)](https://realness.online/vault-docs.md): Chat, actors, loops, plans, organizations, and publishing
 
 ## What Realness is
 

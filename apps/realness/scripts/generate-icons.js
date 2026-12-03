@@ -74,11 +74,15 @@ const symbol_svg = (size, icons_svg) => {
 
 /**
  * Draw the PWA icons from the realness symbol and copy the documentation.
- * @param {{ public_dir?: string, documentation_md?: string }} [options]
+ * @param {{ public_dir?: string, documentation_md?: string, vault_docs_md?: string }} [options]
  */
 export const main = async ({
   public_dir = path.join(__dirname, '../public'),
-  documentation_md = path.join(__dirname, '../src/app/content/documentation.md')
+  documentation_md = path.join(
+    __dirname,
+    '../src/app/content/documentation.md'
+  ),
+  vault_docs_md = path.join(__dirname, '../src/app/content/vault-docs.md')
 } = {}) => {
   const icons_svg = fs.readFileSync(path.join(public_dir, 'icons.svg'), 'utf-8')
 
@@ -95,6 +99,7 @@ export const main = async ({
   )
 
   fs.copyFileSync(documentation_md, path.join(public_dir, 'documentation.md'))
+  fs.copyFileSync(vault_docs_md, path.join(public_dir, 'vault-docs.md'))
 }
 
 await run_entry(import.meta.url, main)

@@ -100,6 +100,15 @@
           ]
         },
         {
+          "source": "/vault-docs.md",
+          "headers": [
+            {
+              "key": "Link",
+              "value": "<https://realness.online/vault/docs>; rel=\"canonical\""
+            }
+          ]
+        },
+        {
           "source": "**/*.@(png|jpg|jpeg|gif|webp|ico|woff2|svg|mp4)",
           "headers": [
             {

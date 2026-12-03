@@ -14,10 +14,23 @@ export {
   sessionHtmlToEntries
 } from '@earendil-works/pi-coding-agent/session-html'
 export {
+  GenerationTask,
   Harness,
   createRegistry,
-  defineExtension
+  defineExtension,
+  hook,
+  section
 } from '@earendil-works/pi-durable'
+export {
+  createCodemodeExtension,
+  createCodemodeTool,
+  namespacesOf
+} from '@earendil-works/pi-durable/codemode'
+export { InlineCodemodeSandbox } from '@earendil-works/pi-codemode/portable'
+export {
+  createToolSearchExtension,
+  createToolSearchTool
+} from '@earendil-works/pi-durable/tool-search'
 export { createModels, createProvider } from '@earendil-works/pi-ai'
 export { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
 export { BrowserHtmlStorage } from 'pi-durable-storage-html'

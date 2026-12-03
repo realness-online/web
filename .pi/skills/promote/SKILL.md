@@ -3,6 +3,7 @@ hidden: true
 name: promote
 description: Show verified Realness work in motion - a feature clip with titles, captions, and voice; an animated poster; or a design explained step by step. Built as HyperFrames HTML video. Use when asked to "promote this", "make a clip", "animate this poster", or "show this off", in the Promoter role of a plan, and for any HTML-based video work - authoring compositions, syncing captions to audio, generating TTS narration, running the dev loop (init, lint, inspect, preview, render), preprocessing assets (tts, transcribe, remove-background), or installing/contributing registry blocks.
 metadata:
+  rooms: mac
   check: 'node --check scripts/package-loader.js && command -v npx'
 ---
 

@@ -20,10 +20,12 @@ const template = `<!doctype html>
 
 let dist_dir
 let documentation_md
+let vault_docs_md
 beforeEach(() => {
   mkdirSync(artifacts_dir, { recursive: true })
   dist_dir = mkdtempSync(path.join(artifacts_dir, 'prerender-'))
   documentation_md = path.join(dist_dir, 'docs-source.md')
+  vault_docs_md = path.join(dist_dir, 'vault-docs-source.md')
   vi.spyOn(console, 'info').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -36,6 +38,7 @@ const build = () => {
   mkdirSync(path.join(dist_dir, 'server'))
   writeFileSync(path.join(dist_dir, 'server', 'entry-server.js'), '')
   writeFileSync(documentation_md, '# Docs\n')
+  writeFileSync(vault_docs_md, '# Vault\n')
 }
 
 const prints = [
@@ -64,6 +67,7 @@ const run = options =>
   main({
     dist_dir,
     documentation_md,
+    vault_docs_md,
     load: async () => ({ render: async route => `<p>${route}</p>` }),
     fetch_prints: async () => prints,
     prints_url: 'https://a.test/prints-list',
@@ -105,6 +109,9 @@ describe('prerender main', () => {
     expect(sitemap).not.toContain('/documentation.md')
     expect(readFileSync(path.join(dist_dir, 'documentation.md'), 'utf8')).toBe(
       '# Docs\n'
+    )
+    expect(readFileSync(path.join(dist_dir, 'vault-docs.md'), 'utf8')).toBe(
+      '# Vault\n'
     )
     expect(existsSync(path.join(dist_dir, 'index.html'))).toBe(true)
   })

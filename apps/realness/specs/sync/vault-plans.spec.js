@@ -74,7 +74,7 @@ it('marks a plan archived from its front matter', () => {
 })
 
 it('names an area from its prefix, and keeps an unknown one readable', () => {
-  assert.equal(area_of('Projects/seeq-leads/index.md'), 'SEEQ')
+  assert.equal(area_of('Projects/realness-hosting.md'), 'Realness')
   assert.equal(area_of('Projects/site.md'), 'Site')
 })
 

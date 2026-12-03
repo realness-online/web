@@ -4,17 +4,6 @@
     itemtype="https://schema.org/CollectionPage"
     aria-label="Plans">
     <header>
-      <nav v-if="plans.length" aria-label="Plans by state">
-        <button
-          v-for="state in states"
-          :key="state.value"
-          type="button"
-          :data-state="state.value"
-          :aria-pressed="String(chosen_state === state.value)"
-          @click="choose_state(state.value)">
-          {{ state.label }}
-        </button>
-      </nav>
       <nav v-if="areas.length" aria-label="Plans by area">
         <button
           type="button"
@@ -33,22 +22,37 @@
           {{ area }}
         </button>
       </nav>
-      <nav aria-label="Order">
-        <button
-          type="button"
-          :aria-pressed="String(by_created)"
-          @click="toggle_created">
-          Newest created
-        </button>
-      </nav>
-      <nav v-if="plans.some(plan => plan.archived)" aria-label="Archive">
-        <button
-          type="button"
-          :aria-pressed="String(show_archived)"
-          @click="toggle_archived">
+      <fieldset v-if="plans.length" aria-label="View">
+        <label>
+          Show
+          <select
+            :value="chosen_state"
+            @change="choose_state($event.target.value)">
+            <option
+              v-for="state in states"
+              :key="state.value"
+              :value="state.value">
+              {{ state.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Sort
+          <select
+            :value="by_created ? 'created' : ''"
+            @change="sort_by($event.target.value)">
+            <option value="">Last edited</option>
+            <option value="created">Newest</option>
+          </select>
+        </label>
+        <label v-if="plans.some(plan => plan.archived)">
+          <input
+            type="checkbox"
+            :checked="show_archived"
+            @change="toggle_archived" />
           Archived
-        </button>
-      </nav>
+        </label>
+      </fieldset>
     </header>
     <p v-if="error" role="status">{{ error }}</p>
     <p v-else-if="loading" role="status" aria-label="Loading">
@@ -99,7 +103,7 @@
   const show_archived = ref(params.has('archived'))
   const by_created = ref(params.has('created'))
 
-  /** Last updated first, as sync sends them; or newest created first. */
+  /** Last edited first, as sync sends them, or newest first. */
   const ordered = computed(() =>
     by_created.value
       ? plans.value.toSorted((a, b) => b.created.localeCompare(a.created))
@@ -110,7 +114,7 @@
     [
       ...new Set(
         plans.value
-          .filter(plan => show_archived.value || !plan.archived)
+          .filter(plan => Boolean(plan.archived) === show_archived.value)
           .map(plan => plan.area)
       )
     ].sort()
@@ -127,7 +131,6 @@
   const states = [
     { value: '', label: 'All' },
     { value: 'none', label: 'No nodes' },
-    { value: 'done', label: 'Finished' },
     { value: 'close', label: 'Close to done' },
     { value: 'blocked', label: 'Blocked' },
     { value: 'many', label: 'Many nodes' },
@@ -138,7 +141,6 @@
   const in_state = (plan, state) => {
     if (!state) return true
     if (state === 'none') return total_of(plan) === 0
-    if (state === 'done') return total_of(plan) > 0 && plan.nodes.open === 0
     if (state === 'close')
       return plan.nodes.open > 0 && share_done(plan) >= CLOSE_SHARE
     if (state === 'blocked') return plan.nodes.blocked.length > 0
@@ -148,7 +150,7 @@
   }
 
   const keeps = plan =>
-    (show_archived.value || !plan.archived) &&
+    Boolean(plan.archived) === show_archived.value &&
     (!chosen.value || plan.area === chosen.value) &&
     in_state(plan, chosen_state.value)
 
@@ -177,13 +179,14 @@
     write_filters()
   }
 
-  const toggle_created = () => {
-    by_created.value = !by_created.value
+  const sort_by = value => {
+    by_created.value = value === 'created'
     write_filters()
   }
 
   const toggle_archived = () => {
     show_archived.value = !show_archived.value
+    if (!areas.value.includes(chosen.value)) chosen.value = ''
     write_filters()
   }
 
@@ -292,6 +295,28 @@
             background: var(--text);
             color: var(--surface);
           }
+        }
+      }
+
+      fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--base-line);
+        margin: calc(var(--base-line) * 0.5) 0 0;
+        padding: 0;
+        border: none;
+        font-size: 0.75rem;
+
+        label {
+          display: flex;
+          align-items: center;
+          gap: 0.4em;
+        }
+
+        select {
+          font: inherit;
+          color: inherit;
         }
       }
     }

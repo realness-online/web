@@ -41,6 +41,7 @@
  * @property {string} [months] sealed months; beside the index by default
  * @property {Date} [now]
  * @property {(done: number, total: number, file: string) => void} [onProgress]
+ * @property {(file: string, error: Error) => void} [onSkip] a session that will not read is skipped, not fatal
  * @typedef {object} RecallOptions
  * @property {string} [path]
  * @property {string} [project]
@@ -450,7 +451,14 @@ export const indexSessions = async (options = {}) => {
       const mtime = statSync(file).mtimeMs
       const seen = known.get(file)
       if (!options.full && seen !== undefined && seen === mtime && file !== newest) continue
-      const turns = await readSession(file)
+      /** @type {Turn[]} */
+      let turns
+      try {
+        turns = await readSession(file)
+      } catch (error) {
+        options.onSkip?.(file, error)
+        continue
+      }
       dropSession(db, file)
       db.exec('BEGIN')
       try {

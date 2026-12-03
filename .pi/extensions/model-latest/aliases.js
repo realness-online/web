@@ -7,8 +7,8 @@ export const aliases = [
   { provider: 'anthropic', id: 'fable', name: 'pro', target: 'claude-fable-latest' },
   { provider: 'anthropic', id: 'opus', name: 'pro', target: 'claude-opus-latest' },
   { provider: 'anthropic-credits', id: 'opus', name: 'api', target: 'claude-opus-5-5' },
-  { provider: 'openai', id: 'astra', name: 'api', target: 'gpt-astra-latest' },
-  { provider: 'openai', id: 'sol', name: 'api', target: 'gpt-sol-latest' },
+  { provider: 'openai-codex', id: 'astra', name: 'pro', target: 'gpt-astra-latest' },
+  { provider: 'openai-codex', id: 'sol', name: 'pro', target: 'gpt-sol-latest' },
   { provider: 'openrouter', id: 'kimi', name: 'api', target: 'moonshotai/kimi-k3.1-pro' },
   { provider: 'openrouter', id: 'deepseek', name: 'api', target: 'deepseek/deepseek-v4.1-flash-1017' }
 ]

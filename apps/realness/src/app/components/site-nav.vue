@@ -65,24 +65,28 @@
     <as-chat-toggle v-if="current_user" />
     <menu v-if="!is_home && vault_current" data-vault>
       <router-link
+        itemprop="url"
         to="/vault"
         replace
         :aria-current="route.path === '/vault' ? 'page' : undefined"
         >Vault</router-link
       >
       <router-link
+        itemprop="url"
         to="/vault/docs"
         replace
         :aria-current="route.path === '/vault/docs' ? 'page' : undefined"
         >Docs</router-link
       >
       <router-link
+        itemprop="url"
         to="/blog"
         replace
         :aria-current="route.path.startsWith('/blog') ? 'page' : undefined"
         >Articles</router-link
       >
       <router-link
+        itemprop="url"
         to="/terminal"
         replace
         :aria-current="route.path === '/terminal' ? 'page' : undefined"
@@ -90,8 +94,8 @@
       >
     </menu>
     <menu v-else-if="!is_home" data-primary>
-      <router-link to="/about" replace>About</router-link>
-      <router-link to="/docs" replace>Docs</router-link>
+      <router-link itemprop="url" to="/about" replace>About</router-link>
+      <router-link itemprop="url" to="/docs" replace>Docs</router-link>
     </menu>
     <details
       v-if="!is_home"
@@ -100,21 +104,26 @@
       @toggle="more_open = $event.target.open">
       <summary aria-label="More">...</summary>
       <menu>
-        <router-link v-if="!vault_current" to="/vault" replace
+        <router-link v-if="!vault_current" itemprop="url" to="/vault" replace
           >Vault</router-link
         >
         <template v-if="vault_current">
-          <router-link to="/blog" replace data-narrow>Articles</router-link>
-          <router-link to="/terminal" replace data-narrow>Terminal</router-link>
+          <router-link itemprop="url" to="/blog" replace data-narrow
+            >Articles</router-link
+          >
+          <router-link itemprop="url" to="/terminal" replace data-narrow
+            >Terminal</router-link
+          >
         </template>
         <router-link
+          itemprop="url"
           to="/pricing"
           replace
           :aria-current="pricing_current ? 'page' : undefined"
           >Pricing</router-link
         >
-        <router-link to="/prints" replace>Prints</router-link>
-        <router-link to="/terms" replace>Legal</router-link>
+        <router-link itemprop="url" to="/prints" replace>Prints</router-link>
+        <router-link itemprop="url" to="/terms" replace>Legal</router-link>
       </menu>
     </details>
     <span data-identity>
@@ -122,6 +131,7 @@
       <router-link
         v-if="!is_home"
         id="account"
+        itemprop="url"
         to="/account"
         replace
         :aria-label="account_label"
@@ -129,7 +139,7 @@
         <as-avatar v-if="avatar" :itemid="avatar" />
         <icon v-else name="silhouette" />
       </router-link>
-      <logo-as-link v-if="!is_home" :vault="vault_current" />
+      <logo-as-link v-if="!is_home" />
       <router-link v-if="is_home" id="about" to="/about" tabindex="-1">
         <span>{{ version_parts[0] }}</span>
         <span>?</span>

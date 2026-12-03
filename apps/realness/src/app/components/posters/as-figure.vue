@@ -633,6 +633,7 @@
     <svg
       v-if="use_dom_reference"
       itemscope
+      itemprop="posters"
       itemtype="https://realness.online/posters"
       :itemid="itemid"
       :viewBox="ref_dom_viewbox"

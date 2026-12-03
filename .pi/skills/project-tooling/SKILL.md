@@ -3,6 +3,7 @@ hidden: true
 name: project-tooling
 description: Check a work project's existing scripts and ops helpers before editing, diagnosing, testing, building, or deploying it. Read the project's package.json scripts and scripts/ and tools/ dirs so you use the project's own tooling instead of guessing or reinventing. Use when asked to "what scripts does this project have", or before work in any project under work/, or on a build, test, deploy, or log problem there.
 metadata:
+  rooms: mac
   check: 'node scripts/find-scripts.js realness-skill-check > /dev/null'
   category: Tooling
   tags:

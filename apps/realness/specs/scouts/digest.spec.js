@@ -107,6 +107,20 @@ it('a second run the same day replaces that day alone', () => {
   assert.match(second, /Nov 7/)
 })
 
+it('a lead with a draft carries its reply on one line', () => {
+  const block = digest_block({
+    date: '2026-12-02',
+    leads: [{ ...lead(7, 'Asker'), draft: 'Yes.\n\nOne <b>\ntwo' }]
+  })
+  assert.match(
+    block,
+    /<td>why it fits<details><summary>reply<\/summary><p>Yes\.<\/p><p>One &lt;b&gt;<br>two<\/p><\/details><\/td><\/tr>/
+  )
+  const merged = with_digest(plan(), block, '2026-12-02')
+  const again = with_digest(merged, block, '2026-12-02')
+  assert.equal(again, merged)
+})
+
 it('a plan with no ### Finds section keeps its text', () => {
   const text = '# Plan\n\nNo digest here.\n'
   assert.equal(with_digest(text, '<details></details>', '2026-11-08'), text)

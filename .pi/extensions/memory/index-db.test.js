@@ -527,3 +527,17 @@ test('dropping a session file uses an index, not a table scan', () => {
   db.close()
   rmSync(dir, { recursive: true })
 })
+test('a session that will not read is skipped, not fatal', async () => {
+  const root = tempRoot()
+  const good = writeFixture(root)
+  const broken = join(root, '2026-09-19T00-00-00-000Z_broken.html.gz')
+  writeFileSync(
+    broken,
+    Buffer.concat([gzipSync(Buffer.from('<article>no newline</article>')), gzipSync(Buffer.alloc(0))])
+  )
+  const path = join(root, 'memory.db')
+  const skipped = []
+  const result = await indexSessions({ root, path, onSkip: file => skipped.push(file) })
+  assert.deepEqual(skipped, [broken])
+  assert.equal(recall('landscape poster crash', { path })[0].session_file, good)
+})

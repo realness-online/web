@@ -6,9 +6,7 @@ exports[`Profile > renders profile view 1`] = `
   id="profile"
 >
   <header>
-    <logo-as-link-stub
-      vault="false"
-    />
+    <logo-as-link-stub />
     <icon-stub
       name="nothing"
     />

@@ -13,7 +13,6 @@ const AREAS = {
   music: 'Music',
   planning: 'Planning',
   realness: 'Realness',
-  seeq: 'SEEQ',
   scouts: 'Scouts'
 }
 

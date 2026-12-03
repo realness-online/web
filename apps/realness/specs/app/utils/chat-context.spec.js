@@ -16,11 +16,10 @@ describe('page context', () => {
         query: { token: 'secret' }
       })
     ).toEqual({
+      origin: location.origin,
       path: '/docs#posters',
       title: 'Docs',
-      text: 'Docs Poster controls',
-      items: [],
-      thoughts: []
+      text: 'Docs Poster controls'
     })
   })
 
@@ -28,11 +27,10 @@ describe('page context', () => {
     document.body.innerHTML =
       '<section aria-label="Current page"><header><a>Sco</a><button>3<svg><text>?</text></svg>0 0-p</button><h1>Thoughts</h1></header><h4>Wednesday, October 21</h4></section>'
     expect(page_context({ path: '/' })).toEqual({
+      origin: location.origin,
       path: '/',
       title: 'Thoughts',
-      text: 'Wednesday, October 21',
-      items: [],
-      thoughts: []
+      text: 'Wednesday, October 21'
     })
   })
 
@@ -40,11 +38,10 @@ describe('page context', () => {
     document.body.innerHTML =
       '<section aria-label="Current page"><article aria-label="Plans"><ul><li><span>Organizations</span><p><span>Realness</span><span>20 open</span><span>1 done</span></p></li></ul></article></section>'
     expect(page_context({ path: '/vault' })).toEqual({
+      origin: location.origin,
       path: '/vault',
       title: 'Plans',
-      text: 'Organizations Realness 20 open 1 done',
-      items: [],
-      thoughts: []
+      text: 'Organizations Realness 20 open 1 done'
     })
   })
 
@@ -60,30 +57,42 @@ describe('page context', () => {
     expect(page_context({ path: '/vault' }).title).toBe('Pi footer in chat')
   })
 
-  it('lists each microdata item on the page once, pictures included', () => {
+  it('maps what kinds of item are on screen, without their ids or contents', () => {
     document.body.innerHTML =
-      '<section aria-label="Current page"><figure><svg itemscope itemtype="/posters" itemid="/+1/posters/1"></svg></figure><svg itemscope itemtype="/posters" itemid="/+1/posters/1"></svg><p itemscope itemtype="/statements" itemid="/+1/statements/2">Hi</p></section>'
-    expect(page_context({ path: '/' }).items).toEqual([
-      { itemid: '/+1/posters/1', itemtype: '/posters' },
-      { itemid: '/+1/statements/2', itemtype: '/statements' }
-    ])
+      '<section aria-label="Current page"><section itemscope role="feed"><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/0"><svg itemscope itemprop="posters" itemtype="/posters" itemid="/+1/posters/0"><meta itemprop="width" content="16"></svg><div itemscope itemprop="statements" itemid="/+1/thoughts/0"><p itemprop="statement">Cafe</p></div></section><svg itemscope itemtype="/posters" itemid="/+1/posters/1" aria-label="Poster from Sunday"></svg></section></section>'
+    expect(page_context({ path: '/' }, { on_screen: () => true })).toEqual({
+      origin: location.origin,
+      path: '/',
+      title: 'Thoughts',
+      types: { '/thoughts': 1, '/posters': 1 }
+    })
   })
 
-  it('reads each thought and the posters and statements it holds', () => {
+  it('leaves items off screen out of the map', () => {
     document.body.innerHTML =
-      '<section aria-label="Current page"><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/0"><svg itemscope itemtype="/posters" itemid="/+1/posters/60000"></svg><div itemscope itemid="/+1/thoughts/0"><p itemprop="statement">Cafe</p></div><svg itemscope itemtype="/posters" itemid="/+1/posters/120000"></svg></section><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/9000000"><svg itemscope itemtype="/posters" itemid="/+1/posters/9000000"></svg></section></section>'
-    expect(page_context({ path: '/' }).thoughts).toEqual([
-      {
-        itemid: '/+1/thoughts/0',
-        posters: ['/+1/posters/60000', '/+1/posters/120000'],
-        statements: [{ itemid: '/+1/thoughts/0', statement: 'Cafe' }]
-      },
-      {
-        itemid: '/+1/thoughts/9000000',
-        posters: ['/+1/posters/9000000'],
-        statements: []
-      }
-    ])
+      '<section aria-label="Current page"><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/0"></section><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/1"></section></section>'
+    const seen = element => element.getAttribute('itemid') === '/+1/thoughts/1'
+    expect(page_context({ path: '/' }, { on_screen: seen }).types).toEqual({
+      '/thoughts': 1
+    })
+  })
+
+  it('leaves untyped wrappers and items with no itemid out of the map', () => {
+    document.body.innerHTML =
+      '<section aria-label="Current page"><nav itemscope itemtype="https://schema.org/SiteNavigationElement" aria-label="Site"><a itemprop="url" href="/vault">Vault</a></nav><div itemscope><p itemscope itemtype="/statements" itemid="/+1/statements/2"></p></div></section>'
+    expect(
+      page_context({ path: '/' }, { on_screen: () => true }).types
+    ).toEqual({
+      '/statements': 1
+    })
+  })
+
+  it('leaves a draft out of the map', () => {
+    document.body.innerHTML =
+      '<section aria-label="Current page"><form><p itemscope itemtype="/statements" itemid="/+1/statements/9"></p></form></section>'
+    expect(
+      page_context({ path: '/' }, { on_screen: () => true }).types
+    ).toBeUndefined()
   })
 
   it('names the page past a delete dialog', () => {

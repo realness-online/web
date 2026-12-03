@@ -62,12 +62,24 @@ const one_line = reason =>
     .replace(/^(.+?[.!?])\s.*$/, '$1')
     .trim()
 
+/** A draft as one line of HTML, so the plan's markdown keeps it in its row. */
+const reply_of = draft => {
+  const paragraphs = String(draft ?? '')
+    .trim()
+    .split(/\n\s*\n/)
+    .filter(Boolean)
+    .map(text => `<p>${escape(text.trim()).replaceAll('\n', '<br>')}</p>`)
+  return paragraphs.length
+    ? `<details><summary>reply</summary>${paragraphs.join('')}</details>`
+    : ''
+}
+
 /** A lead as a row, with its text escaped once. */
 const row_lead = lead => ({
   score: score_of(lead),
   url: escape(lead.url),
   name: escape(name_of(lead)),
-  reason: escape(one_line(lead.reason))
+  reason: escape(one_line(lead.reason)) + reply_of(lead.draft)
 })
 
 /** One row per company: its best-scored opening. */
@@ -124,7 +136,7 @@ const FINDS = /^### Finds\s*$/m
 
 /** A day's block, as the plan already holds it, or null. */
 const block_of = (markdown, date) =>
-  (markdown.match(/<details>[\s\S]*?<\/details>/g) ?? []).find(block =>
+  (markdown.match(/<details>\n[\s\S]*?\n<\/details>/g) ?? []).find(block =>
     block.includes(`<summary><strong>${day_label(date)}</strong>`)
   ) ?? null
 

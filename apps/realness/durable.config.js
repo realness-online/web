@@ -8,7 +8,11 @@
  * rewritten by the build.
  */
 import { execFileSync as exec_file_sync } from 'node:child_process'
-import { existsSync as exists_sync } from 'node:fs'
+import {
+  copyFileSync as copy_file_sync,
+  existsSync as exists_sync,
+  mkdirSync as mkdir_sync
+} from 'node:fs'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { defineConfig as define_config } from 'vite-plus'
 import { frontend_out } from '#root/src/settings/output.js'
@@ -65,6 +69,18 @@ const durable_resolver = () => ({
   }
 })
 
+/** Code mode's QuickJS, beside the bundle: chat compiles it when it opens. */
+const quickjs_wasm = () => ({
+  name: 'quickjs-wasm',
+  closeBundle() {
+    mkdir_sync(frontend_out(), { recursive: true })
+    copy_file_sync(
+      `${ROOT}work/pi/node_modules/quickjs-wasi/quickjs.wasm`,
+      `${frontend_out()}/quickjs.wasm`
+    )
+  }
+})
+
 export default define_config({
   resolve: {
     alias: [
@@ -78,7 +94,7 @@ export default define_config({
       }
     ]
   },
-  plugins: [durable_resolver()],
+  plugins: [durable_resolver(), quickjs_wasm()],
   define: {
     'process.env.NODE_ENV': '"production"'
   },

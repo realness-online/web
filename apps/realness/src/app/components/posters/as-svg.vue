@@ -635,6 +635,7 @@
     ref="trigger"
     :id="query()"
     itemscope
+    itemprop="posters"
     itemtype="https://realness.online/posters"
     :itemid="itemid"
     :viewBox="viewbox"

@@ -3,6 +3,7 @@ hidden: true
 name: google-workspace
 description: Read and act on Scott's Google account - Gmail, Drive, Calendar, Docs, and Sheets - through the Google REST APIs with his own OAuth client. Use when asked to "check my calendar", "find that Doc", or "what did they email".
 metadata:
+  rooms: mac
   check: 'node scripts/workspace.js accounts'
 ---
 

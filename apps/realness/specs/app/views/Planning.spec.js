@@ -247,12 +247,10 @@ describe('@/views/Planning', () => {
     respond(COUNTS)
     const page = at_page()
     await flush_promises()
-    const nav = page.get('nav[aria-label="Plans by state"]')
-    const pills = nav.findAll('button')
-    expect(pills.map(pill => pill.text())).toEqual([
+    const show = page.get('fieldset[aria-label="View"] select')
+    expect(show.findAll('option').map(option => option.text())).toEqual([
       'All',
       'No nodes',
-      'Finished',
       'Close to done',
       'Blocked',
       'Many nodes',
@@ -265,17 +263,15 @@ describe('@/views/Planning', () => {
         .filter(cover => cover.attributes('hidden') === undefined)
         .map(cover => cover.get('[itemprop="headline"]').text())
 
-    await pills[1].trigger('click')
+    await show.setValue('none')
     expect(titles()).toEqual(['Empty plan'])
-    await pills[2].trigger('click')
-    expect(titles()).toEqual(['Finished plan'])
-    await pills[3].trigger('click')
+    await show.setValue('close')
     expect(titles()).toEqual(['Nearly there'])
-    await pills[4].trigger('click')
+    await show.setValue('blocked')
     expect(titles()).toEqual(['Stuck plan'])
-    await pills[5].trigger('click')
+    await show.setValue('many')
     expect(titles()).toEqual(['Big plan'])
-    await pills[0].trigger('click')
+    await show.setValue('')
     expect(titles().length).toBe(6)
   })
 
@@ -284,10 +280,7 @@ describe('@/views/Planning', () => {
     respond(COUNTS)
     const page = at_page()
     await flush_promises()
-    await page
-      .get('nav[aria-label="Plans by state"]')
-      .findAll('button')[5]
-      .trigger('click')
+    await page.get('fieldset[aria-label="View"] select').setValue('many')
     await page
       .get('nav[aria-label="Plans by area"]')
       .findAll('button')[1]
@@ -307,7 +300,7 @@ describe('@/views/Planning', () => {
     ).toEqual(['Big plan'])
   })
 
-  it('hides archived plans until the archive pill is on', async () => {
+  it('toggles between active and archived plans, each with its areas', async () => {
     at('')
     const replace = vi.spyOn(history, 'replaceState')
     respond([
@@ -336,11 +329,13 @@ describe('@/views/Planning', () => {
         .map(pill => pill.text())
     expect(shown()).toEqual(['Hosting', 'SEEQ leads'])
     expect(areas()).toEqual(['All', 'Realness', 'SEEQ'])
-    const pill = page.get('nav[aria-label="Archive"] button')
-    expect(pill.attributes('aria-pressed')).toBe('false')
-    await pill.trigger('click')
-    expect(shown()).toEqual(['Hosting', 'SEEQ leads', 'Old plan'])
-    expect(areas()).toEqual(['All', 'Music', 'Realness', 'SEEQ'])
+    const include = page.get(
+      'fieldset[aria-label="View"] input[type="checkbox"]'
+    )
+    expect(include.element.checked).toBe(false)
+    await include.setValue(true)
+    expect(shown()).toEqual(['Old plan'])
+    expect(areas()).toEqual(['All', 'Music'])
     expect(replace).toHaveBeenCalledWith(null, '', '/vault?archived=')
   })
 
@@ -381,8 +376,8 @@ describe('@/views/Planning', () => {
         .findAll('section > article')
         .filter(cover => cover.attributes('hidden') === undefined)
         .map(cover => cover.get('[itemprop="headline"]').text())
-    const pills = page.get('nav[aria-label="Plans by state"]').findAll('button')
-    await pills.at(-1).trigger('click')
+    const [show, sort] = page.findAll('fieldset[aria-label="View"] select')
+    await show.setValue('actors')
     expect(shown()).toEqual(['Hosting'])
     const links = page
       .get('nav[aria-label="Hosting on its actor"]')
@@ -391,9 +386,9 @@ describe('@/views/Planning', () => {
       '/?actor=a-1&chat',
       '/terminal?actor=a-1'
     ])
-    await pills[0].trigger('click')
+    await show.setValue('')
     expect(shown()).toEqual(['Hosting', 'SEEQ leads'])
-    await page.get('nav[aria-label="Order"] button').trigger('click')
+    await sort.setValue('created')
     expect(shown()).toEqual(['SEEQ leads', 'Hosting'])
   })
 })
