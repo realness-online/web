@@ -2,10 +2,7 @@
 
 ## Unreleased
 
-- **Pages build again** - Chat saves its session on page hide without
-  breaking the prerender step. Replaces v3.0.2-a, which never deployed.
-
-## v3.0.2-a - 2026-12-03
+## v3.0.3 - 2026-12-03
 
 - **Chat keeps its sessions** - After each turn, a chat is saved as a
   session page in `vault/Sessions/`, where `remember` reads it.

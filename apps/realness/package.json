@@ -1,6 +1,6 @@
 {
   "name": "realness",
-  "version": "3.0.2-a",
+  "version": "3.0.3",
   "private": true,
   "type": "module",
   "description": "Realness: sign-on, private sync, hosted VMs, models, and publishing",
