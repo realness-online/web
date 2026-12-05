@@ -58,6 +58,8 @@ it('an actor returns its changes to quarantine, renewing an expired pass', async
     await writeFile(join(root, 'vault/note.md'), 'actor change\n')
     await writeFile(join(root, 'vault/new.md'), 'made here\n')
     await rm(join(root, 'vault/gone.md'))
+    await mkdir(join(root, '.pi'), { recursive: true })
+    await writeFile(join(root, '.pi/starter.json'), '{}\n')
     const report = await return_files({ root, state, store })
     assert.equal(issued, 2, 'an expired pass is replaced')
     assert.deepEqual(report.written.sort(), ['vault/new.md', 'vault/note.md'])

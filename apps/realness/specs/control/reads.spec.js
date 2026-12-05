@@ -16,6 +16,7 @@ import {
   person,
   limit,
   report,
+  costs,
   text
 } from '../../src/control/reads.js'
 import { redact } from '../../src/control/output.js'
@@ -35,7 +36,7 @@ before(async () => {
   await storage.put('admins.html', `<a href="tel:${admin}">Admin</a>`)
   await storage.put(
     'halos/realness-1/status.html',
-    `<article itemscope itemtype="/halo"><meta itemprop="name" content="realness-1"><meta itemprop="checked" content="2026-09-30T12:00:00.000Z"></article>\n<article itemscope itemtype="/actor"><meta itemprop="id" content="${loop_id}"><meta itemprop="owner" content="${owner}"><meta itemprop="state" content="idle"></article>\n<article itemscope itemtype="/actor"><meta itemprop="id" content="a-ffffffffffff"><meta itemprop="owner" content="${admin}"><meta itemprop="state" content="running"></article>\n`
+    `<article itemscope itemtype="/halo"><meta itemprop="name" content="realness-1"><meta itemprop="checked" content="2026-09-30T12:00:00.000Z"></article>\n<article itemscope itemtype="/actor"><meta itemprop="id" content="${loop_id}"><meta itemprop="owner" content="${owner}"><meta itemprop="state" content="idle"></article>\n<article itemscope itemtype="/actor"><meta itemprop="id" content="a-ffffffffffff"><meta itemprop="owner" content="${admin}"><meta itemprop="state" content="running"></article>\n<article itemscope itemtype="/owner"><meta itemprop="owner" content="${owner}"><meta itemprop="month" content="2026-09"><meta itemprop="actor_hours" content="2.5"></article>\n<article itemscope itemtype="/owner"><meta itemprop="owner" content="${owner}"><meta itemprop="month" content="2026-08"><meta itemprop="actor_hours" content="9"></article>\n`
   )
   await storage.put(
     `loops/${loop_id}/record.html`,
@@ -111,6 +112,17 @@ it('person gathers only that phone, and output masks it', async () => {
   assert.equal(found.usage.tokens, 300)
   assert.equal(JSON.stringify(redact(found)).includes(owner), false)
   assert.match(text.person(found), /actors: 1/)
+})
+
+it('costs joins this month of actor hours and model cost per person', async () => {
+  const found = await costs(await as(admin), { now: new Date(now) })
+  assert.equal(found.month, '2026-09')
+  const [first] = found.people
+  assert.equal(first.phone, owner)
+  assert.equal(first.actor_hours, 2.5)
+  assert.equal(first.calls, 2)
+  assert.ok(Math.abs(first.cost - 0.03) < 1e-9)
+  assert.match(text.costs(found), /2\.5 actor hours/)
 })
 
 it("non-admins cannot read other people's records", async () => {

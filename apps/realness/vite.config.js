@@ -390,7 +390,7 @@ export default define_config(({ mode }) => ({
         changeOrigin: true
       },
       '/pay/': {
-        target: 'https://realness-proxy-639469569733.us-central1.run.app',
+        target: 'https://realness-proxy-ugrvql7riq-wl.a.run.app',
         changeOrigin: true
       }
     },

@@ -287,12 +287,7 @@ export const usage_handler = ({ ledger, secret, warn = console.error }) => {
 }
 
 /** POST /pay/checkout `{ amount }`: a signed-in person buys a credit pack. */
-export const checkout_handler = ({
-  identify_phone,
-  secret,
-  stripe,
-  pay_url = PAY_URL
-}) => {
+export const checkout_handler = ({ identify_phone, secret, stripe }) => {
   const who_is = bearer_identity({ identify_phone, secret })
   return async (request, response) => {
     if (!stripe)
@@ -313,7 +308,7 @@ export const checkout_handler = ({
       json(
         response,
         HTTP.OK,
-        await checkout(stripe, { phone: who.phone, amount, pay_url })
+        await checkout(stripe, { phone: who.phone, amount })
       )
     } catch (error) {
       json(response, HTTP.BAD_GATEWAY, { error: error.message })

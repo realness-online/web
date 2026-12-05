@@ -30,7 +30,7 @@ import {
 } from '#root/src/sync/actor-request.js'
 import { HTTP } from '#root/lib/http.js'
 import { read_item } from '#root/lib/items.js'
-import { ISO_DATE, MS_PER_SECOND } from '#root/lib/units.js'
+import { ISO_DATE, ISO_MONTH, MS_PER_SECOND } from '#root/lib/units.js'
 /* eslint-disable no-await-in-loop -- records are read one at a time to keep the sync service quiet */
 
 const MONEY_PLACES = 4
@@ -263,6 +263,44 @@ export const report = async (sync, { day, days, now = new Date() } = {}) => {
   }
 }
 
+/**
+ * What each person cost this month: actor hours from every halo's last
+ * report, and model cost from the proxy's usage rows.
+ * @param {object} sync
+ * @param {{ now?: Date }} [options]
+ */
+export const costs = async (sync, { now = new Date() } = {}) => {
+  const end = now.toISOString().slice(0, ISO_DATE)
+  const month = end.slice(0, ISO_MONTH)
+  const wanted = days_ending(end, Number(end.slice(8)))
+  /** @type {Map<string, { phone: string, actor_hours: number, calls: number, cost: number }>} */
+  const people = new Map()
+  const row = phone => {
+    const found = people.get(phone) ?? {
+      phone,
+      actor_hours: 0,
+      calls: 0,
+      cost: 0
+    }
+    people.set(phone, found)
+    return found
+  }
+  for (const { owners = [] } of await halos(sync, null, now.getTime()))
+    for (const owner of owners)
+      if (owner.month === month)
+        row(owner.owner).actor_hours += Number(owner.actor_hours) || 0
+  for (const phone of await folders(sync, 'can://usage/').catch(() => []))
+    for (const day of wanted) {
+      const spent = await usage(sync, phone, day)
+      row(phone).calls += spent.calls
+      row(phone).cost += spent.cost
+    }
+  return {
+    month,
+    people: [...people.values()].sort((a, b) => b.cost - a.cost)
+  }
+}
+
 const call_stats_only = rows => usage_stats(rows).totals
 
 /**
@@ -309,6 +347,14 @@ export const text = {
     ),
   usage: u =>
     `${u.phone} ${u.day}: ${u.calls} calls, ${u.tokens} tokens, $${u.cost.toFixed(MONEY_PLACES)}`,
+  costs: c =>
+    [
+      `${c.month}: ${c.people.length} people`,
+      ...c.people.map(
+        p =>
+          `${p.phone}  ${p.actor_hours.toFixed(1)} actor hours  ${p.calls} calls  $${p.cost.toFixed(MONEY_PLACES)}`
+      )
+    ].join('\n'),
   report: r => {
     const pct = value => `${(value * PERCENT).toFixed(1)}%`
     const stat = s =>

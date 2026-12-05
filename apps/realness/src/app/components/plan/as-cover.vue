@@ -1,14 +1,19 @@
 <template>
   <article
+    ref="article"
     :data-area="plan.area"
     itemscope
     itemtype="http://schema.org/BlogPosting">
     <figure>
       <figcaption>
         <h3 itemprop="headline">
-          <router-link itemprop="url" :to="`/vault${plan.itemid}`">{{
-            plan.title
-          }}</router-link>
+          <router-link
+            v-if="plan.itemid"
+            itemprop="url"
+            :to="`/vault${plan.itemid}`"
+            >{{ plan.title }}</router-link
+          >
+          <template v-else>{{ plan.title }}</template>
         </h3>
       </figcaption>
       <pre v-if="plan.diagram" class="mermaid">{{ plan.diagram }}</pre>
@@ -34,7 +39,23 @@
 </template>
 
 <script setup>
-  defineProps({
+  import {
+    inject,
+    onMounted as on_mounted,
+    onUnmounted as on_unmounted,
+    ref
+  } from 'vue'
+
+  const props = defineProps({
     plan: { type: Object, required: true }
   })
+
+  const article = ref(null)
+  /** @type {(path: string, element: Element) => () => void} */
+  const seen = inject('plan_seen', () => () => {})
+  let stop = () => {}
+  on_mounted(() => {
+    stop = seen(props.plan.path, article.value)
+  })
+  on_unmounted(() => stop())
 </script>

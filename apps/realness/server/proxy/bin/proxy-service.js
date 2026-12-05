@@ -84,7 +84,7 @@ const handler = proxy_handler({
     recorder
   }),
   limit: limit_handler({ identify_phone, secret, ledger, plan_for, pay_url }),
-  pay: checkout_handler({ identify_phone, secret, stripe, pay_url }),
+  pay: checkout_handler({ identify_phone, secret, stripe }),
   webhook: webhook_handler({ stripe, balances, webhook_secret }),
   usage: operator_secret
     ? usage_handler({ ledger, secret: operator_secret })

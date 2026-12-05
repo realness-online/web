@@ -400,16 +400,16 @@ describe('@/components/chat/as-workspace', () => {
     expect(home_view.value).toBe('tui')
   })
 
-  it('gives the terminal its own header: chat and home', async () => {
+  it('gives the terminal the same header as every other view', async () => {
     mock_route.path = '/terminal'
     const page = await open()
-    const header = page.get('nav[aria-label="Terminal"]')
+    const header = page.get('nav[aria-label="Site"]')
     expect(header.findAll('button[data-chat-toggle]')).toHaveLength(1)
     expect(page.find('button[data-side-toggle]').exists()).toBe(false)
     expect(header.get('a[aria-label="Realness home"]').attributes('href')).toBe(
       '/'
     )
-    expect(page.find('nav[aria-label="Site"]').exists()).toBe(false)
+    expect(page.find('nav[aria-label="Terminal"]').exists()).toBe(false)
   })
 
   it('closes chat on the terminal view without hiding the terminal', async () => {
@@ -419,7 +419,7 @@ describe('@/components/chat/as-workspace', () => {
     await page.get('#chat-panel button[data-chat-toggle]').trigger('click')
     expect(home_view.value).toBe('tui')
     expect(
-      page.find('nav[aria-label="Terminal"] button[data-chat-toggle]').exists()
+      page.find('nav[aria-label="Site"] button[data-chat-toggle]').exists()
     ).toBe(true)
   })
 

@@ -419,6 +419,39 @@ export const org_mounts = ({ host_vault, owner }) => {
 }
 
 /**
+ * The product, read-only, at its install path and where the harness's
+ * `realness` package link points, so extensions resolve `realness/...`.
+ * @param {string} [lib]
+ */
+export const product_mounts = (lib = REALNESS_LIB) =>
+  ['/usr/local/lib/realness', '/realness/apps/realness'].map(destination => ({
+    destination,
+    type: 'none',
+    source: lib,
+    options: ['bind', 'ro']
+  }))
+
+/** The parts of the Mac's pi folder a dev box runs live. */
+const LIVE_PI = ['skills', 'prompts', 'extensions', 'bin']
+
+/**
+ * The Mac's skills and tools in the owner's dev box, read-only over the
+ * image's copy, from the `pi` folder beside the host vault. Sessions and
+ * memory stay the box's own.
+ * @param {{ host_vault: { owner: string, path: string } | null, owner?: string }} where
+ */
+export const pi_mounts = ({ host_vault, owner }) => {
+  if (!host_vault || owner !== host_vault.owner) return []
+  const pi = join(dirname(host_vault.path), 'pi')
+  return LIVE_PI.filter(part => exists_sync(join(pi, part))).map(part => ({
+    destination: `/realness/.pi/${part}`,
+    type: 'none',
+    source: join(pi, part),
+    options: ['rbind', 'ro']
+  }))
+}
+
+/**
  * k1: the shared model disk, read-only at `/models`, so no box downloads a model.
  * @param {string | null | undefined} path
  */
@@ -794,12 +827,19 @@ export class BoxStore extends Store {
 
   /**
    * The owner's box works on this machine's vault itself, not a synced copy;
-   * an empty folder covers its Sessions, which this machine indexes instead.
+   * its Sessions is the vault's `Sessions/actor`, so the box's sessions reach
+   * this machine as a GCP actor's arrive by sync, and this machine's stay unseen.
    */
   #vault_mounts(record) {
     const vault = this.host_vault
     if (!vault || record.owner !== vault.owner || !exists_sync(vault.path))
       return []
+    const sessions = join(vault.path, 'Sessions', 'actor')
+    if (exists_sync(join(vault.path, 'Sessions'))) {
+      mkdir_sync(sessions, { recursive: true })
+      const { uid, gid } = stat_sync(vault.path)
+      chown_sync(sessions, uid, gid)
+    }
     return [
       {
         destination: '/realness/vault',
@@ -811,9 +851,9 @@ export class BoxStore extends Store {
         ? [
             {
               destination: '/realness/vault/Sessions',
-              type: 'tmpfs',
-              source: 'tmpfs',
-              options: ['ro', 'nosuid', 'nodev', 'noexec', 'size=4k']
+              type: 'none',
+              source: sessions,
+              options: ['rbind', 'rw']
             }
           ]
         : [])
@@ -914,13 +954,9 @@ export class BoxStore extends Store {
         },
         ...this.#vault_mounts(record),
         ...this.#org_mounts(record),
+        ...pi_mounts({ host_vault: this.host_vault, owner: record.owner }),
         ...models_mounts(this.models_mount),
-        {
-          destination: '/usr/local/lib/realness',
-          type: 'none',
-          source: REALNESS_LIB,
-          options: ['bind', 'ro']
-        },
+        ...product_mounts(),
         {
           destination: '/box',
           type: 'none',

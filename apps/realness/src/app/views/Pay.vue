@@ -44,13 +44,13 @@
   <section id="pay" data-page>
     <article>
       <header>
-        <h1>Realness</h1>
+        <h1>AI credit</h1>
       </header>
       <p v-if="status?.paid">
         <data :value="status.paid.left">{{ dollars(status.paid.left) }}</data>
         <small>left</small>
       </p>
-      <p>Pi's model, ready in your terminal. No API key.</p>
+      <p>Chat and image work run on credit. Add as much as you need.</p>
       <p v-if="just_paid" role="status">
         Payment received. Adding your credit.
       </p>

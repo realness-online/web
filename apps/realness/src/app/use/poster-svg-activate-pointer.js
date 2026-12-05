@@ -25,6 +25,7 @@ export const vibrate_long_press = () => {
  * @param {() => void} opts.on_activate
  * @param {import('vue').MaybeRefOrGetter<boolean>} [opts.touch_uses_long_press=true]
  * @param {import('vue').MaybeRefOrGetter<boolean>} [opts.is_disabled=false]
+ * @param {((event: PointerEvent) => boolean) | null} [opts.is_ignored=null]
  * @param {import('vue').Ref<boolean> | null} [opts.was_pan_gesture=null]
  * @param {((event: PointerEvent) => void) | null} [opts.on_non_touch_pointerdown=null]
  */
@@ -32,6 +33,7 @@ export const use_poster_svg_activate_pointer = ({
   on_activate,
   touch_uses_long_press = true,
   is_disabled = false,
+  is_ignored = null,
   was_pan_gesture = null,
   on_non_touch_pointerdown = null
 }) => {
@@ -52,6 +54,12 @@ export const use_poster_svg_activate_pointer = ({
 
   const long_press_enabled = () => to_value(touch_uses_long_press)
   const disabled = () => to_value(is_disabled)
+  /**
+   * A poster inside a link is the link's button: the click navigates, and
+   * meet/slice stays as it was.
+   * @param {PointerEvent | undefined} event
+   */
+  const ignored = event => Boolean(event && is_ignored?.(event))
 
   const clear_long_press_timer = () => {
     if (long_press_timer !== null && long_press_timer !== undefined) {
@@ -66,7 +74,7 @@ export const use_poster_svg_activate_pointer = ({
   /** @param {PointerEvent} event */
   const handle_pointerdown = event => {
     last_pointer_was_touch = is_touch_pointer(event)
-    if (disabled()) return
+    if (disabled() || ignored(event)) return
     cancelled = false
     if (is_touch_pointer(event) && long_press_enabled()) {
       clear_long_press_timer()
@@ -92,7 +100,7 @@ export const use_poster_svg_activate_pointer = ({
 
   /** @param {PointerEvent} event */
   const handle_pointermove = event => {
-    if (disabled()) return
+    if (disabled() || ignored(event)) return
     if (!is_touch_pointer(event) || !long_press_enabled()) return
     if (long_press_fired) return
     const dx = Math.abs(event.clientX - touch_start_x)
@@ -108,7 +116,7 @@ export const use_poster_svg_activate_pointer = ({
 
   /** @param {PointerEvent} event */
   const handle_pointerup = event => {
-    if (disabled()) return
+    if (disabled() || ignored(event)) return
     if (is_touch_pointer(event) && long_press_enabled()) {
       clear_long_press_timer()
       const down_at = touch_down_at

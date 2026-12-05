@@ -7,6 +7,7 @@
 /** @typedef {import("@earendil-works/pi-coding-agent").ExtensionAPI} ExtensionAPI */
 import { spawn } from 'node:child_process'
 import {
+  existsSync as exists_sync,
   mkdirSync as mkdir_sync,
   readdirSync as readdir_sync,
   readFileSync as read_file_sync,
@@ -16,8 +17,10 @@ import {
 import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { local_plan } from 'realness/local/stack'
-import { local_up } from 'realness/files/target'
+
+/** A box runs pi without the product; the Mac's local stack is not there. */
+const IN_ACTOR = exists_sync('/etc/realness/started')
+const local_up = async () => (await import('realness/files/target')).local_up()
 
 const harness = fileURLToPath(new URL('../../..', import.meta.url))
 const state_dir = join(harness, '.pi/agent/state/local-sync')
@@ -108,7 +111,8 @@ export const signal = (/** @type {number} */ pid, /** @type {NodeJS.Signals} */ 
 }
 
 /** The local stack's sync service, as `npm run local` starts it. */
-export const start_plan = () => {
+export const start_plan = async () => {
+  const { local_plan } = await import('realness/local/stack')
   const service = local_plan().services.find(one => one.name === 'sync')
   const child = spawn(service?.command ?? 'npm', service?.args ?? [], {
     cwd: service?.cwd,
@@ -136,7 +140,7 @@ export const ensure_server = async ({
   if (await up()) return 'running'
   if (!take_start(starting, pid, alive_fn)) return 'starting'
   try {
-    const child = launch()
+    const child = await launch()
     for (let count = 0; count < tries; count += 1) {
       if (await up()) {
         write_server(record, child.pid)
@@ -203,4 +207,6 @@ export const local_sync = (
   })
 }
 
-export default (/** @type {ExtensionAPI} */ pi) => local_sync(pi)
+export default (/** @type {ExtensionAPI} */ pi) => {
+  if (!IN_ACTOR) local_sync(pi)
+}

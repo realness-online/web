@@ -83,15 +83,14 @@ describe('@/views/Blog', () => {
     expect(rows[0].text()).toContain('Body of Two.')
   })
 
-  it('wears the blog header: name, tagline, and Thoughts', async () => {
+  it('wears the blog header: name and tagline, under the site nav', async () => {
     shows(INDEX_HTML)
     const page = at_page()
     await flush_promises()
     const header = page.get('header')
     expect(header.get('h1').text()).toBe('Scott Fryxell')
     expect(header.get('p').text()).toBe('Humanist Software Developer')
-    expect(header.get('nav a').text()).toBe('Thoughts')
-    expect(header.get('nav a').attributes('href')).toBe('/blog')
+    expect(header.find('nav').exists()).toBe(false)
   })
 
   it('opens the poster panel from a card with no poster', async () => {

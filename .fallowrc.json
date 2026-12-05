@@ -27,9 +27,12 @@
   ],
   "ignoreDependencies": [
     "@babel/parser",
+    "@techstark/opencv-js",
     "@vue/compiler-sfc",
     "google-auth-library",
     "istanbul-lib-coverage",
+    "onnxruntime-node",
+    "sharp",
     "yaml"
   ],
   "ignoreExports": [

@@ -55,7 +55,7 @@ describe('@/views/Prints', () => {
     const wrapper = mount_prints()
     await flushPromises()
     expect(wrapper.find('h1').text()).toBe('Hand-finished prints')
-    expect(wrapper.text()).toContain('finished by hand')
+    expect(wrapper.text()).toContain('Finished by hand')
   })
 
   it('shows only the 21 newest admin posters', async () => {

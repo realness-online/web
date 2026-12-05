@@ -9,7 +9,7 @@ import { read_frontmatter } from './frontmatter.js'
 import { artifact_file, artifact_list } from './vault-artifacts.js'
 import { article_summary, newest_first } from './vault-articles.js'
 import { tool_page } from './vault-pages.js'
-import { plan_summary } from './vault-plans.js'
+import { PLAN_PATH, plan_listed, plan_summary } from './vault-plans.js'
 import { blog_page } from './blog-pages.js'
 import { project_root } from '#root/src/settings/layout.js'
 import { poster_svg } from './vault-posters.js'
@@ -187,17 +187,42 @@ const artifact_readers = artifacts => ({
   }
 })
 
+/** The folders that hold plans. */
+const PLAN_FOLDERS = ['Projects', 'Archive/Projects']
+
 /**
- * One row of the index as a plan, with its scout page when the folder has one.
- * @param {Record<string, unknown>} row
- * @param {Record<string, unknown>} files
+ * Every plan the plan folders list, last updated first, named from the
+ * listing alone. No note is read, so the list costs one listing per folder.
+ * @param {import('./vault-source.js').VaultSource} source
  */
-const plan_of = (row, files) => {
-  const path = String(row.path)
-  const scout =
-    path.endsWith('/index.md') &&
-    Boolean(files[path.replace(/index\.md$/, 'scout.html')])
-  return plan_summary(path, String(row.text), scout)
+const plan_list = async source => {
+  const listed = Object.assign(
+    {},
+    ...(await Promise.all(PLAN_FOLDERS.map(folder => source.list(folder))))
+  )
+  return Object.entries(listed)
+    .filter(([path]) => PLAN_PATH.test(path))
+    .sort(([, a], [, b]) => b.updated.localeCompare(a.updated))
+    .map(([path, { updated }]) =>
+      plan_listed(
+        path,
+        updated,
+        path.endsWith('/index.md') &&
+          Boolean(listed[path.replace(/index\.md$/, 'scout.html')])
+      )
+    )
+}
+
+/**
+ * One plan's whole summary, read from its note; null when the path names no
+ * plan.
+ * @param {import('./vault-source.js').VaultSource} source
+ * @param {unknown} path
+ */
+const plan_read = async (source, path) => {
+  const clean = typeof path === 'string' && PLAN_PATH.test(path) ? path : null
+  const text = clean ? await source.read(clean) : null
+  return clean && text !== null ? plan_summary(clean, text) : null
 }
 
 /**
@@ -256,28 +281,9 @@ export const vault_door = ({ source, owner, dir = null, artifacts = null }) => {
             .replaceAll(CLOSE, '**')
         }))
     },
-    /**
-     * Every plan the index holds, last updated first. A note that is not a
-     * plan, or that cannot be read as one, is left out, so one broken note
-     * never takes the list with it.
-     * @returns {Promise<import('./vault-plans.js').PlanSummary[]>}
-     */
-    async plans() {
-      const index = await indexed()
-      if (!index) return []
-      const files = index.files()
-      return index.db
-        .prepare(
-          "SELECT path, text FROM note WHERE path LIKE 'Projects/%' OR path LIKE 'Archive/Projects/%' ORDER BY mtime_ms DESC"
-        )
-        .all()
-        .map(row => plan_of(row, files))
-        .filter(plan => plan !== null)
-        .filter(
-          (plan, at, all) =>
-            all.findIndex(other => other.itemid === plan.itemid) === at
-        )
-    },
+    plans: async () => (source ? await plan_list(source) : []),
+    /** @param {unknown} path */
+    plan: async path => (source ? await plan_read(source, path) : null),
     /**
      * Every article the index holds, newest first. A note that is not an
      * article is left out.

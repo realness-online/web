@@ -13,7 +13,7 @@ import { join, sep } from 'node:path'
 
 /**
  * @typedef {{ version: string, updated: string }} VaultFile
- * @typedef {{ list: () => Promise<Record<string, VaultFile>>, read: (path: string) => Promise<string | null>, bytes: (path: string) => Promise<Buffer | null> }} VaultSource
+ * @typedef {{ list: (folder?: string) => Promise<Record<string, VaultFile>>, read: (path: string) => Promise<string | null>, bytes: (path: string) => Promise<Buffer | null> }} VaultSource
  */
 
 /** Folders that hold no pages a reader opens: the session archive, packages. */
@@ -76,7 +76,7 @@ export const disk_source = dir => {
     }
   }
   return {
-    list: () => walk(dir),
+    list: (folder = '') => walk(dir, folder),
     bytes,
     async read(path) {
       return (await bytes(path))?.toString('utf8') ?? null
@@ -99,12 +99,16 @@ export const storage_source = (storage, phone) => {
     return file ? file.body : null
   }
   return {
-    async list() {
-      const listed = await storage.walk_meta(prefix)
+    async list(folder = '') {
+      const under = folder ? `${folder}/` : ''
+      const listed = await storage.walk_meta(`${prefix}${under}`)
       return Object.fromEntries(
         Object.entries(listed)
-          .filter(([path]) => is_served(path))
-          .map(([path, { version, updated }]) => [path, { version, updated }])
+          .filter(([path]) => is_served(`${under}${path}`))
+          .map(([path, { version, updated }]) => [
+            `${under}${path}`,
+            { version, updated }
+          ])
       )
     },
     bytes,

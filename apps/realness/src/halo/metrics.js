@@ -1,3 +1,5 @@
+import { MS_PER_HOUR } from '#root/lib/units.js'
+
 const MEDIAN = 0.5
 const P99 = 0.99
 /** Values below `fraction` of the set, by nearest rank. Empty is null. */
@@ -59,4 +61,44 @@ export const metric_fields = metrics => {
         out[`${event}${field ? `_${field}` : ''}_${name}`] = value
   }
   return out
+}
+
+const HUNDREDTHS = 100
+const STARTS = new Set(['create', 'reload', 'restore', 'recover'])
+const STOPS = new Set(['idle', 'destroy', 'export'])
+
+/**
+ * Running hours per owner between `from` and `to`, from each actor's trace.
+ * An actor runs from a create, reload, restore, or recover until its next
+ * idle, destroy, or export; one still running counts up to `to`.
+ * @param {{ id: string, owner?: string }[]} actors
+ * @param {(id: string) => { ts: string, event: string }[]} read
+ * @param {{ from: number, to: number }} window
+ */
+export const owner_hours = (actors, read, { from, to }) => {
+  /** @type {Record<string, number>} */
+  const ms = {}
+  for (const { id, owner } of actors) {
+    if (!owner) continue
+    /** @type {number | null} */
+    let started = null
+    let total = 0
+    const close = at => {
+      if (started === null) return
+      total += Math.max(0, Math.min(at, to) - Math.max(started, from))
+      started = null
+    }
+    for (const { ts, event } of read(id)) {
+      const at = Date.parse(ts)
+      if (!Number.isFinite(at)) continue
+      if (STARTS.has(event) && started === null) started = at
+      else if (STOPS.has(event)) close(at)
+    }
+    close(to)
+    ms[owner] = (ms[owner] ?? 0) + total
+  }
+  return Object.entries(ms).map(([owner, total]) => ({
+    owner,
+    actor_hours: Math.round((total / MS_PER_HOUR) * HUNDREDTHS) / HUNDREDTHS
+  }))
 }

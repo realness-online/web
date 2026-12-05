@@ -51,7 +51,7 @@ it('b3: checkout sells one pack, paid once, named to the phone', async () => {
     await checkout(stripe, {
       phone: A,
       amount: 20,
-      pay_url: 'https://pay.test/pay'
+      account_url: 'https://pay.test/account'
     }),
     { url: 'https://checkout.stripe.com/c/x' }
   )
@@ -59,7 +59,8 @@ it('b3: checkout sells one pack, paid once, named to the phone', async () => {
   assert.equal(sent.params.mode, 'payment')
   assert.equal(sent.params.line_items[0].price_data.unit_amount, 2000)
   assert.equal(sent.params.metadata.phone, A)
-  assert.equal(sent.params.success_url, 'https://pay.test/pay?paid=1')
+  assert.equal(sent.params.success_url, 'https://pay.test/account?paid=1')
+  assert.equal(sent.params.cancel_url, 'https://pay.test/account')
   await assert.rejects(checkout(stripe, { phone: 'nope', amount: 5 }), /phone/)
   await assert.rejects(checkout(stripe, { phone: A, amount: 7 }), /pack/)
 })

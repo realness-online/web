@@ -391,6 +391,7 @@
     on_activate: on_click,
     touch_uses_long_press: () => props.touch_uses_long_press,
     is_disabled: () => mask_pen_active.value || props.behind_canvas,
+    is_ignored: event => Boolean(event?.target?.closest?.('a')),
     was_pan_gesture,
     on_non_touch_pointerdown: event => {
       held_layer.value = layer_from_target(event.target)

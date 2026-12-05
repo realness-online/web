@@ -50,8 +50,8 @@
   <section id="prints" data-page>
     <h1>Hand-finished prints</h1>
     <p>
-      A print is a poster taken further &mdash; finished by hand, shipped to
-      you.
+      A poster you can hold. Finished by hand, then sent to you. Each one shows
+      its price and what is left.
     </p>
 
     <ol v-if="prints.length" role="feed">

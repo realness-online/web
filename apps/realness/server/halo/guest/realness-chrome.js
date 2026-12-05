@@ -29,7 +29,7 @@ import { login_of, save_login } from './realness-cookies.js'
 /* eslint-disable no-await-in-loop -- a lease starts one Chrome, then waits for it */
 
 const [action, site] = process.argv.slice(2)
-if (![undefined, 'lease', 'return'].includes(action))
+if (![undefined, 'lease', 'return', 'expire'].includes(action))
   exit('usage: realness chrome [lease [site]|return]')
 if (site && action === 'return')
   exit('usage: realness chrome [lease [site]|return]')
@@ -39,7 +39,8 @@ const PORTS = 20
 const WAIT_MS = 20_000
 const REPLY_MS = 3000
 const POLL_MS = 100
-const MINUTES = 30
+const DEFAULT_MINUTES = 30
+const MINUTES = Number(process.env.REALNESS_CHROME_MINUTES ?? DEFAULT_MINUTES)
 const MS_PER_MINUTE = 60_000
 const SHELL = process.env.REALNESS_CHROME_SHELL ?? '/opt/chrome/headless_shell'
 const DIR = process.env.REALNESS_CHROME_DIR ?? '/realness/artifacts/tmp'
@@ -140,6 +141,10 @@ const lease = async () => {
     lease_file,
     `${JSON.stringify({ url, pid: child.pid, site: site ?? '', expires })}\n`
   )
+  spawn(process.execPath, [process.argv[1], 'expire', String(child.pid)], {
+    detached: true,
+    stdio: 'ignore'
+  }).unref()
   process.stdout.write(`${url}\n`)
   process.stderr.write(`until ${expires}\n`)
 }
@@ -159,8 +164,19 @@ const give_back = async () => {
   process.stdout.write('returned\n')
 }
 
+/** Wait out the lease, then return it if that Chrome still holds it. */
+const expire = async pid => {
+  const current = held()
+  if (!current) return
+  await new Promise(done => {
+    setTimeout(done, Math.max(0, Date.parse(current.expires) - Date.now()))
+  })
+  if (held()?.pid === Number(pid)) await give_back()
+}
+
 try {
   if (action === 'return') await give_back()
+  else if (action === 'expire') await expire(site)
   else await lease()
 } catch (error) {
   exit(`realness chrome: ${error.message}`)

@@ -800,7 +800,11 @@ const answer_vault = async (vault, path, request, response) => {
     page = note_html({ path: query.get('path') ?? '', text })
   } else if (path === 'v1/vault/projects')
     page = plans_html(await vault.plans())
-  else if (path === 'v1/vault/articles')
+  else if (path === 'v1/vault/plan') {
+    const plan = await vault.plan(query.get('path'))
+    if (plan === null) throw new Status(HTTP.NOT_FOUND)
+    page = plans_html([plan])
+  } else if (path === 'v1/vault/articles')
     page = articles_html(await vault.articles())
   else if (path === 'v1/vault/pages') page = pages_html(await vault.pages())
   else if (path === 'v1/vault/artifacts') {

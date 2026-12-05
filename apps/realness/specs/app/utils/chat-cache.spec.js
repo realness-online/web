@@ -23,6 +23,27 @@ describe('a lapsed cache', () => {
     expect(handoff.length).toBeLessThanOrEqual(1_200)
   })
 
+  it('hands over the words of an answer that came with tool calls', () => {
+    const handoff = handoff_of([
+      turn('user', 'add the drawings'),
+      {
+        role: 'assistant',
+        content: [{ type: 'toolCall', name: 'page' }]
+      },
+      { role: 'toolResult', content: [{ type: 'text', text: 'saved' }] },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: 'hmm' },
+          { type: 'text', text: 'Done, all four are in.' }
+        ]
+      }
+    ])
+    expect(handoff).toBe(
+      'Earlier in this chat. They asked: add the drawings You answered: Done, all four are in.'
+    )
+  })
+
   it('starts from nothing when there is no history', () => {
     expect(handoff_of([])).toBeUndefined()
   })

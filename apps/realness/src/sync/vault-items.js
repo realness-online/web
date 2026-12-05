@@ -5,7 +5,7 @@
 import { item_html } from '#root/lib/items.js'
 
 /**
- * @param {import('./vault-plans.js').PlanSummary[]} plans
+ * @param {(import('./vault-plans.js').PlanSummary & { updated?: string })[]} plans
  * @returns {string}
  */
 export const plans_html = plans =>
@@ -21,7 +21,8 @@ export const plans_html = plans =>
         actor: plan.actor ?? '',
         created: plan.created ?? '',
         diagram: plan.diagram ?? '',
-        nodes: plan.nodes
+        nodes: plan.nodes,
+        ...('updated' in plan ? { updated: plan.updated } : {})
       })
     )
     .join('')

@@ -1,0 +1,62 @@
+---
+name: animations
+description: Animate a poster or drawing as SVG with CSS keyframes, and split a picture into objects that move on their own - mask, name, sort into paths, then motion. Runs on an actor, local or GCP, where the models are. Use when asked to "animate this drawing", "make this poster move", or "pull the parts out of this poster".
+metadata:
+  check: 'node --test scripts/check-parts.test.js scripts/drawing-motion.test.js scripts/itemid.test.js'
+---
+
+# Animations
+
+Always run on an actor, local or GCP. Every actor mounts the models
+read-only at `/models`, so nothing downloads and nothing is paid.
+
+- From chat: your computer is an actor; run the scripts there.
+- From the Mac terminal: start the plan's actor with
+  `realness task <plan> --start`, then run there.
+
+Each script opens with what it does and how to run it. Read that line
+first.
+
+## The recipe: a poster into moving objects
+
+`scripts/recipe.sh poster.svg` runs every step in a work folder. Steps, in
+order, each a script in `scripts/`:
+
+1. read: `render.js` - poster SVG to PNG
+2. mask: `find.js` - SAM, one mask per object
+3. name: `name.js` - YOLO-World names each mask
+4. label: `labels.js` - which pixel belongs to which object, by depth
+5. subjects: `propose.js`, `subject-names.js`, `subjects.js` - a mask to the
+   poster strokes it covers, as `layer:index` keys in the SVG
+6. shadows: `shadow-boxes.js` (paid), `shadows.js`
+7. sort: `order.js`, `sort.js`, `check-sorted.js` - each object its own group
+   of paths, back to front
+8. camera: `horizon.js` - photos only
+9. hidden: `hidden.js`, `street.js`, `street-paint.js` (paid) - photos only
+10. motion: `motion.js` - photo posters
+
+A drawing skips 6, 8, and 9: no cast shadows, camera, or hidden parts.
+
+## Drawings
+
+`scripts/drawing-motion.js in.svg out.svg` moves a drawing by its layers.
+The written poster takes a new itemid, so it never shares its source's address.
+Each layer is a tone band spread over the whole picture, so it moves the
+whole picture. To move one part, run steps 1 to 7 first, then animate the
+groups `sort.js` writes.
+
+`scripts/check-parts.js split.svg` checks a split drawing: two or more named
+parts, each holding its own paths, every stroke in exactly one part.
+
+Save output beside the note that shows it, and link it by file name.
+
+## Models
+
+`ls /models` lists what the actor has: Depth Anything, YOLO-World, SAM 2.1,
+CLIP, and GeoCalib. Use these first. `scripts/models.sh` rebuilds them.
+
+Two scripts call paid models through OpenRouter: `shadow-boxes.js`
+(Gemini 2.5 Pro) and `street-paint.js` (Nano Banana, the most costly). Ask
+Scott before any call; say how many calls and why.
+
+For easing and timing, see the `page-motion` skill.

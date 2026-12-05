@@ -32,6 +32,7 @@ describe('as-fieldset-orgs', () => {
   it('shows each org by name, short name, and icon', async () => {
     const wrapper = mount(AsFieldsetOrgs)
     await flushPromises()
+    expect(wrapper.get('h4').text()).toBe('Organizations')
     expect(wrapper.find('h5[itemprop="name"]').text()).toBe(
       'Share More Stories'
     )

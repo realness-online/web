@@ -1,5 +1,5 @@
 <template>
-  <article itemscope itemtype="https://schema.org/Blog" aria-label="Articles">
+  <article itemscope itemtype="https://schema.org/Blog" aria-label="Blog">
     <AsBlogHeader />
     <p v-if="error" role="status">{{ error }}</p>
     <p v-else-if="loading" role="status" aria-label="Loading">
@@ -54,6 +54,11 @@
 </script>
 
 <style lang="stylus">
+  main[data-blog] nav[itemtype$='/SiteNavigationElement'] {
+    inline-size: 100vw;
+    margin-inline: calc(50% - 50vw);
+  }
+
   article[itemtype$='/Blog'] {
     > p[role='status'] {
       padding-block: calc(var(--base-line) * 3);

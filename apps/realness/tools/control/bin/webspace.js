@@ -144,6 +144,7 @@ const USAGE = `usage: realness <local|development|production> <command> [options
   loop stop <id>               ask the halo to stop the loop
   person <phone>               one person's actors, loops, and usage
   usage <phone> [--day=DATE]   one UTC day of the ledger; default today
+  costs                        this month: actor hours and model cost per person
   report [--day=DATE] [--days=N]   all people: errors, p50/p95, cache, cost by model/provider/client
   limit <phone>                limits, use, and what is left: today and month
   plan grant <phone> --credit=<dollars>   a credit pack, added to the balance
@@ -534,6 +535,10 @@ const commands = {
       days: flags.days
     })
     return finish({ records: found, text: reads.text.report(found) })
+  },
+  costs: async ({ envName }) => {
+    const found = await reads.costs(await reads.reader(envName))
+    return finish({ records: found, text: reads.text.costs(found) })
   },
   status: async ({ envName, config, local, args }) => {
     if (args.length) throw new Error('usage: realness <env> status [--json]')

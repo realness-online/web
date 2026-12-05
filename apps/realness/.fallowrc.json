@@ -266,5 +266,41 @@
       "boundaryCallViolations": 0,
       "policyViolations": 0
     }
+  },
+  "regression": {
+    "baseline":     {
+      "analysisIdentity": {
+        "mode": "type-aware",
+        "semantic_schema_version": 2,
+        "capabilities": [
+          "symbol-use",
+          "api-surface"
+        ],
+        "project_config_hash": "sha256:deb6bdcc3cc23a39f3ee371aeb93424357f2612bb6f7db96b6b8e12f834a56e5",
+        "backend_family": "typescript-go",
+        "completeness": "unavailable"
+      },
+      "totalIssues": 2,
+      "unusedFiles": 0,
+      "unusedExports": 2,
+      "unusedTypes": 0,
+      "unusedDependencies": 0,
+      "unusedDevDependencies": 0,
+      "unusedOptionalDependencies": 0,
+      "unusedEnumMembers": 0,
+      "unusedClassMembers": 0,
+      "unresolvedImports": 0,
+      "unlistedDependencies": 0,
+      "duplicateExports": 0,
+      "circularDependencies": 0,
+      "reExportCycles": 0,
+      "typeOnlyDependencies": 0,
+      "testOnlyDependencies": 0,
+      "devDependenciesInProduction": 0,
+      "boundaryViolations": 0,
+      "boundaryCoverageViolations": 0,
+      "boundaryCallViolations": 0,
+      "policyViolations": 0
+    }
   }
 }

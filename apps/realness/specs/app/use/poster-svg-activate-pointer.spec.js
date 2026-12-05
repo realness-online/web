@@ -121,6 +121,21 @@ describe('@/use/poster-svg-activate-pointer', () => {
     expect(on_activate).not.toHaveBeenCalled()
   })
 
+  it('ignores a poster inside a link, so the click only follows the link', () => {
+    const on_activate = vi.fn()
+    const { handle_pointerdown, handle_pointerup } =
+      use_poster_svg_activate_pointer({
+        on_activate,
+        is_ignored: event => Boolean(event?.target?.closest?.('a'))
+      })
+    const target = { closest: selector => (selector === 'a' ? {} : null) }
+
+    handle_pointerdown({ pointerType: 'mouse', clientX: 0, clientY: 0, target })
+    handle_pointerup({ pointerType: 'mouse', clientX: 0, clientY: 0, target })
+
+    expect(on_activate).not.toHaveBeenCalled()
+  })
+
   it('contextmenu is prevented after a touch, left alone after a mouse', () => {
     const { handle_pointerdown, handle_contextmenu } =
       use_poster_svg_activate_pointer({ on_activate: vi.fn() })

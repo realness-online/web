@@ -14,6 +14,35 @@ const fake_chat = (overrides = {}) => ({
   ...overrides
 })
 
+describe('thinking text', () => {
+  it('shows and hides every thinking block from one key command', async () => {
+    const commands = new Map()
+    const key_commands = {
+      register_handler: (command, config) => commands.set(command, config),
+      unregister_handler: command => commands.delete(command)
+    }
+    const chat = fake_chat({
+      messages: ref([
+        { sender: 'Realness', text: 'answer', thinking: 'a thought' }
+      ])
+    })
+    const wrapper = mount(AsConversation, {
+      props: { chat },
+      global: { provide: { 'key-commands': key_commands } }
+    })
+    const details = wrapper.get('details[data-thinking]')
+    expect(details.attributes('open')).toBeUndefined()
+    commands.get('view::Toggle_Thinking').handler()
+    await wrapper.vm.$nextTick()
+    expect(details.attributes('open')).toBeDefined()
+    commands.get('view::Toggle_Thinking').handler()
+    await wrapper.vm.$nextTick()
+    expect(details.attributes('open')).toBeUndefined()
+    wrapper.unmount()
+    expect(commands.has('view::Toggle_Thinking')).toBe(false)
+  })
+})
+
 describe('conversation input', () => {
   it('suggests commands for a slash, and a pick fills the input', async () => {
     const chat = fake_chat()

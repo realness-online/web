@@ -155,6 +155,26 @@ export const local_halo_panel = async (request = local_request) => {
   }
 }
 
+/**
+ * Every local service with an address, asked the same way as the halo, so the
+ * watch shows the whole stack as one section.
+ * @param {(url: string) => Promise<{ status?: number, body: string } | null>} [request]
+ */
+export const local_services_panel = async (request = local_request) => {
+  const services = local_plan().services.filter(service => service.url)
+  const rows = await Promise.all(
+    services.map(async service => {
+      const reply = await request(String(service.url)).catch(() => null)
+      return {
+        name: service.name,
+        url: service.url,
+        state: reply?.status === HTTP.OK ? 'running' : 'sleeping'
+      }
+    })
+  )
+  return { rows }
+}
+
 /** Model spend: the operator's own ledger, read the way the proxy writes it. */
 /**
  * @typedef {{ tokens: number, cost: number }} SpendSum
@@ -300,6 +320,7 @@ export const health_snapshot = async ({
   const panels = /** @type {Record<string, unknown>} */ ({
     halos: await attempt(() => halos_panel({ store, now, quiet_ms }), at),
     local: await attempt(() => local_halo_panel(request), at),
+    local_services: await attempt(() => local_services_panel(request), at),
     cost: await attempt(() => cost_panel({ store, people, ledger, named }), at),
     sync: await attempt(() => sync_panel({ store, who, records }), at),
     sign_on: await attempt(() => sign_on_panel({ who, service }), at),

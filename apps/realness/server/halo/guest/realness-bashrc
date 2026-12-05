@@ -17,3 +17,11 @@ __realness_git() {
 }
 
 PS1='\[\033[90m\]\A\[\033[0m\]$(__realness_git) \[\033[33m\]\w\[\033[0m\]\n '
+
+# Files and folders in color, as eza shows them on the Mac: bold blue
+# folders, and the files that build or explain a project in bold yellow.
+command -v dircolors > /dev/null && eval "$(dircolors -b)"
+export LS_COLORS="${LS_COLORS}di=1;34:ln=36:ex=1;32:*README=1;4;33:*README.md=1;4;33:*package.json=1;4;33:*Makefile=1;4;33:*Cargo.toml=1;4;33:*Dockerfile=1;4;33:"
+alias ls='ls --color=auto'
+alias ll='ls -la --color=auto'
+alias grep='grep --color=auto'

@@ -87,6 +87,7 @@ const harness = name => {
     spec: ok =>
       handlers.tool_result({ toolName: 'bash', input: { command: 'node --test a.spec.js' }, isError: !ok }, ctx),
     start: event => handlers.session_start(event, ctx),
+    compact: () => handlers.session_compact({}, ctx),
     turn: (message = { stopReason: 'stop' }) => handlers.turn_end({ entries: [], message }, ctx),
     command: args => commands.prewalk(args, ctx),
     read: () => handlers.tool_result({ toolName: 'read', input: { path: file } }, ctx),
@@ -619,4 +620,24 @@ test('each log item also marks the session page', async () => {
       ['prewalk', 'bind', 'p']
     ]
   )
+})
+
+test('after compaction the next run hears the bound plan once', async () => {
+  const h = harness('compacted')
+  h.write({ gate: '- Gate 1: approved', active: 'a1' })
+  assert.equal(await h.says('go on'), undefined)
+  h.compact()
+  const told = await h.says('go on')
+  assert.match(
+    told.message.content,
+    /compacted\. You are working on the plan p\.md\. Active nodes: a1\. Gate 1 is approved\./
+  )
+  assert.equal(told.message.display, false)
+  assert.equal(await h.says('go on'), undefined)
+})
+
+test('compaction with no bound plan adds nothing', async () => {
+  const h = harness('compacted-unbound')
+  h.compact()
+  assert.equal(await h.says('go on'), undefined)
 })

@@ -42,13 +42,11 @@ export const default_keymap = [
       ArrowUp: 'view::Pane_Up',
       ArrowDown: 'view::Pane_Down',
       1: 'nav::Go_Thoughts',
-      2: 'nav::Go_Terminal',
-      3: 'nav::Go_Account',
+      2: 'nav::Go_Vault',
+      3: 'nav::Go_Terminal',
       4: 'nav::Go_About',
       5: 'nav::Go_Docs',
-      6: 'nav::Go_Prints',
-      7: 'nav::Go_Pricing',
-      8: 'nav::Go_Legal',
+      6: 'nav::Go_Account',
 
       'Tab Row': '',
       i: 'pref::Toggle_Info',
@@ -59,6 +57,7 @@ export const default_keymap = [
       h: 'pref::Toggle_Footer',
       p: 'ui::Toggle_Presentation',
       G: 'view::Chat_Latest',
+      t: 'view::Toggle_Thinking',
 
       'Home Row': '',
       a: 'pref::Toggle_Animate',
@@ -107,6 +106,7 @@ export const default_keymap = [
       'view::Layout_Chat_Tui': 'Chat beside the terminal',
       'view::Layout_Tui': 'Terminal alone',
       'ui::Toggle_Presentation': 'Toggle presentation mode',
+      'view::Toggle_Thinking': 'Show or hide the thinking text',
       'ui::Open_Settings': 'Show preferences',
       'ui::Open_Account': 'Open account',
       'ui::Show_Documentation': 'Show application documentation',
@@ -144,14 +144,18 @@ export const default_keymap = [
       'nav::Go_Home': 'To home',
       'nav::Go_Statements': 'To statements',
       'nav::Go_Thoughts': 'To thoughts',
+      'nav::Go_Vault': 'To vault',
       'nav::Go_Terminal': 'To terminal',
       'nav::Go_Account': 'To account',
       'nav::Go_Docs': 'To documentation',
-      'nav::Go_About': 'To about',
-      'nav::Go_Prints': 'To prints',
-      'nav::Go_Pricing': 'To pricing',
-      'nav::Go_Legal': 'To legal'
+      'nav::Go_About': 'To about'
     }
+  },
+
+  {
+    context: 'Global',
+    use_key_equivalents: true,
+    bindings: { 'alt-t': 'view::Toggle_Thinking' }
   },
 
   {

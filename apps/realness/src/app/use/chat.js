@@ -18,6 +18,7 @@ import {
 } from '@/utils/chat'
 import { chat_commands, parse_chat_command } from '@/utils/chat-commands'
 import { answer_page_request } from '@/utils/chat-page'
+import { with_actors } from '@/utils/room-actors'
 import { commands } from '@/utils/explorer-brief'
 import { computed, ref } from 'vue'
 import {
@@ -441,7 +442,10 @@ const create_message_preparer =
       if (!(await run(command)) && !draft.value) draft.value = message
       return null
     }
-    const context = get_context()
+    const page = get_context()
+    const context = in_browser()
+      ? await with_actors(page, current_user.value)
+      : page
     const sent_message = contextual_message(message, context)
     if (in_browser())
       return explorer_turn({

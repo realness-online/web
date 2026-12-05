@@ -27,7 +27,8 @@ vi.mock('vue-router', () => ({
 vi.mock('@/utils/serverless', () => ({
   current_user: {
     value: { uid: 'person-1', getIdToken: async () => 'id.token' }
-  }
+  },
+  me: { value: { name: 'Scott' } }
 }))
 vi.mock('@/utils/explorer', () => ({
   ask: vi.fn(),

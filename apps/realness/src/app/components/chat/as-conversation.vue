@@ -67,6 +67,10 @@
     handler: () => void to_end(),
     context: 'global'
   })
+  key_commands?.register_handler('view::Toggle_Thinking', {
+    handler: () => (thinking_open.value = !thinking_open.value),
+    context: 'global'
+  })
   /** Ctrl+End returns to the newest message, as in the TUI. */
   const on_latest_key = event => {
     if (at_end.value || !event.ctrlKey || event.key !== 'End') return
@@ -77,6 +81,7 @@
   on_unmounted(() => {
     window.removeEventListener('keydown', on_latest_key)
     key_commands?.unregister_handler('view::Chat_Latest')
+    key_commands?.unregister_handler('view::Toggle_Thinking')
   })
 
   const suggestions = computed(() =>

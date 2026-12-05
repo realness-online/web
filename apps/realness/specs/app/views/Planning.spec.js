@@ -22,7 +22,8 @@ vi.mock('@/utils/serverless', async () => {
 vi.mock('@/utils/diagrams', () => ({
   draw_diagrams: vi.fn(async () => []),
   hide_until_drawn: vi.fn(),
-  reveal_diagrams: vi.fn()
+  reveal_diagrams: vi.fn(),
+  reveal_when_drawn: vi.fn()
 }))
 
 import Planning from '@/views/Planning.vue'
@@ -30,7 +31,8 @@ import { current_user } from '@/utils/serverless'
 import {
   draw_diagrams,
   hide_until_drawn,
-  reveal_diagrams
+  reveal_diagrams,
+  reveal_when_drawn
 } from '@/utils/diagrams'
 
 enable_auto_unmount(after_each)
@@ -109,6 +111,56 @@ const respond = (plans = PLANS) => {
   return spy
 }
 
+const LISTED = [
+  {
+    path: 'Projects/realness-hosting.md',
+    title: 'realness hosting',
+    area: 'Realness',
+    updated: '2026-11-18T01:00:00.000Z'
+  },
+  {
+    path: 'Projects/gone.md',
+    title: 'gone',
+    area: 'Gone',
+    updated: '2026-11-17T01:00:00.000Z'
+  }
+]
+
+/**
+ * Answer each fetch by its path; any other path is a 404.
+ * @param {Record<string, string>} pages
+ */
+const answer_by_path = pages => {
+  const spy = vi.fn(async url => {
+    const page = pages[url.replace(/^\//, '')]
+    return page === undefined
+      ? { ok: false, status: 404, text: async () => '' }
+      : { ok: true, status: 200, text: async () => page }
+  })
+  vi.stubGlobal('fetch', spy)
+  return spy
+}
+
+/** Stub the viewport watch; the answer marks the nth watched cover as seen. */
+const observe = () => {
+  const watched = []
+  let callback = () => {}
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(on_seen) {
+        callback = on_seen
+      }
+      observe(element) {
+        watched.push(element)
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+  return index => callback([{ isIntersecting: true, target: watched[index] }])
+}
+
 const at = search => vi.stubGlobal('location', { search, pathname: '/vault' })
 
 after_each(() => {
@@ -156,11 +208,12 @@ describe('@/views/Planning', () => {
     })
     await flush_promises()
     expect(calls).toEqual([true])
-    expect(hide_until_drawn).not.toHaveBeenCalled()
     expect(wrapper.find('[aria-label="Loading"]').exists()).toBe(true)
     answer({ ok: true, status: 200, text: async () => plans_html(PLANS) })
     await flush_promises()
+    expect(wrapper.find('[aria-label="Loading"]').exists()).toBe(false)
     expect(hide_until_drawn).toHaveBeenCalled()
+    expect(reveal_when_drawn).toHaveBeenCalled()
   })
 
   it('draws each plan as the old cover: a figure holding its diagram, then its title', async () => {
@@ -198,17 +251,78 @@ describe('@/views/Planning', () => {
     expect(style).toMatch(/&\[aria-pressed='true'\]/)
   })
 
-  it('hands the covers to the drawing step, and hides the page until they draw', async () => {
+  it('shows listed titles at once, and fills a plan from its note when its cover is seen', async () => {
     at('')
-    respond()
+    const seen = observe()
+    const fetch = answer_by_path({
+      'v1/vault/projects': plans_html(LISTED),
+      'v1/vault/plan?path=Projects%2Frealness-hosting.md': plans_html([
+        PLANS[0]
+      ])
+    })
     const page = at_page()
     await flush_promises()
-    expect(hide_until_drawn).toHaveBeenCalled()
-    expect(reveal_diagrams).toHaveBeenCalled()
+    const titles = () =>
+      page
+        .findAll('section > article')
+        .map(cover => cover.get('[itemprop="headline"]').text())
+    expect(titles()).toEqual(['realness hosting', 'gone'])
+    expect(page.find('[itemprop="url"]').exists()).toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    seen(0)
+    await flush_promises()
+    expect(titles()).toEqual(['Hosting', 'gone'])
     const [container] = draw_diagrams.mock.calls[0]
     expect(container.querySelector('pre.mermaid')?.textContent).toBe(
       'flowchart LR'
     )
+    seen(0)
+    await flush_promises()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('draws the diagram of a plan that arrives whole, as an org plan does', async () => {
+    at('')
+    const seen = observe()
+    const fetch = respond()
+    at_page()
+    await flush_promises()
+    seen(0)
+    await flush_promises()
+    const [container] = draw_diagrams.mock.calls[0]
+    expect(container.querySelector('pre.mermaid')?.textContent).toBe(
+      'flowchart LR'
+    )
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a listed path whose note is no plan', async () => {
+    at('')
+    const seen = observe()
+    answer_by_path({ 'v1/vault/projects': plans_html(LISTED) })
+    const page = at_page()
+    await flush_promises()
+    seen(1)
+    await flush_promises()
+    expect(page.findAll('section > article').length).toBe(1)
+  })
+
+  it('a state filter fills every listed plan, and hides the unread ones meanwhile', async () => {
+    at('?state=blocked')
+    observe()
+    const fetch = answer_by_path({
+      'v1/vault/projects': plans_html(LISTED),
+      'v1/vault/plan?path=Projects%2Frealness-hosting.md': plans_html([
+        PLANS[0]
+      ])
+    })
+    const page = at_page()
+    await flush_promises()
+    expect(fetch).toHaveBeenCalledTimes(3)
+    const covers = page.findAll('section > article')
+    expect(covers.length).toBe(1)
+    expect(covers[0].attributes('hidden')).toBeUndefined()
+    expect(covers[0].get('[itemprop="headline"]').text()).toBe('Hosting')
   })
 
   it('filters in place from the area pills, and keeps the address in step', async () => {
@@ -253,6 +367,7 @@ describe('@/views/Planning', () => {
       'No nodes',
       'Close to done',
       'Blocked',
+      'Cooling off',
       'Many nodes',
       'Scouts',
       'On actors'
@@ -273,6 +388,28 @@ describe('@/views/Planning', () => {
     expect(titles()).toEqual(['Big plan'])
     await show.setValue('')
     expect(titles().length).toBe(6)
+  })
+
+  it('shows plans with work left and no edit for two weeks as cooling off', async () => {
+    vi.useFakeTimers({
+      now: new Date('2026-12-03T12:00:00Z'),
+      toFake: ['Date']
+    })
+    at('')
+    respond([
+      { ...COUNTS[2], updated: '2026-11-01T00:00:00.000Z' },
+      { ...COUNTS[4], updated: '2026-12-01T00:00:00.000Z' },
+      { ...COUNTS[1], updated: '2026-10-01T00:00:00.000Z' }
+    ])
+    const page = at_page()
+    await flush_promises()
+    await page.get('fieldset[aria-label="View"] select').setValue('cooling')
+    const shown = page
+      .findAll('section > article')
+      .filter(cover => cover.attributes('hidden') === undefined)
+      .map(cover => cover.get('[itemprop="headline"]').text())
+    vi.useRealTimers()
+    expect(shown).toEqual(['Nearly there'])
   })
 
   it('combines a state with an area, and keeps both in the address', async () => {

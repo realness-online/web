@@ -32,6 +32,23 @@ describe('explorer-brief', () => {
     expect(sections.filter(({ text }) => !text.trim())).toEqual([])
   })
 
+  it('k4: chat is told it reaches thoughts and posters off the page', () => {
+    expect(brief()).toContain('on the open page or off it')
+    expect(brief()).toContain('thoughts lists their thoughts')
+    expect(brief()).toContain('When you hold an itemid, use it.')
+    expect(brief()).not.toContain('anything on the open page')
+  })
+
+  it('r4: the room section says how to read the room line', () => {
+    const room = explorer_sections().find(({ key }) => key === 'room').text
+    for (const part of ['person:', 'note:', 'names:', 'actors:'])
+      expect(room).toContain(`- ${part}`)
+    expect(room).toContain('You work in two places.')
+    expect(room).toContain('Most work uses both')
+    expect(room).toContain('Answer from this line first')
+    expect(room).toContain('shows an image that sits in its own folder')
+  })
+
   it('p1: chat starts with its own role and rules', () => {
     expect(brief()).toContain(EXPLORER_RULES)
   })

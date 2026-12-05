@@ -18,13 +18,15 @@ import { out_root, sync_dir } from '#root/src/settings/output.js'
 
 /**
  * The VM template names its halo folders as {{project}}, {{out}},
- * {{sync}} (where local sync keeps files), {{vault}}, and {{orgs}}, so no
+ * {{sync}} (where local sync keeps files), {{vault}}, {{orgs}}, and {{pi}}, so no
  * checkout path is written into the repository. Each must be filled.
  */
 /** The harness vault beside this checkout: the main copy of the owner's notes. */
 const VAULT = join(ROOT, '..', '..', 'vault')
 /** The org folders beside the vault; a box mounts them at `/realness/orgs`. */
 const ORGS = join(ROOT, '..', '..', 'orgs')
+/** The Mac's pi folder; in dev, the owner's box runs its skills and tools live. */
+const PI = join(ROOT, '..', '..', '.pi')
 
 export const render_vm_config = (
   template,
@@ -33,10 +35,11 @@ export const render_vm_config = (
     out = out_root(),
     sync = sync_dir(),
     vault = VAULT,
-    orgs = ORGS
+    orgs = ORGS,
+    pi = PI
   } = {}
 ) => {
-  const values = { project, out, sync, vault, orgs }
+  const values = { project, out, sync, vault, orgs, pi }
   for (const [name, value] of Object.entries(values))
     if (typeof value !== 'string' || !value.startsWith('/'))
       throw new Error(`lima: ${name} folder must be an absolute path: ${value}`)

@@ -482,7 +482,7 @@ const gather_statements = async me => {
  * @param {Id} me
  * @returns {Promise<Thought[]>}
  */
-const gather_thoughts = async me => {
+export const gather_thoughts = async me => {
   const poster_items = await gather_poster_items(me)
   const statements = await gather_statements(me)
   return thoughts_for_author([...poster_items, ...statements])

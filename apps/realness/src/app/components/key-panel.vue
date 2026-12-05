@@ -40,6 +40,7 @@
   /** Names that fit a key; the rest come from the command itself. */
   const SHORT = {
     'view::Toggle_Chat': 'Chat',
+    'view::Toggle_Thinking': 'Thinking',
     'view::Layout_Thoughts': 'Thoughts',
     'view::Layout_Chat_Thoughts': 'Chat + thoughts',
     'view::Layout_Chat': 'Chat only',

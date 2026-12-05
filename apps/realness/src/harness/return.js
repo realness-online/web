@@ -8,6 +8,7 @@
 import { readFile as read_file } from 'node:fs/promises'
 import { join } from 'node:path'
 import { HTTP } from '#root/lib/http.js'
+import { STARTER_FILE } from '#root/src/files/starter.js'
 import {
   own_versions,
   read_start_copy,
@@ -47,13 +48,13 @@ export const return_files = async ({ root, state, store }) => {
   /** @type {{ written: string[], deleted: string[], refused: string[] }} */
   const report = { written: [], deleted: [], refused: [] }
   for (const [path, version] of now) {
-    if (started.get(path) === version) continue
+    if (path === STARTER_FILE || started.get(path) === version) continue
     const bytes = await read_file(join(root, path))
     const taken = await hand_back(store, path, bytes, started.get(path) ?? null)
     report[taken ? 'written' : 'refused'].push(path)
   }
   for (const [path, version] of started) {
-    if (now.has(path)) continue
+    if (path === STARTER_FILE || now.has(path)) continue
     const taken = await hand_back(store, path, null, version)
     report[taken ? 'deleted' : 'refused'].push(path)
   }

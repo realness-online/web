@@ -1,6 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BoxStore, models_mounts, org_mounts } from '../../src/halo/box.js'
+import {
+  BoxStore,
+  models_mounts,
+  org_mounts,
+  pi_mounts,
+  product_mounts
+} from '../../src/halo/box.js'
 import * as vsock from '../../src/halo/vsock.js'
 import { DISK_AFTER, MEMORY_AFTER } from '../../src/halo/lifecycle.js'
 import {
@@ -179,6 +185,45 @@ maybe(
   }
 )
 
+test('the owner dev box runs the Mac skills and tools, read-only', () => {
+  const root = mkdtemp_sync(join(tmpdir(), 'owner-pi-'))
+  mkdir_sync(join(root, 'pi', 'skills'), { recursive: true })
+  mkdir_sync(join(root, 'pi', 'bin'), { recursive: true })
+  mkdir_sync(join(root, 'pi', 'agent'), { recursive: true })
+  const host_vault = { path: join(root, 'vault'), owner: '+16282281824' }
+  assert.deepEqual(pi_mounts({ host_vault, owner: '+16282281824' }), [
+    {
+      destination: '/realness/.pi/skills',
+      type: 'none',
+      source: join(root, 'pi', 'skills'),
+      options: ['rbind', 'ro']
+    },
+    {
+      destination: '/realness/.pi/bin',
+      type: 'none',
+      source: join(root, 'pi', 'bin'),
+      options: ['rbind', 'ro']
+    }
+  ])
+  assert.deepEqual(pi_mounts({ host_vault, owner: '+14155550199' }), [])
+  assert.deepEqual(pi_mounts({ host_vault: null, owner: '+16282281824' }), [])
+  rm_sync(root, { recursive: true })
+})
+
+test('every box reads the product where the harness package link points', () => {
+  assert.deepEqual(
+    product_mounts('/mnt/fc').map(({ destination, source, options }) => [
+      destination,
+      source,
+      options.join(',')
+    ]),
+    [
+      ['/usr/local/lib/realness', '/mnt/fc', 'bind,ro'],
+      ['/realness/apps/realness', '/mnt/fc', 'bind,ro']
+    ]
+  )
+})
+
 test('p2: the owner box mounts the org folders beside the vault', () => {
   const root = mkdtemp_sync(join(tmpdir(), 'owner-orgs-'))
   const vault = join(root, 'vault')
@@ -200,7 +245,7 @@ test('p2: the owner box mounts the org folders beside the vault', () => {
 })
 
 maybe(
-  'BoxStore: the owner works on the host vault, and sees the org folders beside it; Sessions stay hidden',
+  'BoxStore: the owner works on the host vault, and sees the org folders beside it; its Sessions reach the Mac apart from the Mac own',
   async t => {
     const vault = join(volume, 'host-vault')
     mkdir_sync(join(vault, 'Sessions'), { recursive: true })
@@ -241,6 +286,12 @@ maybe(
       'tomatoes'
     )
     assert.equal(await run(mine, 'ls -A /realness/vault/Sessions | wc -l'), '0')
+    await run(mine, 'printf turn > /realness/vault/Sessions/new.html')
+    assert.equal(
+      read_file_sync(join(vault, 'Sessions', 'actor', 'new.html'), 'utf8'),
+      'turn'
+    )
+    assert.equal(exists_sync(join(vault, 'Sessions', 'new.html')), false)
     await run(mine, 'printf beans > /realness/vault/Areas/beans.md')
     assert.equal(
       read_file_sync(join(vault, 'Areas', 'beans.md'), 'utf8'),

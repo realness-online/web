@@ -19,6 +19,7 @@ const TOLERANCE_S = 300
 /** The ramp: a warning at each step, once per limit per day; 100 is the cutoff. */
 export const WARN_AT = [FIRST_WARNING, 90, PERCENT]
 export const PAY_URL = `${person_settings.public_url}/pay`
+export const ACCOUNT_URL = `${person_settings.public_url}/account`
 
 /**
  * What limits a person has now: free always, and paid from their balance.
@@ -94,7 +95,7 @@ export const WEBHOOK_EVENTS = ['checkout.session.completed']
 /** A Checkout Session for one credit pack, paid once; returns Stripe's hosted URL. */
 export const checkout = async (
   stripe,
-  { phone, amount, pay_url = PAY_URL }
+  { phone, amount, account_url = ACCOUNT_URL }
 ) => {
   if (!PHONE.test(phone ?? '')) throw new Error('checkout needs a phone')
   if (!PACKS.includes(amount))
@@ -113,8 +114,8 @@ export const checkout = async (
     },
     client_reference_id: phone,
     metadata: { phone, amount },
-    success_url: `${pay_url}?paid=1`,
-    cancel_url: pay_url
+    success_url: `${account_url}?paid=1`,
+    cancel_url: account_url
   })
   return { url: session.url }
 }

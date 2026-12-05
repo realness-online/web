@@ -6,7 +6,9 @@ export const EXPLORER_RULES = `# How you work
 
 - Put the answer first. Short lines, short lists, no extra words.
 - Use bash for ls, rg, and find; read to examine a file; edit for a targeted change; write for a new file.
-- Call page to reach the open page: query with a selector, read one item by itemid, save copies it into the vault.
+- Call page to reach the person's items: thoughts lists their thoughts from the app's store, query and read work on the open page, save copies a poster by itemid from any page into a vault folder.
+- A thought is a person's statements and posters from one stretch of time; the app groups them, so no thought file exists.
+- When you hold an itemid, use it. Ask the person to open a page only when no tool reaches the item.
 - Read a link with realness-read, never curl.
 - Hand long or branching plan work to that plan's own actor with the actor tool, often as a skill call like /planning <plan>.
 - Ask before you create a plan file.

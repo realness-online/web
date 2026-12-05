@@ -3,6 +3,7 @@ import { page_context } from '@/utils/chat-context'
 
 after_each(() => {
   document.body.innerHTML = ''
+  localStorage.removeItem('me')
 })
 
 describe('page context', () => {
@@ -19,6 +20,7 @@ describe('page context', () => {
       origin: location.origin,
       path: '/docs#posters',
       title: 'Docs',
+      person: null,
       text: 'Docs Poster controls'
     })
   })
@@ -30,6 +32,7 @@ describe('page context', () => {
       origin: location.origin,
       path: '/',
       title: 'Thoughts',
+      person: null,
       text: 'Wednesday, October 21'
     })
   })
@@ -41,6 +44,7 @@ describe('page context', () => {
       origin: location.origin,
       path: '/vault',
       title: 'Plans',
+      person: null,
       text: 'Organizations Realness 20 open 1 done'
     })
   })
@@ -64,6 +68,7 @@ describe('page context', () => {
       origin: location.origin,
       path: '/',
       title: 'Thoughts',
+      person: null,
       types: { '/thoughts': 1, '/posters': 1 }
     })
   })
@@ -99,5 +104,39 @@ describe('page context', () => {
     document.body.innerHTML =
       '<section aria-label="Current page"><dialog><article><header><h1>Delete Poster</h1></header></article></dialog><h1>Thoughts</h1></section>'
     expect(page_context({ path: '/' }).title).toBe('Thoughts')
+  })
+
+  it('r1: names who is signed in, and no one when signed out', () => {
+    document.body.innerHTML = '<section aria-label="Current page"></section>'
+    expect(page_context({ path: '/' }).person).toBe(null)
+    localStorage.me = '/+'
+    expect(page_context({ path: '/' }).person).toBe(null)
+    localStorage.me = '/+16282281824'
+    expect(page_context({ path: '/' }).person).toBe('/+16282281824')
+  })
+
+  it('r2: on a plan page, names the plan, its file, and the items it names', () => {
+    const posters = [
+      '/+1/posters/1795991898382',
+      '/+1/posters/1795991923399',
+      '/+1/posters/1795991962232',
+      '/+1/posters/1795992164343'
+    ]
+    document.body.innerHTML = `<section aria-label="Current page"><article aria-label="Note"><section itemprop="articleBody"><h1>Drawing Animator</h1><p>From thought <code>/+1/thoughts/1795991898382</code>.</p><table><tbody>${posters.map(id => `<tr><td><code>${id}</code></td></tr>`).join('')}</tbody></table><p>Again ${posters[0]}</p></section></article><footer aria-label="Note file"><code>Projects/realness-drawing-animator/index.md</code></footer></section>`
+    const room = page_context({ path: '/vault/+1/plans/1795997000000' })
+    expect(room.note).toEqual({
+      itemid: '/+1/plans/1795997000000',
+      file: 'Projects/realness-drawing-animator/index.md'
+    })
+    expect(room.names).toEqual(['/+1/thoughts/1795991898382', ...posters])
+    expect(room.named).toBe(5)
+  })
+
+  it('r2: a page that is no note and names nothing adds neither', () => {
+    document.body.innerHTML =
+      '<section aria-label="Current page"><h1>Docs</h1></section>'
+    const room = page_context({ path: '/docs' })
+    expect('note' in room).toBe(false)
+    expect('names' in room).toBe(false)
   })
 })

@@ -18,7 +18,7 @@
     "../prompts"
   ],
   "theme": "realness-light/realness-dark",
-  "hideThinkingBlock": false,
+  "hideThinkingBlock": true,
   "quietStartup": "header",
   "warnings": {
     "anthropicExtraUsage": false
@@ -30,8 +30,8 @@
   "showHardwareCursor": true,
   "collapseChangelog": true,
   "enabledModels": [
-    "anthropic/opus",
     "anthropic/fable",
+    "anthropic/opus",
     "anthropic-credits/opus",
     "openai-codex/astra",
     "openai-codex/sol",

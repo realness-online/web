@@ -2,7 +2,11 @@
  * A note's images beside it load with the reader's token and show as blobs.
  */
 import { afterEach as after_each, expect, it, vi } from 'vite-plus/test'
-import { is_beside, with_attachments } from '@/utils/vault-attachments'
+import {
+  is_beside,
+  outlined,
+  with_attachments
+} from '@/utils/vault-attachments'
 
 after_each(() => vi.unstubAllGlobals())
 
@@ -73,4 +77,21 @@ it('leaves a poster beside a note unlinked when the note has no path', async () 
     'token'
   )
   expect(html).not.toContain('/vault/poster')
+})
+
+it('outlines each subject the pen picked over its poster', () => {
+  const poster = `<svg xmlns="http://www.w3.org/2000/svg" itemscope="" itemtype="https://realness.online/posters" itemid="/+1/posters/9"><defs><symbol id="rocks" itemid="/+1/rocks/9"><path fill="#123" d="M0 0"/><path fill="#456" d="M5 5"/></symbol></defs><metadata><g itemprop="subject" itemscope="" itemtype="https://realness.online/subject" itemid="/+1/posters/9/subjects/1"><desc itemprop="name">Guy</desc><desc itemprop="members">rocks:1</desc></g></metadata></svg>`
+  const text = outlined(poster)
+  const outline = new DOMParser()
+    .parseFromString(text, 'image/svg+xml')
+    .querySelector('svg > g[stroke]')
+  expect(outline?.querySelectorAll('path')).toHaveLength(1)
+  expect(outline?.querySelector('path')?.getAttribute('d')).toBe('M5 5')
+  expect(outline?.querySelector('path')?.hasAttribute('fill')).toBe(false)
+})
+
+it('leaves a poster with no subjects as it is', () => {
+  const poster =
+    '<svg xmlns="http://www.w3.org/2000/svg" itemid="/+1/posters/9"></svg>'
+  expect(outlined(poster)).toBe(poster)
 })

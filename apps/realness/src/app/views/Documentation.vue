@@ -99,7 +99,7 @@
         <router-link
           to="/docs"
           :aria-current="tab === 'posters' ? 'page' : undefined"
-          >Thoughts and posters</router-link
+          >Thoughts</router-link
         >
         <router-link
           to="/vault/docs"

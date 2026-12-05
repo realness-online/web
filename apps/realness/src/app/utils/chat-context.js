@@ -45,6 +45,40 @@ const page_types = items =>
     return counts
   }, {})
 
+/** A person's address: `/+` and their number. */
+export const PERSON = /^\/\+\d+$/
+
+/** Who is signed in, or null when no one is. */
+const signed_in = () => {
+  const me = globalThis.localStorage?.me ?? ''
+  return PERSON.test(me) ? me : null
+}
+
+/** An itemid written in text: a person, a kind, a time. */
+const ITEMID = /\/\+\d+\/[a-z]+\/\d+/g
+
+/** How many named items the room lists. */
+const NAMED_LIMIT = 20
+
+/** The vault note the page shows: its itemid from the address, its file from the page's own footer. */
+const page_note = (route, page) => {
+  const itemid = /^\/vault(\/\+.+)$/.exec(route.path)?.[1]
+  if (!itemid) return null
+  const file = page
+    ?.querySelector('footer[aria-label="Note file"] code')
+    ?.textContent?.trim()
+  return { itemid, ...(file ? { file } : {}) }
+}
+
+/** The items the page's words name, beyond the page itself and what it shows as items. */
+const named_items = (text, shown, own) => [
+  ...new Set(
+    (text.match(ITEMID) ?? []).filter(
+      itemid => itemid !== own && !shown.has(itemid)
+    )
+  )
+]
+
 /** The page as a map: what it holds on screen, or its text when it holds no items. Drafts and form values never enter context. */
 export const page_context = (route, { on_screen = in_window } = {}) => {
   const page = document.querySelector('section[aria-label="Current page"]')
@@ -58,10 +92,21 @@ export const page_context = (route, { on_screen = in_window } = {}) => {
   const text = copy?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
   const items = page ? page_items(page, on_screen) : []
   const types = page_types(items)
+  const note = page_note(route, page)
+  const names = named_items(
+    text,
+    new Set(items.map(element => element.getAttribute('itemid'))),
+    note?.itemid
+  )
   return {
     origin: location.origin,
     path: `${route.path}${route.hash || ''}`,
     title: page_label(page) || (route.path === '/' ? 'Thoughts' : route.path),
+    person: signed_in(),
+    ...(note ? { note } : {}),
+    ...(names.length
+      ? { names: names.slice(0, NAMED_LIMIT), named: names.length }
+      : {}),
     ...(items.length ? { types } : { text })
   }
 }

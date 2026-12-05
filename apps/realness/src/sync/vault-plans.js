@@ -16,7 +16,8 @@ const AREAS = {
   scouts: 'Scouts'
 }
 
-const PLAN_PATH = /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+\/index\.md)$/
+export const PLAN_PATH =
+  /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+\/index\.md)$/
 
 /**
  * @typedef {{ itemid: string, path: string, title: string, area: string, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
@@ -35,6 +36,31 @@ export const area_of = path => {
     .split('-')[0]
     .toLowerCase()
   return AREAS[key] ?? key.charAt(0).toUpperCase() + key.slice(1)
+}
+
+/**
+ * A plan as its folder listing names it, before its note is read: the title
+ * comes from the file or folder name.
+ * @param {string} path vault path
+ * @param {string} updated
+ * @param {boolean} [scout]
+ * @returns {PlanSummary & { updated: string }}
+ */
+export const plan_listed = (path, updated, scout = false) => {
+  const parts = path.replace(/\/index\.md$/, '').split('/')
+  return {
+    itemid: '',
+    path,
+    title: String(parts.at(-1)).replace(/\.md$/, '').replaceAll('-', ' '),
+    area: area_of(path),
+    scout,
+    archived: path.startsWith('Archive/'),
+    actor: '',
+    created: '',
+    diagram: null,
+    nodes: { open: 0, done: 0, active: [], blocked: [] },
+    updated
+  }
 }
 
 /**

@@ -30,6 +30,23 @@ vi.mock('@/utils/poster-render', () => ({
   })
 }))
 
+vi.mock('@/use/sync-folder', () => ({
+  gather_thoughts: vi.fn(async me => [
+    {
+      author_id: me,
+      started_at: 1795991898382,
+      posters: [{ id: `${me}/posters/1795991898382` }],
+      statements: [{ id: `${me}/statements/1795991898383`, statement: 'Cafe' }]
+    },
+    {
+      author_id: me,
+      started_at: 1795992164343,
+      posters: [{ id: `${me}/posters/1795992164343` }],
+      statements: []
+    }
+  ])
+}))
+
 const THOUGHT = '/+1/thoughts/1795991898382'
 const POSTER = '/+1/posters/1795991898382'
 
@@ -172,5 +189,115 @@ describe('page_tool', () => {
       /^people\/\+1\/vault\/Thoughts\//
     )
     expect(upload).toHaveBeenCalledOnce()
+  })
+
+  it('saves a poster that is not on the page, by its itemid', async () => {
+    show_thought()
+    const tool = page_tool(() => '/+1')
+    const { output } = await tool.execute({
+      action: 'save',
+      itemid: '/+1/posters/1795991923399'
+    })
+    expect(JSON.parse(output[0].text).saved).toEqual([
+      'people/+1/vault/Thoughts/1795991923399.svg'
+    ])
+    expect(upload).toHaveBeenCalledOnce()
+  })
+
+  it('k2: lists my thoughts from the store with nothing on the page', async () => {
+    const tool = page_tool(() => '/+1')
+    const answer = JSON.parse(
+      (await tool.execute({ action: 'thoughts', limit: 1 })).output[0].text
+    )
+    expect(answer).toEqual({
+      thoughts: [
+        {
+          id: '/+1/thoughts/1795992164343',
+          started: new Date(1795992164343).toISOString(),
+          posters: ['/+1/posters/1795992164343'],
+          statements: []
+        }
+      ],
+      total: 2
+    })
+  })
+
+  it('x1: lists the source files this page runs, from modules and source maps', async () => {
+    const origin = location.origin
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue(
+      /** @type {any} */ ([
+        { name: `${origin}/src/app/views/Vault.vue?t=1` },
+        { name: `${origin}/assets/vault-abc.js` },
+        { name: 'https://example.com/src/app/other.js' }
+      ])
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          sources: [
+            '../../src/app/utils/vault-attachments.js',
+            '../../node_modules/vue/index.js'
+          ]
+        })
+      }))
+    )
+    const tool = page_tool(() => '/+1')
+    const list = async selector =>
+      JSON.parse(
+        (await tool.execute({ action: 'code', selector })).output[0].text
+      )
+    expect(await list()).toEqual({
+      root: 'apps/realness',
+      files: ['src/app/utils/vault-attachments.js', 'src/app/views/Vault.vue'],
+      total: 2
+    })
+    expect((await list('attach')).files).toEqual([
+      'src/app/utils/vault-attachments.js'
+    ])
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('k3: saves a poster into a plan folder', async () => {
+    const tool = page_tool(() => '/+1')
+    const { output } = await tool.execute({
+      action: 'save',
+      itemid: '/+1/posters/1795991923399',
+      folder: 'Projects/realness-drawing-animator'
+    })
+    expect(JSON.parse(output[0].text).saved).toEqual([
+      'people/+1/vault/Projects/realness-drawing-animator/1795991923399.svg'
+    ])
+  })
+
+  it('k3: saves to Thoughts when the folder is empty', async () => {
+    const tool = page_tool(() => '/+1')
+    const { output } = await tool.execute({
+      action: 'save',
+      itemid: '/+1/posters/1795991923399',
+      folder: ''
+    })
+    expect(JSON.parse(output[0].text).saved).toEqual([
+      'people/+1/vault/Thoughts/1795991923399.svg'
+    ])
+  })
+
+  it('k3: refuses a save with no person or a folder outside the vault', async () => {
+    const save = (me, folder) =>
+      answer_page_request(
+        { id: '1', action: 'save', itemid: '/+1/posters/1', folder },
+        me
+      ).then(JSON.parse)
+    expect(await save('/+')).toEqual({
+      id: '1',
+      error: 'Sign in before saving'
+    })
+    expect(await save('/+1', '../orgs')).toEqual({
+      id: '1',
+      error: '../orgs is not a folder in the vault'
+    })
+    expect(upload).not.toHaveBeenCalled()
   })
 })

@@ -120,16 +120,23 @@ it('reads a tool page, which the note index does not hold', async () => {
   )
 })
 
-it('plans list last updated first, and one unreadable note is left out', async () => {
+it('plans list last updated first, named from the listing, with no note read', async () => {
   const plans = await door.plans()
   assert.deepEqual(
     plans.map(plan => [plan.path, plan.title]),
     [
-      ['Projects/b.md', 'B'],
-      ['Projects/d.md', 'D'],
-      ['Projects/a.md', 'Body']
+      ['Projects/b.md', 'b'],
+      ['Projects/broken.md', 'broken'],
+      ['Projects/d.md', 'd'],
+      ['Projects/a.md', 'a']
     ]
   )
+})
+
+it('one plan reads whole from its note; a note that is no plan reads as null', async () => {
+  assert.equal((await door.plan('Projects/a.md'))?.title, 'Body')
+  assert.equal(await door.plan('Projects/broken.md'), null)
+  assert.equal(await door.plan('Areas/a.md'), null)
 })
 
 it('a body link answers with the note it names, and a code example stays as written', async () => {
@@ -186,9 +193,10 @@ it("reads one person's vault in storage the same way, and no one else's", async 
     owner: '+1555'
   })
   assert.deepEqual(
-    (await cloud.plans()).map(plan => plan.title),
-    ['Cloud']
+    (await cloud.plans()).map(plan => plan.path),
+    ['Projects/a.md']
   )
+  assert.equal((await cloud.plan('Projects/a.md'))?.title, 'Cloud')
   assert.equal(await cloud.shared({ itemid: '/+1666/plans/1' }), null)
   assert.match((await cloud.note('Projects/a.md')) ?? '', /# Cloud/)
   assert.equal((await cloud.search('cloud'))[0]?.path, 'Projects/a.md')

@@ -7,7 +7,6 @@
   const PANE_CANVAS = '#tui-pane [data-focused] > canvas, #tui-pane canvas'
   import AsTui from '@/components/chat/as-tui.vue'
   import AsChatToggle from '@/components/chat/as-chat-toggle.vue'
-  import AsTuiNav from '@/components/chat/as-tui-nav.vue'
   import SiteNav from '@/components/site-nav.vue'
   import {
     inject,
@@ -150,7 +149,7 @@
     :problem="problem"
     :progress="progress"
     @retry="find_actor">
-    <as-tui-nav v-if="route?.path === '/terminal'" />
+    <site-nav v-if="route?.path === '/terminal'" />
     <as-chat-toggle v-else />
   </as-tui>
 </template>

@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <script>
+      performance.setResourceTimingBufferSize(4000)
       // Reveal the static Thoughts LCP shell only on the app's home route.
       // index.html is the SPA fallback for /account and /:profile too; gating
       // by pathname keeps those routes from flashing "Thoughts" before mount.

@@ -120,10 +120,14 @@ export const read_org_along = async (storage, path) => {
   return { founder: top.founder, members }
 }
 
+/** The org folders that hold plans. */
+const ORG_PLAN_FOLDERS = ['Projects/', 'Archive/Projects/']
+
 const ORG_PLAN = /^(?:[^/]+\.md|[^/]+\/index\.md)$/
 
 /**
- * x4: the plans in every org a person is in, from `orgs/+name/Projects/`.
+ * x4: the plans in every org a person is in, from `orgs/+name/Projects/`
+ * and `orgs/+name/Archive/Projects/`.
  * A plan's area is its org's short name, and a narrower `members.html` that
  * leaves the person out hides the plan.
  * @returns {Promise<import('./vault-plans.js').PlanSummary[]>}
@@ -131,30 +135,32 @@ const ORG_PLAN = /^(?:[^/]+\.md|[^/]+\/index\.md)$/
 export const org_plans = async (storage, phone) => {
   const orgs = await orgs_with_people(storage, phone)
   const found = await Promise.all(
-    orgs.map(async org => {
-      const folder = `orgs/${org.name}/Projects/`
-      const names = Object.keys(await storage.walk(folder)).filter(name =>
-        ORG_PLAN.test(name)
-      )
-      const plans = await Promise.all(
-        names.map(async name => {
-          const key = `${folder}${name}`
-          const along = await read_org_along(storage, key)
-          if (!along?.members.includes(phone)) return null
-          const page = await storage.get(key)
-          if (!page) return null
-          const plan = plan_summary(`Projects/${name}`, text_of(page.body))
-          return (
-            plan && {
-              ...plan,
-              path: key,
-              area: org.short ?? org.title ?? org.name
-            }
-          )
-        })
-      )
-      return plans.filter(plan => plan !== null)
-    })
+    orgs.flatMap(org =>
+      ORG_PLAN_FOLDERS.map(async sub => {
+        const folder = `orgs/${org.name}/${sub}`
+        const names = Object.keys(await storage.walk(folder)).filter(name =>
+          ORG_PLAN.test(name)
+        )
+        const plans = await Promise.all(
+          names.map(async name => {
+            const key = `${folder}${name}`
+            const along = await read_org_along(storage, key)
+            if (!along?.members.includes(phone)) return null
+            const page = await storage.get(key)
+            if (!page) return null
+            const plan = plan_summary(`${sub}${name}`, text_of(page.body))
+            return (
+              plan && {
+                ...plan,
+                path: key,
+                area: org.short ?? org.title ?? org.name
+              }
+            )
+          })
+        )
+        return plans.filter(plan => plan !== null)
+      })
+    )
   )
   return found.flat()
 }

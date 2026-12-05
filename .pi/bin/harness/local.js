@@ -1,9 +1,20 @@
 #!/usr/bin/env node
-import { spawnSync as spawn_sync } from 'node:child_process'
+import { spawn, spawnSync as spawn_sync } from 'node:child_process'
 import { product_import } from '../lib/product.js'
 
 const { local_plan, start_local, refresh_host_name } = await product_import('local/stack')
-const { monitor_local } = await product_import('local/monitor')
+
+/** Draw the watch screen until it quits or the run is stopped. */
+const watch_screen = (cwd, signal) =>
+  new Promise(resolve => {
+    const child = spawn('npm', ['run', '--silent', 'realness', '--', 'watch'], { cwd, stdio: 'inherit' })
+    const stop = () => child.kill('SIGTERM')
+    signal.addEventListener('abort', stop, { once: true })
+    child.on('close', () => {
+      signal.removeEventListener('abort', stop)
+      resolve()
+    })
+  })
 
 /** Stop the halo and its Lima VM. */
 const halo_down = halo => {
@@ -87,7 +98,8 @@ if (args[0] === '--help') {
         changed: service =>
           process.stdout.write(`${service.name}: ${service.state}${service.reused ? ' (already running)' : ''}\n`)
       })
-      await monitor_local(plan.services, { url: plan.url, signal: controller.signal })
+      process.stdout.write(`${plan.url}\n`)
+      await watch_screen(plan.services[0].cwd, controller.signal)
     } catch (error) {
       if (error.name !== 'AbortError') {
         process.stderr.write(`${error.message}\n`)

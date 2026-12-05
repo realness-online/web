@@ -3,18 +3,11 @@
   import AsChatToggle from '@/components/chat/as-chat-toggle.vue'
   import Icon from '@/components/icon.vue'
   import AsAvatar from '@/components/posters/as-avatar'
-  import {
-    computed,
-    onMounted as mounted,
-    onUnmounted as unmounted,
-    ref,
-    watch
-  } from 'vue'
+  import { computed, ref } from 'vue'
   import { useRoute as use_route } from 'vue-router'
   import { current_user, me } from '@/utils/serverless'
 
   const route = use_route()
-  const pricing_current = computed(() => route?.path?.startsWith('/pricing/'))
   /** The vault's side of the app: plans, chat, the terminal, articles, artifacts. */
   const VAULT = ['/vault', '/terminal', '/blog', '/artifacts']
   const vault_current = computed(() =>
@@ -22,7 +15,6 @@
       root => route?.path === root || route?.path?.startsWith(`${root}/`)
     )
   )
-  const is_home = computed(() => route?.path === '/')
   const account_label = computed(
     () => (current_user.value && me.value?.name) || 'Account'
   )
@@ -39,22 +31,15 @@
   const version = import.meta.env.PACKAGE_VERSION ?? ''
   const version_parts = version.split('.')
 
-  const NARROW = '(max-width: 40rem)'
-  const narrow = () =>
-    typeof matchMedia === 'function' && matchMedia(NARROW).matches
-  /** Open on wide screens so the full list reads inline; closed on narrow. */
-  const more_open = ref(typeof matchMedia === 'function' ? !narrow() : true)
-  const sync_more = () => {
-    more_open.value = !narrow()
-  }
-  mounted(() => matchMedia(NARROW)?.addEventListener('change', sync_more))
-  unmounted(() => matchMedia(NARROW)?.removeEventListener('change', sync_more))
-  watch(
-    () => route?.fullPath,
-    () => {
-      if (narrow()) more_open.value = false
-    }
-  )
+  const starts = root =>
+    route?.path === root || route?.path?.startsWith(`${root}/`)
+  /** Every page shows the same links, folded behind one menu. */
+  const links = computed(() => [
+    { name: 'Vault', to: '/vault', current: route?.path === '/vault' },
+    { name: 'Terminal', to: '/terminal', current: starts('/terminal') },
+    { name: 'About', to: '/about', current: starts('/about') },
+    { name: 'Legal', to: '/terms', current: starts('/terms') }
+  ])
 </script>
 
 <template>
@@ -63,73 +48,20 @@
     itemtype="https://schema.org/SiteNavigationElement"
     aria-label="Site">
     <as-chat-toggle v-if="current_user" />
-    <menu v-if="!is_home && vault_current" data-vault>
+    <menu>
       <router-link
+        v-for="link in links"
+        :key="link.to"
         itemprop="url"
-        to="/vault"
+        :to="link.to"
         replace
-        :aria-current="route.path === '/vault' ? 'page' : undefined"
-        >Vault</router-link
-      >
-      <router-link
-        itemprop="url"
-        to="/vault/docs"
-        replace
-        :aria-current="route.path === '/vault/docs' ? 'page' : undefined"
-        >Docs</router-link
-      >
-      <router-link
-        itemprop="url"
-        to="/blog"
-        replace
-        :aria-current="route.path.startsWith('/blog') ? 'page' : undefined"
-        >Articles</router-link
-      >
-      <router-link
-        itemprop="url"
-        to="/terminal"
-        replace
-        :aria-current="route.path === '/terminal' ? 'page' : undefined"
-        >Terminal</router-link
+        :aria-current="link.current ? 'page' : undefined"
+        >{{ link.name }}</router-link
       >
     </menu>
-    <menu v-else-if="!is_home" data-primary>
-      <router-link itemprop="url" to="/about" replace>About</router-link>
-      <router-link itemprop="url" to="/docs" replace>Docs</router-link>
-    </menu>
-    <details
-      v-if="!is_home"
-      data-nav-more
-      :open="more_open"
-      @toggle="more_open = $event.target.open">
-      <summary aria-label="More">...</summary>
-      <menu>
-        <router-link v-if="!vault_current" itemprop="url" to="/vault" replace
-          >Vault</router-link
-        >
-        <template v-if="vault_current">
-          <router-link itemprop="url" to="/blog" replace data-narrow
-            >Articles</router-link
-          >
-          <router-link itemprop="url" to="/terminal" replace data-narrow
-            >Terminal</router-link
-          >
-        </template>
-        <router-link
-          itemprop="url"
-          to="/pricing"
-          replace
-          :aria-current="pricing_current ? 'page' : undefined"
-          >Pricing</router-link
-        >
-        <router-link itemprop="url" to="/prints" replace>Prints</router-link>
-        <router-link itemprop="url" to="/terms" replace>Legal</router-link>
-      </menu>
-    </details>
     <span data-identity>
       <a v-if="from_blog" :href="from_blog">←</a>
       <router-link
-        v-if="!is_home"
         id="account"
         itemprop="url"
         to="/account"
@@ -139,8 +71,12 @@
         <as-avatar v-if="avatar" :itemid="avatar" />
         <icon v-else name="silhouette" />
       </router-link>
-      <logo-as-link v-if="!is_home" />
-      <router-link v-if="is_home" id="about" to="/about" tabindex="-1">
+      <logo-as-link />
+      <router-link
+        id="about"
+        :to="vault_current ? '/vault/docs' : '/docs'"
+        aria-label="Docs"
+        title="Docs">
         <span>{{ version_parts[0] }}</span>
         <span>?</span>
         <span>{{ version_parts[1] }}</span>
@@ -168,6 +104,10 @@
       align-items: center;
       gap: calc(var(--base-line) * 0.5) var(--base-line);
       list-style: none;
+
+      & > a[href='/terms'] {
+        font-size: smaller;
+      }
     }
 
     span[data-identity] {
@@ -175,22 +115,6 @@
       align-items: center;
       margin-inline-start: auto;
       gap: var(--base-line);
-    }
-
-    details[data-nav-more] {
-      flex: 0 0 auto;
-
-      summary {
-        display: none;
-      }
-
-      a[data-narrow] {
-        display: none;
-      }
-
-      menu {
-        display: flex;
-      }
     }
 
     a {
@@ -290,52 +214,6 @@
   @media (max-width: 40rem) {
     nav[itemtype$='/SiteNavigationElement'] {
       gap: calc(var(--base-line) * 0.5);
-
-      menu {
-        flex: 0 0 auto;
-        gap: calc(var(--base-line) * 0.5);
-      }
-
-      menu[data-vault] > a:is([href='/blog'], [href='/terminal']) {
-        display: none;
-      }
-
-      details[data-nav-more] a[data-narrow] {
-        display: revert;
-      }
-
-      details[data-nav-more] {
-        position: relative;
-
-        summary {
-          display: inline-flex;
-          cursor: pointer;
-          color: var(--accent);
-          list-style: none;
-          &::-webkit-details-marker {
-            display: none;
-          }
-        }
-
-        &:not([open]) menu {
-          display: none;
-        }
-
-        menu {
-          position: absolute;
-          inset-block-start: calc(100% + (var(--base-line) * 0.5));
-          inset-inline-start: 0;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: calc(var(--base-line) * 0.5);
-          min-inline-size: calc(var(--base-line) * 6);
-          padding: var(--base-line);
-          border: round(var(--base-line) * 0.1, 2) solid var(--emphasis);
-          border-radius: calc(var(--base-line) * 0.5);
-          background: var(--surface);
-          z-index: 12;
-        }
-      }
     }
   }
 </style>

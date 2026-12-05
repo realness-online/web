@@ -1,6 +1,9 @@
 <template>
   <p v-if="message" role="status">{{ message }}</p>
   <template v-else>
+    <nav aria-label="Related">
+      <router-link :to="`/vault${wanted().note}`">Done</router-link>
+    </nav>
     <figure ref="holder" aria-label="Poster and its shapes" />
     <p v-if="saved" role="status">Saved to {{ saved }}</p>
   </template>

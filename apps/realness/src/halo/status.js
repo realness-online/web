@@ -4,10 +4,10 @@ import {
   statfsSync as statfs_sync
 } from 'node:fs'
 import { freemem, hostname, totalmem, uptime } from 'node:os'
-import { metrics_from, metric_fields } from './metrics.js'
+import { metrics_from, metric_fields, owner_hours } from './metrics.js'
 import { connect } from './vsock.js'
 import { LAST_TAP as TAP_LIMIT } from './syscalls.js'
-import { KIB } from '#root/lib/units.js'
+import { ISO_MONTH, KIB } from '#root/lib/units.js'
 import { item_html } from '#root/lib/items.js'
 /* eslint-disable no-await-in-loop -- guests are probed one at a time to bound halo load */
 
@@ -40,12 +40,13 @@ export const activity_fields = activity =>
 
 /**
  * The halo, its actors, and its apps as HTML Lines.
- * @param {{ halo: object, actors?: object[], apps?: object[] }} status
+ * @param {{ halo: object, actors?: object[], apps?: object[], owners?: object[] }} status
  */
-export const status_html = ({ halo, actors = [], apps = [] }) =>
+export const status_html = ({ halo, actors = [], apps = [], owners = [] }) =>
   item('halo', halo) +
   actors.map(actor => item('actor', actor)).join('') +
-  apps.map(app => item('app', app)).join('')
+  apps.map(app => item('app', app)).join('') +
+  owners.map(owner => item('owner', owner)).join('')
 
 /** Available memory and actor TAP use, as the halo sees them. */
 export const halo_resources = (
@@ -235,6 +236,18 @@ export class HaloStatus {
     }
   }
 
+  /** This month's running hours per owner, from each actor's whole trace. */
+  #owners(actors) {
+    if (typeof this.store.trace_of !== 'function') return []
+    const now = this.now()
+    const from = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+    const month = now.toISOString().slice(0, ISO_MONTH)
+    return owner_hours(actors, id => this.store.trace_of(id), {
+      from,
+      to: now.getTime()
+    }).map(row => ({ ...row, month }))
+  }
+
   async snapshot() {
     const actors = this.store.list()
     const count = state => actors.filter(actor => actor.state === state).length
@@ -281,6 +294,7 @@ export class HaloStatus {
             : 'skipped',
         ...probes.get(id)
       })),
+      owners: this.#owners(actors),
       apps: apps.map(({ id, owner, public: open }) => ({
         id,
         owner,

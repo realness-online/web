@@ -58,10 +58,10 @@
     <p v-else-if="loading" role="status" aria-label="Loading">
       <icon name="working" />
     </p>
-    <section v-else-if="plans.length" ref="body" itemprop="hasPart">
+    <section v-else-if="plans.length" itemprop="hasPart">
       <PlanCover
         v-for="plan in ordered"
-        :key="plan.itemid"
+        :key="plan.path"
         :plan="plan"
         :hidden="!keeps(plan)" />
     </section>
@@ -77,22 +77,23 @@
     nextTick as next_tick,
     onMounted as on_mounted,
     onUnmounted as on_unmounted,
+    provide,
     ref
   } from 'vue'
   import PlanCover from '@/components/plan/as-cover.vue'
   import {
     draw_diagrams,
     hide_until_drawn,
-    reveal_diagrams
+    reveal_diagrams,
+    reveal_when_drawn
   } from '@/utils/diagrams'
+  import { HTTP } from '#root/lib/http.js'
   import { settled_token } from '@/utils/settled-user'
   import { read_plans } from '@/utils/vault-items'
   import { watch_vault } from '@/utils/vault-events'
   import '@/style/mermaid.css'
   import '#root/tools/publish/renderer/static/scripts/diagrams.css'
   import '#root/tools/publish/renderer/static/plans.css'
-
-  const body = ref(null)
 
   const plans = ref([])
   const error = ref('')
@@ -123,6 +124,9 @@
   const CLOSE_SHARE = 0.75
   /** Enough nodes that the plan carries a lot of work. */
   const MANY_NODES = 10
+  /** A plan with work left and no edit for this long is cooling off. */
+  const COOLING_DAYS = 14
+  const DAY_MS = 86_400_000
 
   const total_of = plan => plan.nodes.open + plan.nodes.done
   const share_done = plan =>
@@ -133,6 +137,7 @@
     { value: 'none', label: 'No nodes' },
     { value: 'close', label: 'Close to done' },
     { value: 'blocked', label: 'Blocked' },
+    { value: 'cooling', label: 'Cooling off' },
     { value: 'many', label: 'Many nodes' },
     { value: 'scouts', label: 'Scouts' },
     { value: 'actors', label: 'On actors' }
@@ -144,12 +149,19 @@
     if (state === 'close')
       return plan.nodes.open > 0 && share_done(plan) >= CLOSE_SHARE
     if (state === 'blocked') return plan.nodes.blocked.length > 0
+    if (state === 'cooling')
+      return (
+        plan.nodes.open > 0 &&
+        Boolean(plan.updated) &&
+        Date.now() - Date.parse(plan.updated) >= COOLING_DAYS * DAY_MS
+      )
     if (state === 'scouts') return plan.scout === true
     if (state === 'actors') return Boolean(plan.actor)
     return total_of(plan) >= MANY_NODES
   }
 
   const keeps = plan =>
+    (!chosen_state.value || Boolean(plan.itemid)) &&
     Boolean(plan.archived) === show_archived.value &&
     (!chosen.value || plan.area === chosen.value) &&
     in_state(plan, chosen_state.value)
@@ -177,11 +189,13 @@
   const choose_state = state => {
     chosen_state.value = state
     write_filters()
+    if (state) fill_all()
   }
 
   const sort_by = value => {
     by_created.value = value === 'created'
     write_filters()
+    if (by_created.value) fill_all()
   }
 
   const toggle_archived = () => {
@@ -194,6 +208,93 @@
 
   const set_working = inject('set_working', () => {})
 
+  /** How many plans fill at the same time when a filter needs them all. */
+  const FILL_AT_ONCE = 16
+
+  /** Plan cards on the page, by path, and the path of each card. */
+  const covers = new Map()
+  const paths = new WeakMap()
+  /** Paths whose note was asked for since the list last changed them. */
+  const asked = new Set()
+
+  const headers = token => (token ? { authorization: `Bearer ${token}` } : {})
+
+  /**
+   * Read one listed plan's note and put its whole summary in its place. A
+   * path that names no plan leaves the list.
+   * @param {string} path
+   */
+  const fill = async path => {
+    const listed = plans.value.find(plan => plan.path === path)
+    if (!listed || asked.has(path)) return
+    asked.add(path)
+    if (listed.itemid) return await draw_diagrams(covers.get(path))
+    const response = await fetch(
+      `/v1/vault/plan?path=${encodeURIComponent(path)}`,
+      { headers: headers(await token_for()) }
+    )
+    const text = response.ok ? await response.text() : ''
+    const at = plans.value.findIndex(plan => plan.path === path)
+    if (at === -1) return
+    if (response.status === HTTP.NOT_FOUND)
+      plans.value = plans.value.toSpliced(at, 1)
+    if (!response.ok) return
+    const [details] = read_plans(text)
+    const { scout, updated } = plans.value[at]
+    plans.value = plans.value.with(at, { ...details, scout, updated })
+    await next_tick()
+    await draw_diagrams(covers.get(path))
+  }
+
+  const fill_all = async () => {
+    const waiting = plans.value
+      .filter(plan => !plan.itemid)
+      .map(plan => plan.path)
+    for (let start = 0; start < waiting.length; start += FILL_AT_ONCE)
+      // eslint-disable-next-line no-await-in-loop -- a few notes at a time
+      await Promise.all(waiting.slice(start, start + FILL_AT_ONCE).map(fill))
+  }
+
+  const observer =
+    typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver(
+          entries => {
+            for (const entry of entries)
+              if (entry.isIntersecting) fill(paths.get(entry.target))
+          },
+          { rootMargin: '50% 0px' }
+        )
+
+  provide('plan_seen', (path, element) => {
+    covers.set(path, element)
+    paths.set(element, path)
+    observer?.observe(element)
+    return () => {
+      observer?.unobserve(element)
+      covers.delete(path)
+    }
+  })
+
+  /**
+   * The new listing, keeping each filled plan whose file has not changed.
+   * @param {ReturnType<typeof read_plans>} listed
+   */
+  const merge = listed => {
+    const known = new Map(plans.value.map(plan => [plan.path, plan]))
+    const kept = listed.map(plan => {
+      const before = known.get(plan.path)
+      if (plan.itemid || !before?.itemid) return plan
+      if (before.updated === plan.updated) return before
+      asked.delete(plan.path)
+      return plan
+    })
+    const refill = kept
+      .filter(plan => !plan.itemid && known.get(plan.path)?.itemid)
+      .map(plan => plan.path)
+    return { kept, refill }
+  }
+
   let loads = 0
 
   const load = async () => {
@@ -204,9 +305,7 @@
     const response = await token_for()
       .then(token => {
         step('token')
-        return fetch('/v1/vault/projects', {
-          headers: token ? { authorization: `Bearer ${token}` } : {}
-        })
+        return fetch('/v1/vault/projects', { headers: headers(token) })
       })
       .finally(() => set_working(false))
     step('response')
@@ -218,19 +317,15 @@
     }
     const text = await response.text()
     step('body')
-    plans.value = read_plans(text)
+    const { kept, refill } = merge(read_plans(text))
+    plans.value = kept
     step('parsed')
-    if (!plans.value.length) {
-      reveal_diagrams()
-      return
-    }
-    hide_until_drawn()
     await next_tick()
     step('rendered')
-    await draw_diagrams(body.value)
-    step('drawn')
-    reveal_diagrams()
+    reveal_when_drawn()
     step('shown')
+    refill.forEach(fill)
+    if (chosen_state.value || by_created.value) fill_all()
     const rows = steps.map(([name, at], index) => ({
       load: run,
       step: name,
@@ -243,13 +338,36 @@
   let stop_watching = () => {}
 
   on_mounted(async () => {
+    hide_until_drawn()
     await load()
     stop_watching = await watch_vault(() => load(), token_for)
   })
-  on_unmounted(() => stop_watching())
+  on_unmounted(() => {
+    stop_watching()
+    observer?.disconnect()
+  })
 </script>
 
 <style lang="stylus">
+  pre.mermaid:not([data-diagram]) {
+    visibility: hidden;
+  }
+
+  html[data-diagrams='ready'] article[itemtype$='/CollectionPage'] {
+    animation: vault-reveal var(--duration-subject, 0.3s)
+      var(--ease-reveal, ease-out) both;
+    @media (prefers-reduced-motion: reduce) {
+      animation-duration: 0.01ms;
+    }
+  }
+
+  @keyframes vault-reveal {
+    from {
+      opacity: 0;
+      translate: 0 1rem;
+    }
+  }
+
   article[itemtype$='/CollectionPage'] {
     max-inline-size: 72rem;
     margin-inline: auto;

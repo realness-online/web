@@ -61,6 +61,25 @@ export const key_commands_plugin = {
       return translated === event.code
     }
 
+    /** A binding with a modifier prefix, as in 'alt-t'. */
+    const is_combo = key => /^(ctrl|alt|shift|meta)-/.test(key)
+
+    const MODIFIERS = [
+      ['ctrl', 'ctrlKey'],
+      ['alt', 'altKey'],
+      ['shift', 'shiftKey'],
+      ['meta', 'metaKey']
+    ]
+
+    /** Every named modifier matches the event, and the last part names the key. */
+    const matches_combo = (combo, event) => {
+      const parts = combo.toLowerCase().split('-')
+      const key = parts.pop()
+      for (const [prefix, flag] of MODIFIERS)
+        if (parts.includes(prefix) !== Boolean(event[flag])) return false
+      return translate_key(key) === event.code
+    }
+
     const MODIFIER_KEYS = new Set(['Shift', 'Alt', 'Control', 'Meta'])
     const is_leader = event =>
       event.code === 'Space' && event.altKey && !event.ctrlKey && !event.metaKey
@@ -112,6 +131,15 @@ export const key_commands_plugin = {
         return
       }
       if (key_commands.panel_open.value) return handle_panel_key(event)
+      /** A combo runs even while typing: it types no text of its own. */
+      const combo = key_commands.get_available_commands.value.find(
+        cmd => !cmd.leader && is_combo(cmd.key) && matches_combo(cmd.key, event)
+      )
+      if (combo) {
+        claim(event)
+        key_commands.run_command(combo.command, combo.parameters)
+        return
+      }
       if (is_number_row(event)) {
         if (run_leader_key(event)) claim(event)
         return

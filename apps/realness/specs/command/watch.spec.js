@@ -4,6 +4,7 @@ import { PassThrough as pass_through } from 'node:stream'
 import {
   health_snapshot,
   local_halo_panel,
+  local_services_panel,
   newest_session,
   people_for,
   read_status,
@@ -26,6 +27,7 @@ import {
   health_lights,
   local_light_lines,
   local_panel_lines,
+  local_service_lines,
   halo_panel_lines,
   mix_bar,
   model_bar_rows,
@@ -154,7 +156,8 @@ it('the watch reads a halo record exactly as the sync service does', () => {
       actors_running: 2
     },
     actors: [{ id: 'a-1', state: 'running' }],
-    apps: []
+    apps: [],
+    owners: [{ owner: '+15555550100', month: '2026-10', actor_hours: 1.5 }]
   })
   assert.deepEqual(read_status(html), {
     halo: {
@@ -163,7 +166,8 @@ it('the watch reads a halo record exactly as the sync service does', () => {
       actors_running: '2'
     },
     actors: [{ id: 'a-1', state: 'running' }],
-    apps: []
+    apps: [],
+    owners: [{ owner: '+15555550100', month: '2026-10', actor_hours: '1.5' }]
   })
 })
 
@@ -1335,6 +1339,54 @@ it('a tall dashboard gives the local halo its own tile', () => {
   assert.match(text, /127\.0\.0\.1:18080/)
   assert.match(text, /local: halo up at 127\.0\.0\.1:18080/)
   assert.match(text, /cloud: 0 services ready/)
+})
+
+it('the local section asks every local service, not just the halo', async () => {
+  const asked = []
+  const panel = await local_services_panel(async url => {
+    asked.push(url)
+    return { status: url.includes('/v1/health') ? 404 : 200, body: 'ok' }
+  })
+  const names = panel.rows.map(row => row.name)
+  assert.ok(names.includes('sync'))
+  assert.ok(names.includes('halo'))
+  assert.equal(asked.length, panel.rows.length)
+  assert.equal(panel.rows.find(row => row.name === 'sync').state, 'running')
+  assert.equal(panel.rows.find(row => row.name === 'halo').state, 'sleeping')
+})
+
+it('the local tile lists each local service as one section', () => {
+  const panels = {
+    halos: { status: 'ok', rows: [] },
+    services: { status: 'ok', rows: [] },
+    local: {
+      status: 'ok',
+      url: 'http://127.0.0.1:18080/v1/health',
+      state: 'running',
+      seed: 'built',
+      actors: { running: 1, idle: 0, stopped: 2 }
+    },
+    local_services: {
+      status: 'ok',
+      rows: [
+        { name: 'sync', state: 'running' },
+        { name: 'proxy', state: 'sleeping' }
+      ]
+    }
+  }
+  const text = frame({
+    snapshot: { panels },
+    width: 120,
+    height: 40,
+    on: false
+  })
+  assert.match(text, /╭─ local /)
+  assert.match(text, /sync {2}running/)
+  assert.match(text, /proxy {2}sleeping/)
+  assert.deepEqual(local_service_lines(panels.local_services, false), [
+    'sync  running',
+    'proxy  sleeping'
+  ])
 })
 
 it('a short dashboard drops the local tile rather than overflow the window', () => {

@@ -193,6 +193,19 @@ export const plan_named = (prompt, plans) => {
 export const takes_over = (bound, edited) =>
   edited.approved && (!bound.approved || (!bound.active.length && edited.active.length > 0))
 
+/**
+ * What a session hears after compaction drops its plan from context.
+ * @param {string} path - the plan path inside its plans folder
+ * @param {{ approved: boolean, active: string[] }} state
+ */
+export const plan_reminder = (path, state) =>
+  [
+    `Prewalk: the context was compacted. You are working on the plan ${path}.`,
+    state.active.length ? `Active nodes: ${state.active.join(', ')}.` : 'No node is active.',
+    state.approved ? 'Gate 1 is approved.' : 'Gate 1 is not approved.',
+    'Read the plan before you act.'
+  ].join(' ')
+
 /** @param {{ approved: boolean, active: string[] }} state */
 const ready = state => state.approved && state.active.length > 0
 
@@ -246,6 +259,8 @@ export default (
   /** @type {string[]} */
   let said = []
   let nudge = 'none'
+  /** True from a compaction until the next run hears the plan again. */
+  let compacted = false
   /** Plans already told they lack a Gate 1 approval, once each. */
   const asked = new Set()
   /** Reasons this session already asked for `/prewalk next`. */
@@ -407,6 +422,8 @@ export default (
           ? 'Scott is upset'
           : null
     const back = why && cheap
+    const remind = compacted && plan ? (read_plan(ctx, false), plan_reminder(plan_path(folders(), plan), state)) : null
+    compacted = false
     if (back) {
       for (const id of state.active.filter(id => !escalated.has(id))) {
         escalated.add(id)
@@ -420,12 +437,21 @@ export default (
           message: {
             customType: 'prewalk',
             display: false,
-            content:
+            content: [
+              remind,
               'Prewalk: Scott is frustrated or lost. You are back on the frontier model. Act on his message now: do the work or write the summary yourself, in plain short words. Do not ask him to type a command.'
+            ]
+              .filter(Boolean)
+              .join('\n\n')
           }
         }
       }
     }
+    if (remind) return { message: { customType: 'prewalk', display: false, content: remind } }
+  })
+
+  pi.on('session_compact', () => {
+    compacted = true
   })
 
   pi.on('tool_result', (event, ctx) => {
@@ -579,6 +605,7 @@ export default (
     plan = null
     state = { approved: false, active: [] }
     nudge = 'none'
+    compacted = false
     escalated.clear()
     verified.clear()
     proven.clear()

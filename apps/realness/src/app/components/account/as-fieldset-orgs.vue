@@ -47,7 +47,9 @@
 
 <template>
   <fieldset v-if="orgs.length" id="orgs" data-preference>
-    <h4 data-labeled>Orgs</h4>
+    <div>
+      <h4 data-labeled>Organizations</h4>
+    </div>
     <article
       v-for="org in orgs"
       :key="org.name"
@@ -79,8 +81,20 @@
 
 <style>
   fieldset#orgs {
+    & > div {
+      margin-block-end: calc(var(--base-line) * 0.5);
+
+      & > h4 {
+        margin-block: 0;
+      }
+    }
+
     & > article {
-      margin-block-start: var(--base-line);
+      margin-block: 0 var(--base-line);
+
+      &:last-child {
+        margin-block-end: 0;
+      }
 
       & > header {
         display: flex;

@@ -46,36 +46,10 @@ describe('@/components/site-nav', () => {
     const nav = wrapper.find('nav[aria-label="Site"]')
     expect(nav.exists()).toBe(true)
     expect(wrapper.text()).toContain('About')
-    expect(wrapper.text()).toContain('Docs')
-    expect(wrapper.text()).toContain('Pricing')
+    expect(wrapper.text()).not.toContain('Docs')
+    expect(nav.find('a[href="/pricing"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('License')
     expect(nav.find('a[href="/terms"]').text()).toBe('Legal')
-  })
-
-  it('hides the text links on the home route', () => {
-    const wrapper = mount()
-    expect(wrapper.find('menu[data-primary]').exists()).toBe(false)
-    expect(wrapper.find('details[data-nav-more]').exists()).toBe(false)
-    expect(wrapper.find('nav > span[data-identity] > a#about').exists()).toBe(
-      true
-    )
-  })
-
-  it('keeps About and Docs in view and folds the rest behind the overflow', () => {
-    mock_route.path = '/docs'
-    const wrapper = mount()
-    const primary = wrapper.get('menu[data-primary]')
-    expect(primary.findAll('a').map(link => link.text())).toEqual([
-      'About',
-      'Docs'
-    ])
-    const more = wrapper.get('details[data-nav-more] menu')
-    expect(more.findAll('a').map(link => link.text())).toEqual([
-      'Vault',
-      'Pricing',
-      'Prints',
-      'Legal'
-    ])
   })
 
   it('keeps the account icon beside the logo, labeled with the name', () => {
@@ -112,20 +86,19 @@ describe('@/components/site-nav', () => {
   it('keeps one top bar on the home route, with the version link at the end', () => {
     const wrapper = mount()
     const identity = wrapper.get('nav > span[data-identity]')
-    expect(identity.find('logo-as-link-stub').exists()).toBe(false)
-    expect(identity.find('a#account').exists()).toBe(false)
+    expect(identity.find('logo-as-link-stub').exists()).toBe(true)
+    expect(identity.find('a#account').exists()).toBe(true)
     const version = identity.get('a#about')
-    expect(version.attributes('href')).toBe('/about')
+    expect(version.attributes('href')).toBe('/docs')
     expect(version.text()).toContain('?')
     expect(identity.element.lastElementChild).toBe(version.element)
   })
 
-  it('drops the version link away from the home route', () => {
-    mock_route.path = '/docs'
-    const wrapper = mount()
-    expect(wrapper.find('nav > span[data-identity] > a#about').exists()).toBe(
-      false
-    )
+  it('keeps the version link on every route, pointing at the docs', () => {
+    mock_route.path = '/about'
+    const version = mount().get('nav > span[data-identity] > a#about')
+    expect(version.attributes('href')).toBe('/docs')
+    expect(version.attributes('aria-label')).toBe('Docs')
   })
 
   it('shows the blog back-link on home when arriving from the blog', () => {
@@ -141,27 +114,6 @@ describe('@/components/site-nav', () => {
     expect(link.text()).toBe('←')
     wrapper.unmount()
     window.history.replaceState({}, '', '/')
-  })
-
-  it('marks Pricing current on each tier, but not on another page', () => {
-    for (const path of [
-      '/pricing/endorse',
-      '/pricing/support',
-      '/pricing/sustain'
-    ]) {
-      mock_route.path = path
-      const wrapper = mount()
-      expect(wrapper.get('a[href="/pricing"]').attributes('aria-current')).toBe(
-        'page'
-      )
-      wrapper.unmount()
-    }
-    mock_route.path = '/about'
-    const wrapper = mount()
-    expect(
-      wrapper.get('a[href="/pricing"]').attributes('aria-current')
-    ).toBeUndefined()
-    wrapper.unmount()
   })
 
   it('marks Vault current on the vault page, but not elsewhere', () => {
@@ -181,14 +133,6 @@ describe('@/components/site-nav', () => {
     }
   })
 
-  it('in the vault, the overflow also holds Articles and Terminal for narrow screens', () => {
-    mock_route.path = '/vault'
-    const wrapper = mount()
-    const narrow = wrapper.findAll('details[data-nav-more] menu a[data-narrow]')
-    expect(narrow.map(link => link.text())).toEqual(['Articles', 'Terminal'])
-    wrapper.unmount()
-  })
-
   it('types the nav with an absolute itemtype, as microdata requires', () => {
     const nav = mount().find('nav[aria-label="Site"]')
     expect(nav.attributes('itemtype')).toBe(
@@ -197,53 +141,40 @@ describe('@/components/site-nav', () => {
   })
 })
 
-describe('vault navigation', () => {
+describe('one menu on every page', () => {
   beforeEach(() => {
     mock_current_user.value = null
     mock_me.value = undefined
   })
 
-  it('keeps the vault links on the terminal, articles, and artifacts', () => {
-    for (const path of ['/terminal', '/blog', '/blog/one-post', '/artifacts']) {
+  it('keeps the blog out of the header on every page', () => {
+    for (const path of ['/', '/vault', '/terminal', '/about']) {
       mock_route.path = path
       const wrapper = mount()
-      expect(wrapper.find('menu[data-vault]').exists()).toBe(true)
-      expect(wrapper.find('menu[data-primary]').exists()).toBe(false)
+      expect(wrapper.find('nav > menu a[href="/blog"]').exists()).toBe(false)
+      wrapper.unmount()
     }
-    mock_route.path = '/blogger'
-    expect(mount().find('menu[data-vault]').exists()).toBe(false)
   })
 
-  it('gives the vault its own links', () => {
-    mock_route.path = '/vault/docs'
-    const wrapper = mount()
-    const vault = wrapper.get('menu[data-vault]')
-    expect(vault.findAll('a').map(link => link.text())).toEqual([
-      'Vault',
-      'Docs',
-      'Articles',
-      'Terminal'
-    ])
-    expect(vault.findAll('a').map(link => link.attributes('href'))).toEqual([
-      '/vault',
-      '/vault/docs',
-      '/blog',
-      '/terminal'
-    ])
-    expect(wrapper.find('menu[data-primary]').exists()).toBe(false)
-    wrapper.unmount()
+  it('lays out the same links on home, the vault, and the site', () => {
+    for (const path of ['/', '/vault', '/terminal', '/docs']) {
+      mock_route.path = path
+      const wrapper = mount()
+      expect(wrapper.find('details').exists()).toBe(false)
+      expect(
+        wrapper
+          .get('nav > menu')
+          .findAll('a')
+          .map(link => link.text())
+      ).toEqual(['Vault', 'Terminal', 'About', 'Legal'])
+      wrapper.unmount()
+    }
   })
 
-  it('keeps the site links on a page outside the vault', () => {
+  it('points the version link at the vault docs inside the vault', () => {
+    mock_route.path = '/vault'
+    expect(mount().get('a#about').attributes('href')).toBe('/vault/docs')
     mock_route.path = '/about'
-    const wrapper = mount()
-    expect(wrapper.find('menu[data-vault]').exists()).toBe(false)
-    expect(
-      wrapper
-        .get('menu[data-primary]')
-        .findAll('a')
-        .map(link => link.text())
-    ).toEqual(['About', 'Docs'])
-    wrapper.unmount()
+    expect(mount().get('a#about').attributes('href')).toBe('/docs')
   })
 })

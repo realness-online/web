@@ -25,6 +25,7 @@ describe('@/utils/vault-items', () => {
       archived: true,
       actor: 'a-1',
       created: '2026-11-17T15:33:32-08:00',
+      updated: '2026-11-18T01:00:00.000Z',
       diagram: 'flowchart TD',
       nodes: { open: 2, done: 0, active: ['s1'], blocked: [] }
     }
@@ -76,6 +77,7 @@ describe('@/utils/vault-items', () => {
         archived: false,
         actor: '',
         created: '',
+        updated: '',
         diagram: null,
         nodes: { open: 0, done: 0, active: [], blocked: [] }
       }

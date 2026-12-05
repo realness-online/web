@@ -17,7 +17,12 @@ vi.mock('#root/tools/publish/renderer/static/scripts/plan-diagrams.js', () => ({
 }))
 vi.mock('pele', () => ({ mount: vi.fn() }))
 
-import { draw_diagrams, mark_diagrams } from '@/utils/diagrams'
+import {
+  draw_diagrams,
+  hide_until_drawn,
+  mark_diagrams,
+  reveal_when_drawn
+} from '@/utils/diagrams'
 
 after_each(() => {
   draw.mockClear()
@@ -51,4 +56,46 @@ it('reads a fenced Mermaid block into a drawable one', () => {
   const pre = page.querySelector('pre')
   expect(pre?.className).toBe('mermaid')
   expect(pre?.textContent).toBe('flowchart LR')
+})
+
+it('marks each block drawn or failed, so nothing waits forever', async () => {
+  const page = container(
+    '<pre class="mermaid">flowchart LR</pre><pre class="mermaid">broken diagram</pre>'
+  )
+  await draw_diagrams(page)
+  const blocks = [...page.querySelectorAll('pre.mermaid')]
+  expect(blocks.map(block => block.dataset.diagram)).toEqual([
+    'drawn',
+    'failed'
+  ])
+})
+
+it('keeps the page hidden until every diagram settles', async () => {
+  const page = container('<pre class="mermaid">flowchart LR</pre>')
+  const block = page.querySelector('pre.mermaid')
+  hide_until_drawn()
+  expect(document.documentElement.dataset.diagrams).toBe('pending')
+  reveal_when_drawn(page, { timeout: null })
+  expect(document.documentElement.dataset.diagrams).toBe('pending')
+  block.dataset.diagram = 'failed'
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(document.documentElement.dataset.diagrams).toBe('ready')
+  delete document.documentElement.dataset.diagrams
+})
+
+it('reveals anyway when an off-screen cover never draws', async () => {
+  const page = container('<pre class="mermaid">flowchart LR</pre>')
+  hide_until_drawn()
+  reveal_when_drawn(page, { timeout: 0 })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(document.documentElement.dataset.diagrams).toBe('ready')
+  delete document.documentElement.dataset.diagrams
+})
+
+it('reveals at once when every diagram has already drawn', () => {
+  const page = container('<pre class="mermaid" data-diagram="drawn">x</pre>')
+  hide_until_drawn()
+  reveal_when_drawn(page, { timeout: null })
+  expect(document.documentElement.dataset.diagrams).toBe('ready')
+  delete document.documentElement.dataset.diagrams
 })

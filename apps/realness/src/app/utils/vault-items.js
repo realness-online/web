@@ -42,6 +42,7 @@ export const read_plans = html =>
     archived: plan.archived === 'true',
     actor: plan.actor ?? '',
     created: plan.created ?? '',
+    updated: plan.updated ?? '',
     diagram: plan.diagram || null,
     nodes: {
       open: Number(plan.nodes?.open ?? 0),

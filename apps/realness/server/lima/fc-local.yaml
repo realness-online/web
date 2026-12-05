@@ -32,6 +32,11 @@ mounts:
   - location: '{{orgs}}'
     mountPoint: /host/orgs
     writable: true
+  # The Mac's pi folder; the owner's box mounts its skills and tools read-only,
+  # so a change on the Mac is live in the next chat with no rebuild.
+  - location: '{{pi}}'
+    mountPoint: /host/pi
+    writable: false
 # Mac-facing ports for the dev halo (r3d). Explicit because Lima's automatic
 # forward skips a guest port whose host number is taken - the Mac's 8080 is
 # often an unrelated service - and the failure is silent. From the Mac:

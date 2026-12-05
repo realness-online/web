@@ -283,3 +283,34 @@ it('a lease gives Chrome a writable temp folder of its own', async t => {
   assert.ok(temp.startsWith(dir), `TMPDIR was '${temp}'`)
   assert.ok(existsSync(temp), 'the temp folder does not exist')
 })
+
+it('a lease past its end returns itself and stops the Chrome', async t => {
+  const fake = await door({})
+  t.after(fake.close)
+  const dir = mkdtempSync(out_path('chrome-expire-'))
+  t.after(() => {
+    stop_lease(dir)
+    rmSync(dir, { recursive: true, force: true })
+  })
+  shell_for(dir)
+  process.env.REALNESS_CHROME_MINUTES = '0.005'
+  t.after(() => delete process.env.REALNESS_CHROME_MINUTES)
+  const run = await chrome([], fake, dir)
+  assert.equal(run.code, 0, run.err)
+  const { pid } = JSON.parse(readFileSync(lease_file(dir), 'utf8'))
+  const alive = () => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const deadline = Date.now() + 5000
+  while (alive() && Date.now() < deadline)
+    await new Promise(done => {
+      setTimeout(done, 100)
+    })
+  assert.equal(alive(), false, 'the Chrome still runs past its lease')
+  assert.equal(existsSync(lease_file(dir)), false)
+})

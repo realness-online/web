@@ -414,6 +414,37 @@ describe('key-commands plugin', () => {
       expect(mock_key_commands.execute_command).not.toHaveBeenCalled()
     })
 
+    it('runs a combo binding from the input box, as Option+T must', () => {
+      mock_key_commands.check_input_focus.mockReturnValue(true)
+      mock_key_commands.get_available_commands.value = [
+        {
+          key: 'alt-t',
+          command: 'view::Toggle_Thinking',
+          parameters: {},
+          context: 'Global'
+        }
+      ]
+      const prevent_default = vi.fn()
+      const event = {
+        code: 'KeyT',
+        key: 't',
+        shiftKey: false,
+        ctrlKey: false,
+        altKey: true,
+        metaKey: false,
+        preventDefault: prevent_default,
+        stopImmediatePropagation: vi.fn()
+      }
+
+      if (keydown_handler) keydown_handler(event)
+
+      expect(prevent_default).toHaveBeenCalled()
+      expect(mock_key_commands.run_command).toHaveBeenCalledWith(
+        'view::Toggle_Thinking',
+        {}
+      )
+    })
+
     it('updates input focus state on keydown', () => {
       const event = {
         code: 'Escape',

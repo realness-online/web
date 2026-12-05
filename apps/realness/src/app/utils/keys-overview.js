@@ -117,10 +117,10 @@ const KEY_GROUPS = [
     id: 'home',
     title: 'Views',
     summary:
-      'Backquote toggles chat. Option+key, or Option+Space then the key.',
+      'Backquote toggles chat, t the thinking text. Option+key, or Option+Space then the key.',
     scope: 'Any screen, even while typing. Chat needs sign-in.',
     constraints: ['Terminal layouts wait for a wide screen.'],
-    commands: ['view::Toggle_Chat']
+    commands: ['view::Toggle_Chat', 'view::Toggle_Thinking']
   },
   {
     id: 'unbound',
@@ -148,13 +148,11 @@ const KEY_GROUPS = [
     ],
     commands: [
       'nav::Go_Thoughts',
+      'nav::Go_Vault',
       'nav::Go_Terminal',
-      'nav::Go_Account',
       'nav::Go_About',
       'nav::Go_Docs',
-      'nav::Go_Prints',
-      'nav::Go_Pricing',
-      'nav::Go_Legal'
+      'nav::Go_Account'
     ]
   }
 ]
@@ -178,8 +176,6 @@ const keys_by_command = (keymap = default_keymap) => {
     }
   return map
 }
-
-const is_modifier = key => key.includes('ctrl-') || key.includes('alt-')
 
 /**
  * Build one group's rows from the keymap.
@@ -208,7 +204,7 @@ const entries_for = group => {
         command,
         description: get_command_description(command),
         owner: 'keymap',
-        reachable: !is_modifier(key)
+        reachable: true
       })
   }
   return rows

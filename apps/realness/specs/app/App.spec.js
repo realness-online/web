@@ -1009,10 +1009,10 @@ describe('App.vue', () => {
       expect(mock_router_push).toHaveBeenCalledWith('/docs')
     })
 
-    it('navigates to pricing', () => {
-      const handler = registered_handlers['nav::Go_Pricing']
+    it('navigates to vault', () => {
+      const handler = registered_handlers['nav::Go_Vault']
       handler()
-      expect(mock_router_push).toHaveBeenCalledWith('/pricing')
+      expect(mock_router_push).toHaveBeenCalledWith('/vault')
     })
   })
 

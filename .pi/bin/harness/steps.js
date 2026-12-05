@@ -24,6 +24,7 @@ export const steps = {
       area: 'harness',
       run: 'node .pi/bin/graphics/themes.js --check && node .pi/bin/graphics/palette-sync.js --check'
     },
+    { name: 'item-ids', area: 'harness', run: 'node .pi/bin/checks/item-ids.js' },
     { name: 'ds-store', area: 'harness', run: 'node .pi/bin/checks/ds-store.js' },
     { name: 'deep-imports', area: 'harness', run: 'node .pi/bin/checks/deep-imports.js' },
     { name: 'pi-version', area: 'harness', run: 'node .pi/bin/checks/pi-version.js' },

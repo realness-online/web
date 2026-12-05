@@ -3,6 +3,7 @@ import { it } from 'node:test'
 import {
   metrics_from,
   metric_fields,
+  owner_hours,
   percentile,
   summarize
 } from '../../src/halo/metrics.js'
@@ -86,4 +87,25 @@ it('the first turn is summarized on its own, apart from create', () => {
   assert.deepEqual(metrics.turn, { count: 2, p50: 4000, p99: 9000 })
   assert.deepEqual(metrics.create.vm_ms, { count: 1, p50: 100, p99: 100 })
   assert.deepEqual(metric_fields(metrics).turn_p50, 4000)
+})
+
+it('owner_hours sums running time per owner inside the window', () => {
+  const h = hour => new Date(Date.UTC(2026, 0, 1, hour)).toISOString()
+  const traces = {
+    a: [
+      { ts: h(1), event: 'create' },
+      { ts: h(3), event: 'idle' },
+      { ts: h(5), event: 'reload' }
+    ],
+    b: [
+      { ts: h(0), event: 'create' },
+      { ts: h(2), event: 'destroy' }
+    ]
+  }
+  const rows = owner_hours(
+    [{ id: 'a', owner: '+1' }, { id: 'b', owner: '+1' }, { id: 'c' }],
+    id => traces[id] ?? [],
+    { from: Date.parse(h(1)), to: Date.parse(h(6)) }
+  )
+  assert.deepEqual(rows, [{ owner: '+1', actor_hours: 4 }])
 })

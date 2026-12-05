@@ -20,16 +20,35 @@ const KEPT_TURNS = 2
 export const lapsed = (last, now) =>
   last !== undefined && now - last >= CACHE_WINDOW_MS
 
+/**
+ * A message's words: its content as text, or the text parts of a list, which
+ * is how a model's answer arrives beside its tool calls.
+ * @param {unknown} content
+ */
+const words_of = content =>
+  (Array.isArray(content)
+    ? content
+        .filter(part => part?.type === 'text')
+        .map(part => part.text)
+        .join(' ')
+    : String(content ?? '')
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+
 /** The last turns as one short note, or undefined to start from nothing. */
 export const handoff_of = messages => {
-  const turns = messages.filter(message => message.role !== 'system')
+  const turns = messages
+    .filter(message => message.role === 'user' || message.role === 'assistant')
+    .map(message => ({ role: message.role, text: words_of(message.content) }))
+    .filter(turn => turn.text)
   if (!turns.length) return undefined
-  const kept = turns.slice(-KEPT_TURNS * 2).map(message => {
-    const text = String(message.content ?? '')
-      .replace(/\s+/g, ' ')
-      .trim()
-    return `${message.role === 'user' ? 'They asked' : 'You answered'}: ${text}`
-  })
+  const kept = turns
+    .slice(-KEPT_TURNS * 2)
+    .map(
+      ({ role, text }) =>
+        `${role === 'user' ? 'They asked' : 'You answered'}: ${text}`
+    )
   const note = `Earlier in this chat. ${kept.join(' ')}`
   return note.length > HANDOFF ? `${note.slice(0, HANDOFF - 1)}…` : note
 }

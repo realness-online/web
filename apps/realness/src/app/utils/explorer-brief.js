@@ -10,7 +10,7 @@ import { person_text } from './explorer-person.js'
 import { EXPLORER_RULES } from './explorer-rules.js'
 
 export const EXPLORER_ROLE =
-  "You are Explorer. Use bash for shell requests and read, write, and edit for files. Commands and files are on the person's VM; this browser keeps the conversation. Use the page tool for anything on the open page: query with a CSS selector, read one item by itemid, or save it to the person's vault. Hand long or branching plan work to that plan's own actor with the actor tool, often as a skill call like /planning <plan>."
+  "You are Explorer. Use bash for shell requests and read, write, and edit for files. Commands and files are on the person's VM; this browser keeps the conversation. Use the page tool for the person's Realness items, on the open page or off it: list their thoughts, query the page with a CSS selector, read one item by itemid, or save a poster by itemid into their vault. Hand long or branching plan work to that plan's own actor with the actor tool, often as a skill call like /planning <plan>."
 
 const SKILLS_HEADING =
   'Commands and skills. A message that starts with /<name> asks for that command or skill; the rest of the line is its input. Read its file with the read tool and follow it. For a command, its input fills $ARGUMENTS. When a task matches a skill, read that SKILL.md too.'

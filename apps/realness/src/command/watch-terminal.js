@@ -1145,6 +1145,15 @@ export const local_panel_lines = (local, on = true, width = DEFAULT_WIDTH) => {
   ]
 }
 
+/** One row per local service, so the stack reads as one section. */
+export const local_service_lines = (services, on = true) => {
+  if (services?.status !== 'ok') return []
+  return (services.rows ?? []).map(row => {
+    const state = row.state === 'running' ? 'running' : 'sleeping'
+    return paint(`${row.name}  ${row.state}`, state, on)
+  })
+}
+
 /** Month-to-date total extended at the daily average to the month's end. */
 const projection = (total, daily) => {
   if (!daily.length) return null
@@ -1417,6 +1426,7 @@ const right_natural = (panels, on) =>
     ...machine_panel(panels.resources, on).lines,
     ...halo_panel_lines(panels.halos, on, Infinity),
     ...local_panel_lines(local_of(panels), on, Infinity),
+    ...local_service_lines(panels.local_services, on),
     model_panel_lines(panels.cost, Infinity, on)[0]
   ]) + BOX_SIDES
 
@@ -1603,7 +1613,8 @@ const box_makers = (panels, on, now, tier) => {
             title: 'local',
             lines: [
               ...local_light_lines(panels, on),
-              ...local_panel_lines(local_of(panels), on, inner)
+              ...local_panel_lines(local_of(panels), on, inner),
+              ...local_service_lines(panels.local_services, on)
             ]
           }
         : null,

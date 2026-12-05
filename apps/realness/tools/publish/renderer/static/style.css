@@ -184,6 +184,10 @@ figure {
   height: min(56.25vw, 72dvh);
   overflow: hidden;
 
+  &:not(:has(img)) {
+    height: auto;
+  }
+
   img {
     min-height: 0;
     width: 100%;

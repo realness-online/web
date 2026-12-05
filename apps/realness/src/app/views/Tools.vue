@@ -6,7 +6,7 @@
     <header>
       <nav aria-label="Related">
         <router-link to="/vault">Vault</router-link>
-        <router-link to="/blog">Articles</router-link>
+        <router-link to="/blog">Blog</router-link>
       </nav>
     </header>
     <p v-if="error" role="status">{{ error }}</p>

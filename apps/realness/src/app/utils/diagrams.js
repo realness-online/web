@@ -29,6 +29,7 @@ export const draw_diagrams = async container => {
       () => true,
       () => false
     )
+    block.dataset.diagram = ok ? 'drawn' : 'failed'
     if (ok) {
       drawn.push(block)
       continue
@@ -64,6 +65,40 @@ export const mark_diagrams = container => {
 export const hide_until_drawn = (document = globalThis.document) => {
   if (document && 'diagrams' in document.documentElement.dataset) return
   if (document) document.documentElement.dataset.diagrams = 'pending'
+}
+
+/** A cover off screen draws when it arrives, so the wait must end anyway. */
+export const DIAGRAM_WAIT_MS = 1200
+
+/**
+ * Keep the page hidden until every diagram now on it has drawn or failed.
+ * A plan cover draws as it arrives, so the raw Mermaid text never shows.
+ * @param {ParentNode | null | undefined} [container]
+ * @param {{ timeout?: number | null }} [options]
+ */
+export const reveal_when_drawn = (
+  container = globalThis.document,
+  { timeout = DIAGRAM_WAIT_MS } = {}
+) => {
+  if (!container) return
+  const blocks = [...container.querySelectorAll('pre.mermaid')]
+  const settled = block => Boolean(block.dataset.diagram)
+  const observer = new MutationObserver(() => {
+    if (blocks.every(settled)) finish()
+  })
+  const finish = () => {
+    clearTimeout(timer)
+    observer.disconnect()
+    reveal_diagrams()
+  }
+  const timer =
+    timeout === null ? undefined : globalThis.setTimeout(finish, timeout)
+  if (blocks.every(settled)) return finish()
+  for (const block of blocks)
+    observer.observe(block, {
+      attributes: true,
+      attributeFilter: ['data-diagram']
+    })
 }
 
 /** @param {Document} document */

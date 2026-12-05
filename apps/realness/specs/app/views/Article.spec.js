@@ -87,7 +87,7 @@ describe('@/views/Article', () => {
     const header = page.get('header')
     expect(header.get('h1').text()).toBe('Scott Fryxell')
     expect(header.get('p').text()).toBe('Humanist Software Developer')
-    expect(header.get('nav a').attributes('href')).toBe('/blog')
+    expect(header.get('h1 a').attributes('href')).toBe('/blog')
   })
 
   it('says so when no article has that address', async () => {

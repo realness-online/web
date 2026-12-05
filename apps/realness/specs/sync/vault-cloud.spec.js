@@ -57,9 +57,20 @@ it('a person reads their own uploaded plans from storage', async () => {
   const mine = await call('GET', 'v1/vault/projects', { headers: as(A) })
   assert.equal(mine.status, 200)
   assert.deepEqual(
-    read_items(await mine.text(), 'plan').map(item => item.title),
+    read_items(await mine.text(), 'plan').map(item => item.path),
+    ['Projects/a.md']
+  )
+  const one = await call('GET', 'v1/vault/plan?path=Projects/a.md', {
+    headers: as(A)
+  })
+  assert.deepEqual(
+    read_items(await one.text(), 'plan').map(item => item.title),
     ['Mine']
   )
+  const theirs = await call('GET', 'v1/vault/plan?path=Projects/b.md', {
+    headers: as(A)
+  })
+  assert.equal(theirs.status, 404)
   const note = await call('GET', 'v1/vault/note?path=Projects/a.md', {
     headers: as(A)
   })
@@ -111,9 +122,9 @@ it('a write through sync shows on the next read', async () => {
   const listed = await call('GET', 'v1/vault/projects', { headers: as(A) })
   assert.deepEqual(
     read_items(await listed.text(), 'plan')
-      .map(item => item.title)
+      .map(item => item.path)
       .sort(),
-    ['Fresh', 'Mine']
+    ['Projects/a.md', 'Projects/c.md']
   )
 })
 
@@ -165,11 +176,20 @@ it('x4: a member sees the plans of the orgs they are in, named by the org', asyn
     'orgs/+team/Projects/big/index.md',
     plan(A, 'Folder').replace('plans/1', 'plans/8')
   )
+  await storage.put(
+    'orgs/+team/Archive/Projects/old/index.md',
+    plan(A, 'Old').replace('plans/1', 'plans/7')
+  )
   const theirs = await call('GET', 'v1/vault/projects', { headers: as(B) })
   const plans = read_items(await theirs.text(), 'plan')
   const shared = plans.filter(item => item.area === 'Team')
-  assert.deepEqual(shared.map(item => item.title).sort(), ['Folder', 'Shared'])
-  assert.ok(plans.some(item => item.title === 'Theirs'))
+  assert.deepEqual(shared.map(item => item.title).sort(), [
+    'Folder',
+    'Old',
+    'Shared'
+  ])
+  assert.equal(shared.find(item => item.title === 'Old')?.archived, 'true')
+  assert.ok(plans.some(item => item.path === 'Projects/b.md'))
   const outside = await call('GET', 'v1/vault/projects', { headers: as(C) })
   const seen =
     outside.status === 200 ? read_items(await outside.text(), 'plan') : []
