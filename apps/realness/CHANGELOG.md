@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Cost per person** - `realness costs` shows each person's actor hours
+  and model cost for the month; each halo reports its owners' hours.
+- **Checkout returns to Account** - After buying credit, the person lands
+  back on Account and sees the new balance.
+- **Ship steps the version** - `npm run ship` makes 3.0.4 from 3.0.3;
+  `npm run ship -- --alpha` makes a letter release.
+- **Plan diagrams** - A plan page shows once its diagrams are drawn.
+
 ## v3.0.3 - 2026-12-03
 
 - **Chat keeps its sessions** - After each turn, a chat is saved as a

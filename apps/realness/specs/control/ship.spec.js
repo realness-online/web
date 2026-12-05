@@ -7,14 +7,21 @@ import {
   touches
 } from '../../tools/control/scripts/ship.js'
 
-it('the release line steps one letter', () => {
-  assert.equal(next_version('3.0.0-i'), '3.0.0-j')
-  assert.equal(next_version('3.0.0-a'), '3.0.0-b')
-  assert.equal(next_version('3.0.0'), '3.0.0-a')
+it('a release steps the last number', () => {
+  assert.equal(next_version('3.0.3'), '3.0.4')
+  assert.equal(next_version('3.0.2-a'), '3.0.3')
+})
+
+it('an alpha steps one letter', () => {
+  assert.equal(next_version('3.0.0-i', { alpha: true }), '3.0.0-j')
+  assert.equal(next_version('3.0.0', { alpha: true }), '3.0.0-a')
 })
 
 it('a finished line and a broken version are refused', () => {
-  assert.throws(() => next_version('3.0.0-z'), /end of its line/)
+  assert.throws(
+    () => next_version('3.0.0-z', { alpha: true }),
+    /end of its line/
+  )
   assert.throws(() => next_version('three'), /cannot read version/)
 })
 

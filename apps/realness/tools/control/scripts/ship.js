@@ -50,11 +50,17 @@ const gcloud_python = () => {
 const read = (program, args) =>
   exec_file_sync(program, args, { encoding: 'utf8' })
 
-/** The next letter on the release line: 3.0.0-i becomes 3.0.0-j. */
-export const next_version = current => {
+/**
+ * The next release: 3.0.3 becomes 3.0.4. An alpha steps one letter: 3.0.0-i
+ * becomes 3.0.0-j, and 3.0.0 becomes 3.0.0-a.
+ * @param {string} current
+ * @param {{ alpha?: boolean }} [options]
+ */
+export const next_version = (current, { alpha = false } = {}) => {
   const parts = VERSION.exec(current)
   if (!parts) throw new Error(`cannot read version "${current}"`)
   const [, major, minor, patch, letter] = parts
+  if (!alpha) return `${major}.${minor}.${Number(patch) + 1}`
   if (!letter) return `${major}.${minor}.${patch}-a`
   if (letter === 'z') throw new Error(`${current} is the end of its line`)
   const following = String.fromCharCode(letter.charCodeAt(0) + 1)
@@ -161,6 +167,7 @@ export const main = () => {
   const halo = args.find(arg => arg.startsWith('--halo='))?.slice(HALO_FLAG)
   const dry_run = args.includes('--dry-run')
   const resume = args.includes('--resume')
+  const alpha = args.includes('--alpha')
   const dirty = git(['status', '--porcelain'])
   if (dirty && !dry_run) {
     err('uncommitted changes; a release must match its tag')
@@ -183,7 +190,7 @@ export const main = () => {
       run('git', ['push', '-f', 'origin', `v${current}`])
     }
   }
-  const next = resume ? current : next_version(current)
+  const next = resume ? current : next_version(current, { alpha })
   const previous = git([
     'describe',
     '--tags',
