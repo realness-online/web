@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.4 - 2026-12-05
+
 - **Cost per person** - `realness costs` shows each person's actor hours
   and model cost for the month; each halo reports its owners' hours.
 - **Checkout returns to Account** - After buying credit, the person lands
