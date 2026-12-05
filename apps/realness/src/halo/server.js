@@ -10,7 +10,14 @@ import {
 import { halo_pass_secret } from '#root/src/sign-on/node/halo-secret.js'
 import { connect } from 'node:net'
 import { extname, join, sep } from 'node:path'
-import { BadRequest, Full, HALO_FAILURES, NotFound, Parking } from './errors.js'
+import {
+  BadRequest,
+  Full,
+  HALO_FAILURES,
+  NoCredit,
+  NotFound,
+  Parking
+} from './errors.js'
 import { verify_halo_pass } from '#root/src/sign-on/node/halo-pass.js'
 import { limit_path } from '#root/src/files/paths.js'
 import { can } from '#root/src/can/can.js'
@@ -871,6 +878,8 @@ export const make_server = (
         return json(response, HTTP.NOT_FOUND, { error: 'no such actor' })
       if (error instanceof Full)
         return json(response, HTTP.UNAVAILABLE, { error: error.message })
+      if (error instanceof NoCredit)
+        return json(response, HTTP.PAYMENT_REQUIRED, { error: error.message })
       if (error instanceof Parking) {
         response.setHeader('retry-after', String(PARKING_RETRY_S))
         return json(response, HTTP.UNAVAILABLE, { error: error.message })

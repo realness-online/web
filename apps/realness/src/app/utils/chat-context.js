@@ -61,13 +61,19 @@ const ITEMID = /\/\+\d+\/[a-z]+\/\d+/g
 const NAMED_LIMIT = 20
 
 /** The vault note the page shows: its itemid from the address, its file from the page's own footer. */
+const PLAN_FILE = /(^|\/)Projects\/.+\.md$/
+
 const page_note = (route, page) => {
   const itemid = /^\/vault(\/\+.+)$/.exec(route.path)?.[1]
   if (!itemid) return null
   const file = page
     ?.querySelector('footer[aria-label="Note file"] code')
     ?.textContent?.trim()
-  return { itemid, ...(file ? { file } : {}) }
+  return {
+    itemid,
+    ...(file ? { file } : {}),
+    ...(file && PLAN_FILE.test(file) ? { skill: 'planning' } : {})
+  }
 }
 
 /** The items the page's words name, beyond the page itself and what it shows as items. */

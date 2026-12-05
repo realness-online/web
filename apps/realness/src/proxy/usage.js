@@ -17,6 +17,7 @@ import {
 } from './rows.js'
 import { usage_stats } from './report.js'
 import { item_html } from '#root/lib/items.js'
+import { actor_row, halo_owners } from './actor-time.js'
 /* eslint-disable no-await-in-loop -- compaction retries wait between tries */
 
 export { day_files, sum_rows }
@@ -240,6 +241,7 @@ const KEEP_DAYS = 62
  * counted in memory; each proxy instance keeps its own count.
  */
 export const usage_ledger = (storage, append = {}) => {
+  const owners = halo_owners(storage)
   const totals = new Map()
   const total = (phone, day) => {
     const key = `${phone} ${day}`
@@ -348,6 +350,8 @@ export const usage_ledger = (storage, append = {}) => {
           .join(''),
         phone
       )
+      const actor = actor_row(await owners(), phone, day)
+      if (actor) rows.push(actor)
       return { rows, cost: rows.reduce((sum, row) => sum + row.cost, 0) }
     }
   }

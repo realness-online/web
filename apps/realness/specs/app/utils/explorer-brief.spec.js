@@ -32,6 +32,10 @@ describe('explorer-brief', () => {
     expect(sections.filter(({ text }) => !text.trim())).toEqual([])
   })
 
+  it('m3: chat is told to search past sessions before it answers', () => {
+    expect(brief()).toContain('call remember and search past sessions')
+  })
+
   it('k4: chat is told it reaches thoughts and posters off the page', () => {
     expect(brief()).toContain('on the open page or off it')
     expect(brief()).toContain('thoughts lists their thoughts')

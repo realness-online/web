@@ -660,6 +660,7 @@ export class ActorStore extends Store {
    */
   async create(owner, { paths = null, startup = null } = {}) {
     if (this.closed) throw new Parking('the halo is parking; try again')
+    await this.check_credit(owner)
     this.#claim_memory()
     try {
       const record = await this.lock.run(() =>
@@ -853,6 +854,7 @@ export class ActorStore extends Store {
       const init_ms = performance.now() - init_started
       this.#write(record)
       this.trace(record.id, 'create', {
+        owner: record.owner,
         hostname: record.hostname,
         machine_id: record.machine_id,
         tap: record.tap,
@@ -1347,6 +1349,7 @@ export class ActorStore extends Store {
     const record = this.get(id)
     if (record.state === 'running') return record
     if (this.closed) throw new Parking('the halo is parking; try again')
+    await this.check_credit(record.owner)
     const started = performance.now()
     const startup = this.#startup(id, progress ?? {})
     let timings
@@ -1693,6 +1696,7 @@ export class ActorStore extends Store {
    */
   restore(export_id, owner, { start = true } = {}) {
     return this.lock.run(async () => {
+      await this.check_credit(owner)
       if (!ID.test(export_id)) throw new NotFound(`export ${export_id}`)
       const export_dir = join(this.exports_dir, export_id)
       if (!exists_sync(join(export_dir, 'manifest.json')))
@@ -1732,6 +1736,7 @@ export class ActorStore extends Store {
           )
           const seed = this.seed_fingerprint()
           this.trace(record.id, 'restore', {
+            owner: record.owner,
             source: export_id,
             artifacts_sha256: digest,
             seed,

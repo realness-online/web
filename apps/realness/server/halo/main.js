@@ -154,6 +154,7 @@ await Promise.all(
     LOG.info(`pty stream on ${address}:${values['pty-port']}`)
   })
 )
+const NO_ACTOR = 'a-000000000000'
 const proxy_url = (
   environment.services.starter_proxy_url ?? environment.services.proxy_url
 ).replace(/\/$/, '')
@@ -171,6 +172,14 @@ const limits = process.env.MODEL_PASS_SECRET
       return reply.json()
     }
   : null
+if (limits)
+  store.credit = async owner => {
+    const status = await limits({ owner, id: NO_ACTOR }).catch(error => {
+      LOG.warn(`credit check failed for ${owner}: ${error.message}`)
+      return null
+    })
+    return status?.actor_time !== false
+  }
 const [halo] = hostname().split('.')
 const record_secret_file = process.env.RECORD_SECRET_FILE
 if (sync_url && !record_secret_file)

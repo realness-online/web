@@ -259,7 +259,7 @@ export const installed_name = name =>
   MODULES.has(name) ? name : name.replace(/\.js$/, '')
 
 /** `pi` once it holds across two checks, `starting` while its launcher runs. */
-const PI_STATE =
+export const PI_STATE =
   'pgrep -x pi >/dev/null && sleep 0.1 && pgrep -x pi >/dev/null && echo pi && exit 0; ' +
   "pgrep -f '(/usr/local/bin/realness|/realness/bin/pi)( |$)' >/dev/null && echo starting || echo none"
 const OPENER_RETRY_MS = 2000
@@ -1015,6 +1015,7 @@ export class BoxStore extends Store {
     if (this.closed) throw new HaloError('the halo is parking')
     if (!/^\+[1-9]\d{6,14}$/.test(owner))
       throw new BadRequest('verified owner required')
+    await this.check_credit(owner)
     const seed = this.seed_status()
     if (!seed.matches)
       throw new HaloError(
@@ -1051,7 +1052,10 @@ export class BoxStore extends Store {
     }
     await this.#recover(record, startup)
     if (!this.sync_url) await this.#start_pi(record, startup)
-    this.trace(id, 'create', { hostname: record.hostname })
+    this.trace(id, 'create', {
+      owner: record.owner,
+      hostname: record.hostname
+    })
     return record
   }
 
@@ -1450,12 +1454,17 @@ export class BoxStore extends Store {
     const record = this.get(id)
     /** Right after a hard stop the init can still look alive; only an agent that answers is a running box. */
     const running = record.state === 'running' && (await this.#answers(record))
-    if (running) return record
+    if (!running) await this.check_credit(record.owner)
+    if (running) {
+      await this.#start_pi(record, this.#startup(id))
+      return record
+    }
     record.last_activity = now_iso()
     if (record.state === 'idle') {
       record.state = 'running'
       this.#write(record)
       this.trace(id, 'reload', { from_memory: true })
+      await this.#start_pi(record, this.#startup(id))
       return record
     }
     await this.#release_runtime(record)
@@ -1722,6 +1731,7 @@ export class BoxStore extends Store {
   /* node:coverage disable */
   /** A new box with the export's files and trace; another owner's export is a 404. */
   async restore(export_id, owner, { start = true } = {}) {
+    await this.check_credit(owner)
     const export_dir = join(this.exports_dir, export_id)
     const manifest_path = join(export_dir, 'manifest.json')
     if (!ID.test(export_id) || !exists_sync(manifest_path))
@@ -1751,6 +1761,7 @@ export class BoxStore extends Store {
           )
         }
         this.trace(record.id, 'restore', {
+          owner: record.owner,
           source: export_id,
           artifacts_sha256: digest
         })

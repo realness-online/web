@@ -7,6 +7,9 @@ import brief from 'virtual:explorer-brief'
 
 const RUN_TOOL = '.pi/bin/harness/run-tool.js'
 
+/** Tools chat always sees: a search it must reach for is a search it skips. */
+const ALWAYS = new Set(['remember'])
+
 /**
  * @param {{ exec: Function }} shell the VM the chat's commands run on
  * @param {Array<{ extension: string, name: string, description: string, parameters: object }>} [declared]
@@ -16,7 +19,7 @@ export const pi_tools = (shell, declared = brief.tools) =>
     name,
     description,
     parameters,
-    deferred: /** @type {const} */ (true),
+    deferred: !ALWAYS.has(name),
     async execute(params) {
       let text = ''
       const result = await shell.exec(

@@ -16,6 +16,7 @@ import {
   verify_stripe
 } from './billing.js'
 import { HTTP } from '#root/lib/http.js'
+import { actor_time_allowed } from './actor-time.js'
 
 const MIN_SECRET_BYTES = 32
 const MAX_CLIENT_CHARS = 120
@@ -208,17 +209,21 @@ export const limit_handler = ({
     if (!who) return response.writeHead(HTTP.UNAUTHORIZED).end()
     try {
       const plan = await plan_for(who.phone)
-      const [spent, period] = await Promise.all([
+      const [spent, period, today] = await Promise.all([
         ledger.spent(who.phone),
         plan.paid
           ? ledger.spent_since(who.phone, plan.paid.start)
-          : { tokens: 0, cost: 0, paid: 0 }
+          : { tokens: 0, cost: 0, paid: 0 },
+        ledger.day(who.phone, new Date().toISOString().slice(0, ISO_DATE))
       ])
-      json(
-        response,
-        HTTP.OK,
-        limit_status(plan, { ...spent, period }, { pay_url })
-      )
+      const status = limit_status(plan, { ...spent, period }, { pay_url })
+      json(response, HTTP.OK, {
+        ...status,
+        actor_time: actor_time_allowed({
+          rows: today.rows,
+          credit_left: status.paid?.left ?? 0
+        })
+      })
     } catch {
       response.writeHead(HTTP.UNAVAILABLE).end()
     }

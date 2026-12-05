@@ -4,6 +4,7 @@ import { client } from '#root/src/files/client.js'
 import { person_target, sync_target } from '#root/src/files/target.js'
 import { actor_client, actor_url } from '#root/src/harness/actor.js'
 import { return_files } from '#root/src/harness/return.js'
+import { refresh_actor } from '#root/src/harness/refresh.js'
 import {
   find_root,
   sync_harness,
@@ -270,6 +271,10 @@ export const run_harness = async (
 
   if (command === 'turn-start') {
     await turn_start({ root, state, session })
+    if (actor)
+      await refresh_actor({ root, state, issue }).catch(error =>
+        stderr.write(`realness: vault refresh skipped: ${error.message}\n`)
+      )
     if (json)
       stdout.write(`${JSON.stringify({ ok: true, command, result: null })}\n`)
     return 0

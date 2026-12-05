@@ -1,4 +1,5 @@
 import { randomUUID as random_uuid } from 'node:crypto'
+import { NoCredit } from './errors.js'
 import { logger } from './log.js'
 import { HTTP } from '#root/lib/http.js'
 import { MIB, MS_PER_MINUTE } from '#root/lib/units.js'
@@ -95,6 +96,8 @@ export const chat_handlers = ({
     try {
       guest = await connect(await store.ensure_running(id))
     } catch (error) {
+      if (error instanceof NoCredit)
+        return text(response, HTTP.PAYMENT_REQUIRED, `${error.message}\n`)
       LOG.warn(`chat bridge failed for ${id}: ${error.message}`)
       return text(response, HTTP.BAD_GATEWAY, 'chat is unavailable\n')
     }

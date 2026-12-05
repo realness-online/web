@@ -7,6 +7,12 @@ const declared = [
     name: 'remember',
     description: 'Ranked recall over past pi sessions.',
     parameters: { type: 'object', properties: { query: { type: 'string' } } }
+  },
+  {
+    extension: '.pi/extensions/plans/index.js',
+    name: 'plans',
+    description: 'Read and change plan files.',
+    parameters: { type: 'object', properties: {} }
   }
 ]
 
@@ -31,9 +37,14 @@ describe('pi tools in chat', () => {
     expect(tool.parameters).toEqual(declared[0].parameters)
   })
 
-  it('d3: holds each pi tool back until chat loads it with tool_search', () => {
+  it('d3: holds a pi tool back until chat loads it with tool_search', () => {
+    const [, plans] = pi_tools(shell(''), declared)
+    expect(plans.deferred).toBe(true)
+  })
+
+  it('m3: offers memory search without a search for the tool first', () => {
     const [tool] = pi_tools(shell(''), declared)
-    expect(tool.deferred).toBe(true)
+    expect(tool.deferred).toBe(false)
   })
 
   it('s1: runs the tool on the VM through pi and returns its text', async () => {

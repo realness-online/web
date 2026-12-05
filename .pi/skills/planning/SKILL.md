@@ -225,21 +225,25 @@ One order, every time. Text above the nodes does not get read.
 
 ### Summary - for a reader outside the plan
 
-The reader has never seen the project. They read this section and nothing
-else. Six lines at most, in this order:
+The reader has never seen the project, or is Scott weeks later with the
+context gone. They read this section and nothing else, then pick the work
+back up. Six lines at most, plus one per word, in this order:
 
 - **What changes.** One sentence: who gets what when the plan is done.
 - **Why.** One sentence: the problem a person has today.
 - **Where it stands.** One line: what is done, what is in work, what is next.
+- **Next step.** One line: the next piece of work, and the question, gate,
+  or person it waits on.
 - **Words.** Each project term the plan uses, with a few words of meaning.
 
 Write it in whole, plain words. No node ids, file paths, commands,
 abbreviations, or nicknames. Name a screen by what a person sees on it.
 
 Test it: a person outside the project reads the Summary and says what the
-plan is for. If they cannot, rewrite the Summary.
+plan is for and what happens next. If they cannot, rewrite the Summary.
 
-Update "Where it stands" when a gate passes.
+Update "Where it stands" and "Next step" when a node finishes or a gate
+passes, before the session ends.
 
 **Put the DAG in a plan file.** `<plans>/<plan>.md`, or a companion
 `<plans>/<plan>.plan.md` if that file should stay pure spec. Read `<plans>` from

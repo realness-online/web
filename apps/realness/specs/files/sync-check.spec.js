@@ -181,6 +181,13 @@ it('a quarantine hash alone is a change', async () => {
   assert.equal(read_seen(one.saved[0]).quarantine, 'q2')
 })
 
+it('a quiet sync, with nothing arrived or waiting, says nothing', () => {
+  assert.equal(
+    turn_line({ page: { quarantine: 'q2' }, moved: 0, waiting: 0 }),
+    null
+  )
+})
+
 it('no page at all means no check and no line', async () => {
   const { store } = buckets()
   const one = pass()

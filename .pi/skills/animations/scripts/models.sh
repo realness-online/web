@@ -11,8 +11,8 @@ export HF_HOME="$py_home/hf-cache"
 
 mkdir -p "$home/models"
 cd "$home"
-[ -f package.json ] || printf '{\n  "name": "poster-node",\n  "private": true,\n  "type": "module"\n}\n' > package.json
-npm i @huggingface/transformers@3.8.1 onnxruntime-node@1.21.0 sharp@0.34.5 @techstark/opencv-js 2>&1 | tail -1
+cp "$here/../package.json" package.json
+npm i 2>&1 | tail -1
 
 cd "$home/models"
 [ -f geocalib_fields.onnx ] || curl -fsSL -o geocalib_fields.onnx https://huggingface.co/mprib/geocalib-fields-onnx/resolve/main/geocalib_fields.onnx

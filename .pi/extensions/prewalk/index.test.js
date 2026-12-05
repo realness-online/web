@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import prewalk, {
   MAX_SWITCHES,
@@ -70,6 +70,7 @@ const harness = name => {
   const file = join(plans, 'p.md')
   const api = {
     ctx,
+    handlers,
     notes,
     statuses,
     marks,
@@ -529,6 +530,21 @@ test('/planning <name> binds a plan in an org folder', async () => {
   writeFileSync(org_plan, '- Gate 1: approved\n')
   await h.planning('seeq-jev')
   assert.equal(h.statuses.plan, 'seeq-jev')
+})
+
+test('/planning <name> binds an archived plan, and follows it back to the plans folder', async () => {
+  const h = harness('archived')
+  const archived = join(dir, 'archived', 'Archive', 'Projects', 'realness-gui.md')
+  const back = join(dir, 'archived', 'plans', 'realness-gui.md')
+  mkdirSync(dirname(archived), { recursive: true })
+  writeFileSync(archived, '')
+  await h.planning('gui')
+  assert.equal(h.statuses.plan, 'realness-gui')
+  assert.match(h.notes.at(-1).text, /bound to .*Archive\/Projects\/realness-gui\.md/)
+  renameSync(archived, back)
+  h.notes.length = 0
+  h.handlers.tool_result({ toolName: 'bash', input: { command: `mv ${archived} ${back}` }, isError: false }, h.ctx)
+  assert.equal(h.statuses.plan, 'realness-gui')
 })
 
 test('reading an approved plan with an active node binds an unbound session', async () => {

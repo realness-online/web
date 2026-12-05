@@ -91,8 +91,8 @@
       <section itemprop="preferences">
         <as-fieldset-credit v-if="signed_in" />
         <as-fieldset-pricing v-if="signed_in" />
-        <as-fieldset-notifications v-if="signed_in" />
         <as-fieldset-orgs v-if="signed_in" />
+        <as-fieldset-notifications v-if="signed_in" />
         <preference
           name="sync_folder"
           label="Sync folder"

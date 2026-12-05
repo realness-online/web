@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
-import { test as node_test } from 'node:test'
-import { existsSync as exists_sync } from 'node:fs'
+import { test } from 'node:test'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
-const models = join(import.meta.dirname, '../../../../artifacts/poster-node/node_modules/sharp')
-const skip = exists_sync(models) ? false : 'needs the actor model packages'
-const {
+import {
   apply_subject_shapes,
   apply_subjects,
   keys_to_mask,
@@ -16,9 +14,17 @@ const {
   read_paths,
   read_subjects,
   write_subjects
-} = skip ? {} : await import('./subjects.js')
-/** @type {typeof node_test} */
-const test = (name, ...rest) => node_test(name, { skip }, ...rest)
+} from './subjects.js'
+
+const models = join(import.meta.dirname, '../../../../artifacts/poster-node/package.json')
+const no_models = (() => {
+  try {
+    createRequire(models).resolve('sharp')
+    return false
+  } catch {
+    return 'needs the actor model packages'
+  }
+})()
 
 const W = 40
 const H = 20
@@ -33,17 +39,17 @@ const box_mask = (x0, y0, x1, y1) => {
   return mask
 }
 
-test('a mask becomes the shapes it is mostly made of', async () => {
+test('a mask becomes the shapes it is mostly made of', { skip: no_models }, async () => {
   const keys = await mask_to_keys(POSTER, box_mask(0, 0, 10, 10), W, H)
   assert.deepEqual(keys, ['sand:0'])
 })
 
-test('a shape at the edge of a mask is left to the recipe', async () => {
+test('a shape at the edge of a mask is left to the recipe', { skip: no_models }, async () => {
   const keys = await mask_to_keys(POSTER, box_mask(0, 0, 10, 10), W, H, { coverage: 1.1 })
   assert.deepEqual(keys, [])
 })
 
-test('shapes become the mask they paint', async () => {
+test('shapes become the mask they paint', { skip: no_models }, async () => {
   const painted = await keys_to_mask(POSTER, ['sand:1', 'rocks:0'], W, H)
   assert.deepEqual(
     painted,
@@ -78,7 +84,7 @@ test('paths are named by layer and their place in it', () => {
     ['sand:0', 'sand:1', 'rocks:0']
   )
 })
-test('the recipe proposes one subject per object it can name', async () => {
+test('the recipe proposes one subject per object it can name', { skip: no_models }, async () => {
   const masks = [box_mask(0, 0, 10, 10), box_mask(20, 0, 30, 10), box_mask(0, 10, 40, 20)]
   const objects = [
     { mask: 0, id: 'car-1', name: 'car', px: 100 },
@@ -166,7 +172,7 @@ test('a subject the person drew is never proposed away', () => {
   ])
 })
 
-test('the shapes the pen picks become the object mask', async () => {
+test('the shapes the pen picks become the object mask', { skip: no_models }, async () => {
   const masks = [box_mask(0, 0, 10, 10), new Uint8Array(W * H)]
   const objects = [
     { id: 'car-1', mask: 0 },

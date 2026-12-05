@@ -37,6 +37,17 @@ order, each a script in `scripts/`:
 
 A drawing skips 6, 8, and 9: no cast shadows, camera, or hidden parts.
 
+## Our posters
+
+To animate a Realness poster, read the plan `art-poster-decompression`
+first. It holds what posters 2 and 3 taught:
+
+- **Recipe** - each step's rules: when to reject a guess, which model goes
+  first, and what a person decides.
+- **Decisions** and **Open questions** - what is settled and what is not.
+- `poster-3/` - a finished run: result, masks, and person choices. A rerun
+  in a folder of the same name asks nothing.
+
 ## Drawings
 
 `scripts/drawing-motion.js in.svg out.svg` moves a drawing by its layers.

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import {
+  mkdtempSync as mkdtemp_sync,
+  mkdirSync as mkdir_sync,
+  writeFileSync as write_file_sync
+} from 'node:fs'
+import { join } from 'node:path'
+import { Store } from '../../src/halo/store.js'
+import { out_path } from '#root/lib/output.js'
+import {
   HaloStatus,
   activity_fields,
   read_status,
@@ -145,4 +153,30 @@ it('held work reaches the record by kind', () => {
     }
   )
   assert.deepEqual(activity_fields(undefined), {})
+})
+
+it("c8: a deleted actor's hours stay on its owner's day", async () => {
+  const root = out_path('halo-status/')
+  mkdir_sync(root, { recursive: true })
+  const store = new (class extends Store {
+    list = () => []
+    seed_status = () => ({ built: true, matches: true })
+    volume = '/'
+  })()
+  store.traces_dir = mkdtemp_sync(join(root, 'traces-'))
+  const lines = [
+    { ts: '2026-09-30T09:00:00.000Z', event: 'create', owner: A },
+    { ts: '2026-09-30T11:00:00.000Z', event: 'destroy' }
+  ]
+  write_file_sync(
+    join(store.traces_dir, 'a-00000000000d.jsonl'),
+    lines.map(line => JSON.stringify(line)).join('\n')
+  )
+  const now = new Date('2026-09-30T12:00:00Z')
+  const status = new HaloStatus(store, { halo: 'realness-1', now: () => now })
+  const { owners } = read_status(status_html(await status.snapshot()))
+  assert.deepEqual(
+    owners.map(row => [row.owner, row.day, row.actor_hours]),
+    [[A, '2026-09-30', '2']]
+  )
 })

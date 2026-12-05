@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 const require = createRequire(
   join(dirname(fileURLToPath(import.meta.url)), '../../../../artifacts/poster-node/package.json')
 )
-const sharp = require('sharp')
+/** @param {Buffer} input */
+const sharp = input => require('sharp')(input)
 
 /** The layers the mask pen picks from, in its order; shadows are tone, not shapes. */
 export const LAYERS = ['sediment', 'sand', 'gravel', 'rocks', 'boulders']

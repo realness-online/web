@@ -3,7 +3,7 @@ import { it } from 'node:test'
 import {
   metrics_from,
   metric_fields,
-  owner_hours,
+  owner_days,
   percentile,
   summarize
 } from '../../src/halo/metrics.js'
@@ -89,7 +89,7 @@ it('the first turn is summarized on its own, apart from create', () => {
   assert.deepEqual(metric_fields(metrics).turn_p50, 4000)
 })
 
-it('owner_hours sums running time per owner inside the window', () => {
+it('owner_days sums running time per owner per day inside the window', () => {
   const h = hour => new Date(Date.UTC(2026, 0, 1, hour)).toISOString()
   const traces = {
     a: [
@@ -102,10 +102,26 @@ it('owner_hours sums running time per owner inside the window', () => {
       { ts: h(2), event: 'destroy' }
     ]
   }
-  const rows = owner_hours(
+  const rows = owner_days(
     [{ id: 'a', owner: '+1' }, { id: 'b', owner: '+1' }, { id: 'c' }],
     id => traces[id] ?? [],
     { from: Date.parse(h(1)), to: Date.parse(h(6)) }
   )
-  assert.deepEqual(rows, [{ owner: '+1', actor_hours: 4 }])
+  assert.deepEqual(rows, [{ owner: '+1', day: '2026-01-01', actor_hours: 4 }])
+})
+
+it('owner_days splits a run at UTC midnight', () => {
+  const at = (day, hour) => new Date(Date.UTC(2026, 0, day, hour)).toISOString()
+  const rows = owner_days(
+    [{ id: 'a', owner: '+1' }],
+    () => [
+      { ts: at(1, 22), event: 'create' },
+      { ts: at(2, 3), event: 'idle' }
+    ],
+    { from: 0, to: Date.parse(at(3, 0)) }
+  )
+  assert.deepEqual(rows, [
+    { owner: '+1', day: '2026-01-01', actor_hours: 2 },
+    { owner: '+1', day: '2026-01-02', actor_hours: 3 }
+  ])
 })

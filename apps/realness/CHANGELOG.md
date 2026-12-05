@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## v3.0.5 - 2026-12-05
+
+- **Actor time per day** - Each halo reports owner hours by day;
+  `realness costs` sums the month from those days.
+- **Free actor time, then credit** - Past the daily free time with no
+  credit, chat answers "payment required".
+- **Actor price** - `npm run actor-price` shows what an actor hour costs.
+- **Chat reads past sessions** - Chat always has `remember`, and reads the
+  planning skill on a plan page.
+- **Quieter sync line** - A turn says nothing when no file arrived or waits.
+- **Account order** - Notifications moved below organizations.
+- **Chat's actor sees the vault as sync has it** - At each turn start an
+  actor pulls the folders that changed, and drops files the cloud deleted.
+- **Lapsed chat keeps your words** - The handoff after a long gap leaves
+  the page JSON out of "Earlier in this chat".
+- **Animations reads the poster plan** - The skill points at Poster
+  Decompression, and keeps one dependency list for its models.
+
 ## v3.0.4 - 2026-12-05
 
 - **Cost per person** - `realness costs` shows each person's actor hours

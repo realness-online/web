@@ -11,7 +11,8 @@ import { merge_subjects, read_subjects, suggest_subjects, write_subjects } from 
 const require = createRequire(
   join(dirname(fileURLToPath(import.meta.url)), '../../../../artifacts/poster-node/package.json')
 )
-const sharp = require('sharp')
+/** @param {any} input */
+const sharp = input => require('sharp')(input)
 
 const [poster, label_png, labels_json, coverage = '0.5'] = process.argv.slice(2)
 const svg = readFileSync(poster, 'utf8')

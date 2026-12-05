@@ -1,3 +1,4 @@
+import { SYNC_HASH } from '#root/src/can/marks.js'
 import { check_secret, open_pass, sign_pass } from '#root/src/can/pass.js'
 import { skipped } from '#root/src/files/skip.js'
 import { limit_path } from '#root/src/files/paths.js'
@@ -97,7 +98,7 @@ const verify_pass = (pass, secret, now, audience) => {
 export const harness_path = (path, phone, paths = null) => {
   const rest = path.slice(`people/${phone}/`.length)
   return (
-    (rest === '' || paths !== null || is_synced(rest)) &&
+    (rest === '' || rest === SYNC_HASH || paths !== null || is_synced(rest)) &&
     recovery_path(path, phone, paths)
   )
 }

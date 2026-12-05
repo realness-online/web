@@ -220,11 +220,13 @@ export const turn_check = async ({
   return { page, folders, waiting, moved: admitted.moved?.length ?? 0 }
 }
 
-/** The one line a turn starts with. */
+/** The one line a turn starts with, or null when nothing arrived or waits. */
 export const turn_line = ({ page, waiting, moved }) =>
-  `Sync: ${moved} arrived, ${waiting} wait${
-    page.quarantine ? ', new files in the cloud queue' : ''
-  }`
+  !moved && !waiting
+    ? null
+    : `Sync: ${moved} arrived, ${waiting} wait${
+        page.quarantine ? ', new files in the cloud queue' : ''
+      }`
 /**
  * One turn of the harness: check the owner's cloud page, and on a change run
  * the Mac's door. Returns the line the turn starts with, or null.

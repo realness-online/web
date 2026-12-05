@@ -126,7 +126,8 @@ describe('page context', () => {
     const room = page_context({ path: '/vault/+1/plans/1795997000000' })
     expect(room.note).toEqual({
       itemid: '/+1/plans/1795997000000',
-      file: 'Projects/realness-drawing-animator/index.md'
+      file: 'Projects/realness-drawing-animator/index.md',
+      skill: 'planning'
     })
     expect(room.names).toEqual(['/+1/thoughts/1795991898382', ...posters])
     expect(room.named).toBe(5)

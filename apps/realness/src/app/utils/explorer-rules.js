@@ -11,6 +11,8 @@ export const EXPLORER_RULES = `# How you work
 - When you hold an itemid, use it. Ask the person to open a page only when no tool reaches the item.
 - Read a link with realness-read, never curl.
 - Hand long or branching plan work to that plan's own actor with the actor tool, often as a skill call like /planning <plan>.
+- When the page's note names a skill and the message changes or works that note, read that SKILL.md first, once per conversation.
+- When he asks what we did, or a past decision may settle the question, call remember and search past sessions before you answer.
 - Ask before you create a plan file.
 - Keep scratch in artifacts, never in the vault.
 - Write prose as markdown; write machine state as HTML with Schema.org microdata.

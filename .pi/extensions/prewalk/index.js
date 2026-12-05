@@ -169,8 +169,17 @@ export const plan_of = (path, cwd, plans) => {
 export const plan_named = (prompt, plans) => {
   const match = /^(?:<skill name="planning"[\s\S]*?<\/skill>\n\n|\/plan\w*\s+)(\S+)/.exec(prompt ?? '')
   if (!match) return null
-  const name = match[1].replace(/\.md$/, '').replace(/\/$/, '')
-  const folders = [plans].flat()
+  return find_plan(match[1].replace(/\.md$/, '').replace(/\/$/, ''), plans)
+}
+
+/**
+ * The plan a name points to: `<name>/index.md` or `<name>.md` in a folder,
+ * else the one plan whose name holds `<name>`.
+ * @param {string} name
+ * @param {string | string[]} plans
+ */
+export const find_plan = (name, plans) => {
+  const folders = [plans].flat().filter(existsSync)
   const file_of = (folder, entry) =>
     [join(folder, entry, 'index.md'), join(folder, `${entry.replace(/\.md$/, '')}.md`)].find(existsSync)
   const exact = folders.map(folder => file_of(folder, name)).find(Boolean)
@@ -183,6 +192,12 @@ export const plan_named = (prompt, plans) => {
   )
   return found.length === 1 ? found[0] : null
 }
+
+/**
+ * Folders that hold plans not in work: the vault's archive and its areas.
+ * @param {string} plans
+ */
+export const parked_folders = plans => [join(dirname(plans), 'Archive', 'Projects'), join(dirname(plans), 'Areas')]
 
 /**
  * Whether an edit to another plan takes prewalk over: the edited plan is
@@ -351,7 +366,13 @@ export default (
    * @param {boolean} own - this session made the change, so it logs the nodes it moved
    */
   const read_plan = (ctx, own) => {
-    if (!plan || !existsSync(plan)) return
+    if (plan && !existsSync(plan)) {
+      const moved = find_plan(basename(plan_name(plan)), [...folders(), ...parked_folders(plans)])
+      if (!moved) return
+      plan = moved
+      ctx.ui.setStatus(PLAN_KEY, plan_name(plan_path(folders(), moved)))
+    }
+    if (!plan) return
     const text = readFileSync(plan, 'utf8')
     const active = nodes_in(text, 'active')
     const blocked = nodes_in(text, 'blocked')
@@ -393,7 +414,7 @@ export default (
     const moved = file !== plan
     if (moved) state = { approved: false, active: [] }
     plan = file
-    ctx.ui.setStatus(PLAN_KEY, plan_name(plan_path(folders(), file)))
+    ctx.ui.setStatus(PLAN_KEY, plan_name(plan_path([...folders(), ...parked_folders(plans)], file)))
     read_plan(ctx, own)
     if (moved) for (const id of open_escalations().filter(id => state.active.includes(id))) escalated.add(id)
     if (moved) append(ctx, 'bind', { node: plan_name(plan_path(folders(), file)) })
@@ -405,7 +426,7 @@ export default (
   }
 
   pi.on('before_agent_start', async (event, ctx) => {
-    const file = plan_named(event.prompt, folders())
+    const file = plan_named(event.prompt, folders()) ?? plan_named(event.prompt, parked_folders(plans))
     if (file) {
       named = true
       bind(file, ctx)
@@ -456,7 +477,9 @@ export default (
 
   pi.on('tool_result', (event, ctx) => {
     if (!on) return
-    const file = ['read', 'edit', 'write'].includes(event.toolName) && plan_of(event.input?.path, ctx.cwd, folders())
+    const file =
+      ['read', 'edit', 'write'].includes(event.toolName) &&
+      plan_of(event.input?.path, ctx.cwd, plan ? [...folders(), plan] : folders())
     if (file) {
       if (file === plan) read_plan(ctx, event.toolName !== 'read')
       else if (!plan && event.toolName === 'read' && ready(plan_state(file))) bind(file, ctx)

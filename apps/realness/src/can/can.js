@@ -172,10 +172,21 @@ const granted = (action, owner, parts, me, grants) => {
 /** st2: stored under a person, reached only as `usage/+A/...` and the like. */
 const PERSONAL_FOLDERS = new Set(['usage', 'billing', 'subscriptions'])
 
+/** The page that lists a folder's hash: server state the owner's harness reads. */
+const HASH_PAGE = 'sync-hash.html'
+
 const people_allowed = (action, owner, rest, me, grants) => {
   if (!owner) return action === 'list' && Boolean(me.phone)
   if (!PHONE.test(owner)) return false
   if (PERSONAL_FOLDERS.has(rest[0])) return false
+  if (
+    action === 'get' &&
+    rest.length === 1 &&
+    rest[0] === HASH_PAGE &&
+    me.owner === owner &&
+    me.id
+  )
+    return true
   if (me.phone === owner) return true
   if (is_public(action, rest)) return true
   return granted(action, owner, ['people', owner, ...rest], me, grants)

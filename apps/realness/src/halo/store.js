@@ -2,9 +2,11 @@ import {
   appendFileSync as append_file_sync,
   existsSync as exists_sync,
   mkdirSync as mkdir_sync,
+  readdirSync as read_dir_sync,
   readFileSync as read_file_sync
 } from 'node:fs'
 import { join } from 'node:path'
+import { NoCredit } from './errors.js'
 import { logger } from './log.js'
 
 const LOG = logger('store')
@@ -20,6 +22,15 @@ export class Store {
   turned = new Set()
   /** @type {string} */
   traces_dir
+  /** @type {((owner: string) => Promise<boolean>) | null} */
+  credit = null
+
+  /** Refuses a start once the owner is past today's free time with no credit. */
+  async check_credit(owner) {
+    if (!this.credit || !owner) return
+    if (!(await this.credit(owner)))
+      throw new NoCredit('no credit for actor time; buy credit on Account')
+  }
 
   /**
    * @abstract
@@ -90,6 +101,22 @@ export class Store {
     } catch (error) {
       LOG.warn(`could not trace ${id} ${event}: ${error.message}`)
     }
+  }
+
+  /**
+   * Every actor a trace names an owner for, deleted ones included.
+   * @returns {{ id: string, owner: string }[]}
+   */
+  traced() {
+    if (!exists_sync(this.traces_dir)) return []
+    return read_dir_sync(this.traces_dir)
+      .filter(name => name.endsWith('.jsonl'))
+      .map(name => {
+        const id = name.slice(0, -'.jsonl'.length)
+        const owner = this.trace_of(id).find(row => row.owner)?.owner
+        return { id, owner }
+      })
+      .filter(actor => actor.owner)
   }
 
   trace_of(id, limit) {

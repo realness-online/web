@@ -157,7 +157,7 @@ it('the watch reads a halo record exactly as the sync service does', () => {
     },
     actors: [{ id: 'a-1', state: 'running' }],
     apps: [],
-    owners: [{ owner: '+15555550100', month: '2026-10', actor_hours: 1.5 }]
+    owners: [{ owner: '+15555550100', day: '2026-10-09', actor_hours: 1.5 }]
   })
   assert.deepEqual(read_status(html), {
     halo: {
@@ -167,7 +167,7 @@ it('the watch reads a halo record exactly as the sync service does', () => {
     },
     actors: [{ id: 'a-1', state: 'running' }],
     apps: [],
-    owners: [{ owner: '+15555550100', month: '2026-10', actor_hours: '1.5' }]
+    owners: [{ owner: '+15555550100', day: '2026-10-09', actor_hours: '1.5' }]
   })
 })
 

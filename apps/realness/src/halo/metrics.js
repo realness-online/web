@@ -1,4 +1,4 @@
-import { MS_PER_HOUR } from '#root/lib/units.js'
+import { ISO_DATE, MS_PER_DAY, MS_PER_HOUR } from '#root/lib/units.js'
 
 const MEDIAN = 0.5
 const P99 = 0.99
@@ -68,24 +68,35 @@ const STARTS = new Set(['create', 'reload', 'restore', 'recover'])
 const STOPS = new Set(['idle', 'destroy', 'export'])
 
 /**
- * Running hours per owner between `from` and `to`, from each actor's trace.
- * An actor runs from a create, reload, restore, or recover until its next
- * idle, destroy, or export; one still running counts up to `to`.
+ * Running hours per owner per UTC day between `from` and `to`, from each
+ * actor's trace. An actor runs from a create, reload, restore, or recover
+ * until its next idle, destroy, or export; one still running counts up to `to`.
  * @param {{ id: string, owner?: string }[]} actors
  * @param {(id: string) => { ts: string, event: string }[]} read
  * @param {{ from: number, to: number }} window
  */
-export const owner_hours = (actors, read, { from, to }) => {
-  /** @type {Record<string, number>} */
-  const ms = {}
+export const owner_days = (actors, read, { from, to }) => {
+  /** @type {Map<string, { owner: string, day: string, ms: number }>} */
+  const days = new Map()
+  const add = (owner, start, end) => {
+    for (let at = start; at < end;) {
+      const midnight = (Math.floor(at / MS_PER_DAY) + 1) * MS_PER_DAY
+      const until = Math.min(end, midnight)
+      const day = new Date(at).toISOString().slice(0, ISO_DATE)
+      const key = `${owner} ${day}`
+      const row = days.get(key) ?? { owner, day, ms: 0 }
+      row.ms += until - at
+      days.set(key, row)
+      at = until
+    }
+  }
   for (const { id, owner } of actors) {
     if (!owner) continue
     /** @type {number | null} */
     let started = null
-    let total = 0
     const close = at => {
       if (started === null) return
-      total += Math.max(0, Math.min(at, to) - Math.max(started, from))
+      add(owner, Math.max(started, from), Math.min(at, to))
       started = null
     }
     for (const { ts, event } of read(id)) {
@@ -95,10 +106,12 @@ export const owner_hours = (actors, read, { from, to }) => {
       else if (STOPS.has(event)) close(at)
     }
     close(to)
-    ms[owner] = (ms[owner] ?? 0) + total
   }
-  return Object.entries(ms).map(([owner, total]) => ({
-    owner,
-    actor_hours: Math.round((total / MS_PER_HOUR) * HUNDREDTHS) / HUNDREDTHS
-  }))
+  return [...days.values()]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map(({ owner, day, ms }) => ({
+      owner,
+      day,
+      actor_hours: Math.round((ms / MS_PER_HOUR) * HUNDREDTHS) / HUNDREDTHS
+    }))
 }

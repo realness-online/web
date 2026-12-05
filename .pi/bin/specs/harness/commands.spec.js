@@ -62,6 +62,7 @@ it('every package script has exactly one full copy command and a source', async 
     'apps/realness/packages/pwa/package.json',
     'apps/realness/packages/store/package.json',
     'apps/realness/packages/thoughts/package.json',
+    '.pi/skills/animations/package.json',
     '.pi/examples/static/package.json'
   ])
   assert.equal(new Set(catalog.entries.map(entry => entry.id)).size, catalog.entries.length)

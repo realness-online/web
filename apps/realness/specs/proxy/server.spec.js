@@ -270,7 +270,13 @@ const paid_plan = {
   start: '2026-10-01',
   end: '9999-12-31T00:00:00.000Z'
 }
-async function routed({ paid = null, cost = 0, stripe = null, used = 10 }) {
+async function routed({
+  paid = null,
+  cost = 0,
+  stripe = null,
+  used = 10,
+  today = []
+}) {
   const sent = [],
     recorded = [],
     put = []
@@ -281,6 +287,7 @@ async function routed({ paid = null, cost = 0, stripe = null, used = 10 }) {
       month: { tokens: 0, cost: used, paid: 0 }
     }),
     spent_since: async () => ({ tokens: 0, cost, paid: cost }),
+    day: async () => ({ rows: today }),
     record: async (phone, row) => recorded.push(row)
   }
   const plan_for = async () => ({
@@ -571,4 +578,23 @@ it('b3: a signed webhook adds the pack; an unsigned one does nothing', async () 
     ['+14155550123', 'pi_1', 20]
   )
   await s.close()
+})
+
+it('c10: past the free part, actor time needs credit left', async () => {
+  const past = [{ model: 'actor-time', cost: 1 }]
+  const answer = async options => {
+    const s = await routed(options)
+    const status = await (
+      await fetch(`${s.at}/limit`, { headers: s.auth })
+    ).json()
+    await s.close()
+    return status.actor_time
+  }
+  assert.equal(await answer({}), true)
+  assert.equal(await answer({ today: past }), false)
+  assert.equal(await answer({ today: past, paid: paid_plan, cost: 1 }), true)
+  assert.equal(
+    await answer({ today: past, paid: paid_plan, cost: 1000 }),
+    false
+  )
 })

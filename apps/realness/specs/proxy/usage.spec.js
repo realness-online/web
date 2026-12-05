@@ -16,6 +16,8 @@ import {
 } from '../../src/proxy/usage.js'
 import { call_stats, usage_stats } from '../../src/proxy/report.js'
 import { out_path } from '#root/lib/output.js'
+import { status_html } from '#root/src/halo/status.js'
+import { ACTOR_HOUR_COST, FREE_ACTOR_DAY } from '../../src/proxy/actor-time.js'
 
 const base = out_path(`usage-test-${randomUUID()}/`)
 after(() => rm(base, { recursive: true, force: true }))
@@ -326,6 +328,7 @@ it('l1: a piece deleted between list and read is still counted', async () => {
   const list = store.list
   store.list = async (...a) => {
     const listed = await list(...a)
+    if (a[0] !== folder) return listed
     await store.compose(
       `${folder}index.html`,
       [`${folder}1-phone-aaaaaa.html`],
@@ -559,4 +562,30 @@ it('free models never spend free tokens, read back or counted live', async () =>
   assert.equal((await ledger.spent('+14155550123', now)).day.tokens, 30)
   await ledger.record('+14155550123', row('example/model:free', 900), now)
   assert.equal((await ledger.spent('+14155550123', now)).day.tokens, 30)
+})
+
+it('c6: actor time beyond the free part is a paid row of its day', async () => {
+  const store = disk(`${base}${randomUUID()}`)
+  const phone = '+14155550123'
+  await store.put(
+    'halos/realness-1/status.html',
+    status_html({
+      halo: { name: 'realness-1' },
+      owners: [
+        { owner: phone, day: '2026-09-27', actor_hours: 2 },
+        { owner: phone, day: '2026-09-28', actor_hours: 0.1 }
+      ]
+    })
+  )
+  const ledger = usage_ledger(store)
+  const [row] = (await ledger.day(phone, '2026-09-27')).rows
+  assert.equal(row.plan, 'paid')
+  assert.equal(row.cost, 2 * ACTOR_HOUR_COST - FREE_ACTOR_DAY)
+  assert.deepEqual((await ledger.day(phone, '2026-09-28')).rows, [])
+  const spent = await ledger.spent_since(
+    phone,
+    '2026-09-27',
+    new Date('2026-09-28T12:00:00Z')
+  )
+  assert.equal(spent.paid, 2 * ACTOR_HOUR_COST - FREE_ACTOR_DAY)
 })

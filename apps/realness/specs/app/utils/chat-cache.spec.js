@@ -44,6 +44,25 @@ describe('a lapsed cache', () => {
     )
   })
 
+  it('k5: hands over the ask, never the page it was asked on', () => {
+    const context = JSON.stringify({
+      origin: 'https://realness.online',
+      path: '/vault/+16282281824/plans/1794155165537',
+      title: 'Planning performance',
+      person: '+16282281824'
+    })
+    const handoff = handoff_of([
+      {
+        role: 'user',
+        content: `${context}\n\nmake the summary keep its context`
+      },
+      turn('assistant', 'Updated the Summary.')
+    ])
+    expect(handoff).toBe(
+      'Earlier in this chat. They asked: make the summary keep its context You answered: Updated the Summary.'
+    )
+  })
+
   it('starts from nothing when there is no history', () => {
     expect(handoff_of([])).toBeUndefined()
   })

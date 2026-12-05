@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   BoxStore,
+  PI_STATE,
   models_mounts,
   org_mounts,
   pi_mounts,
@@ -125,6 +126,12 @@ maybe('BoxStore: create, chat, idle, reload, destroy', async t => {
   assert.equal(store.get(record.id).state, 'stopped')
 
   await store.reload(record.id)
+  const state = await store.exec(record.id, ['/bin/sh', '-c', PI_STATE])
+  assert.equal(
+    Buffer.from(state.stdout_b64, 'base64').toString().trim(),
+    'pi',
+    'a reload leaves Pi running in the terminal'
+  )
   assert.ok(!(await chat_command(record)).some(event => event.type === 'error'))
   await store.destroy(record.id)
   assert.equal(exists_sync(join(volume, record.id, 'actor.json')), false)

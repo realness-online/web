@@ -287,7 +287,7 @@ export const costs = async (sync, { now = new Date() } = {}) => {
   }
   for (const { owners = [] } of await halos(sync, null, now.getTime()))
     for (const owner of owners)
-      if (owner.month === month)
+      if (String(owner.day ?? '').startsWith(month))
         row(owner.owner).actor_hours += Number(owner.actor_hours) || 0
   for (const phone of await folders(sync, 'can://usage/').catch(() => []))
     for (const day of wanted) {

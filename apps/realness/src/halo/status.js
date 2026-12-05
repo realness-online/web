@@ -4,10 +4,10 @@ import {
   statfsSync as statfs_sync
 } from 'node:fs'
 import { freemem, hostname, totalmem, uptime } from 'node:os'
-import { metrics_from, metric_fields, owner_hours } from './metrics.js'
+import { metrics_from, metric_fields, owner_days } from './metrics.js'
 import { connect } from './vsock.js'
 import { LAST_TAP as TAP_LIMIT } from './syscalls.js'
-import { ISO_MONTH, KIB } from '#root/lib/units.js'
+import { KIB, MS_PER_DAY } from '#root/lib/units.js'
 import { item_html } from '#root/lib/items.js'
 /* eslint-disable no-await-in-loop -- guests are probed one at a time to bound halo load */
 
@@ -17,6 +17,7 @@ export { read_status } from '#root/src/sync/halo-status.js'
 const PROBE_LIMIT = 4
 const PROBE_TIMEOUT_MS = 2000
 const TRACE_WINDOW = 200
+const OWNER_DAYS_BEFORE = 7
 
 const seed_state = seed => {
   if (!seed.built) return 'missing'
@@ -236,16 +237,24 @@ export class HaloStatus {
     }
   }
 
-  /** This month's running hours per owner, from each actor's whole trace. */
+  /**
+   * Running hours per owner per day, from the week before this month began,
+   * so the proxy can still charge a day before it settles.
+   */
   #owners(actors) {
     if (typeof this.store.trace_of !== 'function') return []
     const now = this.now()
-    const from = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-    const month = now.toISOString().slice(0, ISO_MONTH)
-    return owner_hours(actors, id => this.store.trace_of(id), {
+    const from =
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) -
+      OWNER_DAYS_BEFORE * MS_PER_DAY
+    const known = new Set(actors.map(actor => actor.id))
+    const deleted = (this.store.traced?.() ?? []).filter(
+      actor => !known.has(actor.id)
+    )
+    return owner_days([...actors, ...deleted], id => this.store.trace_of(id), {
       from,
       to: now.getTime()
-    }).map(row => ({ ...row, month }))
+    })
   }
 
   async snapshot() {
