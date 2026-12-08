@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Session search stays light** - The sync server drops each person's
+  index as it finishes, so a network-wide search no longer runs out of
+  memory.
+
 ## v3.0.6 - 2026-12-08
 
 - **Search other people's sessions** - `remember` widens to the sessions
