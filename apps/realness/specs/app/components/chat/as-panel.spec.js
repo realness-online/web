@@ -111,12 +111,15 @@ describe('@/components/chat/as-panel', () => {
       }
     })
     await flush_promises()
-    expect(panel.find('#chat-vault').text()).toBe('Vault · 2')
+    expect(panel.find('#chat-vault').attributes('aria-label')).toBe(
+      'Vault, 2 waiting'
+    )
+    expect(panel.find('#chat-vault').text()).toBe('2')
     globalThis.dispatchEvent(
       new CustomEvent(FILE_WAITING, { detail: 'Projects/a/run.sh' })
     )
     await flush_promises()
-    expect(panel.find('#chat-vault').text()).toBe('Vault · 3')
+    expect(panel.find('#chat-vault').text()).toBe('3')
     expect(
       panel.find('aside[aria-label="Status"] > p[role="status"]').text()
     ).toBe('Projects/a/run.sh waits for you in Vault')
@@ -124,7 +127,8 @@ describe('@/components/chat/as-panel', () => {
       new CustomEvent('realness-waiting-count', { detail: 0 })
     )
     await flush_promises()
-    expect(panel.find('#chat-vault').text()).toBe('Vault')
+    expect(panel.find('#chat-vault').text()).toBe('')
+    expect(panel.find('#chat-vault').attributes('aria-label')).toBe('Vault')
     expect(panel.text()).not.toContain('waits for you')
     panel.unmount()
   })

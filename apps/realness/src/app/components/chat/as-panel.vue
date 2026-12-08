@@ -2,6 +2,7 @@
   import { use_chat } from '@/use/chat'
   import { use_home_view } from '@/use/home-view'
   import AsChatFooter from '@/components/chat/as-chat-footer.vue'
+  import Icon from '@/components/icon.vue'
   import AsConnectionFeedback from '@/components/chat/as-connection-feedback.vue'
   import AsConversation from '@/components/chat/as-conversation.vue'
   import AsBuyCredit from '@/components/pay/as-buy-credit.vue'
@@ -198,8 +199,13 @@
     @transitionend.self="on_reveal">
     <header>
       <h1>Chat</h1>
-      <router-link id="chat-vault" to="/vault" replace>
-        Vault<template v-if="waiting"> · {{ waiting }}</template>
+      <router-link
+        id="chat-vault"
+        to="/vault"
+        replace
+        :aria-label="waiting ? `Vault, ${waiting} waiting` : 'Vault'"
+        :title="waiting ? `Vault, ${waiting} waiting` : 'Vault'"
+        ><icon name="vault" /><template v-if="waiting">{{ waiting }}</template>
       </router-link>
       <slot />
     </header>
@@ -275,6 +281,18 @@
         margin: 0;
         line-height: 1;
         color: var(--muted-text);
+      }
+      & > #chat-vault {
+        display: flex;
+        align-items: center;
+        gap: base-line * 0.25;
+        color: var(--accent);
+        text-decoration: none;
+        & > svg {
+          width: base-line;
+          height: base-line;
+          fill: currentColor;
+        }
       }
       & > :last-child {
         margin-inline-start: auto;
