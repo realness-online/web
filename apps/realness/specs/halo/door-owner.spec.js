@@ -26,9 +26,13 @@ it('VM-bound door ignores a claimed owner and denies actors without one', async 
     vsock_path: join(root, 'vsock.sock')
   }
   const published = []
+  const touched = []
   const store = {
     live_actors: () => [record],
     get: () => record,
+    touch: async id => {
+      touched.push(id)
+    },
     publish: async (id, path) => {
       published.push([id, path])
     },
@@ -122,6 +126,7 @@ it('VM-bound door ignores a claimed owner and denies actors without one', async 
       verify_model_pass(model.pass, process.env.MODEL_PASS_SECRET),
       { phone: record.owner, id: record.id }
     )
+    assert.deepEqual(touched, [record.id], 'a model call keeps the box awake')
     const loops = []
     door.loops = {
       start: async (id, goal) => (

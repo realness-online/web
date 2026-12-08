@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test'
 import { shallowMount } from '@vue/test-utils'
 import SiteNav from '@/components/site-nav.vue'
+import { advanced } from '@/utils/preference'
 
 const { mock_current_user, mock_me, mock_route } = vi.hoisted(() => {
   const create_ref = value => ({ value, __v_isRef: true })
@@ -38,6 +39,15 @@ describe('@/components/site-nav', () => {
     mock_route.path = '/'
     mock_current_user.value = null
     mock_me.value = undefined
+    advanced.value = false
+  })
+
+  it('hides the Terminal link until Advanced is on', async () => {
+    const wrapper = mount()
+    expect(wrapper.find('nav menu a[href="/terminal"]').exists()).toBe(false)
+    advanced.value = true
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('nav menu a[href="/terminal"]').exists()).toBe(true)
   })
 
   it('renders site links away from the home route', () => {
@@ -50,6 +60,16 @@ describe('@/components/site-nav', () => {
     expect(nav.find('a[href="/pricing"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('License')
     expect(nav.find('a[href="/terms"]').text()).toBe('Legal')
+  })
+
+  it('shows the Vault link as its icon alone, named for screen readers', () => {
+    mock_route.path = '/docs'
+    const wrapper = mount()
+    const vault = wrapper.get('nav menu a[href="/vault"]')
+    expect(vault.find('icon-stub[name="vault"]').exists()).toBe(true)
+    expect(vault.text()).toBe('')
+    expect(vault.attributes('aria-label')).toBe('Vault')
+    expect(vault.attributes('title')).toBe('Vault')
   })
 
   it('keeps the account icon beside the logo, labeled with the name', () => {
@@ -165,10 +185,29 @@ describe('one menu on every page', () => {
         wrapper
           .get('nav > menu')
           .findAll('a')
-          .map(link => link.text())
-      ).toEqual(['Vault', 'Terminal', 'About', 'Legal'])
+          .map(link => link.attributes('aria-label') ?? link.text())
+      ).toEqual(['Vault', 'About', 'Legal'])
       wrapper.unmount()
     }
+  })
+
+  it('d1: keeps the About link in the experience the reader is in', () => {
+    const about = () =>
+      mount()
+        .findAll('nav > menu a')
+        .find(link => link.text() === 'About')
+    for (const [path, href] of [
+      ['/vault', '/vault/about'],
+      ['/vault/about', '/vault/about'],
+      ['/terminal', '/vault/about'],
+      ['/', '/about'],
+      ['/about', '/about']
+    ]) {
+      mock_route.path = path
+      expect(about().attributes('href')).toBe(href)
+    }
+    mock_route.path = '/vault/about'
+    expect(about().attributes('aria-current')).toBe('page')
   })
 
   it('points the version link at the vault docs inside the vault', () => {

@@ -630,6 +630,40 @@ it('o2: a grant naming the commons reaches anyone', () => {
   assert.equal(can(other, 'get', `people/${A}/rights.html`, write), false)
 })
 
+it('o2: an org grants the commons read from its own rights page', () => {
+  const org = { founder: A, members: [A] }
+  const plan = `orgs/${FAMILY}/Projects/p.md`
+  const read = read_rights(
+    page(grant('commons', 'Read', `/${FAMILY}/Projects/`))
+  )
+  for (const who of [stranger, other])
+    assert.equal(can(who, 'get', plan, read, org), true)
+  assert.equal(can(stranger, 'write', plan, read, org), false)
+  assert.equal(can(stranger, 'get', `orgs/${FAMILY}/x.md`, read, org), false)
+  assert.equal(
+    can(stranger, 'get', `orgs/${OTHER}/Projects/p.md`, read, org),
+    false
+  )
+  const all = read_rights(page(grant('commons', 'Read', `/${FAMILY}/`)))
+  assert.equal(
+    can(stranger, 'get', `orgs/${FAMILY}/members.html`, all, org),
+    false
+  )
+  assert.equal(
+    can(stranger, 'get', `orgs/${FAMILY}/rights.html`, all, org),
+    false
+  )
+  assert.equal(can(stranger, 'get', plan, [], org), false)
+})
+
+it('o2: only the founder writes an org rights page', () => {
+  const org = { founder: A, members: [A, B] }
+  const page_key = `orgs/${FAMILY}/rights.html`
+  assert.equal(can({ phone: A }, 'write', page_key, [], org), true)
+  assert.equal(can({ phone: B }, 'write', page_key, [], org), false)
+  assert.equal(can({ phone: B }, 'get', page_key, [], org), true)
+})
+
 it('o2: an org grantee never matches a harness or the rights page', () => {
   const grants = read_rights(page(grant(`/${FAMILY}`, 'Write', `/${A}/`)))
   assert.equal(

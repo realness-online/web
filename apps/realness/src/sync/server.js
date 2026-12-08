@@ -19,7 +19,15 @@
 import { answer_release } from '#root/lib/release.js'
 import { is_vault_note, vault_events } from './vault-events.js'
 import { hold_refused, keep_refusal } from './refusals.js'
-import { hold_change, is_actor, owned_target } from './quarantine.js'
+import {
+  CHAT_ACTOR,
+  CHAT_HEADER,
+  chat_target,
+  decide_change,
+  hold_change,
+  is_actor,
+  owned_target
+} from './quarantine.js'
 import {
   createHash as create_hash,
   timingSafeEqual as timing_safe_equal
@@ -63,9 +71,12 @@ import { admins as admin_list, network_people } from './admins.js'
 import { keeper } from './trash.js'
 import { git_token, GitRefused } from './git.js'
 import { HTTP } from '#root/lib/http.js'
+import { item_html } from '#root/lib/items.js'
 import { MIB } from '#root/lib/units.js'
+import { folder_index, folder_of } from '#root/src/sync/folder-index.js'
 import { LIMIT_DEFAULT, vault_door } from '#root/src/sync/vault.js'
 import { storage_source } from '#root/src/sync/vault-source.js'
+import { timed_steps, timing } from '#root/src/sync/timing.js'
 import {
   articles_html,
   files_html,
@@ -258,7 +269,7 @@ const meta_headers = (meta = {}) =>
 
 const PREFLIGHT = {
   'access-control-allow-methods': 'GET, HEAD, PUT, DELETE, POST',
-  'access-control-allow-headers': `authorization, content-type, content-encoding, if-match, if-none-match, x-version, ${META_LIST}`,
+  'access-control-allow-headers': `authorization, content-type, content-encoding, if-match, if-none-match, x-version, ${CHAT_HEADER}, ${META_LIST}`,
   'access-control-max-age': '600'
 }
 
@@ -336,6 +347,13 @@ const caller_allowed = ({ action, grants, member_of, org, path, who }) => {
  * @returns {Promise<{ grants: import('#root/src/can/can.js').Grant[], member_of: string[] }>}
  */
 const caller_grants = async ({ rights, storage }, owner, who, path) => {
+  if (owner && path.startsWith('orgs/'))
+    return {
+      grants: /** @type {import('#root/src/can/can.js').Grant[]} */ (
+        (await rights.grants(owner)).grants
+      ),
+      member_of: []
+    }
   if (!path.startsWith('people/') || !owner)
     return { grants: [], member_of: [] }
   const found = /** @type {import('#root/src/can/can.js').Grant[]} */ (
@@ -359,7 +377,32 @@ const check_members = (body, packed, who, top) => {
   throw new Status(HTTP.BAD_REQUEST)
 }
 
-/* eslint-disable no-await-in-loop -- each folder's lists are read once, then cached */
+/** Rights reads in flight at once during a deep list; each reads a page. */
+const ORG_READS = 32
+
+/**
+ * Run `work` over `items`, at most `limit` at a time, keeping their order.
+ * @template T, R
+ * @param {T[]} items
+ * @param {number} limit
+ * @param {(item: T, at: number) => Promise<R>} work
+ * @returns {Promise<R[]>}
+ */
+export const for_each_limit = async (items, limit, work) => {
+  const found = Array.from({ length: items.length })
+  let next = 0
+  const run = async () => {
+    /* eslint-disable no-await-in-loop -- one slot waits for its turn; the limit is the count of runs */
+    while (next < items.length) {
+      const at = next++
+      found[at] = await work(items[at], at)
+    }
+    /* eslint-enable no-await-in-loop */
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run))
+  return found
+}
+
 /**
  * sh3 in listings: under an org, drop what a narrower `members.html` keeps
  * from the caller, so a list never names a file they cannot read.
@@ -381,16 +424,19 @@ const org_visible = async (storage, path, who, listing) => {
     return !hidden && (await seen.get(folder))
   }
   if (Array.isArray(listing.files) && Array.isArray(listing.folders)) {
-    const folders = []
-    for (const name of listing.folders)
-      if (await allowed(`${path}${name.replace(/\/$/, '')}/x`))
-        folders.push(name)
-    return { ...listing, folders }
+    const reachable = await for_each_limit(listing.folders, ORG_READS, name =>
+      allowed(`${path}${name.replace(/\/$/, '')}/x`)
+    )
+    return {
+      ...listing,
+      folders: listing.folders.filter((_, at) => reachable[at])
+    }
   }
-  const kept = {}
-  for (const [name, value] of Object.entries(listing))
-    if (await allowed(`${path}${name}`)) kept[name] = value
-  return kept
+  const entries = Object.entries(listing)
+  const reachable = await for_each_limit(entries, ORG_READS, ([name]) =>
+    allowed(`${path}${name}`)
+  )
+  return Object.fromEntries(entries.filter((_, at) => reachable[at]))
 }
 
 /** List a folder, or every file below it. */
@@ -510,7 +556,7 @@ export const routine = (method, path) =>
  * one. Harness, recovery, and record passes log a dash.
  */
 const request_line = (who, request, path, status, started) =>
-  `${new Date().toISOString()} ${who && 'phone' in who ? who.phone : '-'} ${request.method} /${path ?? '(bad encoding)'} ${status} ${Date.now() - started}ms`
+  `${new Date().toISOString()} ${who && 'phone' in who ? who.phone : '-'} ${request.method} /${path ?? '(bad encoding)'} ${status} ${Date.now() - started}ms${timed_steps()}`
 
 /** A two-part pass: recovery, harness, owner, or a halo record; a fenced halo is refused. */
 const pass_identity = async (token, { halo_pass_secret, storage, fenced }) => {
@@ -695,6 +741,39 @@ const owner_of = who => {
   return person_only(who)
 }
 
+/** The routes a person decides a waiting change by. */
+const DECIDE = /^POST v1\/quarantine\/(approve|reject)$/
+
+/**
+ * a5: the person approves or rejects one change waiting in their quarantine.
+ * Only the person decides; an actor's pass is refused.
+ */
+const answer_decision = async (
+  request,
+  response,
+  { storage, keep, who_is }
+) => {
+  const verdict = request.url?.includes('/approve') ? 'approve' : 'reject'
+  const who = await who_is(request)
+  if (!who?.phone || is_actor(who)) throw new Status(HTTP.UNAUTHORIZED)
+  const { path, at } = JSON.parse(
+    (await read_body(request)).toString('utf8') || '{}'
+  )
+  if (typeof path !== 'string' || typeof at !== 'string')
+    throw new Status(HTTP.BAD_REQUEST)
+  const found = await decide_change({
+    storage,
+    keep,
+    owner: who.phone,
+    path,
+    at,
+    approve: verdict === 'approve'
+  })
+  if (!found) throw new Status(HTTP.NOT_FOUND)
+  answer_json(response, { decided: verdict, path })
+  return who
+}
+
 const answer_json = (response, value) => {
   response.writeHead(HTTP.OK, {
     'content-type': 'application/json',
@@ -867,13 +946,32 @@ const answer_own_vault = async ({
   if (path === 'v1/vault/events')
     events.listen(response, `people/${owner}/vault/`)
   else if (path === 'v1/vault/projects') {
-    const own = await door.plans()
-    const seen = new Set(own.map(plan => plan.itemid))
-    const shared = (await org_plans(storage, owner)).filter(
-      plan => !seen.has(plan.itemid)
-    )
+    const [mine, orgs, commons] = await Promise.all([
+      door.plans(),
+      org_plans(storage, owner),
+      public_plans(storage, rights)
+    ])
+    const key_of = plan => `people/${owner}/vault/${plan.path}`
+    const open = new Set(commons.map(plan => plan.path))
+    const own = mine.map(plan => ({
+      ...plan,
+      source: 'mine',
+      commons: open.has(key_of(plan))
+    }))
+    const seen = new Set(own.map(plan => plan.itemid).filter(Boolean))
+    own.forEach(plan => seen.add(key_of(plan)))
+    const shared = orgs
+      .filter(plan => !seen.has(plan.itemid))
+      .map(plan => ({ ...plan, source: 'org' }))
+    shared.forEach(plan => seen.add(plan.itemid))
+    const others = commons
+      .filter(plan => !seen.has(plan.itemid) && !seen.has(plan.path))
+      .map(plan => ({ ...plan, source: 'commons', commons: true }))
     response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
-    response.end(plans_html([...own, ...shared]))
+    const newest = [...own, ...shared, ...others].sort((a, b) =>
+      (b.updated ?? '').localeCompare(a.updated ?? '')
+    )
+    response.end(plans_html(newest))
   } else await answer_vault(door, path, request, response)
 }
 
@@ -895,9 +993,12 @@ const answer_item = async ({
   const vault = door_for(/^\/(\+\d+)\//.exec(itemid ?? '')?.[1])
   const found = vault ? await vault.shared({ itemid }) : null
   if (!found) {
-    const shared = who?.phone
-      ? await org_note(storage, who.harness ?? who.phone, itemid)
-      : null
+    const shared = await org_note(
+      storage,
+      who?.harness ?? who?.phone,
+      itemid,
+      rights
+    )
     if (!shared) throw new Status(HTTP.NOT_FOUND)
     response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
     response.end(note_html(shared))
@@ -973,6 +1074,103 @@ const org_of = (storage, path, owner) => {
 }
 
 /**
+ * q2: GET v1/search?folder=orgs/+name/&q=…&limit=… — pages in a shared folder
+ * that match, best first. `can` checks the folder and then each page.
+ * @param {{ storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, who: Caller | null, found: ReturnType<typeof folder_index> }} call
+ */
+const answer_search = async ({
+  storage,
+  rights,
+  request,
+  response,
+  who,
+  found
+}) => {
+  const query = new URL(request.url ?? '/', 'http://sync').searchParams
+  const folder = query.get('folder') ?? ''
+  if (folder_of(folder) !== folder) throw new Status(HTTP.BAD_REQUEST)
+  const [, owner] = folder.split('/')
+  const { grants, member_of } = await caller_grants(
+    { rights, storage },
+    owner,
+    who,
+    folder
+  )
+  const may = async (action, path) =>
+    caller_allowed({
+      action,
+      grants,
+      member_of,
+      org: await org_of(storage, path, owner),
+      path,
+      who
+    })
+  if (!(await may('list', folder))) throw new Status(HTTP.NOT_FOUND)
+  const limit = Number(query.get('limit') ?? LIMIT_DEFAULT)
+  const paths = await found.search(folder, query.get('q') ?? '', limit)
+  response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
+  const allowed = await Promise.all(paths.map(path => may('get', path)))
+  response.end(
+    paths
+      .filter((_, at) => allowed[at])
+      .map(path => item_html('page', { path }))
+      .join('')
+  )
+}
+
+/**
+ * q4: GET v1/sessions?q=…&limit=… — sessions anyone in the network shared
+ * with the caller, best first in each person's folder. `can` checks each
+ * folder and each session.
+ * @param {{ storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, who: Caller | null, found: ReturnType<typeof folder_index> }} call
+ */
+const answer_sessions = async ({
+  storage,
+  rights,
+  request,
+  response,
+  who,
+  found
+}) => {
+  const query = new URL(request.url ?? '/', 'http://sync').searchParams
+  const limit = Number(query.get('limit') ?? LIMIT_DEFAULT)
+  const people = await network_people(storage)
+  const each = await Promise.all(
+    people.map(async ({ phone }) => {
+      const folder = `people/${phone}/vault/Sessions/`
+      const { grants, member_of } = await caller_grants(
+        { rights, storage },
+        phone,
+        who,
+        folder
+      )
+      const may = (action, path) =>
+        caller_allowed({ action, grants, member_of, org: null, path, who })
+      if (!(await may('list', folder))) return []
+      const paths = await found.search(folder, query.get('q') ?? '', limit)
+      const allowed = await Promise.all(paths.map(path => may('get', path)))
+      return paths.filter((_, at) => allowed[at])
+    })
+  )
+  response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
+  response.end(
+    each
+      .flat()
+      .slice(0, limit)
+      .map(path => item_html('page', { path }))
+      .join('')
+  )
+}
+
+/** GET routes that read with the caller's rights. */
+const READERS = {
+  'GET v1/vault/item': answer_item,
+  'GET v1/vault/attachment': answer_attachment,
+  'GET v1/search': answer_search,
+  'GET v1/sessions': answer_sessions
+}
+
+/**
  * k1: keep the bytes of a refused write in quarantine, so the change is not
  * lost. A refused delete or list keeps nothing.
  * @param {{ storage: SyncStorage, request: import('node:http').IncomingMessage, action: string, path: string, owner: string, who: Caller | null }} call
@@ -991,13 +1189,13 @@ const hold_write = async ({ storage, request, action, path, owner, who }) => {
 /**
  * Read, list, write, or delete one stored file, after can() allows it. An
  * anonymous read gets a cache header the CDN may keep.
- * @param {{ storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, admins: { has: (phone: string) => Promise<boolean> }, keep: ReturnType<typeof keeper>, events: ReturnType<typeof vault_events>, door_for: ReturnType<typeof vault_doors>, on_hold: (owner: string) => void }} sync
+ * @param {{ storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, admins: { has: (phone: string) => Promise<boolean> }, keep: ReturnType<typeof keeper>, events: ReturnType<typeof vault_events>, found: ReturnType<typeof folder_index>, door_for: ReturnType<typeof vault_doors>, on_hold: (owner: string) => void }} sync
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
  * @param {{ path: string, action: string, caller: Caller | null }} call caller is null when anonymous
  */
 const answer_record = async (
-  { storage, rights, admins, keep, events, door_for, on_hold },
+  { storage, rights, admins, keep, events, door_for, on_hold, found },
   request,
   response,
   { path, action, caller }
@@ -1043,7 +1241,8 @@ const answer_record = async (
         : { method: request.method, wanted: wanted_version(request.url), path }
     )
 
-  const target = is_actor(who) ? owned_target(path, action) : null
+  const chat = is_actor(who) ? null : chat_target(path, action, request.headers)
+  const target = is_actor(who) ? owned_target(path, action) : chat
   if (target) {
     const { body, packed } =
       action === 'write'
@@ -1053,7 +1252,7 @@ const answer_record = async (
       storage,
       ...target,
       action,
-      who,
+      who: chat ? { id: CHAT_ACTOR } : who,
       body,
       packed,
       base: version_from(request.headers['if-match']) ?? null
@@ -1074,6 +1273,9 @@ const answer_record = async (
     who,
     keep
   })
+  await found
+    .changed(path)
+    .catch(error => console.error('folder index', path, error))
   response.end()
   if (!is_vault_note(path)) return
   events.send(path)
@@ -1128,6 +1330,15 @@ const VAULT_FILES = [
     }
   },
   {
+    prefix: 'v1/blog-diagram/',
+    read: 'diagram',
+    headers: {
+      'content-type': 'image/svg+xml; charset=utf-8',
+      'cache-control': SHORT,
+      'access-control-allow-origin': '*'
+    }
+  },
+  {
     prefix: 'v1/blog-page/',
     read: 'blog_page',
     headers: {
@@ -1149,9 +1360,9 @@ const answer_vault_file = async (vault, path, response) => {
   if (!route) return false
   const name = path.slice(route.prefix.length)
   const body = vault
-    ? await (route.read === 'poster'
-        ? vault.poster(name)
-        : vault.blog_page(name))
+    ? await (route.read === 'blog_page'
+        ? vault.blog_page(name)
+        : vault[route.read](name))
     : null
   if (body === null) throw new Status(HTTP.NOT_FOUND)
   response.writeHead(HTTP.OK, route.headers)
@@ -1222,7 +1433,7 @@ export const sync_service = ({
   const allowed = new Set(origins)
   const alert_call = alert_caller(alert_token)
   const fenced = fence_reader(storage)
-  const door_for = vault_doors(storage, vault)
+  const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
 
   /** A halo's record pass, checked against the key it registered. */
   const who_is = async request => {
@@ -1241,6 +1452,7 @@ export const sync_service = ({
 
   const admins = admin_list(storage)
   const keep = keeper(storage)
+  const deciders = { storage, keep, who_is }
 
   /**
    * Pick the handler for one request. Returns the caller it resolved, so the
@@ -1306,21 +1518,10 @@ export const sync_service = ({
       })
       return who
     }
-    if (path === 'v1/vault/item' && method === 'GET') {
+    if (Object.hasOwn(READERS, route)) {
       const who = await who_is(request)
-      await answer_item({ door_for, storage, rights, request, response, who })
-      return who
-    }
-    if (path === 'v1/vault/attachment' && method === 'GET') {
-      const who = await who_is(request)
-      await answer_attachment({
-        door_for,
-        storage,
-        rights,
-        request,
-        response,
-        who
-      })
+      const read = READERS[route]
+      await read({ door_for, storage, rights, request, response, who, found })
       return who
     }
     if (method === 'GET' && (await answer_vault_file(vault, path, response)))
@@ -1339,6 +1540,7 @@ export const sync_service = ({
       })
       return who
     }
+    if (DECIDE.test(route)) return answer_decision(request, response, deciders)
     if (route === 'POST v1/halo-pass') {
       const who = await who_is(request)
       if (!who?.phone) throw new Status(HTTP.UNAUTHORIZED)
@@ -1350,7 +1552,7 @@ export const sync_service = ({
     if (!action) throw new Status(HTTP.METHOD_NOT_ALLOWED)
     const who = await who_is(request)
     await answer_record(
-      { storage, rights, admins, keep, events, door_for, on_hold },
+      { storage, rights, admins, keep, events, door_for, on_hold, found },
       request,
       response,
       {
@@ -1362,34 +1564,39 @@ export const sync_service = ({
     return who
   }
 
-  return create_server(async (request, response) => {
-    if (answer_release(request, response)) return
-    const started = Date.now()
-    const path = request_path(request.url)
-    const { origin } = request.headers
-    /** @type {{ phone: string } | { halo_name: string } | { recovery: string, id: string, paths: string[] | null } | { harness: string, id: string, paths: string[] | null } | null} */
-    let who = null
-    /** @type {number} */
-    let status = HTTP.OK
-    if (origin && allowed.has(origin)) {
-      response.setHeader('access-control-allow-origin', origin)
-      response.setHeader('access-control-expose-headers', `etag, ${META_LIST}`)
-    }
-    response.setHeader('vary', 'origin')
-    try {
-      if (request.method === 'OPTIONS') {
-        if (!origin || !allowed.has(origin)) throw new Status(HTTP.FORBIDDEN)
-        response.writeHead(HTTP.NO_CONTENT, PREFLIGHT).end()
-        status = HTTP.NO_CONTENT
-        return
+  return create_server((request, response) =>
+    timing(async () => {
+      if (answer_release(request, response)) return
+      const started = Date.now()
+      const path = request_path(request.url)
+      const { origin } = request.headers
+      /** @type {{ phone: string } | { halo_name: string } | { recovery: string, id: string, paths: string[] | null } | { harness: string, id: string, paths: string[] | null } | null} */
+      let who = null
+      /** @type {number} */
+      let status = HTTP.OK
+      if (origin && allowed.has(origin)) {
+        response.setHeader('access-control-allow-origin', origin)
+        response.setHeader(
+          'access-control-expose-headers',
+          `etag, ${META_LIST}`
+        )
       }
-      who = await dispatch(request, response, path)
-      status = response.statusCode
-    } catch (error) {
-      status = answer_failure(error, response, log)
-    } finally {
-      if (!(status === HTTP.OK && routine(request.method, path)))
-        log(hash_phones(request_line(who, request, path, status, started)))
-    }
-  })
+      response.setHeader('vary', 'origin')
+      try {
+        if (request.method === 'OPTIONS') {
+          if (!origin || !allowed.has(origin)) throw new Status(HTTP.FORBIDDEN)
+          response.writeHead(HTTP.NO_CONTENT, PREFLIGHT).end()
+          status = HTTP.NO_CONTENT
+          return
+        }
+        who = await dispatch(request, response, path)
+        status = response.statusCode
+      } catch (error) {
+        status = answer_failure(error, response, log)
+      } finally {
+        if (!(status === HTTP.OK && routine(request.method, path)))
+          log(hash_phones(request_line(who, request, path, status, started)))
+      }
+    })
+  )
 }

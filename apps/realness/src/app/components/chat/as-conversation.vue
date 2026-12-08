@@ -1,4 +1,5 @@
 <script setup>
+  import Icon from '@/components/icon.vue'
   import WorkingBorder from '@/components/working-border.vue'
   import { message_html } from '@/utils/message-markdown'
   import { create_parts } from '@/utils/chat-parts'
@@ -102,6 +103,11 @@
 
   /** Every Thinking block opens and closes together. */
   const thinking_open = ref(false)
+  const hiding = computed(
+    () =>
+      thinking_open.value &&
+      props.chat.messages.value.some(message => message.thinking)
+  )
 
   /** Where ↑ has reached in what this person sent; null is the unsent draft. */
   const recalled = ref(null)
@@ -181,16 +187,28 @@
     data-chat
     :aria-busy="chat.working.value ? 'true' : null"
     @submit.prevent="send">
-    <button
-      v-if="far"
-      type="button"
-      data-latest
-      aria-label="Jump to latest message"
-      title="Jump to latest message · Ctrl+End"
-      @mousedown.prevent
-      @click="to_end()">
-      ↓
-    </button>
+    <nav v-if="far || hiding" aria-label="Chat controls">
+      <button
+        v-if="hiding"
+        type="button"
+        data-thinking-toggle
+        aria-label="Hide thinking"
+        title="Hide thinking · t"
+        @mousedown.prevent
+        @click="thinking_open = false">
+        <icon name="collapse" />
+      </button>
+      <button
+        v-if="far"
+        type="button"
+        data-latest
+        aria-label="Jump to latest message"
+        title="Jump to latest message · Ctrl+End"
+        @mousedown.prevent
+        @click="to_end()">
+        ↓
+      </button>
+    </nav>
     <menu v-if="suggestions.length" aria-label="Commands">
       <li v-for="command in suggestions" :key="command.name">
         <button type="button" @mousedown.prevent @click="pick(command)">
@@ -386,11 +404,17 @@
         color: var(--accent);
       }
     }
-    & > button[data-latest] {
+    & > nav[aria-label='Chat controls'] {
       position: absolute;
       inset-block-end: 100%;
       inset-inline-end: base-line;
       margin-block-end: (base-line / 2);
+      display: flex;
+      gap: (base-line / 2);
+    }
+    & > nav > button {
+      display: grid;
+      place-items: center;
       inline-size: base-line * 1.5;
       block-size: base-line * 1.5;
       padding: 0;
@@ -399,6 +423,11 @@
       line-height: 1;
       color: var(--text);
       background: var(--surface);
+      & > svg {
+        inline-size: base-line * 0.75;
+        block-size: base-line * 0.75;
+        fill: currentColor;
+      }
     }
     & > textarea {
       box-sizing: border-box;

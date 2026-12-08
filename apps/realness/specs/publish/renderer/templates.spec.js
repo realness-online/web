@@ -44,6 +44,13 @@ it('poster labels and attributes cannot insert new HTML attributes', () => {
   assert.doesNotMatch(html, /" onerror="/)
 })
 
+it('a page as the header image shows in a frame', () => {
+  const { poster } = create_templates(site, {})
+  const html = poster({ img: 'engine.html' }, 'Engine', 'h1')
+  assert.match(html, /<iframe src="\/engine\.html" title="Engine"/)
+  assert.doesNotMatch(html, /<img/)
+})
+
 it('an article shows its owner phone from the itemid, not only in attributes', async () => {
   const { article_body } =
     await import('#root/tools/publish/renderer/src/templates/article.js')

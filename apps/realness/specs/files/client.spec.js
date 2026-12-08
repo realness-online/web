@@ -896,6 +896,28 @@ it('a file moved outside a session is a move: the old path goes, nothing is held
   )
 })
 
+it('a file edited as it moved is a move when its itemid lives on', async () => {
+  const a = as(A)
+  const dir = await local('moves-edited', {
+    'Projects/plan.md': '---\nitemid: "/+1/plans/1"\n---\n\n# Plan\n'
+  })
+  const state = join(root, 'moves-edited-state')
+  await a.sync(dir, 'can://~/moves-edited/', { state })
+  await mkdir(join(dir, 'Archive'), { recursive: true })
+  await rm(join(dir, 'Projects/plan.md'))
+  await writeFile(
+    join(dir, 'Archive/plan.md'),
+    '---\nitemid: "/+1/plans/1"\n---\n\n# Plan, done\n'
+  )
+  const report = await a.sync(dir, 'can://~/moves-edited/', { state })
+  assert.deepEqual(report.moved, ['Projects/plan.md'])
+  assert.deepEqual(report.held, [])
+  assert.deepEqual(
+    await a.ls('can://~/moves-edited/Projects/').catch(() => []),
+    []
+  )
+})
+
 it('sync records are kept per server, so switching servers sends no deletes', async () => {
   const other_storage = disk(join(root, 'bucket-other'))
   const other = sync_service({

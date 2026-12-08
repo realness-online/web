@@ -12,7 +12,8 @@ import { tool_page } from './vault-pages.js'
 import { PLAN_PATH, plan_listed, plan_summary } from './vault-plans.js'
 import { blog_page } from './blog-pages.js'
 import { project_root } from '#root/src/settings/layout.js'
-import { poster_svg } from './vault-posters.js'
+import { harness_root } from '#root/src/harness/settings.js'
+import { diagram_svg, poster_svg } from './vault-posters.js'
 import { vault_notes } from './vault-notes.js'
 
 const LIMIT_MAX = 25
@@ -306,7 +307,9 @@ export const vault_door = ({ source, owner, dir = null, artifacts = null }) => {
      * @returns {Promise<string | null>}
      */
     blog_page(name) {
-      return dir ? blog_page(project_root, dir, name) : Promise.resolve(null)
+      return dir
+        ? blog_page(harness_root(project_root) ?? project_root, dir, name)
+        : Promise.resolve(null)
     },
     /**
      * One blog poster's SVG, or null when the vault has no such poster.
@@ -315,6 +318,14 @@ export const vault_door = ({ source, owner, dir = null, artifacts = null }) => {
      */
     poster(name) {
       return dir ? poster_svg(dir, name) : Promise.resolve(null)
+    },
+    /**
+     * One blog diagram's SVG, or null when the vault has no such diagram.
+     * @param {unknown} name
+     * @returns {Promise<string | null>}
+     */
+    diagram(name) {
+      return dir ? diagram_svg(dir, name) : Promise.resolve(null)
     },
     /**
      * Every tool page in the vault, by title.

@@ -1,6 +1,7 @@
 /**
  * vlt1: `realness vault search <words> [--limit N] [--json]` and
- * `realness vault note <path> [--json]`. Inside an actor the vault stays on
+ * `realness vault note <path> [--json]`. q4: `realness vault sessions <words>`
+ * finds sessions other people shared, on the sync server. Inside an actor the vault stays on
  * the Mac; this asks the Mac's sync, with the actor's own harness pass.
  */
 import { actor_url } from '#root/src/harness/actor.js'
@@ -9,7 +10,14 @@ import { LIMIT_DEFAULT } from '#root/src/sync/vault.js'
 import { HTTP } from '#root/lib/http.js'
 import { read_item, read_items } from '#root/lib/items.js'
 
-const USAGE = 'usage: realness vault search <words> [--limit N] | note <path>'
+const USAGE =
+  'usage: realness vault search <words> [--limit N] | sessions <words> [--limit N] | note <path>'
+
+const ROUTES = {
+  search: 'v1/vault/search',
+  sessions: 'v1/sessions',
+  note: 'v1/vault/note'
+}
 
 /**
  * @param {string[]} args
@@ -34,12 +42,9 @@ export const run_vault = async (
   )
   const [verb, ...rest] = words
   const text = rest.join(' ').trim()
-  if (!['search', 'note'].includes(verb) || !text) throw new Error(USAGE)
-  const address = new URL(
-    verb === 'search' ? 'v1/vault/search' : 'v1/vault/note',
-    `${(await url()).replace(/\/$/, '')}/`
-  )
-  if (verb === 'search') {
+  if (!Object.hasOwn(ROUTES, verb) || !text) throw new Error(USAGE)
+  const address = new URL(ROUTES[verb], `${(await url()).replace(/\/$/, '')}/`)
+  if (verb !== 'note') {
     address.searchParams.set('q', text)
     address.searchParams.set('limit', String(limit))
   } else address.searchParams.set('path', text)
@@ -55,6 +60,15 @@ export const run_vault = async (
   if (verb === 'note') {
     const note = read_item(page, 'note')
     stdout.write(json ? `${JSON.stringify(note)}\n` : (note?.text ?? ''))
+    return 0
+  }
+  if (verb === 'sessions') {
+    const sessions = read_items(page, 'page').map(({ path }) => path)
+    stdout.write(
+      json
+        ? `${JSON.stringify({ sessions })}\n`
+        : sessions.map(path => `${path}\n`).join('') || 'no sessions match\n'
+    )
     return 0
   }
   const notes = read_items(page, 'hit')

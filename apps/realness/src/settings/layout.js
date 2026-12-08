@@ -87,6 +87,7 @@ export const halo_files = [
   'lib/output.js',
   'lib/output.sh',
   'lib/build-tree.sh',
+  'lib/carried-itemid.js',
   'lib/release.js',
   'lib/websocket.js',
   'tools/control/webspace.config.js'

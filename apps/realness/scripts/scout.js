@@ -43,6 +43,9 @@ const here =
   resolve(dirname(file_url_to_path(import.meta.url)), '../../..')
 const vault_dir = resolve(here, 'vault')
 
+/** The model a run asks for: the house model, through the proxy. */
+const PROXY_MODEL = 'realness/standard'
+
 /** The value after a flag, or empty. */
 const value_of = (args, flag) => {
   const at = args.indexOf(flag)
@@ -370,7 +373,17 @@ export const main = async ({
     )
     const limit = limit_of(args, jobs.length)
     out.write(`starting ${jobs.length} sources, ${limit} at once\n`)
+    let stopped = ''
     const results = await at_most(jobs, limit, async ({ scout, source }) => {
+      if (!stopped)
+        await ready().catch(error => {
+          stopped = error.message
+        })
+      if (stopped) {
+        const row = `${source || scout.path}  skipped: ${stopped}`
+        out.write(`${row}\n`)
+        return row
+      }
       const started = Date.now()
       const line = await run_scout({
         scout: scout.path,
@@ -383,7 +396,7 @@ export const main = async ({
           local_pi(
             undefined,
             step => out.write(`${source || scout.path}  ${step}\n`),
-            value_of(args, '--model')
+            value_of(args, '--model') || PROXY_MODEL
           )
       }).then(
         result => `${result.leads.length} leads`,
@@ -394,6 +407,10 @@ export const main = async ({
       out.write(`${row}\n`)
       return row
     })
+    if (stopped) {
+      err.write(`stopped: ${stopped}\n`)
+      process.exitCode = 1
+    }
     out.write(`done ${results.length} sources\n`)
     return results
   }

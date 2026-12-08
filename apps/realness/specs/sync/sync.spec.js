@@ -12,7 +12,7 @@ import { disk } from '#root/src/can/disk.js'
 import { store_of } from '#root/src/can/store.js'
 import { dev_issuer } from '../../src/sync/dev-token.js'
 import { rights } from '../../src/sync/rights.js'
-import { sync_service } from '../../src/sync/server.js'
+import { for_each_limit, sync_service } from '../../src/sync/server.js'
 import { out_path } from '#root/lib/output.js'
 import { gzipSync as gzip_sync } from 'node:zlib'
 import { version_of } from '#root/src/files/version.js'
@@ -125,6 +125,24 @@ it('a deep list maps every file below to its etag', async () => {
   assert.equal(
     await status('GET', `people/${A}/deep/?deep`, { headers: as(B) }),
     403
+  )
+})
+
+it('x7: a deep list reads rights a few at a time, and keeps their order', async () => {
+  const items = Array.from({ length: 100 }, (_, at) => at)
+  let in_flight = 0
+  let peak = 0
+  const found = await for_each_limit(items, 8, async item => {
+    in_flight += 1
+    peak = Math.max(peak, in_flight)
+    await new Promise(done => setTimeout(done, 1))
+    in_flight -= 1
+    return item * 2
+  })
+  assert.equal(peak, 8)
+  assert.deepEqual(
+    found,
+    items.map(item => item * 2)
   )
 })
 

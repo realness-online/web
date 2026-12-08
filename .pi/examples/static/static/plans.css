@@ -6,6 +6,11 @@ tr:has(del) {
   }
 }
 
+tr:has(td:first-child strong) td {
+  background: var(--water-darken);
+  color: var(--chalk);
+}
+
 article:has(> details) {
   scroll-margin-top: 4rem;
 }

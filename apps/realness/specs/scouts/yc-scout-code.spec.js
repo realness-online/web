@@ -4,7 +4,7 @@ import { it } from 'node:test'
 import { scout_codes } from '../../server/halo/guest/realness-scout.js'
 
 const sources = new URL(
-  '../../../../vault/Projects/realness-leads/Sources.md',
+  '../../../../orgs/+fryxell/Projects/contract-work/Sources.md',
   import.meta.url
 )
 const yc = scout_codes(readFileSync(sources, 'utf8')).find(

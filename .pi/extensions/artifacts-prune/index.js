@@ -42,16 +42,23 @@ export const read_report = stdout => {
   }
 }
 
+/**
+ * Start the prune; the session handler does not wait for it, so startup never waits on a walk of `artifacts/`.
+ * @param {string} cwd
+ * @param {typeof run} [runner]
+ */
+export const start_prune = (cwd, runner = run) => {
+  const root = findHarnessRoot(cwd)
+  if (!root) return
+  const script = join(root, '.pi/bin/harness/artifacts-prune.js')
+  if (!existsSync(script)) return
+  return runner(process.execPath, [script, '--apply', '--quiet'], { cwd: root, timeout: 60_000 }).catch(() => {})
+}
+
 export default /** @param {ExtensionAPI} pi */ pi => {
   let told = false
-  pi.on('session_start', async (_event, ctx) => {
-    const root = findHarnessRoot(ctx.cwd)
-    if (!root) return
-    const script = join(root, '.pi/bin/harness/artifacts-prune.js')
-    if (!existsSync(script)) return
-    try {
-      await run(process.execPath, [script, '--apply', '--quiet'], { cwd: root, timeout: 60_000 })
-    } catch {}
+  pi.on('session_start', (_event, ctx) => {
+    void start_prune(ctx.cwd)
   })
   pi.on('agent_settled', async (_event, ctx) => {
     if (told || !ctx.hasUI) return

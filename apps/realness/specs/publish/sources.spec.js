@@ -15,12 +15,12 @@ import { join } from 'node:path'
 import { it } from 'node:test'
 import {
   app_sources,
-  carried_itemid,
   mint_item,
   read_app,
   scan_vault,
   write_app
 } from '../../src/publish/sources.js'
+import { carried_itemid } from '../../lib/carried-itemid.js'
 
 const author = '/+15550001111'
 const scratch = new URL('../../../../artifacts/realness/apps/', import.meta.url)

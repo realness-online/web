@@ -8,6 +8,9 @@ exports[`About > Rendering > renders about view 1`] = `
   itemscope=""
   itemtype="https://realness.online/about"
 >
+  <about-tabs-stub
+    tab="thoughts"
+  />
   <header>
     <section
       itemprop="hero"

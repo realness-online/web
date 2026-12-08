@@ -1,5 +1,8 @@
 <template>
-  <Planning v-if="!note_wanted" />
+  <template v-if="!note_wanted">
+    <Waiting />
+    <Planning />
+  </template>
   <iframe v-else-if="framed" :srcdoc="framed" title="Note" />
   <template v-else>
     <header aria-label="Vault"></header>
@@ -30,6 +33,7 @@
   import { useRoute as use_route } from 'vue-router'
   import NoteArticle from '@/components/note/as-article.vue'
   import Planning from '@/views/Planning.vue'
+  import Waiting from '@/components/plan/as-waiting.vue'
   import { settled_token } from '@/utils/settled-user'
   import { read_note } from '@/utils/vault-items'
   import { highlight_code, markdown_html } from '@/utils/markdown'
@@ -248,6 +252,11 @@
 
       tr:has(del) {
         opacity: 0.45;
+      }
+
+      tr:has(td:first-child strong) td {
+        background: var(--accent);
+        color: var(--contrast);
       }
     }
   }

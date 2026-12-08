@@ -19,13 +19,18 @@ import { readFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { join, normalize, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Type } from 'typebox'
 import { StringEnum } from '@earendil-works/pi-ai'
+import { format_shared } from './shared.js'
 import { DB_PATH, VAULT_DIR, indexSessions, indexVault, recall, searchNotes, stats } from './index-db.js'
 
 /** vlt1: inside an actor the vault is on the Mac; `realness vault` asks it through sync. */
 const IN_ACTOR = existsSync('/etc/realness/started')
 const run = promisify(execFile)
+const REALNESS_CLI =
+  process.env.REALNESS_CLI ??
+  fileURLToPath(new URL('../../../apps/realness/tools/cli/bin/realness.js', import.meta.url))
 const ask_mac = async (...args) =>
   JSON.parse((await run('realness', ['vault', ...args, '--json'], { timeout: 30000, maxBuffer: 4 << 20 })).stdout)
 
@@ -42,6 +47,13 @@ const find_notes = async (query, limit) =>
 
 const read_note = async path =>
   IN_ACTOR ? (await ask_mac('note', path)).text : readFile(join(VAULT_DIR, note_path(path)), 'utf8')
+
+/** q4: in an actor, sessions other people shared, from the sync server. */
+const find_shared = async (query, limit) => {
+  const args = ['vault', 'sessions', query, '--limit', String(limit), '--json']
+  const [file, ...rest] = IN_ACTOR ? ['realness', ...args] : ['node', REALNESS_CLI, ...args]
+  return JSON.parse((await run(file, rest, { timeout: 30000, maxBuffer: 4 << 20 })).stdout).sessions
+}
 
 /** @param {Array<{ path: string, text: string }>} notes */
 const formatNotes = notes =>
@@ -139,6 +151,12 @@ const memoryExtension = pi => {
           description: 'Maximum hits (default 10).'
         })
       ),
+      others: Type.Optional(
+        Type.Boolean({
+          description:
+            'For action search: also search sessions other people shared, on the sync server. Off by default; set it only when the person asks to widen the search to other people.'
+        })
+      ),
       full: Type.Optional(
         Type.Boolean({
           description: 'For action index: re-read every session file, not just changed ones.'
@@ -193,7 +211,10 @@ const memoryExtension = pi => {
       }
       const query = params.query?.trim()
       if (!query) throw new Error('query is required for action search')
-      const notes = await find_notes(query, params.limit ?? 10).catch(() => [])
+      const [notes, shared] = await Promise.all([
+        find_notes(query, params.limit ?? 10).catch(() => []),
+        params.others ? find_shared(query, params.limit ?? 10) : []
+      ])
       const results = recall(query, {
         project: params.project,
         since: params.since,
@@ -205,12 +226,13 @@ const memoryExtension = pi => {
         content: [
           {
             type: 'text',
-            text: formatResults(query, results) + formatNotes(notes)
+            text: formatResults(query, results) + formatNotes(notes) + format_shared(shared)
           }
         ],
         details: {
           count: results.length,
-          notes: notes.length
+          notes: notes.length,
+          shared: shared.length
         }
       }
     }

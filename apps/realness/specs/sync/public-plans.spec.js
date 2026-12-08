@@ -137,3 +137,58 @@ it('v5: signed out still opens no other vault page', async () => {
   assert.equal(open.status, 200)
   assert.match(open.headers.get('cache-control') ?? '', /public/)
 })
+
+it('v6: signed in sees own plans marked, and others shared with commons', async () => {
+  await network([A, B])
+  await storage.put(`people/${B}/vault/Projects/own.md`, plan(B, 5, 'Own'))
+  await storage.put(
+    `people/${A}/rights.html`,
+    rights_page(A, grant(A, 'vault/Projects/shared.md'))
+  )
+  const response = await fetch(`${base}/v1/vault/projects`, {
+    headers: { authorization: `Bearer ${issuer.token(B)}` }
+  })
+  assert.equal(response.status, 200)
+  const listed = read_items(await response.text(), 'plan').map(item => [
+    item.title,
+    item.source,
+    item.commons
+  ])
+  assert.deepEqual(listed.sort(), [
+    ['Shared', 'commons', 'true'],
+    ['own', 'mine', 'false']
+  ])
+})
+
+it('v6: an own plan shared with commons is listed once, marked commons', async () => {
+  const response = await fetch(`${base}/v1/vault/projects`, {
+    headers: { authorization: `Bearer ${issuer.token(A)}` }
+  })
+  const shared = read_items(await response.text(), 'plan').filter(
+    item => item.path === 'Projects/shared.md' || /shared\.md$/.test(item.path)
+  )
+  assert.deepEqual(
+    shared.map(item => [item.source, item.commons]),
+    [['mine', 'true']]
+  )
+})
+
+it('c1: an org plan shared with commons is listed and opens signed out', async () => {
+  const key = 'orgs/+realness/Projects/org-plan.md'
+  const hidden = 'orgs/+realness/Projects/org-private.md'
+  await storage.put(key, plan(A, 6, 'Org plan'))
+  await storage.put(hidden, plan(A, 7, 'Org private'))
+  const open = itemid =>
+    call('GET', `v1/vault/item?itemid=${encodeURIComponent(itemid)}`)
+  assert.ok(!(await titles()).includes('Org plan'))
+  assert.equal((await open(`/${A}/plans/6`)).status, 404)
+  await storage.put(
+    'orgs/+realness/rights.html',
+    rights_page('+realness', grant('+realness', 'Projects/org-plan.md'))
+  )
+  const seen = await titles()
+  assert.ok(seen.includes('Org plan'))
+  assert.ok(!seen.includes('Org private'))
+  assert.equal((await open(`/${A}/plans/6`)).status, 200)
+  assert.equal((await open(`/${A}/plans/7`)).status, 404)
+})

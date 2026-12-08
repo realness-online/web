@@ -6,7 +6,6 @@ import { update_checked } from '#root/packages/pwa/src/watch-for-updates.js'
 import { as_created_at, load, load_from_network } from '@/utils/itemid'
 import { as_filename } from '@/persistence/store-paths'
 import {
-  as_directory,
   build_local_directory,
   clear_author_dirs,
   load_directory_from_network
@@ -91,7 +90,6 @@ const sync_public_default_feed = async deps => {
  */
 const sync_public_author = async id => {
   await fresh_metadata(id)
-  const posters_changed = await sync_author_posters(id)
   const index_hash = await get_index_hash(id)
   const index_entry = ((await get('sync:index')) || {})[id]
   const local_html = localStorage.getItem(id) ?? (await get(id))
@@ -109,17 +107,14 @@ const sync_public_author = async id => {
   if (profile_missing_on_server || profile_hash_stale)
     await clear_author_dirs(id)
 
-  if (!index_hash)
-    return (
-      !!(profile_missing_on_server || profile_hash_stale) || posters_changed
-    )
+  if (!index_hash) return !!(profile_missing_on_server || profile_hash_stale)
 
   if (local_hash !== index_hash) {
     localStorage.removeItem(id)
     await del(id)
   }
 
-  return local_hash !== index_hash || posters_changed
+  return local_hash !== index_hash
 }
 
 const WORKING_BORDER_DELAY = 300
@@ -180,17 +175,10 @@ const create_play = deps => async () => {
     if (poster_directory_changed) mine_changed = true
 
     const me_id = get_my_itemid()
-    /** @type {Id[]} */
-    const network_changed = []
-    for (const id of await network_ids())
-      // eslint-disable-next-line no-await-in-loop -- a few members, one at a time
-      if (id !== me_id && (await sync_author_posters(id)))
-        network_changed.push(id)
-    if (network_changed.length) mine_changed = true
 
     if (!contacts_changed && !mine_changed) return
     /** @type {Id[] | null} */
-    let authors = me_id ? [me_id, ...network_changed] : null
+    let authors = me_id ? [me_id] : null
     if (contacts_changed) authors = null
     deps.emit('refreshed', { reload_phonebook: contacts_changed, authors })
   } catch (e) {
@@ -280,46 +268,6 @@ export const sync_contact_statements = async id => {
     return true
   }
   return false
-}
-
-/**
- * The print author's posters are the only ones that change in place: the
- * webhook appends a sale to the poster's own file and moves its stored hash.
- * Nothing else on this device hears about it - both `load` and `as-symbol`
- * serve idb before the network - so a cached poster whose stored hash no
- * longer matches is dropped, and the next render downloads the sale.
- * Bounded to one walk per eight hours, the clock the contact walk uses.
- * @param {Id | null} author_id
- * @returns {Promise<boolean>} True when a cached poster was dropped
- */
-export const sync_author_posters = async author_id => {
-  if (!author_id || !navigator.onLine) return false
-  const checked_at = localStorage.posters_synced_at
-  if (
-    checked_at &&
-    Date.now() - new Date(checked_at).getTime() < JS_TIME.EIGHT_HOURS
-  )
-    return false
-
-  const directory = await as_directory(
-    /** @type {Id} */ (`${author_id}/posters/`)
-  )
-  let changed = false
-  await Promise.all(
-    (directory?.items ?? []).map(async created_at => {
-      const itemid = /** @type {Id} */ (`${author_id}/posters/${created_at}`)
-      const cached = await get(itemid)
-      if (typeof cached !== 'string') return
-      const entry = await fresh_metadata(itemid)
-      const stored_hash = entry?.customMetadata?.hash
-      if (!stored_hash) return
-      if ((await hash_of(cached)) === stored_hash) return
-      await del(itemid)
-      changed = true
-    })
-  )
-  localStorage.posters_synced_at = new Date().toISOString()
-  return changed
 }
 
 /**

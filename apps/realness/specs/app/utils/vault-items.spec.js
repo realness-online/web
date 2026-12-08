@@ -27,6 +27,8 @@ describe('@/utils/vault-items', () => {
       created: '2026-11-17T15:33:32-08:00',
       updated: '2026-11-18T01:00:00.000Z',
       diagram: 'flowchart TD',
+      source: 'commons',
+      commons: true,
       nodes: { open: 2, done: 0, active: ['s1'], blocked: [] }
     }
     expect(read_plans(plans_html([plan]))).toEqual([plan])
@@ -79,6 +81,8 @@ describe('@/utils/vault-items', () => {
         created: '',
         updated: '',
         diagram: null,
+        source: '',
+        commons: false,
         nodes: { open: 0, done: 0, active: [], blocked: [] }
       }
     ])

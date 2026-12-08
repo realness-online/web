@@ -169,7 +169,6 @@ nav {
     min-block-size: 1.5rem;
     color: var(--accent);
     text-decoration: none;
-    font-size: 0.875rem;
 
     &:hover {
       color: var(--emphasis);
@@ -184,12 +183,14 @@ figure {
   height: min(56.25vw, 72dvh);
   overflow: hidden;
 
-  &:not(:has(img)) {
+  &:not(:has(img, iframe)) {
     height: auto;
   }
 
-  img {
+  img,
+  iframe {
     min-height: 0;
+    border: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -486,7 +487,7 @@ article[itemscope] {
     grid-template-rows: auto auto;
   }
 
-  article[itemscope] > figure img {
+  article[itemscope] > figure :is(img, iframe) {
     grid-area: 1 / 1;
     width: 100%;
     height: auto;
@@ -549,6 +550,7 @@ section[itemprop='articleBody'] {
   }
 
   > pre.mermaid {
+    grid-column: full;
     justify-self: stretch;
     max-width: none;
     background: none;
@@ -589,6 +591,11 @@ section[itemprop='articleBody'] {
       width: 100%;
       max-width: var(--measure);
       height: auto;
+    }
+
+    & iframe {
+      height: auto;
+      aspect-ratio: 16 / 9;
     }
 
     & figcaption {

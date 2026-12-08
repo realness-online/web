@@ -45,6 +45,7 @@ import {
   version_local
 } from './session-gz.js'
 import { zip } from './zip.js'
+import { carried_itemid } from '#root/lib/carried-itemid.js'
 import { skipped, skipped_name } from './skip.js'
 import { trashed_from } from '#root/src/can/trash-keys.js'
 import {
@@ -461,7 +462,7 @@ const local_moved_only = async (run, { base, bytes, local_sha, name }) => {
   )
     return report.deferred.push(name)
   if (!bytes) {
-    const moved = await run.moved_away(base)
+    const moved = await run.moved_away(base, name)
     if (deletes !== 'all' && !moved && !log.explained(file_of(name), null))
       return report.held.push(name)
     if (moved) report.moved.push(name)
@@ -937,6 +938,40 @@ const dry_remote = ({ api, call, folder, remotes, ver = sha }) => {
 const where_of = (locals, local, in_sessions) => name =>
   locals.get(name) ?? new_local_path(local, name, in_sessions(name))
 
+/**
+ * Versions of the files new to this folder since the last agreement, read
+ * once and only when a delete needs them. A file missing at its old path
+ * whose version lives on at a new one was moved, so its delete loses nothing.
+ * A file edited as it moved still carries its itemid to the new path.
+ */
+const mover = ({ locals, manifest, read_local, fetch_remote }) => {
+  /** @type {Promise<{ versions: Set<string>, itemids: Set<string> }> | null} */
+  let arrived = null
+  return async (base, name) => {
+    if (!base?.version) return false
+    arrived ??= Promise.all(
+      [...locals]
+        .filter(([name]) => !manifest[name])
+        .map(([name, path]) =>
+          read_local(name, path).catch(() => Buffer.from(''))
+        )
+    ).then(bodies => ({
+      versions: new Set(bodies.map(body => sha(body))),
+      itemids: new Set(
+        bodies
+          .map(body => carried_itemid(body.toString('utf8')))
+          .filter(Boolean)
+      )
+    }))
+    const { versions, itemids } = await arrived
+    if (versions.has(base.local ?? base.version)) return true
+    if (!itemids.size) return false
+    const theirs = await fetch_remote(name)
+    const itemid = theirs && carried_itemid(theirs.bytes.toString('utf8'))
+    return Boolean(itemid && itemids.has(itemid))
+  }
+}
+
 const make_transfer = ({
   api: plain_api,
   call,
@@ -992,24 +1027,12 @@ const make_transfer = ({
       ...(ours !== version && { local: ours })
     }
   }
-  /**
-   * Versions of the files new to this folder since the last agreement, read
-   * once and only when a delete needs them. A file missing at its old path
-   * whose version lives on at a new one was moved, so its delete loses nothing.
-   */
-  /** @type {Promise<Set<string>> | null} */
-  let arrived = null
-  const moved_away = async base => {
-    if (!base?.version) return false
-    arrived ??= Promise.all(
-      [...locals]
-        .filter(([name]) => !manifest[name])
-        .map(async ([name, path]) =>
-          sha(await read_local(name, path).catch(() => ''))
-        )
-    ).then(versions => new Set(versions))
-    return (await arrived).has(base.local ?? base.version)
-  }
+  const moved_away = mover({
+    locals,
+    manifest,
+    read_local,
+    fetch_remote: name => fetch_remote(name)
+  })
   const forget = name => {
     delete deferred[name]
     delete manifest[name]

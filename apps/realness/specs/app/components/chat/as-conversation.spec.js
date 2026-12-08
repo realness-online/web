@@ -43,6 +43,35 @@ describe('thinking text', () => {
   })
 })
 
+describe('thinking button', () => {
+  it('n5: shows by the jump button only while thinking is open, and hides it', async () => {
+    const chat = fake_chat({
+      messages: ref([
+        { sender: 'Realness', text: 'one', thinking: 'first thought' },
+        { sender: 'Realness', text: 'two', thinking: 'second thought' }
+      ])
+    })
+    const wrapper = mount(AsConversation, { props: { chat } })
+    const toggle = () => wrapper.find('button[data-thinking-toggle]')
+    expect(toggle().exists()).toBe(false)
+    await wrapper.get('details[data-thinking] summary').trigger('click')
+    wrapper.get('details[data-thinking]').element.open = true
+    await wrapper.get('details[data-thinking]').trigger('toggle')
+    const button = wrapper.get(
+      'nav[aria-label="Chat controls"] button[data-thinking-toggle]'
+    )
+    expect(button.attributes('aria-label')).toBe('Hide thinking')
+    expect(button.find('svg').exists()).toBe(true)
+    await button.trigger('click')
+    const open = wrapper
+      .findAll('details[data-thinking]')
+      .map(details => details.attributes('open'))
+    expect(open).toEqual([undefined, undefined])
+    expect(toggle().exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
 describe('conversation input', () => {
   it('suggests commands for a slash, and a pick fills the input', async () => {
     const chat = fake_chat()

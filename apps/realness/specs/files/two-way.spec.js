@@ -294,6 +294,31 @@ it('x3: an org folder on the Mac moves both ways, and no members page', async t 
   await assert.rejects(read_file(join(run.root, 'orgs/+family/members.html')))
 })
 
+it('x2: an org data folder belongs to its export, never the Mac', async t => {
+  const run = await mac(t)
+  await run.store.put(
+    'orgs/+family/members.html',
+    Buffer.from(
+      members_html({
+        name: '+family',
+        founder: { phone: PHONE },
+        members: [{ phone: PHONE }]
+      })
+    )
+  )
+  await run.store.put(
+    'orgs/+family/data/stories/a.html',
+    Buffer.from('exported\n')
+  )
+  await run.put('orgs/+family/data/stories/b.html', 'old copy\n')
+  const report = await run.sync()
+  assert.deepEqual([...report.pulled, ...report.pushed], [])
+  await assert.rejects(
+    read_file(join(run.root, 'orgs/+family/data/stories/a.html'))
+  )
+  assert.equal(await run.store.get('orgs/+family/data/stories/b.html'), null)
+})
+
 it('x3: an org the Mac is not in never comes down', async t => {
   const run = await mac(t)
   await run.store.put(

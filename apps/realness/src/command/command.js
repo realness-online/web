@@ -419,7 +419,14 @@ export const run = async (
     if (args[0] === 'example') return await run_example(args.slice(1), options)
     if (args[0] === 'vault') {
       command = 'vault'
-      return await run_vault(args.slice(1), { stdout })
+      if (actor || args[1] !== 'sessions')
+        return await run_vault(args.slice(1), { stdout })
+      const where = await person_target()
+      return await run_vault(args.slice(1), {
+        stdout,
+        url: () => Promise.resolve(where.url),
+        issue: async () => (await where.get_token()) ?? ''
+      })
     }
     if (args[0] === 'admit') {
       command = 'admit'

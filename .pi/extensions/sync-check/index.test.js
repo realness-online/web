@@ -1,6 +1,44 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sync_check as wire } from './index.js'
+import { mkdtempSync as mkdtemp_sync, rmSync as rm_sync, writeFileSync as write_file_sync } from 'node:fs'
+import { join } from 'node:path'
+import { sync_check as wire, turn_child } from './index.js'
+
+const scratch = mkdtemp_sync(join(process.env.TMPDIR ?? '.', 'sync-check-'))
+const script = (/** @type {string} */ name, /** @type {string} */ body) => {
+  const file = join(scratch, name)
+  write_file_sync(file, body)
+  return file
+}
+
+test.after(() => rm_sync(scratch, { recursive: true, force: true }))
+
+test('a check runs in its own process and reports its start and line', async () => {
+  const started = []
+  const file = script(
+    'ok.mjs',
+    `console.log(JSON.stringify({ start: ['vault/Projects'] }))\nconsole.log(JSON.stringify({ line: 'Sync: 1 arrived, 0 wait' }))`
+  )
+  const line = await turn_child({ on_start: folders => started.push(folders) }, { script: file })
+  assert.equal(line, 'Sync: 1 arrived, 0 wait')
+  assert.deepEqual(started, [['vault/Projects']])
+})
+
+test('a check that hangs is stopped at its limit, and pi stays free meanwhile', async () => {
+  const file = script('hang.mjs', 'while (true) {}')
+  let ticks = 0
+  const ticker = setInterval(() => (ticks += 1), 10)
+  const began = Date.now()
+  await assert.rejects(turn_child({}, { script: file, limit_ms: 300 }), /stopped after/)
+  clearInterval(ticker)
+  assert.ok(Date.now() - began < 2000)
+  assert.ok(ticks >= 10)
+})
+
+test('a check that fails says why', async () => {
+  const file = script('fail.mjs', "throw new Error('fetch failed')")
+  await assert.rejects(turn_child({}, { script: file }), /fetch failed/)
+})
 
 const harness = turn => {
   const handlers = {}

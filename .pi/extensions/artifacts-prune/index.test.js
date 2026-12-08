@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, rmSync, writeFileSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import extension, { read_report } from './index.js'
+import extension, { read_report, start_prune } from './index.js'
 
 const harness = fileURLToPath(new URL('../../..', import.meta.url))
 const root = join(harness, 'artifacts', `prune-gate-test-${process.pid}`)
@@ -77,10 +77,11 @@ test('over the cap it says next session prunes, once, and removes nothing', asyn
   rmSync(root, { recursive: true, force: true })
 })
 
-test('session start prunes what a settled run only reported', async () => {
+test('session start returns at once, and the prune it starts removes what a settled run only reported', async () => {
   seed()
   const { start } = settle()
-  await start()
+  assert.equal(start(), undefined)
+  await start_prune(harness)
   assert.ok(!existsSync(stale))
   rmSync(root, { recursive: true, force: true })
 })

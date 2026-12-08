@@ -45,6 +45,14 @@
             <option value="created">Newest</option>
           </select>
         </label>
+        <label>
+          Whose
+          <select :value="whose" @change="choose_whose($event.target.value)">
+            <option value="">All</option>
+            <option value="mine">Mine</option>
+            <option value="commons">Commons</option>
+          </select>
+        </label>
         <label v-if="plans.some(plan => plan.archived)">
           <input
             type="checkbox"
@@ -103,6 +111,7 @@
   const chosen_state = ref(params.get('state') ?? '')
   const show_archived = ref(params.has('archived'))
   const by_created = ref(params.has('created'))
+  const whose = ref(params.get('whose') ?? '')
 
   /** Last edited first, as sync sends them, or newest first. */
   const ordered = computed(() =>
@@ -164,7 +173,14 @@
     (!chosen_state.value || Boolean(plan.itemid)) &&
     Boolean(plan.archived) === show_archived.value &&
     (!chosen.value || plan.area === chosen.value) &&
-    in_state(plan, chosen_state.value)
+    in_state(plan, chosen_state.value) &&
+    in_whose(plan, whose.value)
+
+  const in_whose = (plan, value) => {
+    if (value === 'mine') return plan.source === 'mine'
+    if (value === 'commons') return plan.commons
+    return true
+  }
 
   /** The old index filters in place; the address still names both filters. */
   const write_filters = () => {
@@ -173,6 +189,7 @@
     if (chosen_state.value) params.set('state', chosen_state.value)
     if (show_archived.value) params.set('archived', '')
     if (by_created.value) params.set('created', '')
+    if (whose.value) params.set('whose', whose.value)
     const query = params.toString()
     history.replaceState(
       history.state,
@@ -196,6 +213,11 @@
     by_created.value = value === 'created'
     write_filters()
     if (by_created.value) fill_all()
+  }
+
+  const choose_whose = value => {
+    whose.value = value
+    write_filters()
   }
 
   const toggle_archived = () => {
@@ -240,8 +262,14 @@
       plans.value = plans.value.toSpliced(at, 1)
     if (!response.ok) return
     const [details] = read_plans(text)
-    const { scout, updated } = plans.value[at]
-    plans.value = plans.value.with(at, { ...details, scout, updated })
+    const { scout, updated, source, commons } = plans.value[at]
+    plans.value = plans.value.with(at, {
+      ...details,
+      scout,
+      updated,
+      source,
+      commons
+    })
     await next_tick()
     await draw_diagrams(covers.get(path))
   }

@@ -83,7 +83,7 @@ it("a task's paths are its plan's Syncs, the plans folder, and the basics", asyn
   assert.deepEqual(await task_paths(root, 'realness'), [
     'work/demo',
     'bin',
-    'vault/Projects',
+    'vault/Projects/realness.md',
     ...TASK_BASICS
   ])
   await assert.rejects(task_paths(root, 'empty'), /no ## Syncs/)
@@ -95,7 +95,6 @@ it("a task's paths are its plan's Syncs, the plans folder, and the basics", asyn
   await assert.rejects(task_paths(root, 'missing'), /no plan missing/)
   assert.deepEqual(await task_paths(root, 'Scouts'), [
     'vault/Projects/Scouts',
-    'vault/Projects',
     ...TASK_BASICS
   ])
 })

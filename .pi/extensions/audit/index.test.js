@@ -216,3 +216,25 @@ test('logs the last raw keys before each typed submit', () => {
   assert.equal(unsubscribed, true)
   rmSync(dir, { recursive: true })
 })
+
+test('a failed memory check is logged and leaves pi running', async () => {
+  const handlers = new Map()
+  const pi = { on: (name, handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]) }
+  const dir = mkdtempSync(join(tmpdir(), 'audit-'))
+  const live = []
+  const real_set = globalThis.setInterval
+  globalThis.setInterval = (fn, ms) => {
+    const id = { fn, ms, unref() {} }
+    live.push(id)
+    return id
+  }
+  try {
+    audit(pi, dir, () => Promise.reject(Object.assign(new Error('spawn EPERM'), { code: 'EPERM' })))
+    handlers.get('input').forEach(handler => handler({}, { hasUI: false }))
+    await live.find(id => id.ms !== 100).fn()
+    assert.match(readFileSync(join(dir, 'lag.log'), 'utf8'), /memory check failed: EPERM/)
+  } finally {
+    globalThis.setInterval = real_set
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

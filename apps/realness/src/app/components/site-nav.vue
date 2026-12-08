@@ -6,6 +6,7 @@
   import { computed, ref } from 'vue'
   import { useRoute as use_route } from 'vue-router'
   import { current_user, me } from '@/utils/serverless'
+  import { advanced } from '@/utils/preference'
 
   const route = use_route()
   /** The vault's side of the app: plans, chat, the terminal, articles, artifacts. */
@@ -35,9 +36,20 @@
     route?.path === root || route?.path?.startsWith(`${root}/`)
   /** Every page shows the same links, folded behind one menu. */
   const links = computed(() => [
-    { name: 'Vault', to: '/vault', current: route?.path === '/vault' },
-    { name: 'Terminal', to: '/terminal', current: starts('/terminal') },
-    { name: 'About', to: '/about', current: starts('/about') },
+    {
+      name: 'Vault',
+      to: '/vault',
+      icon: 'vault',
+      current: route?.path === '/vault'
+    },
+    ...(advanced.value
+      ? [{ name: 'Terminal', to: '/terminal', current: starts('/terminal') }]
+      : []),
+    {
+      name: 'About',
+      to: vault_current.value ? '/vault/about' : '/about',
+      current: starts('/about') || starts('/vault/about')
+    },
     { name: 'Legal', to: '/terms', current: starts('/terms') }
   ])
 </script>
@@ -56,7 +68,11 @@
         :to="link.to"
         replace
         :aria-current="link.current ? 'page' : undefined"
-        >{{ link.name }}</router-link
+        :aria-label="link.icon ? link.name : undefined"
+        :title="link.icon ? link.name : undefined"
+        ><icon v-if="link.icon" :name="link.icon" /><template v-else>{{
+          link.name
+        }}</template></router-link
       >
     </menu>
     <span data-identity>

@@ -35,7 +35,7 @@ const check_imports = (path, seen = new Set()) => {
   )
   const require = create_require(`${ROOT}/${path}`)
   for (const [, specifier] of read(path).matchAll(
-    /(?:\bfrom\s*|\bimport\s*\(\s*)["']([^"']+)["']/g
+    /(?:(?<![\w-])from\s*|\bimport\s*\(\s*)["']([^"']+)["']/g
   )) {
     if (specifier.startsWith('node:')) continue
     assert.ok(

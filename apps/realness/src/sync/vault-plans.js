@@ -20,7 +20,7 @@ export const PLAN_PATH =
   /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+\/index\.md)$/
 
 /**
- * @typedef {{ itemid: string, path: string, title: string, area: string, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
+ * @typedef {{ itemid: string, path: string, title: string, area: string, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, updated?: string, source?: string, commons?: boolean, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
  */
 
 /**

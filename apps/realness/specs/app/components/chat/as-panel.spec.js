@@ -32,16 +32,30 @@ import AsPanel from '@/components/chat/as-panel.vue'
 import { ask, history, take_back, watch_owner } from '@/utils/explorer'
 import { home_view, info } from '@/utils/preference'
 import { use_home_view } from '@/use/home-view'
+import { FILE_WAITING, announce_plan } from '@/utils/chat-plan'
 
 const ndjson = (...records) =>
   new Response(records.map(record => `${JSON.stringify(record)}\n`).join(''), {
     headers: { 'content-type': 'application/x-ndjson' }
   })
 
-const { mock_route } = vi.hoisted(() => ({
-  mock_route: { current: undefined }
+const { mock_route, mock_push } = vi.hoisted(() => ({
+  mock_route: { current: undefined },
+  mock_push: vi.fn()
 }))
-vi.mock('vue-router', () => ({ useRoute: () => mock_route.current }))
+vi.mock('@/utils/settled-user', () => ({ settled_token: async () => null }))
+vi.mock('@/utils/waiting', () => ({
+  WAITING_COUNT: 'realness-waiting-count',
+  load_waiting: vi.fn(async () => [
+    { path: 'vault/a.sh' },
+    { path: 'vault/b.sh' }
+  ])
+}))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => mock_route.current,
+  useRouter: () => ({ push: mock_push })
+}))
 
 let calls
 before_each(() => {
@@ -78,6 +92,43 @@ const open_panel = (props = { actor: 'a-mine00000000' }) =>
   mount(AsPanel, { props, global: { stubs: { RouterLink: true } } })
 
 describe('@/components/chat/as-panel', () => {
+  it('a4: goes to a plan the moment chat writes it', async () => {
+    home_view.value = 'chat'
+    open_panel()
+    await flush_promises()
+    announce_plan('/+1628/plans/1796688513000')
+    expect(mock_push).toHaveBeenCalledWith('/vault/+1628/plans/1796688513000')
+  })
+
+  it('a5: counts waiting files on the Vault link, and says when chat adds one', async () => {
+    home_view.value = 'chat'
+    localStorage.me = '/+1628'
+    const panel = mount(AsPanel, {
+      props: { actor: null },
+      global: {
+        stubs: { RouterLink: { template: '<a><slot /></a>' } },
+        renderStubDefaultSlot: true
+      }
+    })
+    await flush_promises()
+    expect(panel.find('#chat-vault').text()).toBe('Vault · 2')
+    globalThis.dispatchEvent(
+      new CustomEvent(FILE_WAITING, { detail: 'Projects/a/run.sh' })
+    )
+    await flush_promises()
+    expect(panel.find('#chat-vault').text()).toBe('Vault · 3')
+    expect(
+      panel.find('aside[aria-label="Status"] > p[role="status"]').text()
+    ).toBe('Projects/a/run.sh waits for you in Vault')
+    globalThis.dispatchEvent(
+      new CustomEvent('realness-waiting-count', { detail: 0 })
+    )
+    await flush_promises()
+    expect(panel.find('#chat-vault').text()).toBe('Vault')
+    expect(panel.text()).not.toContain('waits for you')
+    panel.unmount()
+  })
+
   it('places enabled info inside the chat buffer', async () => {
     home_view.value = 'chat'
     info.value = true
@@ -393,5 +444,24 @@ describe('@/components/chat/as-panel', () => {
     expect(panel.emitted('leave')).toHaveLength(1)
     await panel.find('aside').trigger('keydown', { key: 'k', metaKey: true })
     expect(panel.findAll('ol > li')).toHaveLength(0)
+  })
+})
+
+describe('@/components/chat/as-panel vault link', () => {
+  it('keeps the Vault link in the header while chat is open', async () => {
+    home_view.value = 'chat'
+    const panel = mount(AsPanel, {
+      props: { actor: null },
+      global: {
+        stubs: {
+          RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+        }
+      }
+    })
+    await flush_promises()
+    const link = panel.find('header > #chat-vault')
+    expect(link.exists()).toBe(true)
+    expect(link.attributes('href') ?? link.attributes('to')).toBe('/vault')
+    expect(link.attributes('to')).toBe('/vault')
   })
 })

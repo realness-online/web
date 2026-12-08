@@ -7,10 +7,16 @@ import { poster } from '#root/tools/publish/renderer/src/templates/figure.js'
 import { article_body } from '#root/tools/publish/renderer/src/templates/article.js'
 import { index_body } from '#root/tools/publish/renderer/src/templates/index.js'
 import { read_articles, read_note } from '@/utils/vault-items'
+import { read_frontmatter } from '#root/src/sync/frontmatter.js'
 
 /** The published blog's poster address, served from the vault instead. */
 const POSTER_SRC = 'src="/posters/'
 const PUBLIC_POSTER = 'src="/v1/poster/'
+const DIAGRAM_SRC = 'src="/diagrams/'
+const PUBLIC_DIAGRAM = 'src="/v1/blog-diagram/'
+/** A framed page's published address, and where the app serves it. */
+const PAGE_SRC = '<iframe src="/'
+const PUBLIC_PAGE = '<iframe src="/v1/blog-page/'
 const VIEW_BOX = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/
 /** The app's blog has no site of its own; the poster reads none of it. */
 const NO_SITE =
@@ -35,7 +41,11 @@ export const blog_slug = path =>
  * Poster images read from the vault, at an address an image can use.
  * @param {string} html
  */
-const served = html => html.replaceAll(POSTER_SRC, PUBLIC_POSTER)
+const served = html =>
+  html
+    .replaceAll(POSTER_SRC, PUBLIC_POSTER)
+    .replaceAll(DIAGRAM_SRC, PUBLIC_DIAGRAM)
+    .replaceAll(PAGE_SRC, PUBLIC_PAGE)
 
 /**
  * A poster's size, from its viewBox, or null.
@@ -159,6 +169,31 @@ const article_paths = async token =>
   read_articles(await page_of('/v1/vault/articles', token)).map(
     article => article.path
   )
+
+/**
+ * The vault path and text of the article with this itemid, or null.
+ * @param {string} itemid
+ * @param {string | null} token
+ * @returns {Promise<{ path: string, text: string } | null>}
+ */
+export const article_note = async (itemid, token) => {
+  const notes = await Promise.all(
+    (await article_paths(token)).map(async path => ({
+      path,
+      text:
+        read_note(
+          await page_of(
+            `/v1/vault/note?path=${encodeURIComponent(path)}`,
+            token
+          )
+        )?.text ?? ''
+    }))
+  )
+  return (
+    notes.find(note => read_frontmatter(note.text).data.itemid === itemid) ??
+    null
+  )
+}
 
 /**
  * The blog index from the vault.

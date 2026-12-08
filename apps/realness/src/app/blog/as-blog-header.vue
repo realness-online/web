@@ -1,14 +1,18 @@
 <template>
   <header>
-    <hgroup>
-      <h1>
-        <router-link to="/blog">{{ site.name }}</router-link>
-      </h1>
-      <p>{{ site.tagline }}</p>
-    </hgroup>
+    <p>
+      <router-link to="/blog" rel="home">{{ site.name }}</router-link>
+      <small>{{ site.tagline }}</small>
+    </p>
   </header>
 </template>
 
 <script setup>
   import site from '../../../../blog/site.json'
 </script>
+
+<style lang="stylus">
+  main[data-blog] header > p > a {
+    border: none;
+  }
+</style>

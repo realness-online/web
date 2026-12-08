@@ -2,6 +2,9 @@
 
 Your vault is your own folder of notes, in Markdown. It syncs to your devices and to your computer in the cloud. Only you can read it. Start at [the vault](/vault), and open a note from a link or from search.
 
+- **Find it** - the safe door icon in the menu opens the vault.
+- **Advanced** - on the [Account](/account) page. Off at first. Turn it on to see the sync folder and the Terminal link.
+
 ### Folders
 
 | Folder       | What goes in it                                                   |
@@ -41,6 +44,8 @@ Write notes in markdown. Write machine state as HTML pages, one article per item
 ### The agent and your vault
 
 - The chat reads your notes to answer questions, and writes notes when you ask.
+- A note the chat writes goes straight into your vault. A file that is not a small note waits for you first.
+- **Waiting** - the Vault page lists files that wait, above your plans. Open one to read it, then **Approve** to keep it or **Reject** to throw it away. Chat tells you when a file waits.
 - Every chat and terminal session is saved in `Sessions/`. Ask the chat "what did we decide about X", and it searches them.
 - The search index stays on your device and is rebuilt from your sessions. It does not sync.
 
@@ -55,7 +60,10 @@ Chat is an agent that works for you. It runs in your browser, and its tools run 
 - **Open or close** - the chevron, or Option+\`.
 - **One tab writes** - if another tab has the chat, this tab says so. Select **Use here** to take it back. Other tabs and your phone follow along.
 - **Thinking** - open **Thinking** above a reply to see how the agent got there.
-- **Jump to latest** - Ctrl+End, when you have scrolled up.
+- **Hide thinking** - while thinking is open, a button with the collapse icon sits beside the jump button. One tap closes every Thinking block. The `t` key opens and closes them too.
+- **Jump to latest** - the ↓ button, or Ctrl+End, when you have scrolled up.
+- **Vault** - the Vault link stays in the chat header. Its number is how many files wait for you.
+- **Org data** - chat searches and reads the folders of your orgs where they live, and copies nothing. Name an org by its title or its short name, such as SMS.
 - **What it sees** - the page you are on. On a poster or a thought, it reads that item first.
 
 The chat can read and change files in your vault, run commands, and start loops. It tells you what it did. It does not claim a thing worked without checking.
@@ -153,6 +161,10 @@ The founder can give the org a shown name, a website, and a logo. Chat can do th
 ## Work with the world
 
 Everything is private until you share it. A grant in your `rights.html` that names everyone lets anyone read that folder until you take the grant away.
+
+- **Share with everyone** - a grant to `commons` lets anyone read the item, signed in or not.
+- **Your sessions** - one commons grant on `vault/Sessions/` shares every session you save.
+- **An org's items** - the org's own `orgs/+name/rights.html` holds its grants. A grant there to `commons` shares one org plan with everyone.
 
 - **Publish a site** - from your terminal, `realness publish <directory>` puts a built site online at its own address.
 - **Site versions** - `realness-site versions` lists them, `realness-site restore <version>` goes back to one, and `realness-site remove` takes the site offline and keeps its versions.

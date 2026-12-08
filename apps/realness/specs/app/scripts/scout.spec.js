@@ -198,6 +198,55 @@ describe('scout --run', () => {
     await rm(root, { recursive: true })
   })
 
+  it('stops at the first source with no model pass, and skips the rest', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'scout-run-pass-'))
+    const folder = join(root, 'vault/Projects/leads')
+    await mkdir(folder, { recursive: true })
+    await writeFile(
+      join(folder, 'scout.html'),
+      scout_page('leads', {
+        itemid: '/+1/scouts/leads',
+        org: '+1',
+        schedule: 'daily',
+        minutes: 1,
+        per_day: 1,
+        status: 'active'
+      })
+    )
+    await writeFile(join(folder, 'Profile.md'), '# profile\n')
+    await writeFile(
+      join(folder, 'Sources.md'),
+      '# sources\n\n## 1. Alpha\n\nread a https://a.test/\n\n## 2. Beta\n\nread b https://b.test/\n\n## 3. Gamma\n\nread c https://c.test/\n'
+    )
+    await writeFile(
+      join(root, 'package.json'),
+      '{"realness":{"person":"+14155550123"}}'
+    )
+    let spawned = 0
+    let asked = 0
+    const err = lines()
+    const rows = await main({
+      args: ['leads', '--run', '--at-once', '1'],
+      vault: join(root, 'vault'),
+      out: lines(),
+      err,
+      spawn_pi: async () => {
+        spawned += 1
+        return 1
+      },
+      ready: async () => {
+        asked += 1
+        if (asked > 2) throw new Error('the halo issued no model pass')
+        return 'box'
+      }
+    })
+    expect(spawned).toBe(1)
+    expect(rows.filter(row => /skipped/.test(row))).toHaveLength(2)
+    expect(err.written.join('')).toMatch(/stopped: the halo issued no model/)
+    process.exitCode = 0
+    await rm(root, { recursive: true })
+  })
+
   it('a box the halo has not readied starts no pi and says why', async () => {
     let spawned = 0
     const err = lines()

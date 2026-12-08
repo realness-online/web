@@ -4,6 +4,7 @@
  * version changed are read again.
  */
 import { DatabaseSync } from 'node:sqlite'
+import { timed } from './timing.js'
 
 /** A note longer than this, in characters, stays out of the index. */
 const NOTE_BYTES = 524_288
@@ -64,7 +65,7 @@ export const vault_notes = (
   let running = null
 
   const refresh = async () => {
-    const listed = await source.list()
+    const listed = await timed('list', () => source.list())
     const known = new Map(
       db
         .prepare('SELECT path, version FROM note')
@@ -79,17 +80,21 @@ export const vault_notes = (
       ([path, { version }]) =>
         path.endsWith('.md') && known.get(path) !== version
     )
-    for (let start = 0; start < changed.length; start += READ_AT_ONCE) {
-      const batch = changed.slice(start, start + READ_AT_ONCE)
-      // eslint-disable-next-line no-await-in-loop -- one batch in memory at a time
-      const texts = await Promise.all(batch.map(([path]) => source.read(path)))
-      batch.forEach(([path, { version, updated }], at) => {
-        const text = texts[at]
-        if (known.has(path)) drop.run(path)
-        if (text === null || text.length > NOTE_BYTES) return
-        insert.run(path, version, Date.parse(updated), note_title(path), text)
-      })
-    }
+    await timed(`read(${changed.length})`, async () => {
+      for (let start = 0; start < changed.length; start += READ_AT_ONCE) {
+        const batch = changed.slice(start, start + READ_AT_ONCE)
+        // eslint-disable-next-line no-await-in-loop -- one batch in memory at a time
+        const texts = await Promise.all(
+          batch.map(([path]) => source.read(path))
+        )
+        batch.forEach(([path, { version, updated }], at) => {
+          const text = texts[at]
+          if (known.has(path)) drop.run(path)
+          if (text === null || text.length > NOTE_BYTES) return
+          insert.run(path, version, Date.parse(updated), note_title(path), text)
+        })
+      }
+    })
     for (const path of known.keys()) if (!listed[path]) drop.run(path)
     files = listed
   }
@@ -105,7 +110,8 @@ export const vault_notes = (
           checked = now()
           running = null
         })
-      if (running) await running
+      const waiting = running
+      if (waiting) await timed('index', () => waiting)
     },
     /** A write went through sync; the next read lists again. */
     changed() {

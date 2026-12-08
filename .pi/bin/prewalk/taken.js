@@ -18,7 +18,7 @@ import { turns_from } from './spend.js'
 
 const root = resolve(file_url_to_path(new URL('../../..', import.meta.url)))
 const SESSIONS = join(root, 'vault/Sessions')
-const LOG = join(root, 'vault/Projects/realness-planning-performance/escalations.html')
+const LOG = join(root, 'orgs/+realness/Projects/planning-performance/escalations.html')
 const PACIFIC = 8 * 3_600_000
 const RESET = 10 * 3_600_000
 const MS_PER_DAY = 86_400_000
@@ -110,7 +110,7 @@ export const cap_of = highs => Object.values(highs).reduce((sum, high) => sum + 
  */
 export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
   const starts = starts_from(read_file_sync(log, 'utf8'))
-  /** @type {Record<string, { anthropic: number, prewalk: number, other: number, calls: number, codemode: number, gaps: number, turns: number, anthropic_write: number, cold_writes: number, anthropic_read: number, anthropic_turns: number, prunes: number, cold_turns: number, saved_gap: number, saved_prewalk: number, saved_codemode: number, saved_cache: number, credits: number, highs: Record<string, number> }>} */
+  /** @type {Record<string, { anthropic: number, prewalk: number, other: number, calls: number, codemode: number, gaps: number, turns: number, anthropic_write: number, cold_writes: number, anthropic_read: number, anthropic_turns: number, prunes: number, cold_turns: number, saved_gap: number, saved_prewalk: number, saved_codemode: number, saved_cache: number, credits: number, deepseek_cost: number, highs: Record<string, number> }>} */
   const weeks = {}
   const all = readdir_sync(sessions)
   /** @param {string} path */
@@ -165,6 +165,7 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
         saved_codemode: 0,
         saved_cache: 0,
         credits: 0,
+        deepseek_cost: 0,
         highs: {}
       })
       if (gap) {
@@ -202,6 +203,7 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
       } else if (CHEAP.test(turn.model)) {
         const cheap = at >= took ? 'prewalk' : 'other'
         week[cheap] += tokens
+        week.deepseek_cost += turn.cost
         if (cheap === 'prewalk') week.saved_prewalk += tokens
       }
     }

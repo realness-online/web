@@ -19,6 +19,10 @@ const { load_article } = vi.hoisted(() => ({ load_article: vi.fn() }))
 
 vi.mock('@/blog/vault-blog', () => ({ load_article }))
 
+const { draw_diagrams } = vi.hoisted(() => ({ draw_diagrams: vi.fn() }))
+
+vi.mock('@/utils/diagrams', () => ({ draw_diagrams, mark_diagrams: vi.fn() }))
+
 vi.mock('@/utils/settled-user', () => ({ settled_token: async () => null }))
 
 const { mock_params } = vi.hoisted(() => ({
@@ -80,14 +84,23 @@ describe('@/views/Article', () => {
     expect(page.find('p[role="status"]').exists()).toBe(false)
   })
 
+  it('draws the diagrams in the article', async () => {
+    respond()
+    const page = show()
+    await flush_promises()
+    expect(draw_diagrams).toHaveBeenCalledWith(
+      page.get('article').element.parentElement
+    )
+  })
+
   it('wears the blog header above the article', async () => {
     respond()
     const page = show()
     await flush_promises()
     const header = page.get('header')
-    expect(header.get('h1').text()).toBe('Scott Fryxell')
-    expect(header.get('p').text()).toBe('Humanist Software Developer')
-    expect(header.get('h1 a').attributes('href')).toBe('/blog')
+    expect(header.get('p > a').text()).toBe('Scott Fryxell')
+    expect(header.get('p > small').text()).toBe('Humanist Software Developer')
+    expect(header.get('p > a').attributes('href')).toBe('/blog')
   })
 
   it('says so when no article has that address', async () => {

@@ -21,7 +21,16 @@ metadata:
 
 # Planning
 
-If a plan is named, load it before asking questions.
+Any words after `/planning` refer to a plan: a name, a topic, or a phrase
+such as "the plan we just had". Find it and load it before asking questions:
+
+1. Match file names and titles in the plans folder and `orgs/+name/Projects/`.
+2. Ask `remember` for recent sessions that match the words, and read the plan
+   those sessions opened or edited.
+3. Fall back on the most recently changed plan.
+
+Load the plan when one fits best, and say which plan you loaded. Ask only when
+two plans fit equally, and list them.
 
 Do not ask what the project can answer; read it first. Ask at most three
 questions at a time, each with a recommended answer and a one-line reason.
@@ -149,6 +158,11 @@ Update a node's `class` line as work moves.
 **The node table dims too.** A finished row's id is struck through and marked,
 `| ~~a1~~ ✓ |`. Markdown renders that as `<del>`, so any viewer dims the whole
 row with `tr:has(del) { opacity: 0.45 }` and GitHub shows it crossed out.
+
+**An active row goes teal too.** When a node takes `active` in the graph, bold
+its id in the table and mark it, `| **b1** ◐ |`. Viewers color the row with
+`tr:has(td:first-child strong)`, the same teal as the node. Unbold it when the
+node leaves `active`.
 
 **Explanatory graphics** show how the parts fit. They sit under the work DAG.
 
@@ -340,7 +354,7 @@ line arms prewalk, which routes only the plan this session is bound to and hands
 to the cheap model once one of its nodes has finished with a passing spec.
 Until then the frontier model works the nodes, which sets the pattern. After
 that, active nodes run cheap, in this session and in later ones, because the
-passing spec is read back from `vault/Projects/realness-planning-performance/escalations.html`. A session
+passing spec is read back from `orgs/+realness/Projects/planning-performance/escalations.html`. A session
 on the cheap model never switches back on its own. A failed spec, a cheap-model
 error, or a gate stops the work; Scott types `/prewalk next` for a fresh session
 on the right model, which reads the plan and asks `remember` for the old

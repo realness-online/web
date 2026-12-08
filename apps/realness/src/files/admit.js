@@ -16,7 +16,7 @@ import { to_trash } from '#root/src/files/client.js'
 import { WAITING_PAGE } from '#root/src/sync/quarantine.js'
 import { REFUSALS_PAGE } from '#root/src/sync/refusals.js'
 import { version_sync } from '#root/src/files/version-node.js'
-import { reasons_to_wait } from './admit-checks.js'
+import { newer_starter, reasons_to_wait } from './admit-checks.js'
 /* eslint-disable no-await-in-loop -- changes apply in order, and a lost race reads again */
 
 /** The person's page of changes that wait. */
@@ -168,7 +168,10 @@ export const admit = async ({
     }
     const now = await look(change.path)
     const current = now ? version_sync(now) : 'new'
-    if (current !== change.base) {
+    let base_now = change.base
+    if (newer_starter(change.path, bytes, local))
+      base_now = local ? version_sync(local) : 'new'
+    if (current !== base_now) {
       waiting.unshift({ ...change, reasons: [MOVED] })
       continue
     }

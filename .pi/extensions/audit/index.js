@@ -82,8 +82,13 @@ export const tree_memory = (ps, root) => {
 /**
  * @param {import("@earendil-works/pi-coding-agent").ExtensionAPI} pi
  * @param {string} dir
+ * @param {() => Promise<{ stdout: string }>} list_processes
  */
-export default function audit(pi, dir = join(import.meta.dirname, '../../../artifacts/audit')) {
+export default function audit(
+  pi,
+  dir = join(import.meta.dirname, '../../../artifacts/audit'),
+  list_processes = () => promisify(execFile)('ps', ['-Ao', 'pid=,ppid=,rss=,comm='])
+) {
   const file = join(dir, 'lag.log')
   const keys_file = join(dir, 'keys.log')
   /** @type {Array<{ data: string; at: number; }>} */
@@ -117,7 +122,7 @@ export default function audit(pi, dir = join(import.meta.dirname, '../../../arti
   }
   let warned_memory = false
   const check_memory = async () => {
-    const { stdout } = await promisify(execFile)('ps', ['-Ao', 'pid=,ppid=,rss=,comm='])
+    const { stdout } = await list_processes()
     const { total_mb, count, top } = tree_memory(stdout, process.pid)
     if (total_mb < MEMORY_WARN_MB / 2) return
     const biggest = top.map(row => `${row.name}(${row.pid})=${row.mb}MB`).join(' ')
@@ -157,7 +162,10 @@ export default function audit(pi, dir = join(import.meta.dirname, '../../../arti
         ui_ctx.ui.notify(`pi froze ${(lag / 1000).toFixed(1)}s after ${last_event}`, 'warning')
     }, TICK_MS)
     lag_timer.unref()
-    memory_timer = setInterval(check_memory, MEMORY_TICK_MS)
+    memory_timer = setInterval(
+      () => check_memory().catch(error => write(`memory check failed: ${error.code ?? error.message}`)),
+      MEMORY_TICK_MS
+    )
     memory_timer.unref()
   }
   for (const name of EVENTS)

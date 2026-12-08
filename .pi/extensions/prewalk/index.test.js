@@ -562,6 +562,17 @@ test('reading an approved plan with an active node binds an unbound session', as
   assert.equal(fresh.ctx.model, CHEAP)
 })
 
+test('/planning with words that name no plan binds the first plan read', async () => {
+  const h = harness('described')
+  h.other({})
+  const fresh = harness('described')
+  fresh.seed({})
+  await fresh.planning('the plan we just had loaded')
+  assert.equal(fresh.statuses.plan, undefined)
+  fresh.read()
+  assert.equal(fresh.statuses.plan, 'p')
+})
+
 test('reading another plan never moves a bound session', async () => {
   const h = harness('read-bound')
   h.other({ gate: '- Gate 1: approved' })

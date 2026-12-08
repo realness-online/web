@@ -41,8 +41,48 @@ const blocks = text => {
   return found.filter(block => block !== '')
 }
 
+/** Vault page rules: they hold a page to one column, and the blog runs wide. */
+const VAULT_PAGE = ['> article[itemscope] {', '&:not(:has(> header)) {']
+
+/**
+ * A page block without its vault page rules.
+ * @param {string} block
+ * @returns {string}
+ */
+const drop_vault_rules = block =>
+  VAULT_PAGE.reduce((kept, selector) => {
+    const start = kept.indexOf(selector)
+    if (start === -1) return kept
+    let depth = 0
+    let end = start + selector.length - 1
+    for (; end < kept.length; end++) {
+      if (kept[end] === '{') depth++
+      if (kept[end] === '}' && --depth === 0) break
+    }
+    return kept.slice(0, start).trimEnd() + kept.slice(end + 1)
+  }, block)
+
 /** A block's direct-child selectors, which a nested page cannot satisfy. */
 const unwrap = block => block.replace(/\n(\s*)> /g, '\n$1')
+
+/** The renderer's type scale is drawn at a 16px root; the app's root stays its own. */
+const BLOG_REM = 'main[data-blog] {\n  --blog-rem: 16px;\n}'
+const REM = /(\d*\.?\d+)rem\b/g
+
+/**
+ * Each `rem` measured from the blog's root. A media query keeps its `rem`: it
+ * reads the browser's root, never the page's.
+ * @param {string} css
+ */
+const blog_rem = css =>
+  css
+    .split('\n')
+    .map(line =>
+      /^\s*@(media|container)\b/.test(line)
+        ? line
+        : line.replace(REM, 'calc($1 * var(--blog-rem))')
+    )
+    .join('\n')
 
 /** The app limits every paragraph's width; the blog measures by its column. */
 const APP_PARAGRAPH = 'main[data-blog] p {\n  max-width: none;\n}'
@@ -60,9 +100,9 @@ export const limit_blog_css = text => {
     .map(block => {
       if (TOP_LEVEL.test(block)) return block
       if (PAGE.test(block))
-        return unwrap(block).replace(PAGE, 'main[data-blog]')
+        return unwrap(drop_vault_rules(block)).replace(PAGE, 'main[data-blog]')
       return `main[data-blog] {\n${block}\n}`
     })
     .join('\n')
-  return `${held}\n${APP_PARAGRAPH}`
+  return `${BLOG_REM}\n${blog_rem(held)}\n${APP_PARAGRAPH}`
 }

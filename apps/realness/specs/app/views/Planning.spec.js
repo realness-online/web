@@ -412,6 +412,29 @@ describe('@/views/Planning', () => {
     expect(shown).toEqual(['Nearly there'])
   })
 
+  it('narrows to my plans or to plans shared with commons', async () => {
+    at('')
+    respond([
+      { ...COUNTS[0], source: 'mine', commons: false },
+      { ...COUNTS[1], source: 'mine', commons: true },
+      { ...COUNTS[2], source: 'commons', commons: true },
+      { ...COUNTS[3], source: 'org', commons: false }
+    ])
+    const page = at_page()
+    await flush_promises()
+    const whose = page.findAll('fieldset[aria-label="View"] select')[2]
+    const titles = () =>
+      page
+        .findAll('section > article')
+        .filter(cover => cover.attributes('hidden') === undefined)
+        .map(cover => cover.get('[itemprop="headline"]').text())
+        .sort()
+    await whose.setValue('mine')
+    expect(titles()).toEqual(['Empty plan', 'Finished plan'])
+    await whose.setValue('commons')
+    expect(titles()).toEqual(['Finished plan', 'Nearly there'])
+  })
+
   it('combines a state with an area, and keeps both in the address', async () => {
     at('')
     respond(COUNTS)

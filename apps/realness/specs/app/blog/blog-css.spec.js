@@ -55,9 +55,23 @@ describe('@/blog/blog-css', () => {
     expect(limited).toContain('main[data-blog] p {\n  max-width: none;\n}')
   })
 
+  it('lets posters run the full width, free of vault page columns', () => {
+    expect(renderer_css).toContain('&:not(:has(> header))')
+    expect(limited).not.toContain(':not(:has(> header))')
+    expect(limited).not.toMatch(
+      /main\[data-blog\] \{[^}]*?\n  article\[itemscope\] \{\n    --gutter/
+    )
+  })
+
   it('takes the blog type scale and its own measurements', () => {
     expect(limited).toContain('--measure: 50ch')
     expect(limited).toMatch(/main\[data-blog\] \{\n  font-family: Lato/)
+  })
+
+  it('measures the blog from a 16px root, leaving the app root alone', () => {
+    expect(limited).toContain('--blog-rem: 16px')
+    expect(limited).toContain('--base-line: calc(1.333 * var(--blog-rem))')
+    expect(limited).not.toMatch(/^(?!\s*@(media|container)).*\drem\b/m)
   })
 
   it('keeps keyframes and print pages global', () => {

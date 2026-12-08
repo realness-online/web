@@ -44,6 +44,8 @@ export const read_plans = html =>
     created: plan.created ?? '',
     updated: plan.updated ?? '',
     diagram: plan.diagram || null,
+    source: plan.source ?? '',
+    commons: plan.commons === 'true',
     nodes: {
       open: Number(plan.nodes?.open ?? 0),
       done: Number(plan.nodes?.done ?? 0),

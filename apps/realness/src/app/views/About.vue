@@ -6,6 +6,7 @@
   import CallToAction from '@/components/call-to-action'
   import InstallGuide from '@/components/install-guide.vue'
   import LogoAsLink from '@/components/logo-as-link'
+  import AboutTabs from '@/components/about-tabs.vue'
   import { install_method } from '@/utils/platform'
   import { as_author } from '@/utils/itemid'
   import { balance_gallery_posters } from '@/utils/balance-gallery-posters'
@@ -168,6 +169,7 @@
     itemscope
     itemtype="https://realness.online/about"
     :data-about-motion="about_motion || undefined">
+    <about-tabs tab="thoughts" />
     <header>
       <section itemprop="hero">
         <header :data-about-ready="about_ready || undefined">

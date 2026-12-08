@@ -90,6 +90,11 @@ const routes = [
     beforeEnter: signed_in_first
   },
   {
+    path: '/vault/about',
+    component: () => import('@/views/VaultAbout'),
+    meta: { note: true }
+  },
+  {
     path: '/vault/docs',
     component: () => import('@/views/Documentation'),
     props: { tab: 'vault' },

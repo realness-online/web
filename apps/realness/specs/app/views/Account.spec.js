@@ -3,6 +3,7 @@ import { shallowMount, flushPromises } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
 import Account from '@/views/Account.vue'
 import { sign_off } from '@/utils/serverless-auth'
+import { advanced } from '@/utils/preference'
 
 const { mock_replace, mock_me, mock_current_user, mock_is_valid_name } =
   vi.hoisted(() => {
@@ -135,6 +136,7 @@ describe('Account', () => {
     mock_sync_supported.mockReturnValue(true)
     mock_detect_brave.mockResolvedValue(false)
     reset_folder_state()
+    advanced.value = true
     Object.defineProperty(window, 'showDirectoryPicker', {
       value: () => Promise.resolve(undefined),
       configurable: true,
@@ -183,6 +185,15 @@ describe('Account', () => {
     const wrapper = mount()
     expect(wrapper.find('#sign-in').attributes('to')).toBe('/sign-on')
     expect(wrapper.find('dialog#sign-on').exists()).toBe(false)
+  })
+
+  it('hides the sync folder until Advanced is on', () => {
+    advanced.value = false
+    const wrapper = mount()
+    const sync_folder = wrapper
+      .findAllComponents({ name: 'Preference' })
+      .find(c => c.props('name') === 'sync_folder')
+    expect(sync_folder).toBeUndefined()
   })
 
   it('shows the sync folder preference when signed out', () => {

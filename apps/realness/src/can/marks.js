@@ -26,7 +26,10 @@ const flushing = new Set()
 /** Rebuild every person's and every org's page: the sync server's daily repair. */
 export const rebuild_all = async storage => {
   const { folders } = await storage.list('people/')
-  for (const person of folders) await storage.rebuild(person)
+  for (const person of folders) {
+    await storage.rebuild(person)
+    await storage.rebuild_itemids?.(person)
+  }
   const orgs = await storage.list('orgs/')
   for (const org of orgs.folders) await storage.rebuild_org(org)
 }

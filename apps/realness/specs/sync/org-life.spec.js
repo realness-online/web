@@ -173,6 +173,59 @@ it('sh2, sh3: a subfolder list narrows; it never widens', async () => {
   assert.equal(folders.folders.includes('money'), false)
 })
 
+it('x7: a deep list of many folders reaches every page, narrowed folders aside', async () => {
+  const many = Array.from({ length: 200 }, (_, at) => `pages/${at}`)
+  for (const folder of many) await storage.put(`orgs/+acme/${folder}/p.md`, 'p')
+  const listed = await (await call('GET', 'orgs/+acme/?deep', intern)).json()
+  const pages = Object.keys(listed).filter(name => name.startsWith('pages/'))
+  assert.equal(pages.length, many.length)
+  assert.equal(listed['money/q3.md'], undefined)
+})
+
+it('q2: a member searches the org and finds a new page; a stranger finds nothing', async () => {
+  const search = async (phone, q) => {
+    const response = await call(
+      'GET',
+      `v1/search?folder=${encodeURIComponent('orgs/+acme/')}&q=${q}`,
+      phone
+    )
+    return { status: response.status, text: await response.text() }
+  }
+  await search(intern, 'refund')
+  assert.equal(
+    await status('PUT', 'orgs/+acme/stories/one.md', partner, 'Refunds asked'),
+    200
+  )
+  await status('PUT', 'orgs/+acme/money/refund.md', partner, 'refund plan')
+  const found = await search(intern, 'refund')
+  assert.equal(found.status, 200)
+  assert.match(found.text, /orgs\/\+acme\/stories\/one\.md/)
+  assert.doesNotMatch(found.text, /money/)
+  assert.match((await search(partner, 'refund')).text, /money\/refund\.md/)
+  assert.equal((await search('+15555550299', 'refund')).status, 404)
+  assert.equal((await search(null, 'refund')).status, 404)
+  assert.equal(
+    (await call('GET', 'v1/search?folder=people%2F&q=a', intern)).status,
+    400
+  )
+})
+
+it('q4: anyone finds a session only once its owner shares Sessions with commons', async () => {
+  const sessions = `${me}/vault/Sessions/`
+  const find = async phone =>
+    (await call('GET', 'v1/sessions?q=bakery', phone)).text()
+  await status('PUT', `people/${sessions}one.html`, me, 'Bakery leads')
+  assert.doesNotMatch(await find(intern), /one\.html/)
+  await status(
+    'PUT',
+    `people/${me}/rights.html`,
+    me,
+    `<ul><li itemscope itemtype="https://schema.org/DigitalDocumentPermission"><data itemprop="grantee" value="commons"></data><a itemprop="permissionType" href="https://schema.org/ReadPermission">read</a><a itemprop="about" href="/${sessions}">sessions</a></li></ul>`
+  )
+  assert.match(await find(intern), /one\.html/)
+  assert.match(await find(null), /one\.html/)
+})
+
 it('o3: an org folder syncs to a member, narrowed, and stops when they go', async () => {
   const local = join(dir, 'ivy', 'orgs', '+acme')
   await mkdir(local, { recursive: true })

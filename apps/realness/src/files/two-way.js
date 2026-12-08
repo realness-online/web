@@ -39,6 +39,9 @@ const TWO_WAY = ['vault', 'quarantine']
 /** The Mac's own top files; each goes up only, the Mac's copy winning. */
 const OWN_FILES = ['AGENTS.md', '.ignore', 'rights.html']
 
+/** An org's `data/` is written by its export alone; the Mac never syncs it. */
+const EXPORTED = 'data/'
+
 /** Vault files the cloud writes, not the Mac: a trusted sync keeps them. */
 const CLOUD_OWN = /^(\.memory\/|Sessions-public\/|Refusals\.html$)/
 
@@ -165,6 +168,7 @@ const one_folder = async ({
   const names = [...new Set([...local_of.keys(), ...remote.keys()])]
     .filter(name => !ORG_OWN.has(name.split('/').at(-1) ?? ''))
     .filter(name => !skipped(name))
+    .filter(name => !folder.startsWith('orgs/') || !name.startsWith(EXPORTED))
     .filter(name => !shallow || !name.includes('/'))
     .sort()
   /** @param {string} name */

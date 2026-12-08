@@ -34,6 +34,7 @@ import {
   menu,
   footer_visible,
   sync_folder,
+  advanced,
   notifications,
   view_3d,
   mosaic_spread,
@@ -80,6 +81,7 @@ describe('@/utils/preference', () => {
       ['storytelling', storytelling],
       ['only_mine', only_mine],
       ['grid', grid],
+      ['advanced', advanced],
       ['sync_folder', sync_folder],
       ['notifications', notifications],
       ['view_3d', view_3d]
@@ -90,6 +92,7 @@ describe('@/utils/preference', () => {
     it.each([
       ['animate', animate, 'animate'],
       ['drama', drama, 'drama'],
+      ['advanced', advanced, 'advanced'],
       ['sync_folder', sync_folder, 'sync_folder'],
       ['notifications', notifications, 'notifications'],
       ['view_3d', view_3d, '3d']
@@ -213,6 +216,7 @@ describe('@/utils/preference', () => {
       slice_alignment.value = 'xmid'
       menu.value = false
       footer_visible.value = false
+      advanced.value = true
       sync_folder.value = true
       notifications.value = true
       view_3d.value = true
@@ -260,6 +264,7 @@ describe('@/utils/preference', () => {
       expect(slice_alignment.value).toBe('ymid')
       expect(menu.value).toBe(true)
       expect(footer_visible.value).toBe(true)
+      expect(advanced.value).toBe(false)
       expect(sync_folder.value).toBe(false)
       expect(notifications.value).toBe(false)
       expect(view_3d.value).toBe(false)

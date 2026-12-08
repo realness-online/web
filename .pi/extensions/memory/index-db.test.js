@@ -10,7 +10,7 @@
  * checked that a stored row was what its label claimed.
  */
 
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, renameSync, copyFileSync, rmSync } from 'node:fs'
 import { spawnSync as spawn_sync } from 'node:child_process'
@@ -160,9 +160,7 @@ const tempRoot = () => {
     recursive: true
   })
   const dir = mkdtempSync(join(scratch, 'memory-test-'))
-  mkdirSync(dir, {
-    recursive: true
-  })
+  after(() => rmSync(dir, { recursive: true, force: true }))
   return dir
 }
 test('readSession pairs a question with its answer as one row', async () => {

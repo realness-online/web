@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { run_vault } from '#root/src/command/vault-command.js'
 import { hits_html, note_html } from '#root/src/sync/vault-items.js'
+import { item_html } from '#root/lib/items.js'
 
 const ask = async (args, reply = note_html({ path: 'x.md', text: 'body' })) => {
   const seen = []
@@ -39,6 +40,23 @@ it('search sends its words and limit, and --limit never joins the words', async 
   assert.equal(seen[0].address.pathname, '/v1/vault/search')
   assert.equal(seen[0].address.searchParams.get('q'), 'release train')
   assert.equal(seen[0].address.searchParams.get('limit'), '3')
+})
+
+it('q4: sessions asks the sync server for shared sessions and prints each path', async () => {
+  const reply = item_html('page', {
+    path: 'people/+1/vault/Sessions/a.html.gz'
+  })
+  const { seen, out } = await ask(
+    ['sessions', 'bakery', '--limit', '4', '--json'],
+    reply
+  )
+  assert.equal(seen[0].address.pathname, '/v1/sessions')
+  assert.equal(seen[0].address.searchParams.get('q'), 'bakery')
+  assert.equal(seen[0].address.searchParams.get('limit'), '4')
+  assert.deepEqual(JSON.parse(out), {
+    sessions: ['people/+1/vault/Sessions/a.html.gz']
+  })
+  assert.equal((await ask(['sessions', 'none'], '')).out, 'no sessions match\n')
 })
 
 it('search without --limit keeps its first word', async () => {

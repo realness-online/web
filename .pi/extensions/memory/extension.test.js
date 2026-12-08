@@ -16,6 +16,12 @@ writeFileSync(join(vault, 'Projects/Plans.md'), '# Plans\n\nThe poster needs a l
 process.env.PI_CODING_AGENT_DIR = agent
 process.env.PI_CODING_AGENT_SESSION_DIR = join(agent, 'sessions')
 process.env.REALNESS_VAULT = vault
+const fake_cli = join(base, 'realness.js')
+writeFileSync(
+  fake_cli,
+  "process.stdout.write(JSON.stringify({ sessions: process.argv.includes('sessions') ? ['people/+1/vault/Sessions/a.html.gz'] : [] }))"
+)
+process.env.REALNESS_CLI = fake_cli
 process.env.PI_SESSION_READER = resolve(harness, '.pi/runtime/node_modules/.bin/pi-session-read')
 
 const { loadExtensions } =
@@ -115,6 +121,23 @@ test('the note action refuses anything that is not a plain markdown note', async
       `path ${JSON.stringify(path)}`
     )
   }
+})
+
+test('q4: lists sessions other people shared, and nothing when none match', async () => {
+  const { format_shared } = await import('./shared.js')
+  assert.equal(format_shared([]), '')
+  assert.match(
+    format_shared(['people/+1/vault/Sessions/a.html.gz']),
+    /Shared sessions[^\n]*\n- people\/\+1\/vault\/Sessions\/a\.html\.gz$/
+  )
+})
+
+test('q4: searches only your own sessions unless asked to widen', async () => {
+  const own = await tool.execute('own', { action: 'search', query: 'poster' })
+  assert.doesNotMatch(own.content[0].text, /Shared sessions/)
+  assert.equal(own.details.shared, 0)
+  const wide = await tool.execute('wide', { action: 'search', query: 'poster', others: true })
+  assert.match(wide.content[0].text, /Shared sessions[^\n]*\n- people\/\+1\/vault\/Sessions\/a\.html\.gz/)
 })
 
 test('/remember asks for words when given none', async () => {

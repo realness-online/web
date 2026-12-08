@@ -100,7 +100,7 @@ export default function (pi) {
   })
 
   pi.on('input', async (event, ctx) => {
-    if (!['tui', 'rpc'].includes(ctx.mode) || event.source === 'extension' || event.streamingBehavior)
+    if (!['tui', 'rpc'].includes(ctx.mode) || event.source === 'extension' || event.streamingBehavior || !ctx.isIdle())
       return { action: 'continue' }
     if (event.text.startsWith('/')) return { action: 'continue' }
     const idle = idle_ms(ctx.sessionManager.getBranch())

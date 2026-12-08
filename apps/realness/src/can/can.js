@@ -76,8 +76,9 @@ const is_public = (action, [first, ...inside]) => {
 
 /** A grant covers a path if it names it, or names a folder above it. */
 const covers = (grant, owner, key) => {
-  const want = `people/${owner}/`
-  const path = grant.path.startsWith('/') ? `people${grant.path}` : ''
+  const root = ORG.test(owner) ? 'orgs' : 'people'
+  const want = `${root}/${owner}/`
+  const path = grant.path.startsWith('/') ? `${root}${grant.path}` : ''
   if (!path.startsWith(want) || !segments(path)) return false
   return path.endsWith('/') ? `${key}/`.startsWith(path) : key === path
 }
@@ -192,14 +193,28 @@ const people_allowed = (action, owner, rest, me, grants) => {
   return granted(action, owner, ['people', owner, ...rest], me, grants)
 }
 
+/** Anyone reads an org file its rights page grants the commons; never its members or rights page. */
+const org_commons = (action, name, rest, grants) =>
+  GRANTED.read.has(action) &&
+  ORG.test(name ?? '') &&
+  !['members.html', 'rights.html'].includes(rest.at(-1)) &&
+  (Array.isArray(grants) ? grants : []).some(
+    grant =>
+      grant?.grantee === COMMONS &&
+      GRANTED[grant.action]?.has(action) &&
+      covers(grant, name, ['orgs', name, ...rest].join('/'))
+  )
+
 /**
  * Members of an org read, list, and write its files; only the founder
- * deletes. Only the founder writes a members page, at the top or in a
+ * deletes. Only the founder writes its rights page. Only the founder writes a members page, at the top or in a
  * subfolder; `org.members` is already narrowed along the path (sh2, sh3). Only a global admin
  * starts an org, by writing its first members page, and sync checks that
  * the page names them as founder. Being an admin opens no org's files.
  */
-const orgs_allowed = (action, name, rest, me, org) => {
+const orgs_allowed = (action, name, rest, ctx) => {
+  const { me, org, grants } = ctx
+  if (org_commons(action, name, rest, grants)) return true
   if (!me.phone || !ORG.test(name ?? '')) return false
   if (rest.at(-1) === 'members.html') {
     if (!org) return rest.length === 1 && action === 'write' && me.admin
@@ -207,6 +222,8 @@ const orgs_allowed = (action, name, rest, me, org) => {
     return action === 'write' && org.founder === me.phone
   }
   if (!org?.members.includes(me.phone)) return false
+  if (rest.length === 1 && rest[0] === 'rights.html' && action !== 'get')
+    return org.founder === me.phone
   return action !== 'delete' || org.founder === me.phone
 }
 
@@ -244,7 +261,8 @@ export const can = (who, action, path, grants = [], org = null) => {
       PLACEMENT.test(owner ?? '') &&
       (action === 'get' || action === 'write')
     )
-  if (root === 'orgs') return orgs_allowed(action, owner, rest, me, org)
+  if (root === 'orgs')
+    return orgs_allowed(action, owner, rest, { me, org, grants })
   if (root === 'trash') return trash_allowed(action, owner, rest, me, org)
   if (root === 'usage') return owns_row(action, owner, me)
   if (root === 'billing') return owns_row(action, owner, me)

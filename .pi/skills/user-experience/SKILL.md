@@ -88,6 +88,19 @@ asks for it.
 - One accent word in a headline, set in italic, bold, or another color.
 - Content chopped into identical rounded cards with the same shadow.
 - A fade-and-slide-up entrance on every section.
+- An effect that shows no state change and points to no action. Cut it.
+- Copy that leaks the brief or the backend: "processed locally in your
+  browser", "your upload is in the queue", a database field as a label.
+  Say what the state means to the person.
+- A badge on a normal, lasting state ("Active", "Live", "Synced"). Badge
+  only the exception ("Disconnected", "Syncing 3"); pulse only while work
+  runs.
+- Ad copy: Elevate, Supercharge, Unleash, Empower, Unlock, Transform, and
+  "not just X - it's Y". Say what the thing does.
+- Emoji in headings and controls. Use an icon only where it makes the
+  meaning clearer.
+- A disabled button labelled with an instruction ("Select items to
+  import"). Keep the result name; put the reason beside it.
 
 ## Accessibility
 
@@ -112,7 +125,8 @@ asks for it.
 5. Delete anything that does not directly enable action - helper text under
    every input, onboarding tooltips for simple flows, pages that explain
    before allowing interaction.
-6. Does any template tell appear without a reason in the content?
+6. Does any template tell appear without a reason in the content? Read
+   every string as the person: does it leak the brief or the backend?
 7. Do control names predict the result, and can the risky one be undone?
 8. Is the empty state an action rather than an explanation?
 9. Does it work by keyboard, at 320 pixels wide, and at 200% text?

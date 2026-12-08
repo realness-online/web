@@ -152,3 +152,14 @@ it('a node table without a Done when column fails', async () => {
   assert.match(out, /done when: line \d+: the node table needs a "Done when" column/)
   assert.match(out, /1 plans, 1 failed/)
 })
+
+it('a done node dims: its row is struck, and a struck row is done', async () => {
+  const done =
+    'flowchart TD\n a["a test"]\n classDef done fill:none,stroke:#525252,stroke-dasharray:3 3,color:#525252;\n class a done;'
+  const plain = await check('done-plain', plan({ dag: done }))
+  assert.match(plain, /done dims.*class done, row not struck.*\ba\b/)
+  const struck = await check('done-struck', plan({ dag: done }).replace('| a    | test |', '| ~~a~~ ✓ | test |'))
+  assert.doesNotMatch(struck, /done dims/)
+  const lonely = await check('done-lonely', plan({}).replace('| a    | test |', '| ~~a~~ ✓ | test |'))
+  assert.match(lonely, /done dims.*row struck, not in a class/)
+})

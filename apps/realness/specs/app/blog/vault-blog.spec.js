@@ -59,6 +59,19 @@ describe('@/blog/vault-blog', () => {
     expect(html).toMatch(/<a class="back-link" href="\/blog"/)
   })
 
+  it('serves a diagram and draws a mermaid block from the vault', async () => {
+    const html = article_html(
+      await render_note(
+        'Areas/Blog/2026/d.md',
+        note('D', '2026-04-01', '', '') +
+          '\n![Two homes](/diagrams/two.svg)\n\n```mermaid\nflowchart LR\n  a --> b\n```\n'
+      ),
+      SIZES
+    )
+    expect(html).toMatch(/src="\/v1\/blog-diagram\/two.svg"/)
+    expect(html).toMatch(/flowchart LR/)
+  })
+
   it('offers a poster button on every card, named for what it does', async () => {
     expect(index_html([await older()], SIZES)).toMatch(
       /<button type="button" class="pick-poster" aria-label="Add a poster">/

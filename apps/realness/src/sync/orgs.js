@@ -9,7 +9,7 @@
  */
 import { gunzipSync as gunzip_sync } from 'node:zlib'
 import { read_members } from '#root/src/can/members.js'
-import { grantee_org } from '#root/src/can/can.js'
+import { can, grantee_org } from '#root/src/can/can.js'
 import { plan_summary } from './vault-plans.js'
 import { read_frontmatter } from './frontmatter.js'
 
@@ -138,9 +138,8 @@ export const org_plans = async (storage, phone) => {
     orgs.flatMap(org =>
       ORG_PLAN_FOLDERS.map(async sub => {
         const folder = `orgs/${org.name}/${sub}`
-        const names = Object.keys(await storage.walk(folder)).filter(name =>
-          ORG_PLAN.test(name)
-        )
+        const listed = await storage.walk_meta(folder)
+        const names = Object.keys(listed).filter(name => ORG_PLAN.test(name))
         const plans = await Promise.all(
           names.map(async name => {
             const key = `${folder}${name}`
@@ -153,6 +152,7 @@ export const org_plans = async (storage, phone) => {
               plan && {
                 ...plan,
                 path: key,
+                updated: listed[name].updated,
                 area: org.short ?? org.title ?? org.name
               }
             )
@@ -165,31 +165,65 @@ export const org_plans = async (storage, phone) => {
   return found.flat()
 }
 
+/** The PARA folders that hold an org's notes; data folders beside them hold none. */
+const NOTE_FOLDERS = ['Projects/', 'Areas/', 'Resources/', 'Archive/']
+
+/** Each org note's itemid by storage key, kept while its version holds. */
+const known_ids = new Map()
+
 /**
- * x4, x5: one org note by itemid - a plan, a dashboard - for a member of its
- * org, as a note to show.
+ * @param {{ get: (key: string) => Promise<{ body: Buffer } | null> }} storage
+ * @param {string} key
+ * @param {string} version
+ */
+const itemid_of = async (storage, key, version) => {
+  const known = known_ids.get(key)
+  if (known?.version === version) return known.itemid
+  const page = await storage.get(key)
+  const { data } = read_frontmatter(page ? text_of(page.body) : '')
+  const itemid = String(data.itemid ?? '')
+  known_ids.set(key, { version, itemid })
+  return itemid
+}
+
+/**
+ * x4, x5: one org note by itemid - a plan, a dashboard - for whoever `can`
+ * lets read it: a member, or anyone when the org grants the commons.
+ * @param {{ grants: (owner: string) => Promise<{ grants: object[] }> }} rights
  * @returns {Promise<{ path: string, title: string, text: string, itemid: string, layout: string, created: string } | null>}
  */
-export const org_note = async (storage, phone, itemid) => {
+export const org_note = async (storage, phone, itemid, rights) => {
+  const { folders: listed } = await storage.list('orgs/')
   const folders = await Promise.all(
-    (await orgs_of(storage, phone)).map(async name => {
-      const folder = `orgs/${name}/`
-      return Object.keys(await storage.walk(folder))
-        .filter(path => path.endsWith('.md'))
-        .map(note => ({ note, key: `${folder}${note}` }))
-    })
+    listed
+      .map(name => name.replace(/\/$/, ''))
+      .flatMap(name =>
+        NOTE_FOLDERS.map(async sub => {
+          const folder = `orgs/${name}/${sub}`
+          return Object.entries(await storage.walk_meta(folder))
+            .filter(([path]) => path.endsWith('.md'))
+            .map(([note, { version }]) => ({
+              note: `${sub}${note}`,
+              key: `${folder}${note}`,
+              version
+            }))
+        })
+      )
   )
-  const notes = await Promise.all(
-    folders.flat().map(async ({ note, key }) => {
-      const page = await storage.get(key)
-      return { note, key, ...read_frontmatter(page ? text_of(page.body) : '') }
-    })
+  const ids = await Promise.all(
+    folders.flat().map(async entry => ({
+      ...entry,
+      itemid: await itemid_of(storage, entry.key, entry.version)
+    }))
   )
-  const found = notes.find(({ data }) => String(data.itemid ?? '') === itemid)
-  if (!found) return null
-  const { note, key, data, body } = found
+  const hit = ids.find(entry => entry.itemid === itemid)
+  const page = hit ? await storage.get(hit.key) : null
+  if (!hit || !page) return null
+  const { note, key } = hit
+  const { data, body } = read_frontmatter(text_of(page.body))
   const along = await read_org_along(storage, key)
-  if (!along?.members.includes(phone)) return null
+  const { grants } = await rights.grants(key.split('/')[1])
+  if (!can(phone ? { phone } : null, 'get', key, grants, along)) return null
   return {
     path: key,
     title: String(data.title ?? /^# (.+)$/m.exec(body)?.[1] ?? note),

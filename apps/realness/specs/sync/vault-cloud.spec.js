@@ -25,6 +25,8 @@ const secret = 'vault-cloud-test-secret-at-least-thirty-two!'
 const storage = store_of(disk(dir))
 let server
 let base
+/** @type {string[]} */
+const logged = []
 
 before(async () => {
   server = sync_service({
@@ -33,7 +35,7 @@ before(async () => {
     project: issuer.project,
     certs: issuer.certs,
     halo_pass_secret: secret,
-    log: () => {}
+    log: line => logged.push(line)
   })
   await new Promise(done => server.listen(0, '127.0.0.1', done))
   base = `http://127.0.0.1:${server.address().port}`
@@ -190,6 +192,9 @@ it('x4: a member sees the plans of the orgs they are in, named by the org', asyn
   ])
   assert.equal(shared.find(item => item.title === 'Old')?.archived, 'true')
   assert.ok(plans.some(item => item.path === 'Projects/b.md'))
+  const dated = plans.map(item => item.updated)
+  assert.ok(dated.every(Boolean))
+  assert.deepEqual(dated, dated.toSorted().reverse())
   const outside = await call('GET', 'v1/vault/projects', { headers: as(C) })
   const seen =
     outside.status === 200 ? read_items(await outside.text(), 'plan') : []
@@ -225,4 +230,27 @@ it('x5: a member opens an org dashboard by its itemid; others do not', async () 
     headers: as('+15555550102')
   })
   assert.equal(outside.status, 404)
+})
+
+it('an org note search lists only the note folders, never a data folder', async () => {
+  await storage.put(
+    'orgs/+team/data/stray.md',
+    `---\nitemid: "/${A}/pages/6"\n---\n\n# Stray\n`
+  )
+  const id = encodeURIComponent(`/${A}/pages/6`)
+  const opened = await call('GET', `v1/vault/item?itemid=${id}`, {
+    headers: as(B)
+  })
+  assert.equal(opened.status, 404)
+})
+
+it('a vault request logs the time its index spent listing and reading', async () => {
+  const C = '+15555550102'
+  await storage.put(`people/${C}/vault/Notes/timed.md`, '# Timed\n')
+  const found = await call('GET', 'v1/vault/search?q=timed', {
+    headers: as(C)
+  })
+  assert.equal(found.status, 200)
+  const line = logged.findLast(entry => entry.includes('/v1/vault/search'))
+  assert.match(line ?? '', / list=\d+ms read\(1\)=\d+ms/)
 })

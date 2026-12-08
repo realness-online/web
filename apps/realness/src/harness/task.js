@@ -1,10 +1,10 @@
 /**
  * o0: a task works on one plan. Its VM reads and writes only that plan's
- * `## Syncs` folders plus the basics every task needs: plans, recent
+ * `## Syncs` folders plus the basics every task needs: its own plan, recent
  * history, skills and extensions, and the harness's own guidance.
  */
 import { readFile as read_file } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { limit_path } from '#root/src/files/paths.js'
 import { syncs_of } from './harness.js'
 import { plan_files } from './plan-files.js'
@@ -63,7 +63,7 @@ export const task_paths = async (root, plan) => {
   return [
     ...new Set([
       ...listed,
-      plans,
+      join(plans, dirname(plan_file) === '.' ? plan_file : dirname(plan_file)),
       ...TASK_BASICS.map(path =>
         path === '.pi/agent/sessions' ? runtime_sessions_path(root) : path
       )

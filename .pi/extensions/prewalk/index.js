@@ -15,7 +15,7 @@
  * sessions until it finishes. Scott saying he is lost or confused brings the
  * frontier model back at once, mid-node. Each node entering and leaving
  * `active` through this session's own change, and each escalation, is an item in
- * `vault/Projects/realness-planning-performance/escalations.html`.
+ * `orgs/+realness/Projects/planning-performance/escalations.html`.
  *
  * /prewalk              - status
  * /prewalk next         - fresh session on the model the plan needs
@@ -162,28 +162,30 @@ export const plan_of = (path, cwd, plans) => {
 
 /**
  * The plan a `/planning <name>` prompt names: `<name>/index.md` or `<name>.md`
- * in a plans folder, else the one plan whose name holds `<name>`.
+ * in a plans folder, else, when `<name>` is the only word, the one plan whose
+ * name holds it.
  * @param {string | undefined} prompt
  * @param {string | string[]} plans
  */
 export const plan_named = (prompt, plans) => {
-  const match = /^(?:<skill name="planning"[\s\S]*?<\/skill>\n\n|\/plan\w*\s+)(\S+)/.exec(prompt ?? '')
+  const match = /^(?:<skill name="planning"[\s\S]*?<\/skill>\n\n|\/plan\w*\s+)(\S+)(.*)/s.exec(prompt ?? '')
   if (!match) return null
-  return find_plan(match[1].replace(/\.md$/, '').replace(/\/$/, ''), plans)
+  return find_plan(match[1].replace(/\.md$/, '').replace(/\/$/, ''), plans, !!match[2].trim())
 }
 
 /**
  * The plan a name points to: `<name>/index.md` or `<name>.md` in a folder,
- * else the one plan whose name holds `<name>`.
+ * else, unless `exact_only`, the one plan whose name holds `<name>`.
  * @param {string} name
  * @param {string | string[]} plans
+ * @param {boolean} [exact_only]
  */
-export const find_plan = (name, plans) => {
+export const find_plan = (name, plans, exact_only = false) => {
   const folders = [plans].flat().filter(existsSync)
   const file_of = (folder, entry) =>
     [join(folder, entry, 'index.md'), join(folder, `${entry.replace(/\.md$/, '')}.md`)].find(existsSync)
   const exact = folders.map(folder => file_of(folder, name)).find(Boolean)
-  if (exact) return exact
+  if (exact || exact_only) return exact ?? null
   const found = folders.flatMap(folder =>
     readdirSync(folder)
       .filter(entry => entry.toLowerCase().includes(name.toLowerCase()))
@@ -245,7 +247,7 @@ export default (
   {
     plans = join(root, plans_path(root)),
     orgs = join(root, 'orgs'),
-    log = join(root, 'vault/Projects/realness-planning-performance/escalations.html')
+    log = join(root, 'orgs/+realness/Projects/planning-performance/escalations.html')
   } = {}
 ) => {
   const folders = () => plan_folders(plans, orgs)
@@ -257,6 +259,8 @@ export default (
   let plan = null
   /** True when `/planning` named the plan, which no edit takes over. */
   let named = false
+  /** True after a `/planning` prompt whose words named no plan; the next plan read binds. */
+  let seeking = false
   let state = { approved: false, active: /** @type {string[]} */ ([]) }
   const escalated = new Set()
   /** @type {Map<string, string>} */
@@ -431,6 +435,7 @@ export default (
       named = true
       bind(file, ctx)
     }
+    seeking = !file && /^<skill name="planning"/.test(event.prompt ?? '')
     const words = own_words(event.prompt)
     const earlier = said
     said = [...said, words].filter(Boolean).slice(-EARLIER)
@@ -482,7 +487,11 @@ export default (
       plan_of(event.input?.path, ctx.cwd, plan ? [...folders(), plan] : folders())
     if (file) {
       if (file === plan) read_plan(ctx, event.toolName !== 'read')
-      else if (!plan && event.toolName === 'read' && ready(plan_state(file))) bind(file, ctx)
+      else if (seeking && event.toolName === 'read') {
+        seeking = false
+        named = true
+        bind(file, ctx)
+      } else if (!plan && event.toolName === 'read' && ready(plan_state(file))) bind(file, ctx)
       else if (event.toolName !== 'read' && (!plan || (!named && takes_over(state, plan_state(file)))))
         bind(file, ctx, true)
       return

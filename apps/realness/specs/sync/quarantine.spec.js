@@ -84,6 +84,122 @@ it('an actor write waits in quarantine, and the vault stays as it was', async ()
   assert.equal(`"${change.base}"`, version)
 })
 
+it('a4: a chat write of markdown goes straight to the vault', async () => {
+  const note = `people/${phone}/vault/Projects/chat.md`
+  const saved = await call(
+    'PUT',
+    note,
+    { ...person, 'x-realness-from': 'chat' },
+    'plan\n'
+  )
+  assert.equal(saved.status, 200)
+  assert.equal(await text_at(note), 'plan\n')
+})
+
+it('a4: a chat write of a script waits in quarantine, listed for the person', async () => {
+  const script = `people/${phone}/vault/Projects/a/run.sh`
+  const held = await call(
+    'PUT',
+    script,
+    { ...person, 'x-realness-from': 'chat' },
+    'echo hi\n'
+  )
+  assert.equal(held.status, 202)
+  assert.equal(await text_at(script), null)
+  assert.equal(
+    await text_at(`people/${phone}/quarantine/chat/vault/Projects/a/run.sh`),
+    'echo hi\n'
+  )
+  const [change] = await waiting()
+  assert.equal(change.path, 'vault/Projects/a/run.sh')
+  assert.equal(change.actor, 'chat')
+})
+
+it('a4: the person writing a script themselves still writes it', async () => {
+  const script = `people/${phone}/vault/Projects/a/own.sh`
+  assert.equal((await call('PUT', script, person, 'echo\n')).status, 200)
+})
+
+const decide = (verdict, change, headers = person) =>
+  call(
+    'POST',
+    `v1/quarantine/${verdict}`,
+    { ...headers, 'content-type': 'application/json' },
+    JSON.stringify({ path: change.path, at: change.at })
+  )
+
+it('a5: the person approves a waiting script, and it lands in the vault', async () => {
+  const script = `people/${phone}/vault/Projects/b/go.sh`
+  await call(
+    'PUT',
+    script,
+    { ...person, 'x-realness-from': 'chat' },
+    'echo go\n'
+  )
+  const change = (await waiting()).find(
+    item => item.path === 'vault/Projects/b/go.sh'
+  )
+  assert.equal((await decide('approve', change, actor)).status, 401)
+  assert.equal((await decide('approve', change)).status, 200)
+  assert.equal(await text_at(script), 'echo go\n')
+  assert.equal(
+    await text_at(`people/${phone}/quarantine/chat/vault/Projects/b/go.sh`),
+    null
+  )
+  assert.equal(
+    (await waiting()).some(
+      item => item.path === change.path && item.at === change.at
+    ),
+    false
+  )
+  assert.equal((await decide('approve', change)).status, 404)
+})
+
+it('a5: the person reads their Waiting page and a held file', async () => {
+  await call(
+    'PUT',
+    `people/${phone}/vault/Projects/c/see.sh`,
+    { ...person, 'x-realness-from': 'chat' },
+    'echo see\n'
+  )
+  const page = await call(
+    'GET',
+    `v1/people/${phone}/quarantine/${WAITING_PAGE}`,
+    person
+  )
+  assert.equal(page.status, 200)
+  const held = await call(
+    'GET',
+    `v1/people/${phone}/quarantine/chat/vault/Projects/c/see.sh`,
+    person
+  )
+  assert.equal(await held.text(), 'echo see\n')
+})
+
+it('a5: the person rejects a waiting script; the vault never sees it', async () => {
+  const script = `people/${phone}/vault/Projects/b/no.sh`
+  await call(
+    'PUT',
+    script,
+    { ...person, 'x-realness-from': 'chat' },
+    'echo no\n'
+  )
+  const change = (await waiting()).find(
+    item => item.path === 'vault/Projects/b/no.sh'
+  )
+  assert.equal((await decide('reject', change)).status, 200)
+  assert.equal(await text_at(script), null)
+  assert.equal(
+    await text_at(`people/${phone}/quarantine/chat/vault/Projects/b/no.sh`),
+    null
+  )
+  const trashed = Object.keys(await storage.walk(`trash/people/${phone}/`))
+  assert.ok(
+    trashed.some(name => name.endsWith('no.sh')),
+    trashed.join()
+  )
+})
+
 it('an actor delete is listed, and the file stays', async () => {
   const note = `people/${phone}/vault/keep.md`
   await call('PUT', note, person, 'kept\n')

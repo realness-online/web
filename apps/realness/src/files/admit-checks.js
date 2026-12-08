@@ -5,6 +5,7 @@
  * in words the person reads.
  */
 import { MAX_BYTES } from '#root/src/files/client.js'
+import { STARTER_FILE } from '#root/src/files/starter.js'
 import { version_sync } from '#root/src/files/version-node.js'
 
 /** Pages an actor may return into the vault. */
@@ -42,6 +43,26 @@ const itemid_of = (path, bytes) => {
   return found ? found[1].trim() : null
 }
 
+/** @param {Buffer | null} bytes */
+const built_at = bytes => {
+  try {
+    return Date.parse(JSON.parse(bytes?.toString('utf8') ?? '').built_at) || 0
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Whether a returned change is the harness file list from a newer build than
+ * the Mac's. Only a build writes that list, so the Mac's copy never moves on
+ * its own.
+ * @param {string} path
+ * @param {Buffer | null} bytes
+ * @param {Buffer | null} local
+ */
+export const newer_starter = (path, bytes, local) =>
+  path === STARTER_FILE && built_at(bytes) > built_at(local)
+
 /**
  * Every reason a change waits; an empty list moves it in.
  * @param {Record<string, string>} change a quarantine page item: path, action, base
@@ -49,6 +70,7 @@ const itemid_of = (path, bytes) => {
  * @returns {string[]}
  */
 export const reasons_to_wait = (change, { bytes, local, phone }) => {
+  if (newer_starter(change.path, bytes, local)) return []
   const reasons = []
   const type = type_reason(change.path)
   if (type) reasons.push(type)

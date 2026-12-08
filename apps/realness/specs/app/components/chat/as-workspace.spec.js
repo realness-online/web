@@ -14,7 +14,10 @@ import {
 import { reactive } from 'vue'
 
 const mock_route = reactive({ query: {} })
-vi.mock('vue-router', () => ({ useRoute: () => mock_route }))
+vi.mock('vue-router', () => ({
+  useRoute: () => mock_route,
+  useRouter: () => ({ push: vi.fn() })
+}))
 vi.mock('@/utils/explorer', () => ({
   ask: vi.fn(async () => ({ text: 'Batman lives in Gotham' })),
   history: vi.fn(async () => []),

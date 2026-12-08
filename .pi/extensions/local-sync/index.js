@@ -170,7 +170,7 @@ export const close_server = async ({
   return 'stopped'
 }
 
-/** Wire the lifecycle to pi. A session reload keeps the claim it already holds. */
+/** Wire the lifecycle to pi. A session reload keeps the claim it already holds. Startup never waits for the server. */
 export const local_sync = (
   /** @type {ExtensionAPI} */ pi,
   {
@@ -188,9 +188,9 @@ export const local_sync = (
     wait_ms = READY_MS
   } = {}
 ) => {
-  pi.on('session_start', async () => {
+  pi.on('session_start', () => {
     claim_session(pid, paths.sessions)
-    await ensure_server({
+    void ensure_server({
       ...paths,
       pid,
       up,
@@ -198,7 +198,7 @@ export const local_sync = (
       alive_fn,
       tries,
       wait_ms
-    })
+    }).catch(() => {})
   })
   pi.on('session_shutdown', async event => {
     if (event?.reason && event.reason !== 'quit') return

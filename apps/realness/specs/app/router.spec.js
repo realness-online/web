@@ -168,9 +168,9 @@ describe('@/router', () => {
 })
 
 describe('vault routes', () => {
-  it('opens the vault docs as a tab of the docs page; About is gone', () => {
+  it('opens the vault docs as a tab of the docs page; d1: About has a Vault tab', () => {
     const route_for = path => router.options.routes.find(r => r.path === path)
-    expect(route_for('/vault/about')).toBeUndefined()
+    expect(route_for('/vault/about').meta).toEqual({ note: true })
     expect(route_for('/vault/docs').props).toEqual({ tab: 'vault' })
   })
 })

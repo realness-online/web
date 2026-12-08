@@ -226,3 +226,29 @@ it('a page keeps its itemid, and a new page names its owner', () => {
     ['its itemid names someone else']
   )
 })
+
+it('a harness list from a newer build moves in; an older one waits', () => {
+  const list = built_at => Buffer.from(JSON.stringify({ built_at, files: {} }))
+  const mac = list('2026-11-30T19:43:43.490Z')
+  const change = {
+    path: '.pi/starter.json',
+    action: 'write',
+    base: 'an older server copy'
+  }
+  assert.deepEqual(
+    reasons_to_wait(change, {
+      bytes: list('2026-12-05T05:44:13.042Z'),
+      local: mac,
+      phone
+    }),
+    []
+  )
+  assert.deepEqual(
+    reasons_to_wait(change, {
+      bytes: list('2026-11-01T00:00:00.000Z'),
+      local: mac,
+      phone
+    }),
+    ['this file does not move in', 'the file changed since the actor started']
+  )
+})

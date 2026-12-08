@@ -88,8 +88,8 @@ describe('@/views/Blog', () => {
     const page = at_page()
     await flush_promises()
     const header = page.get('header')
-    expect(header.get('h1').text()).toBe('Scott Fryxell')
-    expect(header.get('p').text()).toBe('Humanist Software Developer')
+    expect(header.get('p > a').text()).toBe('Scott Fryxell')
+    expect(header.get('p > small').text()).toBe('Humanist Software Developer')
     expect(header.find('nav').exists()).toBe(false)
   })
 

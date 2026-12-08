@@ -16,6 +16,7 @@
   import { defineAsyncComponent as define_async_component } from 'vue'
   import { current_user } from '@/utils/serverless'
   import { sign_off } from '@/utils/serverless-auth'
+  import { advanced } from '@/utils/preference'
   import { ref, computed, onMounted as mounted } from 'vue'
 
   defineOptions({ name: 'Account' })
@@ -93,7 +94,9 @@
         <as-fieldset-pricing v-if="signed_in" />
         <as-fieldset-orgs v-if="signed_in" />
         <as-fieldset-notifications v-if="signed_in" />
+        <preference name="advanced" label="Advanced" />
         <preference
+          v-if="advanced"
           name="sync_folder"
           label="Sync folder"
           :disabled="!sync_folder_supported_value">

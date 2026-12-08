@@ -32,6 +32,9 @@ export const poster =
     const pick = options.pick
       ? `<button type="button" class="pick-poster" aria-label="${data.img ? 'Change poster' : 'Add a poster'}"></button>`
       : ''
+    const media = data.img?.endsWith('.html')
+      ? `<iframe src="/${escape_html(data.img)}" title="${escape_html(title)}" loading="lazy"></iframe>`
+      : `<img src="/posters/${escape_html(data.img)}"${img_attrs} alt="" loading="lazy">`
     const close = options.close_href
       ? `<a class="back-link" href="${escape_html(options.close_href)}" aria-label="${escape_html(site.back_label || 'Back to articles')}">x</a>`
       : ''
@@ -41,7 +44,7 @@ export const poster =
         ${data.date ? `<time itemprop="datePublished" datetime="${escape_html(data.date)}">${escape_html(format_date(data.date))}</time>` : ''}
       </header>`
     return `<figure${figure_style}>
-        ${data.img ? `<img src="/posters/${escape_html(data.img)}"${img_attrs} alt="" loading="lazy">` : ''}
+        ${data.img ? media : ''}
         <figcaption>
           <${heading} itemprop="headline">${headline}${data.draft ? ' <mark class="draft">draft</mark>' : ''}</${heading}>
           ${data.date ? `<time itemprop="datePublished" datetime="${escape_html(data.date)}">${escape_html(format_date(data.date))}</time>` : ''}

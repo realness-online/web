@@ -1,14 +1,22 @@
 import { browser_settings } from '../../settings/environments.js'
 import { create_vm_env } from './vm-env.js'
 import { current_user } from './serverless.js'
+import { synced } from './storage-mode.js'
 import { create_vm_files } from './vm-files.js'
 import { explorer_sections } from './explorer-brief.js'
 import { page_tool } from './chat-page.js'
 import { actor_tool } from './chat-actor.js'
 import { pi_tools } from './chat-pi-tools.js'
+import { shared_tool } from './chat-shared.js'
 import { page_once } from './chat-context.js'
 import { handoff_of, lapsed } from './chat-cache.js'
 import { save_chat_session } from './chat-session.js'
+import {
+  on_plan_written,
+  on_vault_write,
+  plan_writes,
+  vault_writes
+} from './chat-plan.js'
 import {
   claim_view,
   compare_tails,
@@ -265,10 +273,11 @@ const open_explorer = async (token, database, owner) => {
         tools: [
           pi.createBashTool(),
           pi.createReadTool(),
-          pi.createWriteTool(),
+          plan_writes(pi.createWriteTool(), on_plan_written),
           pi.createEditTool(),
           page_tool(() => localStorage.me),
           actor_tool({ getIdToken: token }, remote),
+          shared_tool(token),
           ...pi_tools(remote)
         ]
       })
@@ -310,7 +319,12 @@ const open_explorer = async (token, database, owner) => {
         registry,
         env: ({ cwd }) => {
           const shell = { ...remote, cwd: cwd ?? '/realness' }
-          files = create_vm_files(pi, shell)
+          files = vault_writes(create_vm_files(pi, shell), params =>
+            on_vault_write(params, {
+              owner: current_user.value?.phoneNumber ?? undefined,
+              store: synced
+            })
+          )
           return { ...files, ...shell }
         }
       },

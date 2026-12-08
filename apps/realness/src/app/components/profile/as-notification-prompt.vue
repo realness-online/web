@@ -4,6 +4,7 @@
   import { use_instance_capabilities } from '@/use/instance-capabilities'
   import { current_user } from '@/utils/serverless'
   import { notifications, notifications_prompted } from '@/utils/preference'
+  import { count_visit, should_prompt } from '@/use/notification-prompt'
   import { ref, computed, watch } from 'vue'
 
   defineOptions({
@@ -18,7 +19,7 @@
   const signed_in = computed(() => !!current_user.value && is_valid_name.value)
 
   const maybe_prompt = async () => {
-    if (notifications_prompted.value) return
+    if (!should_prompt()) return
     await probe()
     if (!push_available.value) return
     await refresh()
@@ -30,7 +31,9 @@
   watch(
     signed_in,
     value => {
-      if (value) maybe_prompt()
+      if (!value) return
+      count_visit()
+      maybe_prompt()
     },
     { immediate: true }
   )

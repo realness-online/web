@@ -8,18 +8,18 @@ metadata:
 
 # Interview Prep
 
-Prepares a target company/role end-to-end: research, fit, behavioral prep, technical prep, and process tracking. All notes live in the vault under `Projects/realness-leads/` (`vault/Projects/realness-leads/`) -- see `references/process-and-tracker.md` for the exact layout.
+Prepares a target company/role end-to-end: research, fit, behavioral prep, technical prep, and process tracking. All notes live in the vault under `orgs/+fryxell/Projects/contract-work/` (`orgs/+fryxell/Projects/contract-work/`) -- see `references/process-and-tracker.md` for the exact layout.
 
 ## Workflow
 
-1. **Capture the target.** Get company name, role, and how it came up (referral, job post, cold interest). Create `Projects/realness-leads/Companies/<company-slug>.md` from `assets/company-note-template.md` if it doesn't exist. Add a row to `Projects/realness-leads/tracker.md`.
+1. **Capture the target.** Get company name, role, and how it came up (referral, job post, cold interest). Create `orgs/+fryxell/Projects/contract-work/Companies/<company-slug>.md` from `assets/company-note-template.md` if it doesn't exist. Add a row to `orgs/+fryxell/Projects/contract-work/tracker.md`.
 
 2. **Research the company.** Read `references/research.md`. Use WebSearch/WebFetch to fill in product, stage, recent news, tech stack, competitors, culture signals. Write findings into the company note.
 
 3. **Explore the fit.** Read `references/fit-and-story-bank.md`. Work through why this is actually interesting (not generic enthusiasm), cross-check the vault for existing related interests, and draft 2-3 tailored questions to ask interviewers.
 
 4. **Prep for the format.** Determine what rounds are coming (or likely, from research/role type):
-   - Behavioral round -> `Projects/realness-leads/Story Bank.md`, the one STAR story bank; `references/fit-and-story-bank.md` explains the method.
+   - Behavioral round -> `orgs/+fryxell/Projects/contract-work/Story Bank.md`, the one STAR story bank; `references/fit-and-story-bank.md` explains the method.
    - Technical/DSA round -> `references/technical-prep.md`, including `work/kata-machine` for hands-on practice.
    - System design or take-home -> same file, relevant section.
    - To learn a technical topic to mastery, not only rehearse it -> the `tutor` skill. Its skill map in `Resources/Tutor/` carries across companies.

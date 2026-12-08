@@ -188,13 +188,16 @@ const OPS = {
   },
   'model-pass': {
     refused: 'actor cannot call models',
-    answer: (door, { id, owner }) => ({
-      ok: true,
-      pass: issue_model_pass(
-        { phone: owner, id },
-        process.env.MODEL_PASS_SECRET ?? ''
-      )
-    })
+    answer: async (door, { id, owner }) => {
+      await door.store.touch(id)
+      return {
+        ok: true,
+        pass: issue_model_pass(
+          { phone: owner, id },
+          process.env.MODEL_PASS_SECRET ?? ''
+        )
+      }
+    }
   },
   'loop-report': {
     refused: 'actor cannot read loops',

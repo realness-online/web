@@ -8,7 +8,7 @@
  * @param {string} html
  * @param {string} type
  */
-const items_of = (html, type) =>
+export const items_of = (html, type) =>
   [
     ...html.matchAll(
       new RegExp(
@@ -24,6 +24,25 @@ const items_of = (html, type) =>
  * @returns {Promise<string | null>} the page written, or null when every try lost
  */
 /* eslint-disable no-await-in-loop -- a retry reads the version it just lost */
+/**
+ * Take the items `drop` picks off the page at `key`.
+ * @param {{ storage: import('./server.js').SyncStorage, key: string, type: string, drop: (item: string) => boolean }} options
+ */
+export const remove_items = async ({ storage, key, type, drop }) => {
+  for (let tries = 0; tries < 3; tries++) {
+    const current = await storage.get(key).catch(() => null)
+    if (!current) return
+    const page = current.body.toString('utf8')
+    const gone = items_of(page, type).filter(drop)
+    if (!gone.length) return
+    const next = gone.reduce((text, item) => text.replace(item, ''), page)
+    try {
+      await storage.put(key, next, { if_version: current.version })
+      return
+    } catch {}
+  }
+}
+
 export const prepend_item = async ({
   storage,
   key,

@@ -243,7 +243,7 @@
           "symbol-use",
           "api-surface"
         ],
-        "project_config_hash": "sha256:bc25ed4c48e59c2b5560c1c723d94908afaffa9867758a561a22618c2e419912",
+        "project_config_hash": "sha256:80cc185636d718891461e2f48c3f33ac213464466078b33ab14e6b6aa297a115",
         "backend_family": "typescript-go",
         "completeness": "unavailable"
       },

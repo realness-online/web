@@ -1,15 +1,14 @@
 <script setup>
   import icon from '@/components/icon'
-  import AsPosterChoice from '@/components/blog/as-poster-choice.vue'
+  import AsFigure from '@/components/posters/as-figure'
+  import AsDays from '@/components/as-days'
   import { onMounted as mounted, ref } from 'vue'
-  import { load } from '@/utils/itemid'
   import { use_posters } from '@/use/poster'
-  import { poster_choices } from '@/blog/poster-choices'
+  import { feed_slot_itemid } from '@/utils/itemid'
 
   defineEmits(['pick', 'close'])
 
-  const choices = ref([])
-  const found = ref(0)
+  const { for_person, posters } = use_posters()
   const loading = ref(true)
 
   const me = () => window.localStorage?.me ?? null
@@ -20,10 +19,7 @@
       loading.value = false
       return
     }
-    const { for_person, posters } = use_posters()
     await for_person({ id })
-    found.value = posters.value.length
-    choices.value = await poster_choices(posters.value, load)
     loading.value = false
   })
 </script>
@@ -37,15 +33,16 @@
     <p v-if="loading" role="status" aria-label="Loading posters">
       <icon name="working" />
     </p>
-    <p v-else-if="!found" role="status">No posters yet</p>
-    <p v-else-if="!choices.length" role="status">Posters could not load</p>
-    <ul v-else>
-      <li v-for="choice in choices" :key="choice.id">
-        <button type="button" @click="$emit('pick', choice.id)">
-          <as-poster-choice :svg="choice.svg" />
-        </button>
-      </li>
-    </ul>
+    <p v-else-if="!posters.length" role="status">No posters yet</p>
+    <as-days v-else v-slot="{ day }" :posters="posters">
+      <button
+        v-for="item in day"
+        :key="feed_slot_itemid(item)"
+        type="button"
+        @click="$emit('pick', feed_slot_itemid(item))">
+        <as-figure :itemid="feed_slot_itemid(item)" />
+      </button>
+    </as-days>
   </aside>
 </template>
 
@@ -60,7 +57,7 @@
     gap: var(--base-line);
     inline-size: min(22rem, 100dvw);
     padding: var(--base-line);
-    overflow-y: auto;
+    overflow: hidden;
     background: var(--surface);
     color: var(--text);
     border-inline-start: 1px solid var(--muted-text);
@@ -77,13 +74,10 @@
       }
     }
 
-    ul {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
-      gap: calc(var(--base-line) * 0.5);
-      margin: 0;
-      padding: 0;
-      list-style: none;
+    > section[data-days] {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
     }
 
     button {

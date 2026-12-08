@@ -125,6 +125,7 @@ export const sync_storage = ({ base, token, me = () => null }) => {
       body: data,
       headers: {
         ...meta_headers(meta.customMetadata),
+        ...meta.headers,
         ...(await packing_headers(data, meta))
       }
     })

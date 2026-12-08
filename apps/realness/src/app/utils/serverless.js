@@ -56,7 +56,7 @@ export const metadata = place =>
 /**
  * @param {string} path
  * @param {string | Blob} data
- * @param {Object} meta
+ * @param {Object} [meta]
  * @returns {Promise<import('firebase/storage').UploadResult>}
  */
 export const upload = (/** @type {string} */ path, data, meta) => {

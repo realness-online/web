@@ -60,10 +60,28 @@ const table_ids = text => {
     const line = lines[i]
     if (!line.trimStart().startsWith('|')) break
     const cell = line.split('|')[1]?.trim() ?? ''
-    const id = cell.match(/^~~([a-zA-Z][a-zA-Z0-9_-]*)~~|^([a-zA-Z][a-zA-Z0-9_-]*)/)
+    const id = cell.match(/^(?:~~|\*\*)([a-zA-Z][a-zA-Z0-9_-]*)(?:~~|\*\*)|^([a-zA-Z][a-zA-Z0-9_-]*)/)
     if (id) ids.push(id[1] ?? id[2])
   }
   return ids
+}
+
+/** Ids on `class a,b done` lines. */
+const done_ids = body =>
+  new Set([...body.matchAll(/^\s*class\s+([a-zA-Z0-9_,]+)\s+done\b/gm)].flatMap(m => m[1].split(',')))
+
+/** Node table ids written struck through, `| ~~a1~~ ✓ |`. */
+const struck_ids = text => {
+  const lines = text.split('\n')
+  const start = lines.findIndex(l => NODE_TABLE.test(l))
+  const out = new Set()
+  if (start < 0) return out
+  for (const line of lines.slice(start + 2)) {
+    if (!line.trimStart().startsWith('|')) break
+    const id = /^~~([a-zA-Z][a-zA-Z0-9_-]*)~~/.exec(line.split('|')[1]?.trim() ?? '')
+    if (id) out.add(id[1])
+  }
+  return out
 }
 
 /** Cells in a markdown table row, with escaped pipes kept inside their cell. */
@@ -127,6 +145,12 @@ const check = async (name, text) => {
     const table = table_ids(text)
     const missing = table.filter(id => !all.includes(id))
     if (table.length && missing.length) bad('node coverage', `in table, not in any DAG: ${missing.join(', ')}`)
+    const done = done_ids(graphs.map(g => g.body).join('\n'))
+    const struck = struck_ids(text)
+    const plain = table.filter(id => done.has(id) && !struck.has(id))
+    const undone = [...struck].filter(id => !done.has(id))
+    if (plain.length) bad('done dims', `class done, row not struck as | ~~id~~ ✓ |: ${plain.join(', ')}`)
+    if (undone.length) bad('done dims', `row struck, not in a class ... done line: ${undone.join(', ')}`)
   }
 
   const nodes_at = find(text, /^## Nodes\b/m)

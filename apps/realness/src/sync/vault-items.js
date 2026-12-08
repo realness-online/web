@@ -22,6 +22,8 @@ export const plans_html = plans =>
         created: plan.created ?? '',
         diagram: plan.diagram ?? '',
         nodes: plan.nodes,
+        source: plan.source ?? '',
+        commons: plan.commons ?? false,
         ...('updated' in plan ? { updated: plan.updated } : {})
       })
     )

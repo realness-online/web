@@ -12,16 +12,18 @@ import AsPosterPicker from '@/components/blog/as-poster-picker.vue'
 
 const posters = ref([])
 const for_person = vi.fn(async () => {})
-const poster_choices = vi.fn(async () => [])
 
 vi.mock('@/use/poster', () => ({
   use_posters: () => ({ for_person, posters })
 }))
-vi.mock('@/blog/poster-choices', () => ({
-  poster_choices: (...args) => poster_choices(...args)
+vi.mock('@/components/as-days', () => ({
+  default: {
+    props: ['posters'],
+    template: '<section><slot :day="posters" /></section>'
+  }
 }))
-vi.mock('@/components/blog/as-poster-choice.vue', () => ({
-  default: { props: ['svg'], template: '<svg />' }
+vi.mock('@/components/posters/as-figure', () => ({
+  default: { props: ['itemid'], template: '<svg :data-id="itemid" />' }
 }))
 
 const open = async () => {
@@ -34,7 +36,6 @@ describe('as-poster-picker', () => {
   before_each(() => {
     localStorage.me = '/+1'
     posters.value = []
-    poster_choices.mockResolvedValue([])
   })
   after_each(() => {
     delete localStorage.me
@@ -54,17 +55,13 @@ describe('as-poster-picker', () => {
     expect(picker.get('[role="status"]').text()).toBe('No posters yet')
   })
 
-  it('says so when posters exist but none load', async () => {
-    posters.value = [{ id: '/+1/posters/1' }]
-    const picker = await open()
-    expect(picker.get('[role="status"]').text()).toBe('Posters could not load')
-  })
-
   it('lists each poster and emits the one picked', async () => {
-    posters.value = [{ id: '/+1/posters/1' }]
-    poster_choices.mockResolvedValue([{ id: '/+1/posters/1', svg: '<svg/>' }])
+    posters.value = [{ id: '/+1/posters/1' }, { id: '/+1/posters/2' }]
     const picker = await open()
-    await picker.get('li button').trigger('click')
+    expect(picker.findAll('svg').map(svg => svg.attributes('data-id'))).toEqual(
+      ['/+1/posters/1', '/+1/posters/2']
+    )
+    await picker.get('section button').trigger('click')
     expect(picker.emitted('pick')).toEqual([['/+1/posters/1']])
   })
 

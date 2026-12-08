@@ -37,6 +37,7 @@ import { trash_dir } from '#root/src/files/client.js'
 import { use_harness_state } from '#root/src/harness/harness.js'
 
 const DEFAULT_PORT = 8787
+process.title = 'realness-sync'
 
 const dev = process.argv.includes('--dev')
 const port = Number(process.env.PORT ?? DEFAULT_PORT)

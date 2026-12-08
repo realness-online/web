@@ -1,6 +1,7 @@
 <script setup>
   import AsBuyCredit from '@/components/pay/as-buy-credit.vue'
   import { settled_token } from '@/utils/settled-user'
+  import { clear_paid } from '@/utils/clear-paid'
   import { get_limit } from '@/utils/model-pay'
   import { onMounted as mounted, ref } from 'vue'
 
@@ -39,6 +40,7 @@
       unread.value = thrown.message
     } finally {
       adding.value = false
+      clear_paid()
     }
   })
 </script>

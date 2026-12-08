@@ -17,6 +17,22 @@ describe('vault docs', () => {
     ])
   })
 
+  it('d2: covers the menu icon, Advanced, the chat Vault link, waiting files, and commons sharing', () => {
+    for (const words of [
+      'safe door icon in the menu',
+      '**Advanced** - on the [Account](/account) page',
+      'the Vault link stays in the chat header',
+      '**Approve**',
+      '**Reject**',
+      'Hide thinking',
+      'its short name, such as SMS',
+      'grant to `commons`',
+      'commons grant on `vault/Sessions/`',
+      'orgs/+name/rights.html'
+    ])
+      expect(tab).toContain(words)
+  })
+
   it('holds the vault sections, and thoughts docs do not', () => {
     for (const heading of [
       'Chat',

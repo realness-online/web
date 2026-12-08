@@ -57,7 +57,7 @@
     "feeds": "./.pi/skills/vault/rebuild-feeds.sh",
     "commands": "node ./.pi/bin/harness/commands.js",
     "spend": "node ./.pi/bin/prewalk/spend.js",
-    "weeks": "node ./vault/Projects/realness-planning-performance/weeks.js",
+    "weeks": "node ./orgs/+realness/Projects/planning-performance/weeks.js",
     "reads": "node ./.pi/bin/checks/read-limits.js",
     "cold": "node ./.pi/bin/prewalk/cold.js",
     "scout": "node ./apps/realness/scripts/scout.js",

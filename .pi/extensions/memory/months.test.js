@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { indexSessions, recall, stats } from './index-db.js'
 import { is_past, month_html, read_month, sealed_months } from './months.js'
 
@@ -10,7 +10,9 @@ const now = new Date('2026-10-26T12:00:00Z')
 const scratch = () => {
   const base = join(process.cwd(), 'artifacts', 'memory')
   mkdirSync(base, { recursive: true })
-  return mkdtempSync(join(base, 'months-'))
+  const dir = mkdtempSync(join(base, 'months-'))
+  after(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
 }
 
 const session = (dir, name, id, words) => {

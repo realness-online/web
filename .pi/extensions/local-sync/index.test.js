@@ -168,7 +168,8 @@ test('a reload keeps the claim, a quit releases it and stops the server', async 
     }
   )
 
-  await handlers.session_start()
+  assert.equal(handlers.session_start(), undefined)
+  await new Promise(done => setImmediate(done))
   assert.deepEqual(live_sessions(where.sessions, alive_fn), [11])
   assert.equal(read_server(where.record, alive_fn), 900)
 
@@ -181,6 +182,20 @@ test('a reload keeps the claim, a quit releases it and stops the server', async 
   await handlers.session_shutdown({ reason: 'quit' })
   assert.deepEqual(live_sessions(where.sessions, alive_fn), [])
   assert.deepEqual(stopped, [900])
+})
+
+test('session start returns at once while the server is still coming up', () => {
+  const where = paths()
+  const { alive_fn } = table(12)
+  const handlers = {}
+  local_sync(
+    { on: (name, fn) => (handlers[name] = fn) },
+    { pid: 12, paths: where, alive_fn, up: () => new Promise(() => {}), launch: () => ({ pid: 902 }) }
+  )
+  const began = performance.now()
+  assert.equal(handlers.session_start(), undefined)
+  assert.ok(performance.now() - began < 50)
+  assert.deepEqual(live_sessions(where.sessions, alive_fn), [12])
 })
 
 test('a server that never answers is not recorded', async () => {

@@ -59,6 +59,7 @@ const harness = entries => {
   gap(pi)
   const ctx = {
     mode: 'tui',
+    isIdle: () => true,
     sessionManager: { getBranch: () => entries, getSessionFile: () => '/s/old.jsonl' },
     newSession: async options => {
       const fresh = { messages: [], users: [] }
@@ -97,6 +98,12 @@ test('recent sessions, commands, queued, and extension input stay put', async ()
     await stale.handlers.input({ text: 'x', source: 'interactive', streamingBehavior: 'steer' }, stale.ctx),
     cont
   )
+})
+
+test('a busy agent keeps the session, so newSession never races a running turn', async () => {
+  const stale = harness([user('a', 0)])
+  stale.ctx.isIdle = () => false
+  assert.deepEqual(await stale.handlers.input({ text: 'x', source: 'interactive' }, stale.ctx), { action: 'continue' })
 })
 
 test('print mode never switches, since they cannot run the follow-up', async () => {
@@ -148,6 +155,7 @@ test('a context that goes stale before the timer cannot crash pi', async () => {
     let stale = false
     const ctx = {
       mode: 'tui',
+      isIdle: () => true,
       sessionManager: {
         getBranch: () => old,
         getSessionFile: () => '/s/old.jsonl'
