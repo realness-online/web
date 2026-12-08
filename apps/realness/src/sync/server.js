@@ -1135,27 +1135,30 @@ const answer_sessions = async ({
   const query = new URL(request.url ?? '/', 'http://sync').searchParams
   const limit = Number(query.get('limit') ?? LIMIT_DEFAULT)
   const people = await network_people(storage)
-  const each = await Promise.all(
-    people.map(async ({ phone }) => {
-      const folder = `people/${phone}/vault/Sessions/`
-      const { grants, member_of } = await caller_grants(
-        { rights, storage },
-        phone,
-        who,
-        folder
-      )
-      const may = (action, path) =>
-        caller_allowed({ action, grants, member_of, org: null, path, who })
-      if (!(await may('list', folder))) return []
-      const paths = await found.search(folder, query.get('q') ?? '', limit)
-      const allowed = await Promise.all(paths.map(path => may('get', path)))
-      return paths.filter((_, at) => allowed[at])
-    })
-  )
+  /** One person's sessions at a time: each folder's index is dropped before the next. */
+  const each = async (at = 0, out = []) => {
+    if (at >= people.length) return out
+    const folder = `people/${people[at].phone}/vault/Sessions/`
+    const { grants, member_of } = await caller_grants(
+      { rights, storage },
+      people[at].phone,
+      who,
+      folder
+    )
+    const may = (action, path) =>
+      caller_allowed({ action, grants, member_of, org: null, path, who })
+    const paths = (await may('list', folder))
+      ? await found.search(folder, query.get('q') ?? '', limit)
+      : []
+    const allowed = await Promise.all(paths.map(path => may('get', path)))
+    out.push(...paths.filter((_, which) => allowed[which]))
+    await found.forget(folder)
+    return each(at + 1, out)
+  }
+  const paths_found = await each()
   response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
   response.end(
-    each
-      .flat()
+    paths_found
       .slice(0, limit)
       .map(path => item_html('page', { path }))
       .join('')

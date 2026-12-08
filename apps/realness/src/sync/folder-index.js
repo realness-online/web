@@ -129,6 +129,18 @@ export const folder_index = storage => {
       const folder = folder_of(path)
       if (!folder || !TEXT.test(path) || !folders.has(folder)) return
       await put(await index_for(folder), path)
+    },
+
+    /**
+     * Drop a folder's index, to free its memory once the search that built
+     * it is done.
+     * @param {string} folder
+     */
+    async forget(folder) {
+      const built = folders.get(folder)
+      if (!built) return
+      folders.delete(folder)
+      ;(await built).db.close()
     }
   }
 }

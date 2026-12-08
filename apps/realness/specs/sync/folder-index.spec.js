@@ -75,3 +75,14 @@ it('q1: searches only a shared folder', async () => {
   assert.deepEqual(await index.search('people/+1/', 'refund', 10), [])
   assert.deepEqual(await index.search(`${SMS}data/`, 'refund', 10), [])
 })
+
+it('q4: forget drops a folder index, so the next search reads the pages again', async () => {
+  const index = folder_index(storage)
+  assert.deepEqual(await index.search(SMS, 'chargeback', 10), [])
+  await storage.put(`${SMS}data/five.html`, Buffer.from('chargeback later'))
+  assert.deepEqual(await index.search(SMS, 'chargeback', 10), [])
+  await index.forget(SMS)
+  assert.deepEqual(await index.search(SMS, 'chargeback', 10), [
+    `${SMS}data/five.html`
+  ])
+})
