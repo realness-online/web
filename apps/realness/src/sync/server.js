@@ -1148,7 +1148,7 @@ const answer_sessions = async ({
     const may = (action, path) =>
       caller_allowed({ action, grants, member_of, org: null, path, who })
     const paths = (await may('list', folder))
-      ? await found.search(folder, query.get('q') ?? '', limit)
+      ? await found.scan(folder, query.get('q') ?? '', limit)
       : []
     const allowed = await Promise.all(paths.map(path => may('get', path)))
     out.push(...paths.filter((_, which) => allowed[which]))

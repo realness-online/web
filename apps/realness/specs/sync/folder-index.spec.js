@@ -86,3 +86,28 @@ it('q4: forget drops a folder index, so the next search reads the pages again', 
     `${SMS}data/five.html`
   ])
 })
+
+it('q4: scans a big folder batch by batch and stops at the limit', async () => {
+  const folder = 'people/+9/vault/Sessions/'
+  await Promise.all(
+    Array.from({ length: 40 }, (_, at) =>
+      storage.put(
+        `${folder}${at}.html`,
+        Buffer.from(`<p>a quiet day ${at}</p>`)
+      )
+    )
+  )
+  let reads = 0
+  const counted = {
+    walk: (...args) => storage.walk(...args),
+    get: path => {
+      reads += 1
+      return storage.get(path)
+    }
+  }
+  const index = folder_index(counted)
+  const hits = await index.scan(folder, 'quiet day', 1)
+  assert.equal(hits.length, 1)
+  assert.ok(reads <= 32, `read ${reads} pages for one hit`)
+  assert.deepEqual(await index.scan(folder, 'nothing here', 5), [])
+})

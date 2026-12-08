@@ -35,15 +35,17 @@ const words_of = (/** @type {string} */ text) =>
  * A typed question as an FTS5 match: each word quoted, joined with OR, the
  * last also matched as a word start. bm25 ranks pages with more words higher.
  */
+const terms_of = (/** @type {string} */ question) => [
+  ...new Set(
+    question
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}_]+/u)
+      .filter(term => term.length >= SHORTEST)
+  )
+]
+
 export const match_of = (/** @type {string} */ question) => {
-  const terms = [
-    ...new Set(
-      question
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}_]+/u)
-        .filter(term => term.length >= SHORTEST)
-    )
-  ]
+  const terms = terms_of(question)
   if (!terms.length) return null
   const quoted = terms.map(term => `"${term}"`)
   quoted[quoted.length - 1] += '*'
@@ -141,6 +143,42 @@ export const folder_index = storage => {
       if (!built) return
       folders.delete(folder)
       ;(await built).db.close()
+    },
+
+    /**
+     * Pages in a folder that hold every word of the question, newest name
+     * first. Reads one batch at a time and keeps no index, so a folder of
+     * thousands of pages stays flat in memory and stops at `limit`.
+     * @param {string} folder
+     * @param {string} question
+     * @param {number} limit
+     * @returns {Promise<string[]>}
+     */
+    async scan(folder, question, limit) {
+      const terms = terms_of(question)
+      if (!terms.length || folder_of(folder) !== folder) return []
+      const names = Object.keys(await storage.walk(folder))
+        .filter(name => TEXT.test(name))
+        .toReversed()
+      const hits = []
+      const batch = async (at = 0) => {
+        if (at >= names.length || hits.length >= limit) return
+        const paths = names
+          .slice(at, at + READS)
+          .map(name => `${folder}${name}`)
+        const pages = await Promise.all(
+          paths.map(async path => {
+            const page = await storage.get(path)
+            if (!page) return null
+            const text = words_of(text_of(page.body)).toLowerCase()
+            return terms.every(term => text.includes(term)) ? path : null
+          })
+        )
+        hits.push(...pages.filter(Boolean))
+        await batch(at + READS)
+      }
+      await batch()
+      return hits.slice(0, limit)
     }
   }
 }
