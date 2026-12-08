@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Search other people's sessions** - `remember` widens to the sessions
+  other people shared when asked; `realness vault sessions` asks the sync
+  server.
+- **Waiting files on the Vault page** - Files that wait in quarantine are
+  listed above the plans, each with Approve and Reject.
+- **Vault about** - The About page gains its Vault side, with the
+  experiences tabs on both.
+- **Hide thinking** - Chat offers a button that folds away the thinking
+  while it is open.
+- **Chat writes your plans** - Markdown chat writes reach the cloud vault
+  as you; a new plan opens, and the rest waits.
+- **Shared orgs in chat** - Chat lists the orgs you are in and searches
+  their pages; each org carries its short name.
+
 ## v3.0.5 - 2026-12-05
 
 - **Actor time per day** - Each halo reports owner hours by day;
