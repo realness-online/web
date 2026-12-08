@@ -56,24 +56,30 @@ it('q1: finds pages by word root, and follows writes and deletes', async () => {
   assert.deepEqual(await index.search(SMS, 'chargeback', 10), [])
 })
 
-it("q4: indexes a person's packed sessions, and no other vault folder", async () => {
+it("q4: reads a person's packed sessions by scan, and keeps no index for them", async () => {
   const sessions = 'people/+1/vault/Sessions/'
-  assert.equal(folder_of(`${sessions}a.html.gz`), sessions)
+  assert.equal(folder_of(`${sessions}a.html.gz`), null)
   assert.equal(folder_of('people/+1/vault/Projects/a.md'), null)
   await storage.put(
     `${sessions}one.html.gz`,
     gzip_sync('<article><p>We chose the export</p></article>')
   )
   const index = folder_index(storage)
-  assert.deepEqual(await index.search(sessions, 'export', 10), [
+  assert.deepEqual(await index.scan(sessions, 'export', 10), [
     `${sessions}one.html.gz`
   ])
+  assert.deepEqual(await index.search(sessions, 'export', 10), [])
 })
 
 it('q1: searches only a shared folder', async () => {
   const index = folder_index(storage)
   assert.deepEqual(await index.search('people/+1/', 'refund', 10), [])
   assert.deepEqual(await index.search(`${SMS}data/`, 'refund', 10), [])
+})
+
+it('q1: scan reads only a Sessions folder', async () => {
+  const index = folder_index(storage)
+  assert.deepEqual(await index.scan(SMS, 'refund', 10), [])
 })
 
 it('q4: forget drops a folder index, so the next search reads the pages again', async () => {

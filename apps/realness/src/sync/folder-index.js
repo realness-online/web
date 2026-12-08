@@ -8,7 +8,8 @@ import { gunzipSync as gunzip_sync } from 'node:zlib'
 
 const READS = 32
 const TEXT = /\.(html|md|txt)(\.gz)?$/
-const SHARED = /^(orgs\/\+[^/]+\/|people\/\+[^/]+\/vault\/Sessions\/)/
+const SHARED = /^(orgs\/\+[^/]+\/)/
+const SESSIONS = /^people\/\+[^/]+\/vault\/Sessions\/$/
 const GZIP = 0x1f8b
 const SHORTEST = 2
 
@@ -156,7 +157,7 @@ export const folder_index = storage => {
      */
     async scan(folder, question, limit) {
       const terms = terms_of(question)
-      if (!terms.length || folder_of(folder) !== folder) return []
+      if (!terms.length || !SESSIONS.test(folder)) return []
       const names = Object.keys(await storage.walk(folder))
         .filter(name => TEXT.test(name))
         .toReversed()
