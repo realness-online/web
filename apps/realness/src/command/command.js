@@ -51,7 +51,7 @@ const USAGE = `usage: realness sync [--deletes] [--dry-run] [plan ...]
        realness watch [--interval <seconds>] [--person +1...]...
        realness <local|development|production> <command> [options]
        realness <local|development|production> --help
-       realness store sync <local-folder> <can://~/folder/> [--deletes] [--dry-run]
+       realness store sync <local-folder> <can://~/folder/> [--deletes] [--dry-run] [--repair]
        realness files sync <local-folder> <can://~/folder/> [--json]
        realness files cat <can://~/file> [--json]
 

@@ -66,11 +66,12 @@ const run_store_command = async (command, rest, { print, store, stdout }) => {
     return null
   }
   const [local, remote] = rest.filter(
-    arg => !['--deletes', '--dry-run'].includes(arg)
+    arg => !['--deletes', '--dry-run', '--repair'].includes(arg)
   )
   const dry_run = rest.includes('--dry-run')
   const report = await store.sync(local, remote, {
     deletes: rest.includes('--deletes') ? 'all' : 'explained',
+    repair: rest.includes('--repair'),
     dry_run
   })
   if (dry_run) print('dry run: nothing written')

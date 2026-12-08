@@ -160,7 +160,7 @@ const check = async (name, text) => {
   if (summary_at && nodes_at && summary_at > nodes_at) bad('summary then nodes', '## Summary after ## Nodes')
   const others = lines
     .map((l, i) => (/^## /.test(l) ? { line: i + 1, text: l } : null))
-    .filter(h => h && !/^## (Summary|Nodes|Syncs|Notes)\b/.test(h.text))
+    .filter(h => h && !/^## (Summary|Promote|Nodes|Syncs|Notes)\b/.test(h.text))
   if (others.length && nodes_at)
     bad('no other ## headings', `use ### or lower: ${others.map(h => `line ${h.line}: ${h.text}`).join('; ')}`)
 
@@ -195,7 +195,7 @@ const check = async (name, text) => {
         `line ${line}: write ${gate === 1 ? '"- Gate 1: approved"' : '"- Gate 2: held" or "- Gate 2: reshaped <ids>"'}`
       )
 
-  const nodes_end = lines.findIndex((l, i) => i >= (nodes_at ?? Infinity) && /^## (Syncs|Notes)\b/.test(l))
+  const nodes_end = lines.findIndex((l, i) => i >= (nodes_at ?? Infinity) && /^## (Promote|Syncs|Notes)\b/.test(l))
   lines.slice(nodes_at ?? lines.length, nodes_end < 0 ? lines.length : nodes_end).forEach((line, i) => {
     if (/^\|\s*(node|id)\s*\|/i.test(line) && !/\|\s*done when\s*\|/i.test(line))
       bad('done when', `line ${nodes_at + i}: the node table needs a "Done when" column`)
