@@ -17,7 +17,10 @@ import * as explorer from '@/utils/explorer'
 
 /** The page's route; a spec sets a path, the rest leave it unset. */
 const route = reactive({ path: undefined, query: {} })
-vi.mock('vue-router', () => ({ useRoute: () => route }))
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ push: vi.fn() })
+}))
 
 vi.mock('@/utils/serverless', () => ({
   me: { value: undefined },
