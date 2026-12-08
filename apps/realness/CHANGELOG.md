@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.7 - 2026-12-08
+
 - **Session search stays light** - The sync server drops each person's
   index as it finishes, so a network-wide search no longer runs out of
   memory.
