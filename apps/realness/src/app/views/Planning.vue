@@ -97,7 +97,7 @@
   } from '@/utils/diagrams'
   import { HTTP } from '#root/lib/http.js'
   import { settled_token } from '@/utils/settled-user'
-  import { read_plans } from '@/utils/vault-items'
+  import { read_note, read_plans } from '@/utils/vault-items'
   import { watch_vault } from '@/utils/vault-events'
   import '@/style/mermaid.css'
   import '#root/tools/publish/renderer/static/scripts/diagrams.css'
@@ -227,6 +227,43 @@
   }
 
   const token_for = settled_token
+
+  /** The plan the address names, such as `+1555.../plans/1794...`, if any. */
+  const named_plan = () => {
+    const itemid = decodeURIComponent(location.pathname)
+      .replace(/^\/vault\//, '')
+      .replace(/^\//, '')
+    return /^\+[^/]+\/plans\/[^/]+$/.test(itemid) ? itemid : ''
+  }
+
+  /**
+   * Draw the plan the address names before the whole list is read: its note
+   * names its path, and one plan summary costs one read.
+   */
+  const open_named = async () => {
+    const named = named_plan()
+    if (!named) return
+    const headers_for = token => headers(token)
+    const token = await token_for()
+    const note = await fetch(
+      `/v1/vault/item?itemid=${encodeURIComponent(`/${named}`)}`,
+      { headers: headers_for(token) }
+    )
+    if (!note.ok) return
+    const found = read_note(await note.text())
+    if (!found?.path) return
+    const plan = await fetch(
+      `/v1/vault/plan?path=${encodeURIComponent(found.path)}`,
+      { headers: headers_for(token) }
+    )
+    if (!plan.ok) return
+    const [one] = read_plans(await plan.text())
+    if (!one) return
+    plans.value = [{ ...one, source: 'mine', commons: false }]
+    loading.value = false
+    await next_tick()
+    reveal_when_drawn()
+  }
 
   const set_working = inject('set_working', () => {})
 
@@ -367,6 +404,7 @@
 
   on_mounted(async () => {
     hide_until_drawn()
+    await open_named()
     await load()
     stop_watching = await watch_vault(() => load(), token_for)
   })

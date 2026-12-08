@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A plan opens without waiting for the list** - The plan an address names
+  is read on its own first, so it shows while the full list loads.
+- **Shared search starts warm** - The sync server builds each shared folder's
+  index at start-up, so a first question no longer waits two minutes.
+
 ## v3.0.7 - 2026-12-08
 
 - **Session search stays light** - The sync server drops each person's

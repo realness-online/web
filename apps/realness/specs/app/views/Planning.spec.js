@@ -552,3 +552,36 @@ describe('@/views/Planning', () => {
     expect(shown()).toEqual(['SEEQ leads', 'Hosting'])
   })
 })
+
+describe('a plan the address names', () => {
+  it('reads that one plan first, before the whole list is in', async () => {
+    vi.stubGlobal('location', {
+      search: '',
+      pathname: '/vault/+1555/plans/1'
+    })
+    const order = []
+    const answered = path => ({
+      ok: true,
+      status: 200,
+      text: async () => path
+    })
+    const spy = vi.fn(async url => {
+      order.push(url)
+      if (url.startsWith('/v1/vault/item')) {
+        return answered(
+          '<article itemscope itemtype="/note"><dl><dt>path</dt><dd><span itemprop="path">Projects/realness-hosting.md</span></dd></dl></article>'
+        )
+      }
+      if (url.startsWith('/v1/vault/plan?')) return answered(plans_html(PLANS))
+      return new Promise(() => {})
+    })
+    vi.stubGlobal('fetch', spy)
+    const page = at_page()
+    await flush_promises()
+    expect(order[0]).toContain('/v1/vault/item?itemid=%2F%2B1555%2Fplans%2F1')
+    expect(order[1]).toContain(
+      '/v1/vault/plan?path=Projects%2Frealness-hosting.md'
+    )
+    expect(page.text()).toContain('Hosting')
+  })
+})
