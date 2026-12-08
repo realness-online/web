@@ -855,6 +855,29 @@ const change_record = async ({
 }
 
 /**
+ * Build every shared folder's index at start-up, one folder at a time, so the
+ * first search after a restart answers at once.
+ * @param {{ walk: Function }} storage
+ * @param {ReturnType<typeof folder_index>} found
+ */
+export const warm_shared = async (storage, found) => {
+  const names = Object.keys(await storage.walk('orgs/'))
+  const folders = [
+    ...new Set(
+      names.map(name => {
+        const [head, second] = name.split('/')
+        const org = head === 'orgs' ? second : head
+        return `orgs/${org}/`
+      })
+    )
+  ]
+  await folders.reduce(
+    (done, folder) => done.then(() => found.warm(folder)),
+    Promise.resolve()
+  )
+}
+
+/**
  * vlt1: `v1/vault/search?q=&limit=` ranks notes; `v1/vault/note?path=` reads
  * one. Anything else, or a note that is not there, is a 404.
  * @param {ReturnType<typeof import('./vault.js').vault_door>} vault
@@ -1437,6 +1460,7 @@ export const sync_service = ({
   const alert_call = alert_caller(alert_token)
   const fenced = fence_reader(storage)
   const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
+  void warm_shared(storage, found).catch(error => log(`warm: ${error.message}`))
 
   /** A halo's record pass, checked against the key it registered. */
   const who_is = async request => {

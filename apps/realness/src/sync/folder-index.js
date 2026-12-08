@@ -135,6 +135,15 @@ export const folder_index = storage => {
     },
 
     /**
+     * Build a folder's index now, so the first search does not wait for it.
+     * @param {string} folder
+     */
+    async warm(folder) {
+      if (folder_of(folder) !== folder) return
+      await index_for(folder)
+    },
+
+    /**
      * Drop a folder's index, to free its memory once the search that built
      * it is done.
      * @param {string} folder

@@ -117,3 +117,22 @@ it('q4: scans a big folder batch by batch and stops at the limit', async () => {
   assert.ok(reads <= 32, `read ${reads} pages for one hit`)
   assert.deepEqual(await index.scan(folder, 'nothing here', 5), [])
 })
+
+it('q1: warms a shared folder so the first search reads no pages', async () => {
+  await storage.put(`${SMS}data/warm.html`, Buffer.from('<p>a warm page</p>'))
+  let reads = 0
+  const counted = {
+    walk: (...args) => storage.walk(...args),
+    get: path => {
+      reads += 1
+      return storage.get(path)
+    }
+  }
+  const index = folder_index(counted)
+  await index.warm(SMS)
+  const after_warm = reads
+  assert.deepEqual(await index.search(SMS, 'warm', 5), [`${SMS}data/warm.html`])
+  assert.equal(reads, after_warm)
+  await index.warm('people/+1/vault/Projects/')
+  assert.equal(reads, after_warm)
+})

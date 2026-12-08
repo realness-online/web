@@ -13,7 +13,7 @@ import { disk } from '#root/src/can/disk.js'
 import { client } from '#root/src/files/client.js'
 import { dev_issuer } from '../../src/sync/dev-token.js'
 import { rights } from '../../src/sync/rights.js'
-import { sync_service } from '../../src/sync/server.js'
+import { sync_service, warm_shared } from '../../src/sync/server.js'
 import { sync_org } from '../../src/harness/harness.js'
 import { members_html } from '../../src/can/members.js'
 import { issue_harness_pass } from '../../src/sign-on/node/recovery-pass.js'
@@ -341,4 +341,25 @@ it('o7: only the founder closes, after confirming; files land in their archive',
   assert.equal(await status('GET', 'orgs/+acme/hello.md', partner), 403)
   const orgs = await (await call('GET', 'v1/orgs', partner)).json()
   assert.deepEqual(orgs, { orgs: [], admin: false })
+})
+
+it('q1: warms every shared folder at start-up, one at a time', async () => {
+  const order = []
+  const storage = {
+    walk: async () =>
+      Object.fromEntries(
+        [
+          'orgs/+one/data/a.html',
+          'orgs/+one/data/b.html',
+          'orgs/+two/data/c.html'
+        ].map(path => [path, {}])
+      )
+  }
+  const found = {
+    warm: async folder => {
+      order.push(folder)
+    }
+  }
+  await warm_shared(storage, found)
+  assert.deepEqual(order, ['orgs/+one/', 'orgs/+two/'])
 })
