@@ -49,8 +49,8 @@ gcloud run deploy realness-sync \
   --set-env-vars "$env_vars" \
   --set-secrets "$secrets" \
   --min-instances 0 \
-  --max-instances 1 \
-  --memory 512Mi \
+  --max-instances 3 \
+  --memory 1Gi \
   --cpu 1 \
   --allow-unauthenticated \
   --quiet
