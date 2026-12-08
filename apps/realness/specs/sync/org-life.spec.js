@@ -346,14 +346,7 @@ it('o7: only the founder closes, after confirming; files land in their archive',
 it('q1: warms every shared folder at start-up, one at a time', async () => {
   const order = []
   const storage = {
-    walk: async () =>
-      Object.fromEntries(
-        [
-          'orgs/+one/data/a.html',
-          'orgs/+one/data/b.html',
-          'orgs/+two/data/c.html'
-        ].map(path => [path, {}])
-      )
+    list: async () => ({ folders: ['+one', '+two'], files: [] })
   }
   const found = {
     warm: async folder => {

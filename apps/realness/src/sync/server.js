@@ -857,24 +857,47 @@ const change_record = async ({
 /**
  * Build every shared folder's index at start-up, one folder at a time, so the
  * first search after a restart answers at once.
- * @param {{ walk: Function }} storage
+ * @param {{ list: Function }} storage
  * @param {ReturnType<typeof folder_index>} found
+ * @param {(line: string) => void} log
  */
-export const warm_shared = async (storage, found) => {
-  const names = Object.keys(await storage.walk('orgs/'))
-  const folders = [
-    ...new Set(
-      names.map(name => {
-        const [head, second] = name.split('/')
-        const org = head === 'orgs' ? second : head
-        return `orgs/${org}/`
-      })
-    )
-  ]
+export const warm_shared = async (storage, found, log = console.info) => {
+  const folders = await warm_list(storage, log)
   await folders.reduce(
-    (done, folder) => done.then(() => found.warm(folder)),
+    (done, folder) => done.then(() => warm_one(folder, found, log)),
     Promise.resolve()
   )
+}
+
+/**
+ * One folder's index, built now. A folder that fails is left for the first
+ * search to build.
+ * @param {string} folder
+ * @param {ReturnType<typeof folder_index>} found
+ * @param {(line: string) => void} log
+ */
+const warm_one = async (folder, found, log) => {
+  try {
+    await found.warm(folder)
+  } catch (error) {
+    log(`warm ${folder}: ${error.message}`)
+  }
+}
+
+/**
+ * The shared folders to warm, from the bucket's own shallow listing. A
+ * listing that fails leaves every index to the first search.
+ * @param {{ list: Function }} storage
+ * @param {(line: string) => void} log
+ */
+const warm_list = async (storage, log) => {
+  try {
+    const { folders } = await storage.list('orgs/')
+    return folders.map(folder => `orgs/${folder}/`)
+  } catch (error) {
+    log(`warm list: ${error.message}`)
+    return []
+  }
 }
 
 /**
@@ -1460,7 +1483,7 @@ export const sync_service = ({
   const alert_call = alert_caller(alert_token)
   const fenced = fence_reader(storage)
   const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
-  void warm_shared(storage, found).catch(error => log(`warm: ${error.message}`))
+  void warm_shared(storage, found, log)
 
   /** A halo's record pass, checked against the key it registered. */
   const who_is = async request => {
