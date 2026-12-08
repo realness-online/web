@@ -420,6 +420,22 @@ it('a raw get of an object stored plain reads it as before, not packed', async t
   assert.equal(got.packed, false)
 })
 
+it('tries a dropped request once more before failing', async t => {
+  routed_fetch(t, url =>
+    url.includes('alt=media') ? reply('bytes') : object()
+  )
+  const routed = globalThis.fetch
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', async (url, init = {}) => {
+    asked += 1
+    if (asked === 1) throw new TypeError('fetch failed')
+    return routed(url, init)
+  })
+  const got = await store().get('people/+1/a.html')
+  assert.equal(got.body.toString('utf8'), 'bytes')
+  assert.equal(asked, 3)
+})
+
 it('a 401 fetches a fresh token and asks once more', async t => {
   const asked = []
   const token = async ({ fresh = false } = {}) => {

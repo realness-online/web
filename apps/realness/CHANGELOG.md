@@ -4,6 +4,8 @@
 
 - **A plan opens without waiting for the list** - The plan an address names
   is read on its own first, so it shows while the full list loads.
+- **A dropped cloud request is tried again** - One network reset no longer
+  fails a read or a start-up index.
 - **Shared search starts warm** - The sync server builds each shared folder's
   index at start-up, so a first question no longer waits two minutes.
 

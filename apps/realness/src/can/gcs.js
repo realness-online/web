@@ -229,6 +229,16 @@ const gcs_index = ({ bucket, call, fail, object }) => {
   })
 }
 
+/** One more try when the network drops a request, which it does under load. */
+const ask_again = async (send, url, init, fresh) => {
+  try {
+    return await send(url, init, fresh)
+  } catch (error) {
+    if (!/fetch failed|ECONNRESET/.test(error.message)) throw error
+    return await send(url, init, fresh)
+  }
+}
+
 /** list, walk, and walk_meta over the bucket, hiding the index. */
 const gcs_listing = ({ bucket, call, fail, prefix }) => ({
   async list(folder) {
@@ -431,9 +441,9 @@ export const create_gcs = ({
       }
     })
   const call = async (url, init = {}) => {
-    const response = await send(url, init, false)
+    const response = await ask_again(send, url, init, false)
     if (response.status !== HTTP.UNAUTHORIZED) return response
-    return send(url, init, true)
+    return ask_again(send, url, init, true)
   }
   const fail = async (what, response) => {
     throw new Error(
