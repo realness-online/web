@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.6 - 2026-12-08
+
 - **Search other people's sessions** - `remember` widens to the sessions
   other people shared when asked; `realness vault sessions` asks the sync
   server.
