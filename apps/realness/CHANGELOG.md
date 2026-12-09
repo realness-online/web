@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.8 - 2026-12-09
+
 - **A plan tells its story in the Vault** - A plan with a Promote section
   gets a Work and Story switch. A finished plan opens on its story.
 - **Diagrams color their series from Realness** - Charts with several series
