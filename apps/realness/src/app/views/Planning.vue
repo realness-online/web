@@ -97,6 +97,7 @@
   } from '@/utils/diagrams'
   import { HTTP } from '#root/lib/http.js'
   import { settled_token } from '@/utils/settled-user'
+  import { in_filter, plan_filters } from '@/utils/plan-filters'
   import { read_plans } from '@/utils/vault-items'
   import { watch_vault } from '@/utils/vault-events'
   import '@/style/mermaid.css'
@@ -121,13 +122,9 @@
   )
 
   const areas = computed(() =>
-    [
-      ...new Set(
-        plans.value
-          .filter(plan => Boolean(plan.archived) === show_archived.value)
-          .map(plan => plan.area)
-      )
-    ].sort()
+    plan_filters(
+      plans.value.filter(plan => Boolean(plan.archived) === show_archived.value)
+    )
   )
   /** A plan close to done has more behind it than ahead, but work left. */
   const CLOSE_SHARE = 0.75
@@ -172,7 +169,7 @@
   const keeps = plan =>
     (!chosen_state.value || Boolean(plan.itemid)) &&
     Boolean(plan.archived) === show_archived.value &&
-    (!chosen.value || plan.area === chosen.value) &&
+    in_filter(plan, chosen.value) &&
     in_state(plan, chosen_state.value) &&
     in_whose(plan, whose.value)
 

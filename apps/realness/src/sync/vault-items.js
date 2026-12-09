@@ -16,6 +16,7 @@ export const plans_html = plans =>
         path: plan.path,
         title: plan.title,
         area: plan.area,
+        topic: plan.topic ?? '',
         scout: plan.scout,
         archived: plan.archived,
         actor: plan.actor ?? '',

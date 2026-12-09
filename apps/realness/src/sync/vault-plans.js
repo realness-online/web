@@ -20,7 +20,7 @@ export const PLAN_PATH =
   /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+\/index\.md)$/
 
 /**
- * @typedef {{ itemid: string, path: string, title: string, area: string, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, updated?: string, source?: string, commons?: boolean, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
+ * @typedef {{ itemid: string, path: string, title: string, area: string, topic: string, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, updated?: string, source?: string, commons?: boolean, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
  */
 
 /**
@@ -53,6 +53,7 @@ export const plan_listed = (path, updated, scout = false) => {
     path,
     title: String(parts.at(-1)).replace(/\.md$/, '').replaceAll('-', ' '),
     area: area_of(path),
+    topic: '',
     scout,
     archived: path.startsWith('Archive/'),
     actor: '',
@@ -103,6 +104,7 @@ export const plan_summary = (path, raw, scout = false) => {
     path,
     title: /^# (.+)$/m.exec(body)?.[1].trim() ?? path,
     area: area_of(path),
+    topic: data.topic ? String(data.topic) : '',
     scout,
     archived: path.startsWith('Archive/') || String(data.archived) === 'true',
     actor: data.actor ? String(data.actor) : '',

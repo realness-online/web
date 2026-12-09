@@ -38,6 +38,7 @@ it('reads a plan: title, area, diagram, and node states', () => {
     path: 'Projects/realness-hosting.md',
     title: 'Hosting',
     area: 'Realness',
+    topic: '',
     scout: false,
     archived: false,
     actor: '',
@@ -84,4 +85,9 @@ it('c1: names the actor a plan runs on, from its front matter', () => {
     plan_summary('Projects/realness-hosting.md', on_actor).actor,
     'a-12ab'
   )
+})
+
+it('f1: reads the topic a plan names beside its itemid', () => {
+  const marked = PLAN.replace('---\n\n', 'topic: chat\n---\n\n')
+  assert.equal(plan_summary('Projects/realness-chat.md', marked)?.topic, 'chat')
 })

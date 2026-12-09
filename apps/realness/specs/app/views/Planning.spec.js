@@ -56,6 +56,31 @@ const PLANS = [
   }
 ]
 
+/** f1: two plans in the person's vault, two an org shares. */
+const PLACED = [
+  { ...PLANS[0], source: 'mine', topic: 'hosting' },
+  { ...PLANS[1], source: 'org' },
+  {
+    itemid: '/+1555/plans/3',
+    path: 'Projects/realness-halo.md',
+    title: 'Halo',
+    area: 'Realness',
+    source: 'mine',
+    topic: 'hosting',
+    diagram: null,
+    nodes: { open: 1, done: 0, active: [], blocked: [] }
+  },
+  {
+    itemid: '/+1555/plans/4',
+    path: 'orgs/+seeq/Projects/models.md',
+    title: 'SEEQ models',
+    area: 'SEEQ',
+    source: 'org',
+    diagram: null,
+    nodes: { open: 1, done: 0, active: [], blocked: [] }
+  }
+]
+
 const COUNTS = [
   {
     itemid: '/+1555/plans/none',
@@ -82,6 +107,7 @@ const COUNTS = [
     itemid: '/+1555/plans/many',
     title: 'Big plan',
     area: 'SEEQ',
+    source: 'org',
     diagram: null,
     nodes: { open: 8, done: 4, active: [], blocked: [] }
   },
@@ -89,6 +115,7 @@ const COUNTS = [
     itemid: '/+1555/plans/mid',
     title: 'Halfway',
     area: 'SEEQ',
+    source: 'org',
     diagram: null,
     nodes: { open: 5, done: 3, active: [], blocked: [] }
   },
@@ -96,6 +123,7 @@ const COUNTS = [
     itemid: '/+1555/plans/stuck',
     title: 'Stuck plan',
     area: 'SEEQ',
+    source: 'org',
     diagram: null,
     nodes: { open: 3, done: 1, active: [], blocked: ['hs10'] }
   }
@@ -325,14 +353,19 @@ describe('@/views/Planning', () => {
     expect(covers[0].get('[itemprop="headline"]').text()).toBe('Hosting')
   })
 
-  it('filters in place from the area pills, and keeps the address in step', async () => {
+  it('f1: filters in place by where plans live and their topic, and keeps the address in step', async () => {
     at('')
     const replace = vi.spyOn(history, 'replaceState')
-    respond()
+    respond(PLACED)
     const page = at_page()
     await flush_promises()
     const pills = page.get('nav[aria-label="Plans by area"]').findAll('button')
-    expect(pills.map(pill => pill.text())).toEqual(['All', 'Realness', 'SEEQ'])
+    expect(pills.map(pill => pill.text())).toEqual([
+      'All',
+      'My vault',
+      'SEEQ',
+      'hosting'
+    ])
     expect(pills[0].attributes('aria-pressed')).toBe('true')
     await pills[2].trigger('click')
     const covers = page.findAll('section > article')
@@ -464,16 +497,17 @@ describe('@/views/Planning', () => {
     at('')
     const replace = vi.spyOn(history, 'replaceState')
     respond([
-      ...PLANS,
-      {
-        itemid: '/+1555/plans/old',
-        path: 'Archive/Projects/music-mpc.md',
-        title: 'Old plan',
+      ...PLACED,
+      ...['Old plan', 'Older plan'].map((title, n) => ({
+        itemid: `/+1555/plans/old-${n}`,
+        path: `Archive/Projects/music-${n}.md`,
+        title,
         area: 'Music',
+        source: 'mine',
         archived: true,
         diagram: null,
         nodes: { open: 0, done: 2, active: [], blocked: [] }
-      }
+      }))
     ])
     const page = at_page()
     await flush_promises()
@@ -487,21 +521,21 @@ describe('@/views/Planning', () => {
         .get('nav[aria-label="Plans by area"]')
         .findAll('button')
         .map(pill => pill.text())
-    expect(shown()).toEqual(['Hosting', 'SEEQ leads'])
-    expect(areas()).toEqual(['All', 'Realness', 'SEEQ'])
+    expect(shown()).toEqual(['Hosting', 'SEEQ leads', 'Halo', 'SEEQ models'])
+    expect(areas()).toEqual(['All', 'My vault', 'SEEQ', 'hosting'])
     const include = page.get(
       'fieldset[aria-label="View"] input[type="checkbox"]'
     )
     expect(include.element.checked).toBe(false)
     await include.setValue(true)
-    expect(shown()).toEqual(['Old plan'])
-    expect(areas()).toEqual(['All', 'Music'])
+    expect(shown()).toEqual(['Old plan', 'Older plan'])
+    expect(areas()).toEqual(['All', 'My vault'])
     expect(replace).toHaveBeenCalledWith(null, '', '/vault?archived=')
   })
 
   it('opens on the area the address names', async () => {
     at('?area=SEEQ')
-    respond()
+    respond(PLACED)
     const page = at_page()
     await flush_promises()
     const covers = page.findAll('section > article')

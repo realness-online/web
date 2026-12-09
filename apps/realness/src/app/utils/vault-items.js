@@ -38,6 +38,7 @@ export const read_plans = html =>
     path: plan.path,
     title: plan.title ?? '',
     area: plan.area ?? '',
+    topic: plan.topic ?? '',
     scout: plan.scout === 'true',
     archived: plan.archived === 'true',
     actor: plan.actor ?? '',
