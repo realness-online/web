@@ -63,6 +63,23 @@ export const DEFAULT_TARGET = 'openrouter/deepseek/deepseek-v4.1-flash-1017'
 
 /** Mid-session switches one session may make: out to the cheap model, back once for a lost Scott. */
 export const MAX_SWITCHES = 2
+
+/**
+ * Whether the plan asks a node for a spec or a test, read from its `done when`
+ * cell. An unknown row asks for one, so a warning is never lost.
+ * @param {string} text
+ * @param {string} id
+ */
+export const asks_test = (text, id) => {
+  const row = text.split('\n').find(line => new RegExp(`^\\|\\s*(?:~~)?(?:\\*\\*)?${id}\\b`).test(line))
+  if (!row) return true
+  return /\b(spec|test|fails|passes)\b/i.test(
+    row
+      .replace(/\|\s*$/, '')
+      .split('|')
+      .at(-1) ?? ''
+  )
+}
 const RUNNER =
   /^(npx )?(node( [\w=-]+)* --test\b|node [^ ]+\.(spec|test)\.js\b|vitest\b|vp test\b|npm test\b|npm( --prefix [^ ]+)? run test\b)/
 
@@ -94,25 +111,40 @@ const LOST = new RegExp(
     String.raw`\bdo not understand\b`,
     String.raw`\bno sense\b`,
     String.raw`\btoo much detail\b`,
-    String.raw`\bsimpler\b`
+    String.raw`\bsimpler\b`,
+    String.raw`\b(smarter|better|frontier|bigger) model\b`,
+    String.raw`\bswitch (the )?(\w+ )?model\b`,
+    String.raw`\b(use|swap to|switch to) (opus|sonnet|claude|gpt|gemini)`
   ].join('|'),
   'i'
 )
 
-/** Jev's probability above which a message reads as Scott frustrated, lost, or correcting the agent. */
-export const UPSET = 0.7
+/** Jev's probability above which a message reads as Scott upset; fit to `upset-labels.html` beside the planning-performance plan. */
+export const UPSET = 0.45
 
-const UPSET_QUESTION = {
+export const UPSET_QUESTION = {
   upset: {
     type: 'bool',
     instructions:
-      'This is the latest message from Scott to his coding agent, after his earlier messages. Scott is dyslexic, so typos are normal and mean nothing. Read the mood across the messages. Is Scott frustrated, lost, confused, resigned, or correcting the agent for doing the wrong thing in the latest one?',
+      'The latest message from Scott to his coding agent. Scott is dyslexic and terse; typos, blunt corrections, and short "no" or "wrong" are his normal calm voice. Is Scott upset: has he lost trust in what the agent is doing - shouting with many exclamation marks or caps, swearing at the situation, asking what is going on, or saying the agent wasted time or broke something?',
     criteria: {
-      true: 'Frustrated, lost, confused, or correcting the agent',
-      false: 'A plain request, approval, or question with no frustration'
+      true: 'Upset: lost trust, alarmed, shouting, or the agent wasted his time',
+      false: 'Calm: a request, a blunt correction, a bug report, or a question'
+    }
+  },
+  stronger: {
+    type: 'bool',
+    instructions:
+      'The latest message from Scott to his coding agent. Is Scott asking the agent to run on a different, stronger, or smarter model than the one it uses now - in any wording, such as naming a model, calling the agent dumb or cheap, or asking it to switch? A message about models as a topic of the work (a judge model, a model registry, training) is not a request to switch.',
+    criteria: {
+      true: 'Asks the agent itself to use a stronger or different model',
+      false: 'Anything else, including work that mentions models'
     }
   }
 }
+
+/** Jev's probability above which Scott is asking for a stronger model; 15 of 16 labeled phrasings right at this cutoff. */
+export const STRONGER = 0.5
 
 /** How many earlier messages Jev reads for mood. */
 export const EARLIER = 2
@@ -128,20 +160,24 @@ export const own_words = prompt =>
     .trim()
 
 /**
- * Whether Jev reads the message as Scott upset; false when no Jev model answers.
+ * Why Jev would bring the frontier model back - Scott upset, or Scott asking for a stronger model - or null.
  * @param {any} registry
  * @param {string} message
  * @param {string[]} earlier
  * @param {(text: string, level: string) => void} [notify]
+ * @returns {Promise<string | null>}
  */
 export const upset = async (registry, message, earlier = [], notify = () => {}) => {
   const jev = (await registry.getAvailableOfType?.('classifier'))?.find((/** @type {any} */ m) => /jev/.test(m.id))
-  if (!jev) return false
+  if (!jev) return null
   const result = await registry.classify(jev, { state: { earlier, message }, questions: UPSET_QUESTION }).catch(
     (/** @type {Error} */ error) =>
       (notify(`Prewalk: Jev failed: ${error.message}`, 'warning'), null)
   )
-  return result?.stopReason === 'stop' && result.answers.upset.probability >= UPSET
+  if (result?.stopReason !== 'stop') return null
+  if (result.answers.upset?.probability >= UPSET) return 'Scott is upset'
+  if (result.answers.stronger?.probability >= STRONGER) return 'Scott asked for a stronger model'
+  return null
 }
 
 /** @param {unknown} prompt */
@@ -388,7 +424,7 @@ export default (
     for (const id of active.filter(id => !state.active.includes(id)))
       append(ctx, 'start', { node: id, model: name_of(ctx.model) })
     for (const id of state.active.filter(id => !active.includes(id))) {
-      if (!blocked.includes(id) && !verified.has(id)) {
+      if (!blocked.includes(id) && !verified.has(id) && asks_test(text, id)) {
         record(ctx, id, 'finished without a passing spec', name_of(ctx.model))
         ctx.ui.notify(`Prewalk: ${id} finished without a passing spec`, 'warning')
       }
@@ -444,8 +480,8 @@ export default (
       ? null
       : lost(event.prompt)
         ? 'Scott is lost'
-        : words && state.active.length > 0 && (await upset(ctx.modelRegistry, words, earlier, ctx.ui.notify))
-          ? 'Scott is upset'
+        : words && state.active.length > 0
+          ? await upset(ctx.modelRegistry, words, earlier, ctx.ui.notify)
           : null
     const back = why && cheap
     const remind = compacted && plan ? (read_plan(ctx, false), plan_reminder(plan_path(folders(), plan), state)) : null
@@ -653,8 +689,9 @@ export default (
    * A fresh session on the model the plan needs, which reads the plan and asks
    * `remember` for this session's decisions instead of carrying its context.
    * @param {any} ctx
+   * @param {string} [message] Scott's words after `next`, sent to the fresh session
    */
-  const next = async ctx => {
+  const next = async (ctx, message = '') => {
     if (!plan) return ctx.ui.notify('Prewalk: no plan bound; type /planning <name> first', 'warning')
     const want = route({ on, ...state, escalated, proven: proven_plan() })
     const [provider, ...rest] = target.split('/')
@@ -666,7 +703,8 @@ export default (
       state.active.length
         ? `Continue node ${state.active.join(', ')}.${failed.length ? ` Its spec failed on the cheaper model; find the cause.` : ''}`
         : 'No node is active: this is a gate. Show Scott the plan state and ask how to go on.',
-      `The previous session is ${session_of(ctx)}. Read the plan, then the previous node's changes, then use remember with that session for decisions you need.`
+      `The previous session is ${session_of(ctx)}. Read the plan, then the previous node's changes, then use remember with that session for decisions you need.`,
+      ...(message ? [`Scott's message: ${message}`] : [])
     ].join('\n')
     await ctx.newSession({
       parentSession: ctx.sessionManager.getSessionFile?.(),
@@ -678,12 +716,13 @@ export default (
     description: 'Cheap model works approved plan nodes. /prewalk [next | provider/id | off | on]',
     handler: async (args, ctx) => {
       const arg = args?.trim() ?? ''
-      if (arg === 'next') return next(ctx)
+      const [word, ...rest] = arg.split(/\s+/)
+      if (word === 'next') return next(ctx, rest.join(' '))
       if (arg === 'off' || arg === 'on') on = arg === 'on'
-      else if (arg) {
+      else if (arg && !arg.includes(' ')) {
         target = arg
         routed = false
-      }
+      } else if (arg) return ctx.ui.notify(`Prewalk: "${arg}" is not a model; type /prewalk provider/id`, 'error')
       const where = plan ? `${relative(root, plan)}, ${state.approved ? 'approved' : 'not approved'}` : 'no plan bound'
       ctx.ui.notify(
         `Prewalk ${on ? 'on' : 'off'}: ${target}; ${where}; active ${state.active.join(', ') || 'none'}`,

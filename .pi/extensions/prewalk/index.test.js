@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { product_import } from '../../bin/lib/product.js'
 import prewalk, {
   MAX_SWITCHES,
+  asks_test,
   is_spec_run,
   lost,
   own_words,
@@ -11,8 +13,11 @@ import prewalk, {
   plan_named,
   plan_of,
   route,
-  takes_over
+  takes_over,
+  UPSET
 } from './index.js'
+
+const { read_items } = await product_import('items')
 
 const scratch = new URL('../../../artifacts/', import.meta.url).pathname
 mkdirSync(scratch, { recursive: true })
@@ -270,7 +275,7 @@ test("another plan's handoff never brings the frontier model back", async () => 
 })
 
 /** A cheap session on plan p, with Jev answering `probability` or throwing. */
-const jev_session = async (name, probability) => {
+const jev_session = async (name, probability, stronger = 0) => {
   const first = harness(name)
   await first.prove()
   first.write({ gate: '- Gate 1: approved', done: 'a1', active: 'b2' })
@@ -283,7 +288,7 @@ const jev_session = async (name, probability) => {
     if (probability === null) throw new Error('no Jev')
     h.asked.push(state)
     const score = state.message === 'p' ? 0.1 : probability
-    return { stopReason: 'stop', answers: { upset: { probability: score } } }
+    return { stopReason: 'stop', answers: { upset: { probability: score }, stronger: { probability: stronger } } }
   }
   return h
 }
@@ -294,7 +299,17 @@ test('Jev hearing Scott upset brings the frontier model back and says act now', 
   const result = await h.says('you should have auto summarized just done it')
   assert.equal(h.ctx.model, FRONTIER)
   assert.match(result.message.content, /Act on his message now/)
+  await h.says('fine, go on')
+  assert.ok(!h.notes.some(note => /\/prewalk next/.test(note.text)))
   assert.match(readFileSync(h.log, 'utf8'), /Scott is upset/)
+})
+
+test('Jev hearing a request for a stronger model, in any words, brings the frontier model back', async () => {
+  const h = await jev_session('stronger', 0.1, 0.83)
+  await h.planning('p')
+  await h.says('stop using the cheap one')
+  assert.equal(h.ctx.model, FRONTIER)
+  assert.match(readFileSync(h.log, 'utf8'), /Scott asked for a stronger model/)
 })
 
 test('a calm message, or a Jev error, keeps the cheap model', async () => {
@@ -342,11 +357,35 @@ test("Jev reads only Scott's own words, with his last two messages for mood", as
   assert.ok(h.asked.every(state => !state.message.includes('<skill')))
 })
 
+test("the upset cutoff fits Scott's labeled messages", () => {
+  const labels = read_items(
+    readFileSync(
+      new URL('../../../orgs/+realness/Projects/planning-performance/upset-labels.html', import.meta.url),
+      'utf8'
+    ),
+    'prewalk/upset-label'
+  )
+  assert.ok(labels.length >= 30)
+  const wrong = labels.filter(label => (label.upset === 'true') !== Number(label.jev) >= UPSET)
+  assert.ok(wrong.length <= labels.length / 10, `${wrong.length} of ${labels.length} wrong`)
+})
+
 test('only a lost Scott brings the frontier model back', () => {
   for (const text of ['I am lost', 'i’m confused', 'struggling to understand you', 'makes no sense', 'too much detail'])
     assert.equal(lost(text), true, text)
   for (const text of ['Lost uncommitted work: replay its session edits', 'run the spec', 'plan node s1'])
     assert.equal(lost(text), false, text)
+})
+
+test('asking for the smarter model brings the frontier model back', () => {
+  for (const text of [
+    'and i want you to use the smarter model',
+    'switch the fucking model!!!!',
+    'use a better model',
+    'use opus for this'
+  ])
+    assert.equal(lost(text), true, text)
+  for (const text of ['the model registry', 'judge model is Sonnet']) assert.equal(lost(text), false, text)
 })
 
 test('a cheap-model error turn returns the session to the frontier model with a notice', async () => {
@@ -667,4 +706,41 @@ test('compaction with no bound plan adds nothing', async () => {
   const h = harness('compacted-unbound')
   h.compact()
   assert.equal(await h.says('go on'), undefined)
+})
+
+test('words after next travel to the fresh session instead of naming a model', async () => {
+  const a = await harness('words-after-next')
+  a.start({ reason: 'new' })
+  a.seed({ gate: '- Gate 1: approved', active: 'a1' })
+  await a.planning('p')
+  await a.command('next yes add fix')
+  assert.match(a.ctx.kickoff, /Continue node a1/)
+  assert.match(a.ctx.kickoff, /Scott's message: yes add fix/)
+  assert.equal(a.notes.filter(n => n.level === 'error').length, 0)
+})
+
+test('an unknown multi-word target is refused and the route stays', async () => {
+  const a = await harness('refuse-multi')
+  a.start({ reason: 'new' })
+  await a.command('cheap ok')
+  const before = a.notes.map(n => n.text).join('\n')
+  await a.command('not a model')
+  assert.match(a.notes.at(-1).text, /is not a model/)
+  assert.equal(a.notes.at(-1).level, 'error')
+  assert.ok(!a.notes.some(n => n.text.includes('routing off')))
+  assert.ok(before.length > 0)
+})
+
+test('only a step whose done-when asks for a spec warns about a missing one', () => {
+  const plan = [
+    '| id | goal | effort | done when |',
+    '| --- | --- | --- | --- |',
+    '| ~~a1~~ ✓ | A tested step | cheap | A spec: the page loads |',
+    '| **a2** ◐ | A looked-at step | cheap | Scott reads the page |',
+    '| ~~a3~~ ✓ | A tested step, struck | cheap | `npm test` passes |'
+  ].join('\n')
+  assert.equal(asks_test(plan, 'a1'), true)
+  assert.equal(asks_test(plan, 'a2'), false)
+  assert.equal(asks_test(plan, 'a3'), true)
+  assert.equal(asks_test(plan, 'gone'), true)
 })

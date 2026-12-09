@@ -149,3 +149,34 @@ test('the one-hour cache saves a warm read after a pause, less its dearer writes
   assert.equal(long_cache_saved(turn, 90 * 60_000), -75)
   assert.equal(long_cache_saved({ ...turn, cold: true }, 10 * 60_000), -75)
 })
+
+test('a week counts switch rewrites and each upset hand-back once', async t => {
+  const { mkdirSync, rmSync, writeFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const { taken } = await import('../../prewalk/taken.js')
+
+  const dir = fileURLToPath(new URL('../../../../artifacts/', import.meta.url)) + `switch-${process.pid}`
+  const sessions = join(dir, 'Sessions')
+  mkdirSync(sessions, { recursive: true })
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  writeFileSync(join(dir, 'escalations.html'), '')
+
+  const upset = (node, at) =>
+    `<article itemscope itemtype="/sessions/custom"><span itemprop="customType">prewalk</span><div itemprop="data" itemscope><span itemprop="kind">escalation</span><span itemprop="node">${node}</span><span itemprop="reason">Scott is upset</span></div><span itemprop="timestamp">${at}</span></article>`
+  writeFileSync(
+    join(sessions, '2026-11-24T19-00-00-000Z_s3.html'),
+    [
+      turn({ model: 'claude-opus-5-5', at: '2026-11-24T19:00:00.000Z' }),
+      turn({ model: 'deepseek-chat', provider: 'deepseek', at: '2026-11-24T19:05:00.000Z' }),
+      upset('a1', '2026-11-24T19:09:00.100Z'),
+      upset('a2', '2026-11-24T19:09:00.200Z'),
+      turn({ model: 'claude-opus-5-5', at: '2026-11-24T19:10:00.000Z', tokens: { write: 8000 } }),
+      turn({ model: 'claude-opus-5-5', at: '2026-11-24T19:11:00.000Z', tokens: { write: 500 } })
+    ].join('')
+  )
+
+  const week = Object.values(taken('2026-11-20', { sessions, log: join(dir, 'escalations.html') }))[0]
+  assert.equal(week.switch_writes, 1.25 * 8000)
+  assert.equal(week.upset, 1)
+})

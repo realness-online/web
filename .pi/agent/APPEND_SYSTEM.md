@@ -101,6 +101,20 @@ Five roles, one per request (see `planning`). Fresh sessions start as Explorer.
 - **Critic** - "check X" - verify the solution in its wider context.
 - **Promoter** - "show X" - show a verified feature to who should know.
 
+## Plans
+
+Any mention of a plan loads it before you answer, whatever the words: a name, a
+topic, or "the plan we just had". `/planning` is not needed. Resolve in this
+order and stop at the first that fits:
+
+- The plan this session is bound to, from its "Prewalk: bound to" notice.
+- A plan whose file name or title holds the words; ask only on an even tie.
+- The plan bound last, the newest `prewalk/bind` item in
+  `orgs/+realness/Projects/planning-performance/escalations.html`.
+- The plan changed last in the plans folder.
+
+Name the plan you loaded. The `planning` skill owns the plan file's shape.
+
 ## Code
 
 Read the `soundness` skill before solution architecture, code writing, or

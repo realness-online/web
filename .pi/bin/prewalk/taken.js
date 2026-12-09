@@ -110,7 +110,7 @@ export const cap_of = highs => Object.values(highs).reduce((sum, high) => sum + 
  */
 export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
   const starts = starts_from(read_file_sync(log, 'utf8'))
-  /** @type {Record<string, { anthropic: number, prewalk: number, other: number, calls: number, codemode: number, gaps: number, turns: number, anthropic_write: number, cold_writes: number, anthropic_read: number, anthropic_turns: number, prunes: number, cold_turns: number, saved_gap: number, saved_prewalk: number, saved_codemode: number, saved_cache: number, credits: number, deepseek_cost: number, highs: Record<string, number> }>} */
+  /** @type {Record<string, { anthropic: number, prewalk: number, other: number, calls: number, codemode: number, gaps: number, turns: number, anthropic_write: number, cold_writes: number, switch_writes: number, upset: number, anthropic_read: number, anthropic_turns: number, prunes: number, cold_turns: number, saved_gap: number, saved_prewalk: number, saved_codemode: number, saved_cache: number, credits: number, deepseek_cost: number, highs: Record<string, number> }>} */
   const weeks = {}
   const all = readdir_sync(sessions)
   /** @param {string} path */
@@ -133,6 +133,16 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
     let gap = Boolean(before)
     /** @type {{ at: number, model: string } | null} */
     let previous = null
+    let last_model = ''
+    const upsets = [
+      ...new Set(
+        [
+          ...html.matchAll(
+            /itemprop="kind">escalation<\/span>[\s\S]*?itemprop="reason">Scott is (?:upset|lost)<[\s\S]*?itemprop="timestamp">([^<]+)</g
+          )
+        ].map(([, at]) => Math.floor(Date.parse(at) / 1000))
+      )
+    ]
     const stale = before ? last_context(before) : 0
     const edits = [
       ...html.matchAll(
@@ -158,6 +168,8 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
         anthropic_read: 0,
         anthropic_turns: 0,
         cold_writes: 0,
+        switch_writes: 0,
+        upset: 0,
         prunes: 0,
         cold_turns: 0,
         saved_gap: 0,
@@ -173,6 +185,12 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
         week.saved_gap += Math.max(0, WRITE * stale - turn.input - WRITE * turn.cache_write)
       }
       gap = false
+      const seconds = Math.floor(at / 1000)
+      const fired = upsets.filter(time => time <= seconds).length
+      week.upset += fired
+      upsets.splice(0, fired)
+      const switched = Boolean(last_model) && last_model !== turn.model
+      last_model = turn.model
       week.turns++
       week.calls += turn.tools.length
       week.codemode += turn.tools.filter(tool => tool === 'codemode').length
@@ -187,6 +205,7 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
           week.highs[meter.reset] = Math.max(week.highs[meter.reset] ?? 0, meter.used)
         week.anthropic += tokens
         week.anthropic_write += turn.cache_write
+        if (switched) week.switch_writes += WRITE * turn.cache_write
         week.anthropic_read += turn.cache_read
         week.anthropic_turns++
         week.saved_codemode += Math.max(0, turn.batched - 1) * tokens

@@ -70,7 +70,8 @@
     "read:report": "node ./apps/realness/scripts/read-report.js",
     "read:prune": "node ./apps/realness/scripts/read-report.js --prune",
     "eval:text": "node .pi/bin/prompt-eval/text.js",
-    "eval:agent": "node .pi/bin/prompt-eval/agent.js"
+    "eval:agent": "node .pi/bin/prompt-eval/agent.js",
+    "eval:harness": "node vault/Projects/harness-optimization/score.js"
   },
   "license": "GPL-2.0",
   "type": "module",
