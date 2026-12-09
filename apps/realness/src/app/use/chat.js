@@ -8,6 +8,7 @@ import {
   watch_owner,
   follow
 } from '@/utils/explorer'
+import { HANDOFF_MARK } from '@/utils/chat-cache'
 import { create_startup_trace } from '../../harness/startup.js'
 import {
   chat_warning,
@@ -274,19 +275,22 @@ const create_startup_status = (status, set_working, get_startup_id) => {
 }
 
 /**
- * Durable's transcript as chat messages.
+ * Durable's transcript as chat messages. A handoff note is chat's own words
+ * to itself, so it never shows as the person's.
  * @param {Array<{ role: string, text: string, thinking?: string }>} history
  */
 const to_view = history =>
-  history.map(message => ({
-    sender: message.role === 'user' ? 'You' : 'Realness',
-    ...(message.role === 'user'
-      ? read_contextual_message(message.text)
-      : {
-          text: message.text,
-          ...(message.thinking ? { thinking: message.thinking } : {})
-        })
-  }))
+  history
+    .filter(message => !message.text?.startsWith(HANDOFF_MARK))
+    .map(message => ({
+      sender: message.role === 'user' ? 'You' : 'Realness',
+      ...(message.role === 'user'
+        ? read_contextual_message(message.text)
+        : {
+            text: message.text,
+            ...(message.thinking ? { thinking: message.thinking } : {})
+          })
+    }))
 
 const explorer_turn = async ({
   message,
@@ -375,12 +379,7 @@ const make_record_handler =
     if (record.type === 'history') {
       startup.ready()
       void waiting_state.deliver()
-      messages.value = record.messages.map(message => ({
-        sender: message.role === 'user' ? 'You' : 'Realness',
-        ...(message.role === 'user'
-          ? read_contextual_message(message.text)
-          : { text: message.text })
-      }))
+      messages.value = to_view(record.messages)
       waiting_state.keep_shown()
     }
     if (record.type === 'working') working.value = record.on

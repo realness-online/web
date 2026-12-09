@@ -43,6 +43,28 @@ describe('chat watch', () => {
     })
     chat.stop()
   })
+  it("u2: keeps the handoff note out of the person's own words", async () => {
+    watch_chat.mockResolvedValueOnce([
+      {
+        type: 'history',
+        messages: [
+          {
+            role: 'user',
+            text: 'Earlier in this chat. They asked: old ask You answered: old answer'
+          },
+          { role: 'user', text: 'a real question' },
+          { role: 'assistant', text: 'A real answer.', thinking: 'a thought' }
+        ]
+      }
+    ])
+    const chat = use_chat(ref('actor-1'), {})
+    await chat.watch()
+    expect(chat.messages.value.map(message => message.text)).toEqual([
+      'a real question',
+      'A real answer.'
+    ])
+    chat.stop()
+  })
   it('shows Starting while the bridge opens, then clears it when history arrives', async () => {
     let open_bridge
     watch_chat.mockImplementationOnce(

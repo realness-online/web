@@ -4,6 +4,9 @@
 
 - **A plan opens without waiting for the list** - The plan an address names
   is read on its own first, so it shows while the full list loads.
+- **Chat keeps its own notes out of your words** - After a break, the short
+  handoff chat writes to itself no longer shows as a message of yours, and it
+  no longer repeats its own opening line.
 - **Chat carries no Vault link** - The menu already has it. Chat still names
   the file that waits.
 - **Vault about shows the Vault** - In place of four descriptions, the page

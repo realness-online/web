@@ -14,6 +14,13 @@ export const CACHE_WINDOW_MS = 5 * MS_PER_MINUTE
 /** How much of the last turns the handoff carries. */
 const HANDOFF = 1_200
 const KEPT_TURNS = 2
+/** A handoff opens with this, so a later one can tell it apart from a turn. */
+export const HANDOFF_MARK = 'Earlier in this chat.'
+/** Words from one ask, and from one answer: enough to carry the thread. */
+const ASK_CHARS = 200
+const ANSWER_CHARS = 400
+/** A cut this far into the limit still reads as words, so cut there. */
+const WORD_EDGE = 0.6
 
 /**
  * @param {number | undefined} last when the last turn was sent
@@ -45,6 +52,20 @@ const words_of_text = content =>
     .replace(/\s+/g, ' ')
     .trim()
 
+/**
+ * At most `max` characters, cut at a word, marked with an ellipsis so the
+ * model reads it as a fragment and not as a sentence that stopped.
+ * @param {string} text
+ * @param {number} max
+ */
+const clip = (text, max) => {
+  if (text.length <= max) return text
+  const cut = text.slice(0, max)
+  const edge = cut.lastIndexOf(' ')
+  const words = edge > max * WORD_EDGE ? cut.slice(0, edge) : cut
+  return `${words.trim()}…`
+}
+
 /** The last turns as one short note, or undefined to start from nothing. */
 export const handoff_of = messages => {
   const turns = messages
@@ -53,14 +74,15 @@ export const handoff_of = messages => {
       role: message.role,
       text: words_of(message.content, message.role)
     }))
-    .filter(turn => turn.text)
+    .filter(turn => turn.text && !turn.text.startsWith(HANDOFF_MARK))
   if (!turns.length) return undefined
   const kept = turns
     .slice(-KEPT_TURNS * 2)
-    .map(
-      ({ role, text }) =>
-        `${role === 'user' ? 'They asked' : 'You answered'}: ${text}`
+    .map(({ role, text }) =>
+      role === 'user'
+        ? `They asked: ${clip(text, ASK_CHARS)}`
+        : `You answered: ${clip(text, ANSWER_CHARS)}`
     )
-  const note = `Earlier in this chat. ${kept.join(' ')}`
-  return note.length > HANDOFF ? `${note.slice(0, HANDOFF - 1)}…` : note
+  const note = `${HANDOFF_MARK} ${kept.join(' ')}`
+  return note.length > HANDOFF ? clip(note, HANDOFF) : note
 }

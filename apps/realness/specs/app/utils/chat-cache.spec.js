@@ -63,6 +63,30 @@ describe('a lapsed cache', () => {
     )
   })
 
+  it('u2: hands over no earlier handoff, so the note cannot nest itself', () => {
+    const handoff = handoff_of([
+      { role: 'user', content: 'Earlier in this chat. They asked: old ask' },
+      turn('assistant', 'Earlier in this chat. You answered: old answer'),
+      turn('user', 'now the voice'),
+      turn('assistant', 'Read it back.')
+    ])
+    expect(handoff).toBe(
+      'Earlier in this chat. They asked: now the voice You answered: Read it back.'
+    )
+  })
+
+  it('u2: stops a long turn at a word, so the note never ends mid-word', () => {
+    const long = Array.from({ length: 400 }, (_, at) => `word${at}`).join(' ')
+    const handoff = handoff_of([
+      turn('user', 'short ask'),
+      turn('assistant', long)
+    ])
+    expect(handoff.length).toBeLessThanOrEqual(1_200)
+    expect(handoff).toMatch(/…$/)
+    expect(handoff).not.toMatch(/wor…$/)
+    expect(handoff).toContain('short ask')
+  })
+
   it('starts from nothing when there is no history', () => {
     expect(handoff_of([])).toBeUndefined()
   })
