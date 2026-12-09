@@ -71,6 +71,7 @@
         v-for="plan in ordered"
         :key="plan.path"
         :plan="plan"
+        :running="running.has(plan.actor)"
         :hidden="!keeps(plan)" />
     </section>
     <p v-else role="status">No plans yet.</p>
@@ -96,7 +97,8 @@
     reveal_when_drawn
   } from '@/utils/diagrams'
   import { HTTP } from '#root/lib/http.js'
-  import { settled_token } from '@/utils/settled-user'
+  import { gate_api } from '@/utils/gate'
+  import { settled_token, settled_user } from '@/utils/settled-user'
   import { in_filter, plan_filters } from '@/utils/plan-filters'
   import { read_plans } from '@/utils/vault-items'
   import { watch_vault } from '@/utils/vault-events'
@@ -105,6 +107,8 @@
   import '#root/tools/publish/renderer/static/plans.css'
 
   const plans = ref([])
+  /** p1: ids of the person's actors that are running now. */
+  const running = ref(new Set())
   const error = ref('')
   const loading = ref(true)
   const params = new URLSearchParams(location.search)
@@ -351,6 +355,7 @@
     step('shown')
     refill.forEach(fill)
     if (chosen_state.value || by_created.value) fill_all()
+    read_running()
     const rows = steps.map(([name, at], index) => ({
       load: run,
       step: name,
@@ -358,6 +363,21 @@
       took: index ? Math.round(at - steps[index - 1][1]) : 0
     }))
     globalThis.vault_loads = [...(globalThis.vault_loads ?? []), ...rows]
+  }
+
+  /** p1: read which actors run; a page that cannot ask marks none. */
+  const read_running = async () => {
+    if (!plans.value.some(plan => plan.actor)) return
+    const user = await settled_user()
+    if (!user) return
+    try {
+      const { actors } = await gate_api(user, '/v1/actors')
+      running.value = new Set(
+        actors.filter(actor => actor.state === 'running').map(actor => actor.id)
+      )
+    } catch {
+      running.value = new Set()
+    }
   }
 
   let stop_watching = () => {}

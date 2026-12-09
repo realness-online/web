@@ -285,13 +285,28 @@ nav[aria-label='Plans by area'] {
   }
 }
 
-article > [itemprop='genre'] {
-  display: block;
-  max-width: var(--max-width);
-  margin: calc(var(--base-line) * 0.5) auto 0;
-  padding-inline: var(--base-line);
-  font-size: 0.75em;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.6;
+article {
+  > [itemprop='genre'] {
+    display: block;
+    max-width: var(--max-width);
+    margin: calc(var(--base-line) * 0.5) auto 0;
+    padding-inline: var(--base-line);
+    font-size: 0.75em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.6;
+  }
+
+  > [aria-label='Actor running'] {
+    display: block;
+    max-width: var(--max-width);
+    margin: calc(var(--base-line) * 0.25) auto 0;
+    padding-inline: var(--base-line);
+    opacity: 0.8;
+
+    & svg {
+      width: var(--base-line);
+      height: var(--base-line);
+    }
+  }
 }

@@ -19,6 +19,13 @@
       <pre v-if="plan.diagram" class="mermaid">{{ plan.diagram }}</pre>
     </figure>
     <span v-if="plan.area" itemprop="genre">{{ plan.area }}</span>
+    <span
+      v-if="running"
+      role="img"
+      aria-label="Actor running"
+      title="Actor running">
+      <icon name="play" />
+    </span>
     <dl aria-label="Nodes">
       <dt>Open</dt>
       <dd>{{ plan.nodes.open }}</dd>
@@ -39,6 +46,7 @@
 </template>
 
 <script setup>
+  import icon from '@/components/icon'
   import {
     inject,
     onMounted as on_mounted,
@@ -47,7 +55,8 @@
   } from 'vue'
 
   const props = defineProps({
-    plan: { type: Object, required: true }
+    plan: { type: Object, required: true },
+    running: { type: Boolean, default: false }
   })
 
   const article = ref(null)

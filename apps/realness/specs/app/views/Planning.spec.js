@@ -585,4 +585,50 @@ describe('@/views/Planning', () => {
     await sort.setValue('created')
     expect(shown()).toEqual(['SEEQ leads', 'Hosting'])
   })
+
+  it('p1: marks a plan whose actor is running, and no other', async () => {
+    at('')
+    current_user.value = { getIdToken: async () => 'token' }
+    const plans = [
+      { ...PLANS[0], actor: 'a-1' },
+      { ...PLANS[1], actor: 'a-2' },
+      {
+        ...PLANS[0],
+        itemid: '/+1555/plans/5',
+        path: 'p5',
+        title: 'Gone actor',
+        actor: 'a-3'
+      },
+      {
+        ...PLANS[0],
+        itemid: '/+1555/plans/6',
+        path: 'p6',
+        title: 'No actor',
+        actor: ''
+      }
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async url => ({
+        ok: true,
+        status: 200,
+        text: async () => plans_html(plans),
+        json: async () => ({
+          actors: [
+            { id: 'a-1', state: 'running' },
+            { id: 'a-2', state: 'idle' }
+          ]
+        }),
+        url
+      }))
+    )
+    const page = at_page()
+    await flush_promises()
+    const marked = page
+      .findAll('section > article')
+      .filter(cover => cover.find('[aria-label="Actor running"]').exists())
+      .map(cover => cover.get('[itemprop="headline"]').text())
+    expect(marked).toEqual(['Hosting'])
+    current_user.value = null
+  })
 })
