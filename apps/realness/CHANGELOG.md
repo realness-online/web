@@ -4,6 +4,8 @@
 
 - **A plan opens without waiting for the list** - The plan an address names
   is read on its own first, so it shows while the full list loads.
+- **The Vault list stops walking every member** - The plans others share are
+  kept a minute, so opening Vault no longer reads each person's plans.
 - **A vault index builds in a third of the time** - Notes are read 48 at a
   time instead of 16, so the first read on a fresh instance is quick.
 - **Chat keeps its own notes out of your words** - After a break, the short

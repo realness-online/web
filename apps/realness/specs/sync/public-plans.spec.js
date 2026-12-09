@@ -10,6 +10,7 @@ import { read_items } from '#root/lib/items.js'
 import { disk } from '#root/src/can/disk.js'
 import { members_html } from '#root/src/can/members.js'
 import { store_of } from '#root/src/can/store.js'
+import { held_commons } from '#root/src/sync/server.js'
 import { dev_issuer } from '#root/src/sync/dev-token.js'
 import { rights } from '#root/src/sync/rights.js'
 import { sync_service } from '#root/src/sync/server.js'
@@ -29,6 +30,7 @@ before(async () => {
     storage,
     rights: rights(storage),
     project: issuer.project,
+    commons_ms: 0,
     certs: issuer.certs,
     log: () => {}
   })
@@ -191,4 +193,22 @@ it('c1: an org plan shared with commons is listed and opens signed out', async (
   assert.ok(!seen.includes('Org private'))
   assert.equal((await open(`/${A}/plans/6`)).status, 200)
   assert.equal((await open(`/${A}/plans/7`)).status, 404)
+})
+
+it('c2: holds the shared plans a moment, so a list ask walks no member twice', async () => {
+  let walks = 0
+  const counting = {
+    grants: async owner => {
+      walks += 1
+      return await rights(storage).grants(owner)
+    }
+  }
+  const held = held_commons(storage, counting, 60_000)
+  await held()
+  const first = walks
+  assert.ok(first > 0)
+  await held()
+  assert.equal(walks, first, 'a hold means no second walk')
+  await held_commons(storage, counting, 0)()
+  assert.ok(walks > first, 'a hold of no time walks the members again')
 })

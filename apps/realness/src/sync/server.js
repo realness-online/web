@@ -86,6 +86,8 @@ import {
   plans_html
 } from './vault-items.js'
 
+/** Plans others share with everyone change rarely, so one look serves a minute. */
+const COMMONS_MS = 60_000
 const LIMIT_MIB = 10
 const HASH_SHOWN = 12
 
@@ -855,6 +857,27 @@ const change_record = async ({
 }
 
 /**
+ * The plans others share with everyone, held a moment: the walk over every
+ * member is slow, and these change rarely.
+ * @param {SyncStorage} storage
+ * @param {{ grants: (owner: string) => Promise<{ grants: object[] }> }} rights
+ * @param {number} commons_ms
+ * @returns {() => Promise<import('./vault-plans.js').PlanSummary[]>}
+ */
+export const held_commons = (storage, rights, commons_ms) => {
+  /** @type {{ at: number, plans: import('./vault-plans.js').PlanSummary[] | null }} */
+  const commons = { at: 0, plans: null }
+  return async () => {
+    if (commons.plans && Date.now() - commons.at < commons_ms)
+      return commons.plans
+    const plans = await public_plans(storage, rights)
+    commons.at = Date.now()
+    commons.plans = plans
+    return plans
+  }
+}
+
+/**
  * Build every shared folder's index at start-up, one folder at a time, so the
  * first search after a restart answers at once.
  * @param {{ list: Function }} storage
@@ -949,13 +972,14 @@ const answer_vault = async (vault, path, request, response) => {
 /**
  * A reader's own vault: its pages, or a stream of its changes. Signed out
  * opens only the plans shared with everyone.
- * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, events: import('./vault-events.js').VaultEvents, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, who: Caller | null, path: string, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse }} call
+ * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, events: import('./vault-events.js').VaultEvents, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, commons_plans: () => Promise<import('./vault-plans.js').PlanSummary[]>, who: Caller | null, path: string, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse }} call
  */
 const answer_own_vault = async ({
   door_for,
   events,
   storage,
   rights,
+  commons_plans,
   who,
   path,
   request,
@@ -967,7 +991,7 @@ const answer_own_vault = async ({
       'content-type': 'text/html; charset=utf-8',
       'cache-control': SHORT
     })
-    response.end(plans_html(await public_plans(storage, rights)))
+    response.end(plans_html(await commons_plans()))
     return
   }
   const owner = who.harness ?? who.phone
@@ -995,7 +1019,7 @@ const answer_own_vault = async ({
     const [mine, orgs, commons] = await Promise.all([
       door.plans(),
       org_plans(storage, owner),
-      public_plans(storage, rights)
+      commons_plans()
     ])
     const key_of = plan => `people/${owner}/vault/${plan.path}`
     const open = new Set(commons.map(plan => plan.path))
@@ -1456,6 +1480,7 @@ const answer_failure = (error, response, log) => {
  * @param {{ app_id: string, private_key: string } | null} [options.git_app]
  * @param {typeof fetch} [options.git_fetch]
  * @param {ReturnType<typeof import('./vault.js').vault_door> | null} [options.vault] the Mac's vault door (vlt1); off by default
+ * @param {number} [options.commons_ms] how long the plans others share stay held
  * @param {ReturnType<typeof vault_events>} [options.events] pushes a vault note change to open pages
  * @param {(owner: string) => void} [options.on_hold] told each time an actor's change waits in quarantine (l3)
  * @param {(...parts: unknown[]) => void} [options.log]
@@ -1474,6 +1499,7 @@ export const sync_service = ({
   git_app = null,
   git_fetch = fetch,
   vault = null,
+  commons_ms = COMMONS_MS,
   events = vault_events(),
   on_hold = () => {},
   log = console.info
@@ -1483,6 +1509,7 @@ export const sync_service = ({
   const alert_call = alert_caller(alert_token)
   const fenced = fence_reader(storage)
   const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
+  const commons_plans = held_commons(storage, rights, commons_ms)
   void warm_shared(storage, found, log)
 
   /** A halo's record pass, checked against the key it registered. */
@@ -1581,6 +1608,7 @@ export const sync_service = ({
       await answer_own_vault({
         door_for,
         events,
+        commons_plans,
         storage,
         rights,
         who,
