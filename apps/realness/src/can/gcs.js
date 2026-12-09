@@ -175,29 +175,22 @@ const UNGUARDED_TRIES = 3
  */
 const gcs_index = ({ bucket, call, fail, object }) => {
   const serial = serializer()
-  const older = piece => `${INDEX}${piece.replace(/\.html$/, '.json')}`
   return hash_index({
     async read(piece) {
-      for (const at of [`${INDEX}${piece}`, older(piece)]) {
-        const response = await call(
-          `${API}/${bucket}/o/${object(at)}?alt=media`
-        )
-        if (response.status === HTTP.NOT_FOUND) continue
-        if (!response.ok) await fail(`index ${piece}`, response)
-        const generation = response.headers.get('x-goog-generation') ?? '0'
-        const legacy = at === older(piece)
-        return {
-          entries: entries_of(await response.text()),
-          generation: legacy ? `legacy:${generation}` : generation
-        }
+      const response = await call(
+        `${API}/${bucket}/o/${object(`${INDEX}${piece}`)}?alt=media`
+      )
+      if (response.status === HTTP.NOT_FOUND)
+        return { entries: {}, generation: '0' }
+      if (!response.ok) await fail(`index ${piece}`, response)
+      return {
+        entries: entries_of(await response.text()),
+        generation: response.headers.get('x-goog-generation') ?? '0'
       }
-      return { entries: {}, generation: '0' }
     },
     async write(piece, entries, generation) {
       const name = object(`${INDEX}${piece}`)
-      /** A piece written before pages is replaced by this one, never matched. */
-      const before = String(generation).replace(/^legacy:/, '')
-      const match = `ifGenerationMatch=${encodeURIComponent(String(generation).startsWith('legacy:') ? '0' : before)}`
+      const match = `ifGenerationMatch=${encodeURIComponent(String(generation))}`
       const response = Object.keys(entries).length
         ? await call(
             `${UPLOAD}/${bucket}/o?uploadType=media&name=${name}&${match}`,
@@ -217,13 +210,6 @@ const gcs_index = ({ bucket, call, fail, object }) => {
         throw new Conflict(`${piece} moved`)
       if (!response.ok && response.status !== HTTP.NOT_FOUND)
         await fail(`index ${piece}`, response)
-      if (String(generation).startsWith('legacy:'))
-        await call(
-          `${API}/${bucket}/o/${object(older(piece))}?ifGenerationMatch=${encodeURIComponent(before)}`,
-          {
-            method: 'DELETE'
-          }
-        ).catch(() => null)
     },
     exclusive: (piece, work) => serial(piece, work)
   })

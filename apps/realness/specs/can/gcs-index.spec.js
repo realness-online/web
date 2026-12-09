@@ -79,26 +79,6 @@ const fake_bucket = () => {
   return objects
 }
 
-it('a piece written before pages is replaced, not matched forever', async () => {
-  const objects = fake_bucket()
-  const store = create_gcs({ bucket: 'b', token: async () => 't', prefix: '' })
-  const path = 'people/+1/vault/b.html'
-  const version = await version_of('<p>y</p>')
-  const piece = piece_of('people/+1/', version)
-  const legacy = `.index/${piece.replace(/\.html$/, '.json')}`
-  objects.set(legacy, {
-    body: JSON.stringify({ [version]: ['people/+1/vault/old.html'] }),
-    gen: 3
-  })
-  await store.put(path, '<p>y</p>')
-  assert.equal(objects.has(legacy), false, 'the old piece is gone')
-  const page = entries_of(objects.get(`.index/${piece}`).body)
-  assert.deepEqual(
-    page[version].toSorted(),
-    [path, 'people/+1/vault/old.html'].toSorted()
-  )
-})
-
 it('files that share one index piece all land, none keeps moving', async () => {
   const objects = fake_bucket()
   const store = create_gcs({ bucket: 'b', token: async () => 't', prefix: '' })

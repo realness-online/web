@@ -4,6 +4,8 @@
 
 - **A plan opens without waiting for the list** - The plan an address names
   is read on its own first, so it shows while the full list loads.
+- **Index pieces are pages only** - The old JSON pieces are gone from the
+  bucket and the code no longer reads or writes them.
 - **The Vault list stops walking every member** - The plans others share are
   kept a minute, so opening Vault no longer reads each person's plans.
 - **A vault index builds in a third of the time** - Notes are read 48 at a

@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { after, it } from 'node:test'
 import { disk } from '#root/src/can/disk.js'
 import { index_scope, piece_of } from '#root/src/can/hash-index.js'
+import { page_of } from '#root/src/can/index-page.js'
 
 const roots = []
 after(() =>
@@ -36,7 +37,7 @@ const indexed = async count => {
     [...pieces].map(async ([piece, entries]) => {
       const path = join(root, '.index', piece)
       await mkdir(dirname(path), { recursive: true })
-      await writeFile(path, JSON.stringify(entries))
+      await writeFile(path, page_of(entries))
     })
   )
   return { store: disk(root), versions }

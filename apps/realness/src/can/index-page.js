@@ -1,7 +1,6 @@
 /**
  * One index piece as a page: machine state in HTML microdata, as every other
- * page here is, one item per version and key. A piece written before this
- * change is JSON, and reads once through `entries_of`.
+ * page here is, one item per version and key.
  */
 import { item_html, read_items } from '#root/lib/items.js'
 
@@ -29,21 +28,15 @@ export const page_of = entries =>
   TAIL
 
 /**
- * The entries a piece's text holds: the page this writes, or the JSON a piece
- * written earlier holds. Anything else reads as no entries, never as a crash.
+ * The entries a piece's text holds. Anything else reads as no entries, never
+ * as a crash.
  * @param {string} text
  * @returns {Record<string, string[]>}
  */
 export const entries_of = text => {
-  const trimmed = text.trim()
-  if (trimmed.startsWith('{')) {
-    const held = JSON.parse(trimmed)
-    const legacy = Object.values(held).every(Array.isArray)
-    return legacy ? held : {}
-  }
   /** @type {Record<string, string[]>} */
   const entries = {}
-  for (const { version, key } of read_items(trimmed, 'hash')) {
+  for (const { version, key } of read_items(text, 'hash')) {
     if (!version || !key) continue
     entries[version] = [...(entries[version] ?? []), key].sort()
   }
