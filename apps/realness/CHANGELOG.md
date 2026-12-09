@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.9 - 2026-12-09
+
 - **Chat remembers after a break** - A pause no longer starts chat over;
   it keeps the whole conversation.
 - **Long chats stay quick** - Chat draws the newest turns and shows older
