@@ -38,7 +38,7 @@ describe('room actors', () => {
     })
   })
 
-  it('r3: on a plan page, names the plan’s actor, or none', async () => {
+  it('t2: on a plan page, names the plan’s actor, or none, and never its file', async () => {
     vi.mocked(gate_api).mockResolvedValue({
       actors: [{ id: 'a-1', state: 'idle', last_activity: '2026-12-01' }]
     })
@@ -46,7 +46,7 @@ describe('room actors', () => {
     vi.stubGlobal('fetch', fetched)
     const note = { itemid: '/+1/plans/1', file: 'Projects/x/index.md' }
     expect((await with_actors({ note }, user)).note).toEqual({
-      ...note,
+      itemid: '/+1/plans/1',
       actor: 'a-1'
     })
     expect(fetched.mock.calls[0][0]).toBe(
@@ -73,6 +73,10 @@ describe('room actors', () => {
       actors_error: 'halo down'
     })
     expect(await with_actors(context, null)).toBe(context)
+    const note = { itemid: '/+1/plans/1', file: 'Projects/x/index.md' }
+    expect((await with_actors({ note }, user)).note).toEqual({
+      itemid: '/+1/plans/1'
+    })
     expect(await with_actors(null, user)).toBe(null)
   })
 })

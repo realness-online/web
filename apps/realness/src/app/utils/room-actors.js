@@ -47,20 +47,21 @@ const person_actors = async (user, signal) => {
 export const with_actors = async (context, user) => {
   if (!context || !user) return context
   const signal = AbortSignal.timeout(ROOM_MS)
-  const file = context.note?.file
+  const { file, ...note } = context.note ?? {}
+  const room = context.note ? { ...context, note } : context
   try {
     const [actors, actor] = await Promise.all([
       person_actors(user, signal),
       file ? plan_actor(user, file, signal) : null
     ])
     return {
-      ...context,
-      ...(file ? { note: { ...context.note, actor } } : {}),
+      ...room,
+      ...(file ? { note: { ...note, actor } } : {}),
       actors
     }
   } catch (error) {
     return {
-      ...context,
+      ...room,
       actors: null,
       actors_error: error instanceof Error ? error.message : String(error)
     }
