@@ -9,7 +9,6 @@ import { actor_tool } from './chat-actor.js'
 import { pi_tools } from './chat-pi-tools.js'
 import { shared_tool } from './chat-shared.js'
 import { page_once } from './chat-context.js'
-import { handoff_of, lapsed } from './chat-cache.js'
 import { save_chat_session } from './chat-session.js'
 import {
   on_plan_written,
@@ -462,24 +461,6 @@ export const stream_partials = (on_delta, on_thinking) => {
 }
 
 /** @param {{ text: string, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
-/** The last turn's time, so a gap longer than the provider's cache starts a new context. */
-const LAST_TURN = 'realness.explorer.last-turn'
-
-/**
- * d8: after the cache lapses, start a new context with a short handoff, so the
- * next request is small and caches again instead of carrying all history.
- * @param {{ pi: any, root: any, storage: any }} session
- */
-const restart_if_lapsed = async ({ pi, root, storage }) => {
-  const now = Date.now()
-  const last = Number(localStorage.getItem(LAST_TURN)) || undefined
-  localStorage.setItem(LAST_TURN, String(now))
-  if (!lapsed(last, now)) return
-  const messages = await pi.readTranscript(storage, pi.BACKGROUND_CONTEXT)
-  await root.reset(handoff_of(messages), pi.BACKGROUND_CONTEXT)
-}
-
-/** @param {{ text: string, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
 const answer = async ({
   text,
   token,
@@ -488,7 +469,6 @@ const answer = async ({
   on_thinking = () => {}
 }) => {
   const session = await explorer(token, user_id)
-  await restart_if_lapsed(session)
   const { pi, root } = session
   const stream = await root.watch(pi.BACKGROUND_CONTEXT)
   stream.start(stream_partials(on_delta, on_thinking))

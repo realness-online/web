@@ -8,7 +8,6 @@ import {
   watch_owner,
   follow
 } from '@/utils/explorer'
-import { HANDOFF_MARK } from '@/utils/chat-cache'
 import { create_startup_trace } from '../../harness/startup.js'
 import {
   chat_warning,
@@ -273,6 +272,9 @@ const create_startup_status = (status, set_working, get_startup_id) => {
     }
   }
 }
+
+/** How a handoff note opens; chats from before 3.0.9 still hold them. */
+const HANDOFF_MARK = 'Earlier in this chat.'
 
 /**
  * Durable's transcript as chat messages. A handoff note is chat's own words
