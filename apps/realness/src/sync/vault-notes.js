@@ -12,7 +12,7 @@ const TOKENIZE = `unicode61 remove_diacritics 2 tokenchars '_'`
 /** How long a listing stays fresh before a read lists again. */
 const FRESH_MS = 2000
 /** How many notes the index reads from storage at the same time. */
-const READ_AT_ONCE = 48
+const READ_AT_ONCE = 128
 
 /**
  * A note's title. A folder plan, `<Plan>/index.md`, is named by its folder,

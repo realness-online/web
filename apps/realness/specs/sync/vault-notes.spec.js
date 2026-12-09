@@ -8,7 +8,7 @@ import { vault_notes } from '#root/src/sync/vault-notes.js'
 
 it('reads notes a few at a time, and indexes every one', async () => {
   const listed = Object.fromEntries(
-    Array.from({ length: 100 }, (_, at) => [
+    Array.from({ length: 300 }, (_, at) => [
       `n${at}.md`,
       { version: `v${at}`, updated: '2026-11-21T00:00:00Z' }
     ])
@@ -27,7 +27,6 @@ it('reads notes a few at a time, and indexes every one', async () => {
   }
   const notes = vault_notes(source)
   await notes.ready()
-  assert.equal(most, 48)
-  assert.ok(most < 100, 'never holds the whole vault at once')
-  assert.equal(notes.db.prepare('SELECT count(*) AS n FROM note').get().n, 100)
+  assert.equal(most, 128)
+  assert.equal(notes.db.prepare('SELECT count(*) AS n FROM note').get().n, 300)
 })
