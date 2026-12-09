@@ -86,7 +86,7 @@ const CHEAP_FIELDS = [
   'models_size'
 ]
 /** Room for the poster recipe, which peaks at 3.3 GB. */
-export const ACTOR_MIB = 4096
+export const ACTOR_MIB = 1024
 const ARTIFACT_PATHS = ['realness']
 const TRACES = 'traces'
 const EXPORTS = 'exports'

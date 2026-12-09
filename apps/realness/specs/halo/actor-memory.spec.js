@@ -37,8 +37,8 @@ const seed_for = (t, record_mib) => {
   return ActorStore.prototype.seed_status.call(store)
 }
 
-it('actors default to 4 GiB, room for the poster recipe at 3.3 GB', () => {
-  assert.equal(ACTOR_MIB, 4096)
+it('a1: actors default to 1 GiB, sized for pi and plan scripts, not models', () => {
+  assert.equal(ACTOR_MIB, 1024)
 })
 
 it('local boxes default to 4 GiB, room for the poster recipe at 3.3 GB', () => {
@@ -48,7 +48,7 @@ it('local boxes default to 4 GiB, room for the poster recipe at 3.3 GB', () => {
 it('a seed snapshotted at another memory size is rebuilt', t => {
   const status = seed_for(t, 512)
   assert.equal(status.matches, false)
-  assert.deepEqual(status.mismatches, ['mem_size_mib: 512 != 4096'])
+  assert.deepEqual(status.mismatches, [`mem_size_mib: 512 != ${ACTOR_MIB}`])
 })
 
 it('a seed from before memory was fingerprinted is rebuilt', t => {
