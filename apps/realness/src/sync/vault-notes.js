@@ -19,7 +19,7 @@ const READ_AT_ONCE = 128
  * since its filename names every folder plan alike.
  * @param {string} path
  */
-const note_title = path => {
+export const note_title = path => {
   const name = path.split('/').pop()?.replace(/\.md$/, '') ?? path
   const FOLDER = -2
   return name === 'index' ? (path.split('/').at(FOLDER) ?? name) : name

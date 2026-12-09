@@ -15,6 +15,7 @@ import { project_root } from '#root/src/settings/layout.js'
 import { harness_root } from '#root/src/harness/settings.js'
 import { diagram_svg, poster_svg } from './vault-posters.js'
 import { vault_notes } from './vault-notes.js'
+import { held_notes, itemid_lookup } from './vault-itemids.js'
 
 const LIMIT_MAX = 25
 /** Notes a search returns when the caller does not say. */
@@ -228,11 +229,18 @@ const plan_read = async (source, path) => {
 
 /**
  * The vault door sync serves at `/v1/vault/`.
- * @param {{ source: import('./vault-source.js').VaultSource | null, owner: string | null, dir?: string | null, artifacts?: string | null }} config
+ * @param {{ source: import('./vault-source.js').VaultSource | null, owner: string | null, dir?: string | null, artifacts?: string | null, cache?: { read: () => Promise<Map<string, string> | null>, write: (entries: { itemid: string, path: string }[]) => Promise<void>, changed: () => void } | null }} config
  */
-export const vault_door = ({ source, owner, dir = null, artifacts = null }) => {
+export const vault_door = ({
+  source,
+  owner,
+  dir = null,
+  artifacts = null,
+  cache = null
+}) => {
   const ready = Boolean(source && owner)
   const notes = source ? vault_notes(source) : null
+  const held = source && cache ? held_notes({ source, cache }) : null
   /** The index, up to date, or null for a door with no source. */
   const indexed = async () => {
     if (!notes) return null
@@ -245,19 +253,26 @@ export const vault_door = ({ source, owner, dir = null, artifacts = null }) => {
    */
   const note_row = async itemid => {
     const value = typeof itemid === 'string' ? itemid : ''
+    const page = value && held ? await held.row(value) : null
+    if (page) return page
     const index = value ? await indexed() : null
     if (!index) return null
     const escaped = value.replace(/[\\%_]/g, '\\$&')
-    return index.db
+    const row = index.db
       .prepare(
         "SELECT path, title, text FROM note WHERE text LIKE ? ESCAPE '\\' LIMIT 1"
       )
       .get(`%\nitemid: "${escaped}"%`)
+    await held?.keep(index.db)
+    return row
   }
   return {
     ready,
     /** A write went through sync; the next read lists the source again. */
-    changed: () => notes?.changed(),
+    changed: () => {
+      notes?.changed()
+      cache?.changed()
+    },
     /**
      * @param {unknown} query
      * @param {number} [limit]
@@ -381,19 +396,10 @@ export const vault_door = ({ source, owner, dir = null, artifacts = null }) => {
      */
     async shared({ itemid }) {
       const row = await note_row(itemid)
-      const index = row ? await indexed() : null
-      if (!row || !index) return null
+      if (!row) return null
       const raw = String(row.text)
       const { data, body: text } = read_frontmatter(raw)
-      const itemid_at = near => {
-        const other = index.db
-          .prepare('SELECT text FROM note WHERE path = ?')
-          .get(near)
-        const found = other
-          ? /^itemid:\s*"?([^"\n]+)"?\s*$/m.exec(String(other.text))?.[1]
-          : null
-        return found ?? null
-      }
+      const itemid_at = await itemid_lookup({ held, indexed })
       return {
         path: String(row.path),
         storage: `people/${owner}/vault/${String(row.path)}`,

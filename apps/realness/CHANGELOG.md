@@ -4,6 +4,9 @@
 
 - **A plan opens without waiting for the list** - The plan an address names
   is read on its own first, so it shows while the full list loads.
+- **A fresh server opens a note without reading the vault** - The itemid of
+  every note is kept as one page per person, so the first read on a new
+  instance costs one page and one note, not the whole vault.
 - **Index pieces are pages only** - The old JSON pieces are gone from the
   bucket and the code no longer reads or writes them.
 - **The Vault list stops walking every member** - The plans others share are

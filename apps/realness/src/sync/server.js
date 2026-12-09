@@ -66,6 +66,7 @@ import {
   read_org_along
 } from './orgs.js'
 import { read_members } from '#root/src/can/members.js'
+import { itemid_cache } from './vault-itemids.js'
 import { public_plans } from './public-plans.js'
 import { admins as admin_list, network_people } from './admins.js'
 import { keeper } from './trash.js'
@@ -1370,7 +1371,11 @@ const vault_doors = (storage, vault) => {
     if (!doors.has(phone))
       doors.set(
         phone,
-        vault_door({ source: storage_source(storage, phone), owner: phone })
+        vault_door({
+          source: storage_source(storage, phone),
+          owner: phone,
+          cache: itemid_cache({ storage, owner: phone })
+        })
       )
     return doors.get(phone)
   }
