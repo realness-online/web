@@ -56,3 +56,20 @@ test('an appended secret is cleaned on the next turn', async () => {
   await pi.handlers.session_shutdown(undefined, context(file))
   assert.equal(gunzip(readFileSync(file)).toString('utf8'), '<p>key [secret]</p>\n<p>[secret]</p>\n')
 })
+
+test('the clean runs in its own process, not in pi', async () => {
+  const { root, file } = fixture()
+  const { clean_in_child } = await import('./index.js')
+  const { EventEmitter } = await import('node:events')
+  let launched
+  const start = (command, args) => {
+    launched = { command, args }
+    const child = new EventEmitter()
+    setTimeout(() => child.emit('exit', 0), 0)
+    return child
+  }
+  assert.equal(await clean_in_child(file, root, start), 0)
+  assert.equal(launched.command, process.execPath)
+  assert.deepEqual(launched.args.slice(1), [file, root])
+  assert.match(launched.args[0], /session-clean\/clean\.js$/)
+})
