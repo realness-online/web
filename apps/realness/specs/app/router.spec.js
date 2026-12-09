@@ -66,7 +66,9 @@ describe('@/router', () => {
     current_user.value = { uid: 'u1' }
     me.value = { name: 'Scott Fryxell' }
     const enter = route_for('/sign-on').beforeEnter
-    expect(enter({ query: { cli: '53124', state: 's'.repeat(32) } })).toBe(true)
+    expect(
+      enter({ query: { cli: '53124', state: 's'.repeat(32), code: '428913' } })
+    ).toBe(true)
     expect(enter({ query: { cli: 'bad', state: 's'.repeat(32) } })).toBe(
       '/account'
     )

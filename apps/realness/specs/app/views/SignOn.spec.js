@@ -68,7 +68,7 @@ describe('SignOn page', () => {
 
   describe('when a terminal on this computer is waiting', () => {
     beforeEach(() => {
-      mock_route.query = { cli: '53124', state }
+      mock_route.query = { cli: '53124', state, code: '428913' }
     })
 
     it('signs on first, and stays on the page after', () => {
@@ -79,17 +79,34 @@ describe('SignOn page', () => {
       expect(mock_hand_off).not.toHaveBeenCalled()
     })
 
-    it('sends the sign-in only on a click', async () => {
+    it('s1: names what the button does, in plain words', async () => {
+      mock_route.query = { cli: '53124', state, code: '428913' }
+      mock_current_user.value = { refreshToken: 'r1' }
+      mock_me.value = { name: 'Scott Fryxell' }
+      const button = mount().find('button#send-to-terminal')
+      expect(button.text()).toBe('Send this sign-in to my terminal')
+    })
+
+    it('s1: sends nothing until the typed code is the one the terminal shows', async () => {
+      mock_route.query = { cli: '53124', state, code: '428913' }
       mock_current_user.value = { refreshToken: 'r1' }
       mock_me.value = { name: 'Scott Fryxell' }
       const wrapper = mount()
       const button = wrapper.find('button#send-to-terminal')
-      expect(button.exists()).toBe(true)
-      expect(button.text()).toBe('Sign in Realness on this computer')
+      expect(button.attributes('disabled')).toBeDefined()
+      const field = wrapper.find('input#terminal-code')
+      await field.setValue('111111')
+      expect(button.attributes('disabled')).toBeDefined()
       expect(mock_hand_off).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain(
+        'That is not the code your terminal shows.'
+      )
+      await field.setValue('428913')
+      expect(wrapper.find('p[role="alert"]').exists()).toBe(false)
+      expect(button.attributes('disabled')).toBeUndefined()
       await button.trigger('click')
       expect(mock_hand_off).toHaveBeenCalledWith(
-        { port: 53124, state },
+        { port: 53124, state, code: '428913' },
         expect.objectContaining({ refresh_token: 'r1' })
       )
       expect(button.attributes('disabled')).toBeDefined()

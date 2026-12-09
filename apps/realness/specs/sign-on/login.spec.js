@@ -32,15 +32,23 @@ const google =
 
 /** A browser that follows the link and posts the given form to the callback. */
 const browser =
-  (form = state => ({ state, refresh_token: 'r1', api_key: 'k1' })) =>
+  (
+    form = (state, code) => ({
+      state,
+      code,
+      refresh_token: 'r1',
+      api_key: 'k1'
+    })
+  ) =>
   async url => {
     const link = new URL(url)
     const port = link.searchParams.get('cli')
     const state = link.searchParams.get('state')
+    const code = link.searchParams.get('code')
     const response = await fetch(`http://127.0.0.1:${port}/callback`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(form(state))
+      body: new URLSearchParams(form(state, code))
     })
     return response.status
   }
@@ -60,6 +68,43 @@ it('the link carries a loopback port and a long one-time state', async () => {
   assert.equal(seen.origin + seen.pathname, 'https://sign-on.local/sign-on')
   assert.match(seen.searchParams.get('cli'), /^\d{2,5}$/)
   assert.ok(seen.searchParams.get('state').length >= 32)
+})
+
+it('s1: refuses a sign-in that does not carry the code it printed', async () => {
+  const store = memory()
+  await assert.rejects(
+    login({
+      sign_on: 'https://sign-on.local',
+      store,
+      fetcher: google(),
+      wait: 300,
+      open: url =>
+        browser(state => ({ state, refresh_token: 'r1', api_key: 'k1' }))(url)
+    }),
+    /no sign-in within/
+  )
+  assert.equal(store.peek(), null)
+})
+
+it('s1: tells the person a code, and the link carries that same code', async () => {
+  let seen
+  const told = []
+  await login({
+    sign_on: 'https://sign-on.local',
+    store: memory(),
+    fetcher: google(),
+    tell: line => told.push(line),
+    open: async url => {
+      seen = new URL(url)
+      await browser()(url)
+    }
+  })
+  const code = seen.searchParams.get('code')
+  assert.match(code, /^\d{6}$/)
+  assert.ok(
+    told.some(line => line.includes(code)),
+    `the code is told to the person: ${JSON.stringify(told)}`
+  )
 })
 
 it('a matching sign-in lands in the keychain, refreshed once', async () => {

@@ -1,15 +1,20 @@
 /**
  * `realness login`: a sign-on handed back to the terminal.
  *
- * 1. Listen on 127.0.0.1 at a random port, with a one-time state.
- * 2. Open the sign-on page `/sign-on?cli=<port>&state=<state>` in the browser.
- * 3. After the person clicks to confirm, the page posts the refresh token to
- *    http://127.0.0.1:<port>/callback with the same state.
+ * 1. Listen on 127.0.0.1 at a random port, with a one-time state and a code.
+ * 2. Print the code, then open the sign-on page
+ *    `/sign-on?cli=<port>&state=<state>&code=<code>` in the browser. The page
+ *    asks the person for the code, so a program that opens it unseen gets none.
+ * 3. After the person types the code and confirms, the page posts the refresh
+ *    token to http://127.0.0.1:<port>/callback with the same state.
  * 4. Keep the refresh token in the macOS keychain; mint hourly tokens from it.
  *
  * The refresh token never touches a file or a command line.
  */
-import { randomBytes as random_bytes } from 'node:crypto'
+import {
+  randomBytes as random_bytes,
+  randomInt as random_int
+} from 'node:crypto'
 import { execFile as exec_file, spawn } from 'node:child_process'
 import { createServer as create_server } from 'node:http'
 import { promisify } from 'node:util'
@@ -17,6 +22,11 @@ import { HTTP } from '#root/lib/http.js'
 import { MS_PER_MINUTE, MS_PER_SECOND } from '#root/lib/units.js'
 
 const STATE_BYTES = 24
+/** The code the person types on the sign-on page: six digits, leading zeros kept. */
+const CODE_PLACES = 6
+/** Ten outcomes per digit, so the code spans 000000 to 999999. */
+const DIGITS = 10
+const CODE_SPAN = DIGITS ** CODE_PLACES
 const REFRESH_MARGIN_S = 120
 
 const SERVICE = 'realness'
@@ -102,17 +112,21 @@ export const refresh = async ({ refresh_token, api_key }, fetcher = fetch) => {
 }
 
 /**
- * Wait for the sign-on page to post the sign-in back. Resolves to the saved
+ * Wait for the sign-on page to post the sign-in back. Tells the person the
+ * code through `tell`, then opens the page. Resolves to the saved
  * `{ refresh_token, api_key }`; rejects on timeout.
+ * @param {{ sign_on: string, open: (url: string) => Promise<unknown>, tell?: (line: string) => void, store?: { read: () => Promise<any>, write: (saved: any) => Promise<unknown>, remove?: () => Promise<unknown> }, fetcher?: typeof fetch, wait?: number }} options
  */
 export const login = async ({
   sign_on,
   open,
+  tell = () => {},
   store = person_keychain,
   fetcher = fetch,
   wait = WAIT
 }) => {
   const state = random_bytes(STATE_BYTES).toString('base64url')
+  const code = String(random_int(CODE_SPAN)).padStart(CODE_PLACES, '0')
   let finish
   const received = new Promise((resolve, reject) => {
     finish = { resolve, reject }
@@ -126,6 +140,7 @@ export const login = async ({
     const form = new URLSearchParams(body)
     if (
       form.get('state') !== state ||
+      form.get('code') !== code ||
       !form.get('refresh_token') ||
       !form.get('api_key')
     ) {
@@ -150,13 +165,14 @@ export const login = async ({
   const address = server.address()
   if (!address || typeof address === 'string')
     throw new Error('the sign-on listener is not on a TCP port')
-  const url = `${sign_on}/sign-on?cli=${address.port}&state=${state}`
+  const url = `${sign_on}/sign-on?cli=${address.port}&state=${state}&code=${code}`
   const timer = setTimeout(
     () => finish.reject(new Error('no sign-in within 5 minutes')),
     wait
   )
 
   try {
+    tell(`Terminal code ${code}. Type it in the browser to finish signing in.`)
     await open(url)
     const credentials = await received
     const { id_token, refresh_token } = await refresh(credentials, fetcher)

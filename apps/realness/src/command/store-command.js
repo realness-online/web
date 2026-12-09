@@ -148,11 +148,10 @@ export const run_store = async (
       return 0
     }
     if (command === 'login') {
-      print(
-        `Opening ${sign_on}/sign-on in your browser. Click to sign Realness in.`
-      )
+      print(`Opening ${sign_on}/sign-on in your browser.`)
       const { id_token } = await login({
         sign_on,
+        tell: print,
         open: url => promisify(exec_file)('open', [url])
       })
       print(`Signed in as ${mask(phone_of(id_token))}. The keychain holds it.`)
