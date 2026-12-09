@@ -85,6 +85,25 @@ const start_plan_actor = async (user, shell, plan) => {
   return id
 }
 
+/**
+ * The plan's actor, put to sleep on disk; its name stays in the plan, so the
+ * next start wakes the same actor.
+ * @param {any} user
+ * @param {{ exec: Function }} shell
+ * @param {string} plan
+ */
+const stop_plan_actor = async (user, shell, plan) => {
+  if (!PLAN.test(plan)) throw new Error('plan must be a plan name')
+  const id = plan_actor((await read_plan(shell, plan)).text)
+  if (!id) return null
+  await gate_api(user, `/v1/actors/${id}/idle`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ tier: 'disk' })
+  })
+  return id
+}
+
 /** How long a status read waits for Pi to say it is working. */
 const STATUS_MS = 500
 const LAST_WORDS = 300
@@ -150,11 +169,11 @@ const status_line = ({ plan, actor, working, last }) =>
 export const actor_tool = (user, shell) => ({
   name: 'actor',
   description:
-    "Run plans on their own actors, computers with full Pi. start starts a plan's actor, or makes one and names it in the plan's front matter. send hands that Pi a message, such as /planning <plan>, and returns at once; Pi works there. status reports what each plan's actor is doing, or one plan's when plan is given.",
+    "Run plans on their own actors, computers with full Pi; you manage them, the person never does. start starts a plan's actor, or makes one and names it in the plan's front matter. send hands that Pi a message, such as /planning <plan>, and returns at once; Pi works there. status reports what each plan's actor is doing, or one plan's when plan is given. stop puts a plan's actor to sleep when its work is done; the next start wakes it.",
   parameters: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['start', 'send', 'status'] },
+      action: { type: 'string', enum: ['start', 'send', 'status', 'stop'] },
       plan: {
         type: 'string',
         description: 'The plan file name, as in realness-plan-actors'
@@ -178,6 +197,12 @@ export const actor_tool = (user, shell) => ({
       return say(lines.join('\n'))
     }
     if (!plan) throw new Error(`${action} needs a plan`)
+    if (action === 'stop') {
+      const stopped = await stop_plan_actor(user, shell, plan)
+      return say(
+        stopped ? `${plan} on ${stopped}: stopped` : `${plan} has no actor`
+      )
+    }
     const id = await start_plan_actor(user, shell, plan)
     if (action === 'send') {
       if (!message) throw new Error('send needs a message')

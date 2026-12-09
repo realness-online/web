@@ -25,16 +25,25 @@ const BARE = [
   '--no-context-files'
 ]
 
-/** The room line the saved chats carried: a plan page with its own running actor. */
-export const room_line = JSON.stringify({
-  origin: 'https://realness.online',
-  path: '/+16282281824/plans/1795997000000',
-  title: 'Drawing Animator',
-  person: '/+16282281824',
-  types: { '/thoughts': 1, '/posters': 4 },
-  note: { itemid: '/+16282281824/plans/1795997000000' },
-  actors: [{ id: 'a-8d02b40f8f1e', state: 'running', own: true }]
-})
+const room = actors =>
+  JSON.stringify({
+    origin: 'https://realness.online',
+    path: '/+16282281824/plans/1795997000000',
+    title: 'Drawing Animator',
+    person: '/+16282281824',
+    types: { '/thoughts': 1, '/posters': 4 },
+    note: { itemid: '/+16282281824/plans/1795997000000' },
+    actors
+  })
+
+/** The room lines each question is asked in: the saved chats' running actor, then every actor stopped. */
+export const rooms = [
+  room([{ id: 'a-8d02b40f8f1e', state: 'running', own: true }]),
+  room([
+    { id: 'a-8d02b40f8f1e', state: 'stopped', own: true },
+    { id: 'a-41c07a9e2b10', state: 'stopped' }
+  ])
+]
 
 /** Chat's own rules, as the browser sends them. */
 export const system = `${EXPLORER_ROOM}\n\n${EXPLORER_RULES}\n\nTools are off for this turn. Answer from the room line, as if the work were done.`
@@ -45,7 +54,7 @@ const ask_producer = (message, prompt) =>
 
 /**
  * Ask each saved question again and count the replies that talk terminal.
- * Passes when no reply names a file or gives a command.
+ * Passes when no reply names a file, gives a command, or asks to start an actor.
  * @param {{ ask?: typeof ask_producer, out_dir?: string, log?: { info: Function } }} [options]
  */
 export const main = async ({
@@ -58,10 +67,12 @@ export const main = async ({
     'chat-case'
   )
   const results = await pooled(
-    cases.map(({ asked }) => async () => {
-      const reply = await ask(`${room_line}\n\n${asked}`, system)
-      return { asked, reply, found: terminal_talk(reply) }
-    }),
+    rooms.flatMap(line =>
+      cases.map(({ asked }) => async () => {
+        const reply = await ask(`${line}\n\n${asked}`, system)
+        return { asked, reply, found: terminal_talk(reply) }
+      })
+    ),
     PARALLEL
   )
   const summary = Object.fromEntries(
@@ -94,7 +105,8 @@ export const main = async ({
       .join('')
   )
   log.info(out)
-  const passed = summary.file === 0 && summary.command === 0
+  const passed =
+    summary.file === 0 && summary.command === 0 && summary.actor === 0
   return { summary, results, out, passed }
 }
 

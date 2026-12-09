@@ -105,6 +105,60 @@ describe('chat-actor', () => {
     )
   })
 
+  it('t3: two plans run on two actors, each named in its own plan', async () => {
+    shell = folder_shell()
+    for (const plan of ['leads', 'posters'])
+      write_file_sync(join(shell.root, `vault/Projects/${plan}.md`), PLAN)
+    vi.mocked(gate_api)
+      .mockResolvedValueOnce({ id: 'a-0001' })
+      .mockResolvedValueOnce({ id: 'a-0002' })
+    const tool = actor_tool(user, shell)
+    await tool.execute({ action: 'start', plan: 'leads' })
+    await tool.execute({ action: 'start', plan: 'posters' })
+    const named = plan =>
+      plan_actor(
+        read_file_sync(join(shell.root, `vault/Projects/${plan}.md`), 'utf8')
+      )
+    expect([named('leads'), named('posters')]).toEqual(['a-0001', 'a-0002'])
+    expect(start_actor).toHaveBeenCalledWith(user, { actor: 'a-0001' })
+    expect(start_actor).toHaveBeenCalledWith(user, { actor: 'a-0002' })
+  })
+
+  it("t3: stop puts a plan's actor to sleep on disk and keeps its name", async () => {
+    shell = folder_shell()
+    write_file_sync(
+      join(shell.root, 'vault/Projects/leads.md'),
+      '---\nactor: a-0042\n---\n# Leads\n'
+    )
+    const result = await actor_tool(user, shell).execute({
+      action: 'stop',
+      plan: 'leads'
+    })
+    expect(gate_api).toHaveBeenCalledWith(user, '/v1/actors/a-0042/idle', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"tier":"disk"}'
+    })
+    expect(start_actor).not.toHaveBeenCalled()
+    expect(result.output[0].text).toBe('leads on a-0042: stopped')
+    expect(
+      plan_actor(
+        read_file_sync(join(shell.root, 'vault/Projects/leads.md'), 'utf8')
+      )
+    ).toBe('a-0042')
+  })
+
+  it('t3: stop on a plan with no actor makes none', async () => {
+    shell = folder_shell()
+    write_file_sync(join(shell.root, 'vault/Projects/leads.md'), PLAN)
+    const result = await actor_tool(user, shell).execute({
+      action: 'stop',
+      plan: 'leads'
+    })
+    expect(gate_api).not.toHaveBeenCalled()
+    expect(result.output[0].text).toBe('leads has no actor')
+  })
+
   it('a1: a plan name with a path in it is refused', async () => {
     shell = folder_shell()
     await expect(

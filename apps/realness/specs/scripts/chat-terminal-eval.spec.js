@@ -7,7 +7,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { main, room_line } from '#root/scripts/chat-terminal-eval.js'
+import { main, rooms } from '#root/scripts/chat-terminal-eval.js'
 
 const quiet = { info: () => {} }
 
@@ -21,9 +21,13 @@ describe('t2: the terminal eval', () => {
     const out_dir = await mkdtemp(path.join(tmpdir(), 'terminal-eval-'))
     const { passed } = await main({ ask, out_dir, log: quiet })
     assert.equal(passed, true)
-    assert.equal(asked.length, 10)
-    for (const { message, system } of asked) {
-      assert.ok(message.startsWith(`${room_line}\n\n`))
+    assert.equal(asked.length, 20)
+    for (const room of rooms)
+      assert.equal(
+        asked.filter(({ message }) => message.startsWith(`${room}\n\n`)).length,
+        10
+      )
+    for (const { system } of asked) {
       assert.match(system, /# The room/)
       assert.match(system, /# How you work/)
     }
@@ -40,7 +44,7 @@ describe('t2: the terminal eval', () => {
     const out_dir = await mkdtemp(path.join(tmpdir(), 'terminal-eval-'))
     const { passed, summary } = await main({ ask, out_dir, log: quiet })
     assert.equal(passed, false)
-    assert.equal(summary.file, 10)
-    assert.equal(summary.command, 10)
+    assert.equal(summary.file, 20)
+    assert.equal(summary.command, 20)
   })
 })

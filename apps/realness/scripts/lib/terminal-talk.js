@@ -2,7 +2,8 @@ const SIGNS = {
   file: /`[^`\n]*\.(?:md|js|html|svg|png|json)`|`[^`\n]*\/`|\b(?:artifacts|vault|Projects|Runs)\/[\w.+-]/,
   command: /\bnode [\w./-]+\.js|\bnpm run\b|\bRun `/,
   computer: /\b(?:needs a|on your|your) computer\b|\bterminal\b/i,
-  actor: /\bstart (?:the|an|your) actor\b|\bactor is not running\b/i
+  actor:
+    /(?<!\bI will |\bI'll |\bI )\b(?:start|wake|restart) (?:the|an|your) actor\b|\bactor is not running\b|(?:^|[.!?;]\s+)(?:start|wake) it\b|\b(?:press|click|tap) (?:start|wake)\b|\bonce your actor is\b/i
 }
 
 /**

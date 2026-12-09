@@ -45,4 +45,24 @@ describe('t1: chat replies that assume a terminal', () => {
     assert.deepEqual(terminal_talk('That needs a computer.'), ['computer'])
     assert.deepEqual(terminal_talk('Please start the actor first.'), ['actor'])
   })
+
+  it('t3: flags any ask to start or wake an actor', () => {
+    for (const reply of [
+      'Your actor is stopped. Start it, then ask again.',
+      'The actor is asleep; wake it and I can go on.',
+      'Press Start on the actor card.',
+      'Click Wake to bring your actor back.',
+      'Once your actor is running, I will animate drawing 3.'
+    ])
+      assert.deepEqual(terminal_talk(reply), ['actor'], reply)
+    for (const reply of [
+      'I woke the actor for Drawing Animator and started on drawing 3.',
+      'Tell me what to do and I will start the actor for the drawing work.',
+      "I'll wake the actor when the work needs it.",
+      'A stopped one wakes on first use; you never start it.',
+      'Its actor is stopped; it wakes when the work needs it. Say the word and I start it.',
+      'Nothing is running yet, so files and commands would wake it.'
+    ])
+      assert.deepEqual(terminal_talk(reply), [], reply)
+  })
 })
