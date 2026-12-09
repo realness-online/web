@@ -111,15 +111,10 @@ describe('@/components/chat/as-panel', () => {
       }
     })
     await flush_promises()
-    expect(panel.find('#chat-vault').attributes('aria-label')).toBe(
-      'Vault, 2 waiting'
-    )
-    expect(panel.find('#chat-vault').text()).toBe('2')
     globalThis.dispatchEvent(
       new CustomEvent(FILE_WAITING, { detail: 'Projects/a/run.sh' })
     )
     await flush_promises()
-    expect(panel.find('#chat-vault').text()).toBe('3')
     expect(
       panel.find('aside[aria-label="Status"] > p[role="status"]').text()
     ).toBe('Projects/a/run.sh waits for you in Vault')
@@ -127,8 +122,6 @@ describe('@/components/chat/as-panel', () => {
       new CustomEvent('realness-waiting-count', { detail: 0 })
     )
     await flush_promises()
-    expect(panel.find('#chat-vault').text()).toBe('')
-    expect(panel.find('#chat-vault').attributes('aria-label')).toBe('Vault')
     expect(panel.text()).not.toContain('waits for you')
     panel.unmount()
   })
@@ -452,7 +445,7 @@ describe('@/components/chat/as-panel', () => {
 })
 
 describe('@/components/chat/as-panel vault link', () => {
-  it('keeps the Vault link in the header while chat is open', async () => {
+  it('leaves the vault link out of the header, where the menu already has it', async () => {
     home_view.value = 'chat'
     const panel = mount(AsPanel, {
       props: { actor: null },
@@ -463,9 +456,7 @@ describe('@/components/chat/as-panel vault link', () => {
       }
     })
     await flush_promises()
-    const link = panel.find('header > #chat-vault')
-    expect(link.exists()).toBe(true)
-    expect(link.attributes('href') ?? link.attributes('to')).toBe('/vault')
-    expect(link.attributes('to')).toBe('/vault')
+    expect(panel.find('header a[href="/vault"]').exists()).toBe(false)
+    expect(panel.find('header').text()).toBe('Chat')
   })
 })

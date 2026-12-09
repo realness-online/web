@@ -4,8 +4,8 @@
 
 - **A plan opens without waiting for the list** - The plan an address names
   is read on its own first, so it shows while the full list loads.
-- **Chat's Vault link is the vault glyph** - The word beside "Chat" is gone;
-  the door shows, with the count of waiting files.
+- **Chat carries no Vault link** - The menu already has it. Chat still names
+  the file that waits.
 - **Vault about shows the Vault** - In place of four descriptions, the page
   carries real shared plans, one action, and a short list of what is inside.
 - **A dropped cloud request is tried again** - One network reset no longer

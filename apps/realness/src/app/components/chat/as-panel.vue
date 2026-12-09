@@ -2,7 +2,6 @@
   import { use_chat } from '@/use/chat'
   import { use_home_view } from '@/use/home-view'
   import AsChatFooter from '@/components/chat/as-chat-footer.vue'
-  import Icon from '@/components/icon.vue'
   import AsConnectionFeedback from '@/components/chat/as-connection-feedback.vue'
   import AsConversation from '@/components/chat/as-conversation.vue'
   import AsBuyCredit from '@/components/pay/as-buy-credit.vue'
@@ -23,8 +22,7 @@
   } from 'vue'
   import { useRoute as use_route, useRouter as use_router } from 'vue-router'
   import { FILE_WAITING, PLAN_MADE } from '@/utils/chat-plan'
-  import { WAITING_COUNT, load_waiting } from '@/utils/waiting'
-  import { settled_token } from '@/utils/settled-user'
+  import { WAITING_COUNT } from '@/utils/waiting'
 
   const props = defineProps({
     actor: { type: String, default: null },
@@ -54,25 +52,17 @@
   const router = use_router()
   const open_plan = (/** @type {Event} */ event) =>
     router.push(`/vault${/** @type {CustomEvent} */ (event).detail}`)
-  const waiting = ref(0)
   const waited = ref('')
   const file_waiting = (/** @type {Event} */ event) => {
-    waiting.value += 1
     waited.value = /** @type {CustomEvent} */ (event).detail
   }
-  const recount = (/** @type {Event} */ event) => {
-    waiting.value = /** @type {CustomEvent} */ (event).detail
-    if (!waiting.value) waited.value = ''
-  }
-  const count_waiting = async () => {
-    const { me } = localStorage
-    if (!me || me === '/+') return
-    waiting.value = (await load_waiting(await settled_token(), me)).length
+  /** Nothing waits any more, so chat stops naming a file. */
+  const cleared = (/** @type {Event} */ event) => {
+    if (!(/** @type {CustomEvent} */ (event).detail)) waited.value = ''
   }
   on_mounted(() => {
-    void count_waiting().catch(() => {})
     globalThis.addEventListener(FILE_WAITING, file_waiting)
-    globalThis.addEventListener(WAITING_COUNT, recount)
+    globalThis.addEventListener(WAITING_COUNT, cleared)
     fit_viewport()
     globalThis.visualViewport?.addEventListener('resize', fit_viewport)
     globalThis.visualViewport?.addEventListener('scroll', fit_viewport)
@@ -83,7 +73,7 @@
     globalThis.visualViewport?.removeEventListener('scroll', fit_viewport)
     globalThis.removeEventListener(PLAN_MADE, open_plan)
     globalThis.removeEventListener(FILE_WAITING, file_waiting)
-    globalThis.removeEventListener(WAITING_COUNT, recount)
+    globalThis.removeEventListener(WAITING_COUNT, cleared)
   })
 
   const AsFps = define_async_component(() => import('@/components/as-fps.vue'))
@@ -199,14 +189,6 @@
     @transitionend.self="on_reveal">
     <header>
       <h1>Chat</h1>
-      <router-link
-        id="chat-vault"
-        to="/vault"
-        replace
-        :aria-label="waiting ? `Vault, ${waiting} waiting` : 'Vault'"
-        :title="waiting ? `Vault, ${waiting} waiting` : 'Vault'"
-        ><icon name="vault" /><template v-if="waiting">{{ waiting }}</template>
-      </router-link>
       <slot />
     </header>
     <as-conversation ref="talk" :chat="chat" />
@@ -281,18 +263,6 @@
         margin: 0;
         line-height: 1;
         color: var(--muted-text);
-      }
-      & > #chat-vault {
-        display: flex;
-        align-items: center;
-        gap: base-line * 0.25;
-        color: var(--accent);
-        text-decoration: none;
-        & > svg {
-          width: base-line;
-          height: base-line;
-          fill: currentColor;
-        }
       }
       & > :last-child {
         margin-inline-start: auto;
