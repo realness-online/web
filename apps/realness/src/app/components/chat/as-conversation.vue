@@ -26,6 +26,14 @@
   /** A screen or more above the newest message: show the jump. */
   const far = ref(false)
 
+  /** First draw holds the newest turns only; reaching the top brings the rest. */
+  const WINDOW = 40
+  const expanded = ref(false)
+  const visible = computed(() => {
+    const messages = props.chat.messages.value
+    return expanded.value ? messages : messages.slice(-WINDOW)
+  })
+
   const to_end = async () => {
     await next_tick()
     list.value?.lastElementChild?.scrollIntoView({ block: 'end' })
@@ -37,6 +45,7 @@
     if (!list.value) return
     at_end.value = is_at_end(list.value)
     far.value = is_far_from_end(list.value)
+    if (list.value.scrollTop < 1) expanded.value = true
   }
 
   const send = () => {
@@ -167,7 +176,7 @@
     aria-live="polite"
     @scroll.passive="on_scroll">
     <li
-      v-for="(message, index) in chat.messages.value"
+      v-for="(message, index) in visible"
       :key="index"
       itemscope
       itemtype="https://schema.org/Message">

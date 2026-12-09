@@ -3,6 +3,7 @@ import { create_vm_env } from './vm-env.js'
 import { current_user } from './serverless.js'
 import { synced } from './storage-mode.js'
 import { create_vm_files } from './vm-files.js'
+import { read_history as read_log } from './durable-read.js'
 import { explorer_sections } from './explorer-brief.js'
 import { page_tool } from './chat-page.js'
 import { actor_tool } from './chat-actor.js'
@@ -545,9 +546,8 @@ export const history = person => owned(() => read_history(person))
 
 /** @param {{ token: () => Promise<string>, user_id: string }} person */
 const read_history = async ({ token, user_id }) => {
-  const { pi, root } = await explorer(token, user_id)
-  const context = await root.context(pi.BACKGROUND_CONTEXT)
-  return to_lines(context.messages)
+  const { pi, storage } = await explorer(token, user_id)
+  return to_lines(await read_log(storage, pi.BACKGROUND_CONTEXT))
 }
 
 /**

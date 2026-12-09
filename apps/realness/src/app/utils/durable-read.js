@@ -63,6 +63,23 @@ export const readTail = async (storage, context) => {
 }
 
 /**
+ * Every message the log holds, oldest first, past any head marker a reset
+ * wrote: the whole chat, including the turns before an old reset.
+ * @param {DurableStorage} storage
+ * @param {unknown} context
+ */
+export const read_history = async (storage, context) => {
+  if (!(await storage.conversation(ROOT, context))) return []
+  const entries = await scan_all(
+    storage,
+    { conversationId: ROOT, order: 'ascending' },
+    undefined,
+    context
+  )
+  return entries.flatMap(entry => entry.model ?? [])
+}
+
+/**
  * The newest entry of one of `kinds`, scanning back from the tail.
  * @param {DurableStorage} storage
  * @param {string[]} kinds

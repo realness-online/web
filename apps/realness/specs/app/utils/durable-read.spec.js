@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { findLatestKind, readTail, readTranscript } from '@/utils/durable-read'
+import {
+  findLatestKind,
+  read_history,
+  readTail,
+  readTranscript
+} from '@/utils/durable-read'
 
 /**
  * A storage holding one conversation's entries, paged two at a time so every
@@ -46,6 +51,17 @@ describe('@/utils/durable-read', () => {
     const marker = entries[2]
     const read = await readTranscript(storage_of(entries, marker), {})
     expect(read).toEqual([{ text: 'summary' }, { text: 'four' }])
+  })
+
+  it('c2: reads the whole history, past an old reset, across pages', async () => {
+    const read = await read_history(storage_of(entries, entries[2]), {})
+    expect(read).toEqual([
+      { text: 'one' },
+      { text: 'two' },
+      { text: 'summary' },
+      { text: 'four' }
+    ])
+    expect(await read_history(storage_of(null), {})).toEqual([])
   })
 
   it('a missing conversation reads as empty everywhere', async () => {
