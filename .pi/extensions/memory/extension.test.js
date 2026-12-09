@@ -13,6 +13,7 @@ rmSync(base, { recursive: true, force: true })
 mkdirSync(join(agent, 'sessions'), { recursive: true })
 mkdirSync(join(vault, 'Projects'), { recursive: true })
 writeFileSync(join(vault, 'Projects/Plans.md'), '# Plans\n\nThe poster needs a landscape layout.\n')
+mkdirSync(join(base, 'orgs'), { recursive: true })
 process.env.PI_CODING_AGENT_DIR = agent
 process.env.PI_CODING_AGENT_SESSION_DIR = join(agent, 'sessions')
 process.env.REALNESS_VAULT = vault
@@ -148,4 +149,59 @@ test('/remember asks for words when given none', async () => {
   }
   await command.handler('', ctx)
   assert.deepEqual(notes, [{ text: 'remember: usage /remember <words>', level: 'info' }])
+})
+
+test('related follows a plan to its nodes and the sessions that touched it', async () => {
+  write_session('2026-09-18T00-00-03-000Z_b.jsonl', 'session-b', 'edit vault/Projects/Plans.md to fix the poster')
+  await tool.execute('call', { action: 'index' }, undefined, undefined, undefined)
+  const result = await tool.execute('call', { action: 'related', path: 'Plans' }, undefined, undefined, undefined)
+  const text = result.content[0].text
+  assert.match(text, /^Plans \(plan\) vault\/Projects\/Plans\.md/)
+  assert.match(text, /Sessions that touched it \(newest first\):\n- .*_b\.jsonl/)
+})
+
+test('related says so when nothing matches', async () => {
+  const result = await tool.execute(
+    'call',
+    { action: 'related', path: 'no-such-plan' },
+    undefined,
+    undefined,
+    undefined
+  )
+  assert.match(result.content[0].text, /^No plan or node matches "no-such-plan"\.$/)
+})
+
+test('unwritten lists a decision-like turn the plan has no line for', async () => {
+  write_session(
+    '2026-09-18T00-00-04-000Z_c.jsonl',
+    'session-c',
+    "we'll drop the cache tomorrow, edit vault/Projects/Plans.md"
+  )
+  await tool.execute('call', { action: 'index' }, undefined, undefined, undefined)
+  const result = await tool.execute('call', { action: 'unwritten', path: 'Plans' }, undefined, undefined, undefined)
+  assert.match(result.content[0].text, /^Unwritten decisions for Plans:/)
+  assert.match(result.content[0].text, /we'll drop the cache tomorrow/)
+})
+
+test("the settle index runs in its own process, not on pi's event loop", async () => {
+  const { settle } = await import('./settle-run.js')
+  const { EventEmitter } = await import('node:events')
+  let launched
+  const start = (command, args) => {
+    launched = { command, args }
+    const child = new EventEmitter()
+    child.stdout = new EventEmitter()
+    setTimeout(() => {
+      child.stdout.emit('data', '{"scanned":1,"indexed":1,"turns":2}')
+      child.emit('exit', 0)
+    }, 0)
+    return child
+  }
+  const { code, out } = await settle({ json: true }, start)
+  assert.equal(code, 0)
+  assert.deepEqual(JSON.parse(out), { scanned: 1, indexed: 1, turns: 2 })
+  assert.equal(launched.command, process.execPath)
+  assert.match(launched.args[0], /memory\/settle\.js$/)
+  assert.equal(launched.args.includes('--json'), true)
+  assert.equal(launched.args.includes('--sessions-only'), false)
 })

@@ -10,15 +10,24 @@ session file to reopen.
 
 ## Usage
 
-| Where       | What                                             |
-| ----------- | ------------------------------------------------ |
-| `remember`  | tool for the agent: `search`, `index`, `stats`   |
-| `/remember` | the same search as a widget, for a human to read |
+| Where       | What                                                              |
+| ----------- | ----------------------------------------------------------------- |
+| `remember`  | tool for the agent: `search`, `note`, `related`, `index`, `stats` |
+| `/remember` | the same search as a widget, for a human to read                  |
+
+`action: "related"` takes a plan itemid, a plan name, or a plan node id, and
+answers with one hop of the graph: the plan's nodes and gates, the plans it
+names and the plans that name it, and the sessions that touched it.
+
+`action: "unwritten"` takes the same and answers with decision-like turns from
+the plan's sessions that match no line under its `### Decisions`. A candidate,
+not a decision: the person confirms each one.
 
 Search filters: `project` (part of the working directory), `since` (ISO date),
-`limit`. The index updates at Pi startup and after a completed agent turn. A
-new conversation can search old turns without sending them to the model by
-default; search results enter context only when the agent calls `remember`.
+`limit`. The index updates after a completed agent turn, in its own process, so
+a session read or a graph rebuild never holds Pi's event loop and typing stays
+live. A new conversation can search old turns without sending them to the model
+by default; search results enter context only when the agent calls `remember`.
 
 ## How it works
 
@@ -44,6 +53,24 @@ default; search results enter context only when the agent calls `remember`.
   so the conversation you are in is searchable without a manual rebuild.
 - **Incremental.** Files whose mtime has not moved are skipped. A repeat index
   is one `stat` per file: 12 ms for 417 sessions.
+- **Off the event loop.** `settle.js` runs one pass in a child process, and
+  `settle-run.js` shares that child with any other caller. Nothing that indexes
+  runs in Pi's own event loop while a person is typing.
+
+## Graph
+
+Words cannot follow a chain: session to plan to decision to file to later fix.
+Two tables in the same store hold the links, rebuilt from the pages:
+
+- `graph_node` - a plan, a plan node, a gate, or a session.
+- `graph_link` - `contains` (plan to its node), `precedes` (node to node),
+  `related` (plan to the page it names), and `touched` (session to plan).
+
+A plan is a markdown file in `vault/Projects/` or `orgs/+/Projects/`, named by
+its `itemid`. The session links come from the turn text: a turn that names a
+plan file touched that plan. Nothing is copied; the pages stay the truth and
+the tables rebuild. Plan rows rebuild on each pass; session links only for turns
+that landed since the last one, which is the difference between 70 ms and 2.5 s.
 
 ## Installed decoder
 

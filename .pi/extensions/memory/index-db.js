@@ -52,6 +52,7 @@
  */
 import { DatabaseSync } from 'node:sqlite'
 import { load as load_months, month_of, seal as seal_months, sealed_months } from './months.js'
+import { build_graph, neighbours, find_node, plan_paths, plan_summary, unwritten_decisions } from './graph.js'
 import { execFile as exec_file } from 'node:child_process'
 import { promisify } from 'node:util'
 import { gunzipSync } from 'node:zlib'
@@ -113,6 +114,8 @@ export const VAULT_DIR = process.env.REALNESS_VAULT
 const VAULT_SKIP = new Set(['Sessions', 'node_modules'])
 const NOTE_BYTES = 512 * 1024
 const SCHEMA_VERSION = 1
+/** The repo root: plans live in `<root>/vault/Projects` and `<root>/orgs/+/Projects`. */
+const repo_root = () => dirname(VAULT_DIR)
 
 /** How much of a turn to keep for ranking. A turn longer than this ranks and
  *  snippets from its head, which is where the question and the decision are. */
@@ -350,6 +353,7 @@ export const openIndex = (path = DB_PATH) => {
   })
   const db = new DatabaseSync(path)
   db.exec('PRAGMA journal_mode = WAL')
+  db.exec('PRAGMA busy_timeout = 5000')
   db.exec(`
 		CREATE TABLE IF NOT EXISTS index_meta (
 			key TEXT PRIMARY KEY,
@@ -408,8 +412,61 @@ export const openIndex = (path = DB_PATH) => {
 		END;
 	`)
   db.prepare("INSERT OR IGNORE INTO index_meta(key, value) VALUES ('schema', ?)").run(String(SCHEMA_VERSION))
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS graph_node (id TEXT PRIMARY KEY, kind TEXT NOT NULL, label TEXT, file TEXT);
+    CREATE TABLE IF NOT EXISTS graph_link (from_id TEXT NOT NULL, to_id TEXT NOT NULL, kind TEXT NOT NULL, label TEXT, ts TEXT);
+    CREATE INDEX IF NOT EXISTS graph_link_from ON graph_link(from_id, kind);
+    CREATE INDEX IF NOT EXISTS graph_link_to ON graph_link(to_id, kind);
+  `)
   return db
 }
+
+/**
+ * Fill the graph tables when the plans or the turns moved since the last build.
+ * @param {DatabaseSync} db
+ */
+const refresh_graph = (db, root = repo_root(), { force = false } = {}) => {
+  const stamp = graph_stamp(db, root)
+  const meta = db.prepare('SELECT key, value FROM index_meta WHERE key IN (?, ?)')
+  const [at, from] = meta.all('graph_at', 'graph_rowid')
+  if (!force && at?.value === stamp) return
+  const after_rowid = force ? 0 : Number(from?.value ?? 0)
+  db.exec('BEGIN')
+  try {
+    if (force) db.exec("DELETE FROM graph_link WHERE kind = 'touched'; DELETE FROM graph_node WHERE kind = 'session';")
+    build_graph(db, root, { after_rowid })
+    const newest = db.prepare('SELECT coalesce(max(rowid), 0) AS n FROM turn').get()?.n ?? 0
+    db.prepare("INSERT OR REPLACE INTO index_meta(key, value) VALUES ('graph_at', ?)").run(stamp)
+    db.prepare("INSERT OR REPLACE INTO index_meta(key, value) VALUES ('graph_rowid', ?)").run(String(newest))
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
+/**
+ * The turn count plus the newest plan mtime: cheap, and it moves when either side does.
+ * @param {DatabaseSync} db
+ * @param {string} root
+ */
+const graph_stamp = (db, root) => {
+  const turns = db.prepare('SELECT count(*) AS n FROM turn').get()?.n ?? 0
+  let newest = 0
+  for (const path of plan_paths(root)) {
+    const at = statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0
+    if (at > newest) newest = at
+  }
+  return `${turns}:${newest}`
+}
+
+/**
+ * Sessions changed, so their links must be rebuilt even when the turn count
+ * stayed the same: one session can replace another.
+ * @param {number} indexed
+ * @param {Set<string>} reload
+ */
+const graph_moved = (indexed, reload) => indexed > 0 || reload.size > 0
 
 /** Drop every turn belonging to a session file and its index rows. */
 /**
@@ -502,6 +559,7 @@ export const indexSessions = async (options = {}) => {
     seal_months(db, { root, folder: months, files, now: options.now })
     total += load_months(db, { root, folder: months, force: reload })
     if (options.full) db.exec("INSERT INTO turn_fts(turn_fts) VALUES ('optimize')")
+    refresh_graph(db, options.graph_root, { force: graph_moved(indexed, reload) })
   } finally {
     db.close()
   }
@@ -652,6 +710,46 @@ export const recall = (query, options = {}) => {
     db.close()
   }
 }
+/**
+ * The graph items one hop from a node: a plan's nodes and gates, the plans it
+ * names, and the sessions that touched it.
+ * @param {string} id an itemid, a plan node id, or `session:<id>`
+ * @param {{ path?: string; root?: string }} [options]
+ * @returns {{ node: any; neighbours: any[]; work: any[]; sessions: any[] }}
+ */
+export const related = (id, { path = DB_PATH, root } = {}) => {
+  const db = openIndex(path)
+  try {
+    refresh_graph(db, root)
+    const found = db.prepare('SELECT id FROM graph_node WHERE id = ?').get(id) ? [{ id }] : find_node(db, id)
+    const plan = found[0]?.id
+    if (!plan) return { node: null, neighbours: [], work: [], sessions: [] }
+    const node = db.prepare('SELECT id, kind, label, file FROM graph_node WHERE id = ?').get(plan)
+    return { node, ...plan_summary(db, plan), neighbours: neighbours(db, plan) }
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * Decision-like turns in a plan's sessions that the plan records no line for.
+ * @param {string} id a plan itemid or a plan name
+ * @param {{ path?: string; root?: string; limit?: number }} [options]
+ * @returns {{ node: any; candidates: { ts: string; session: string; text: string }[] }}
+ */
+export const unwritten = (id, { path = DB_PATH, root, limit = 10 } = {}) => {
+  const db = openIndex(path)
+  try {
+    refresh_graph(db, root)
+    const plan = db.prepare('SELECT id, label FROM graph_node WHERE id = ?').get(id) ?? find_node(db, id)[0]
+    if (!plan) return { node: null, candidates: [] }
+    const node = db.prepare('SELECT id, kind, label, file FROM graph_node WHERE id = ?').get(plan.id)
+    return { node, candidates: unwritten_decisions(db, plan.id, { limit }) }
+  } finally {
+    db.close()
+  }
+}
+
 /**
  * @param {string} [path]
  * @returns {IndexStats}

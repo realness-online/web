@@ -23,7 +23,8 @@ import { fileURLToPath } from 'node:url'
 import { Type } from 'typebox'
 import { StringEnum } from '@earendil-works/pi-ai'
 import { format_shared } from './shared.js'
-import { DB_PATH, VAULT_DIR, indexSessions, indexVault, recall, searchNotes, stats } from './index-db.js'
+import { settle, stop_settle } from './settle-run.js'
+import { DB_PATH, VAULT_DIR, recall, related, searchNotes, stats, unwritten } from './index-db.js'
 
 /** vlt1: inside an actor the vault is on the Mac; `realness vault` asks it through sync. */
 const IN_ACTOR = existsSync('/etc/realness/started')
@@ -53,6 +54,29 @@ const find_shared = async (query, limit) => {
   const args = ['vault', 'sessions', query, '--limit', String(limit), '--json']
   const [file, ...rest] = IN_ACTOR ? ['realness', ...args] : ['node', REALNESS_CLI, ...args]
   return JSON.parse((await run(file, rest, { timeout: 30000, maxBuffer: 4 << 20 })).stdout).sessions
+}
+
+/**
+ * One plan and its links, for action related: the work it holds, the plans it
+ * names, and the sessions that touched it.
+ * @param {string} id
+ * @returns {string}
+ */
+const format_related = id => {
+  const { node, work, decisions, sessions, neighbours } = related(id)
+  if (!node) return `No plan or node matches "${id}".`
+  const plans = neighbours.filter(n => n.kind === 'plan' && n.rel === 'related')
+  const linked = neighbours.filter(n => n.rel === '~related' && n.kind === 'plan')
+  const lines = [`${node.label} (${node.kind}) ${node.file ?? ''}`.trim()]
+  if (work.length) lines.push(`\nWork:\n${work.map(n => `- ${n.label} [${n.id.split('#').at(-1)}]`).join('\n')}`)
+  if (decisions.length) lines.push(`\nDecisions:\n${decisions.map(d => `- ${d.label.replaceAll('`', '')}`).join('\n')}`)
+  if (plans.length) lines.push(`\nNames:\n${plans.map(n => `- ${n.label} ${n.id}`).join('\n')}`)
+  if (linked.length) lines.push(`\nNamed by:\n${linked.map(n => `- ${n.label} ${n.id}`).join('\n')}`)
+  if (sessions.length)
+    lines.push(
+      `\nSessions that touched it (newest first):\n${sessions.map(s => `- ${s.file} ${s.ts ?? ''}`).join('\n')}`
+    )
+  return lines.join('\n')
 }
 
 /** @param {Array<{ path: string, text: string }>} notes */
@@ -125,10 +149,11 @@ const memoryExtension = pi => {
         'over reading session JSONL directly.'
     ],
     parameters: Type.Object({
-      action: StringEnum(/** @type {const} */ (['search', 'note', 'index', 'stats'])),
+      action: StringEnum(/** @type {const} */ (['search', 'note', 'related', 'unwritten', 'index', 'stats'])),
       path: Type.Optional(
         Type.String({
-          description: 'For action note: a vault note path from a search hit.'
+          description:
+            'For action note: a vault note path from a search hit. For action related: a plan itemid, a plan name, or a plan node id.'
         })
       ),
       query: Type.Optional(
@@ -175,9 +200,8 @@ const memoryExtension = pi => {
           ],
           details: {}
         })
-        const result = await indexSessions({
-          full: params.full
-        })
+        const { out } = await settle({ full: params.full === true, json: true, sessions_only: true })
+        const result = out ? JSON.parse(out) : { indexed: 0, scanned: 0, turns: 0 }
         const after = stats()
         const text = formatStats(
           `Indexed ${result.indexed} of ${result.scanned} session file(s); ${result.turns} turn(s) read.`,
@@ -203,6 +227,25 @@ const memoryExtension = pi => {
             }
           ],
           details: s
+        }
+      }
+      if (action === 'related') {
+        const id = params.path ?? params.query?.trim()
+        if (!id) throw new Error('path or query is required for action related')
+        const text = format_related(id)
+        return { content: [{ type: 'text', text }], details: { id } }
+      }
+      if (action === 'unwritten') {
+        const id = params.path ?? params.query?.trim()
+        if (!id) throw new Error('path or query is required for action unwritten')
+        const { node, candidates } = unwritten(id, { limit: params.limit ?? 10 })
+        if (!node) return { content: [{ type: 'text', text: `No plan matches "${id}".` }], details: { id } }
+        const lines = candidates.length
+          ? candidates.map(c => `- ${c.ts.slice(0, 10)} ${c.text}\n   ${c.session}`)
+          : ['Nothing found: every decision-like turn already has a line in the plan.']
+        return {
+          content: [{ type: 'text', text: `Unwritten decisions for ${node.label}:\n${lines.join('\n')}` }],
+          details: { id: node.id, count: candidates.length }
         }
       }
       if (action === 'note') {
@@ -262,14 +305,7 @@ const memoryExtension = pi => {
       })
     }
   })
-  pi.on('agent_settled', async () => {
-    try {
-      await indexSessions({
-        root: undefined,
-        path: DB_PATH
-      })
-      if (!IN_ACTOR) await indexVault({ path: DB_PATH })
-    } catch {}
-  })
+  pi.on('agent_settled', () => settle())
+  pi.on('session_shutdown', () => stop_settle())
 }
 export default memoryExtension

@@ -265,6 +265,7 @@ test('installed decoder preserves compressed recall without fork sources', async
   })
   copyFileSync(join(import.meta.dirname, 'index-db.js'), join(extension, 'index-db.js'))
   copyFileSync(join(import.meta.dirname, 'months.js'), join(extension, 'months.js'))
+  copyFileSync(join(import.meta.dirname, 'graph.js'), join(extension, 'graph.js'))
   const file = writeFixture(checkout)
   const expected = await readSession(file)
   const compressed = file.replace(/\.jsonl$/, '.html.gz')
@@ -470,8 +471,8 @@ test('the index holds no copy of transcript or note text beyond its own table', 
     ).map(t => t.name)
     assert.deepEqual(
       tables.filter(t => !t.startsWith('turn_fts') && !t.startsWith('note_fts')).sort(),
-      ['index_meta', 'note', 'session_file', 'turn'],
-      'transcripts store text only in turn; vault notes (vlt1) only in note'
+      ['graph_link', 'graph_node', 'index_meta', 'note', 'session_file', 'turn'],
+      'transcripts store text only in turn; vault notes (vlt1) only in note; the graph holds plan titles and file paths'
     )
     for (const [fts_name, content] of [
       ['turn_fts', 'turn'],
