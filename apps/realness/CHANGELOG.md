@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.0.10 - 2026-12-09
+
 - **Chat starts and stops the actor itself** - Chat wakes the actor a plan
   needs, sends the turn, and puts the actor back to sleep when the work is
   done. It never asks you to start one, and there is no button.
