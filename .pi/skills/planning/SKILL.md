@@ -431,7 +431,7 @@ Summarize what ran. Ask whether it meets the plan. Done is your call. Record
 
 - `plans/` is the project list; vault/Projects holds files (active), Areas holds parked.
 - A plan an org shares lives in `orgs/+name/Projects/`; the `vault` skill's Orgs section owns orgs. Label it by the org's short name, as in SMS.
-- Archive/Projects holds finished plans; move a plan there after Gate 2.
+- Archive/Projects holds finished plans; move a plan there after Gate 2. Add `archived: <date>` to its frontmatter, then run `/promote` on it.
 - A plan folder with `scout.html`: read `apps/realness/docs/scouts.md` first.
 - Projects builds, Areas learns; one subject can be both. Todo's is ignored.
 - One plan file per plan, no companions; normally one work DAG per plan.

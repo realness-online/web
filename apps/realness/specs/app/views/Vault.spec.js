@@ -126,6 +126,44 @@ describe('@/views/Vault', () => {
     expect(page.get('section[itemprop="articleBody"] h1').text()).toBe('Plan')
   })
 
+  it('opens an archived plan on its story, with a switch to the work', async () => {
+    at('/vault/+16282281824/plans/1785887078791')
+    respond({
+      path: 'Archive/Projects/realness.md',
+      text: '# Realness\n\n## Promote\n\nWins.\n\n## Nodes\n\nSteps.\n'
+    })
+    const page = await at_page()
+    await flush_promises()
+    const shown = page.get('section[itemprop="articleBody"]').text()
+    expect(shown).toContain('Wins.')
+    expect(shown).not.toContain('Steps.')
+    expect(
+      page.get('fieldset[aria-label="Plan view"] input[role="switch"]').element
+        .checked
+    ).toBe(true)
+  })
+
+  it('opens the work when the link asks for it', async () => {
+    at('/vault/+16282281824/plans/1785887078791?view=work')
+    respond({
+      path: 'Archive/Projects/realness.md',
+      text: '# Realness\n\n## Promote\n\nWins.\n\n## Nodes\n\nSteps.\n'
+    })
+    const page = await at_page()
+    await flush_promises()
+    expect(page.get('section[itemprop="articleBody"]').text()).toContain(
+      'Steps.'
+    )
+  })
+
+  it('shows no switch on a plan with no story', async () => {
+    at('/vault/+16282281824/plans/1785887078791')
+    respond()
+    const page = await at_page()
+    await flush_promises()
+    expect(page.find('fieldset[aria-label="Plan view"]').exists()).toBe(false)
+  })
+
   it('shows the note file path, so the file can be found on disk', async () => {
     at('/vault/+16282281824/plans/1785887078791')
     respond({ path: 'Projects/realness-one-network.md' })

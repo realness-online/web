@@ -9,13 +9,14 @@ metadata:
 
 # Promote
 
-Three jobs, one tool:
+Four jobs, one tool:
 
-| Job              | Output                             | Start from                           |
-| ---------------- | ---------------------------------- | ------------------------------------ |
-| Show a feature   | Clip with title, captions, voice   | A verified plan node                 |
-| Animate a poster | Layers rise in earth-tone order    | `.pi/bin/graphics/make-animation.js` |
-| Explain a design | A diagram that builds step by step | The plan's explanatory graphic       |
+| Job                 | Output                             | Start from                                                                                      |
+| ------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Tell a plan's story | The plan's `## Promote` story      | `/promote <plan>`, or a plan archived; see [references/plan-story.md](references/plan-story.md) |
+| Show a feature      | Clip with title, captions, voice   | A verified plan node                                                                            |
+| Animate a poster    | Layers rise in earth-tone order    | `.pi/bin/graphics/make-animation.js`                                                            |
+| Explain a design    | A diagram that builds step by step | The plan's explanatory graphic                                                                  |
 
 For Realness work, `apps/realness/docs/motion-graphics.md` is the design
 system. Read it first and use its exact values; skip the stock palettes and
