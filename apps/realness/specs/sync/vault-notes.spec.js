@@ -27,6 +27,7 @@ it('reads notes a few at a time, and indexes every one', async () => {
   }
   const notes = vault_notes(source)
   await notes.ready()
-  assert.equal(most, 16)
+  assert.equal(most, 48)
+  assert.ok(most < 100, 'never holds the whole vault at once')
   assert.equal(notes.db.prepare('SELECT count(*) AS n FROM note').get().n, 100)
 })
