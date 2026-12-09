@@ -2,7 +2,7 @@
 import { spawn, spawnSync as spawn_sync } from 'node:child_process'
 import { product_import } from '../lib/product.js'
 
-const { local_plan, start_local, refresh_host_name } = await product_import('local/stack')
+const { local_plan, start_local, refresh_host_name, sweep_leftovers } = await product_import('local/stack')
 
 /** Draw the watch screen until it quits or the run is stopped. */
 const watch_screen = (cwd, signal) =>
@@ -41,6 +41,24 @@ const pids_of = command =>
 /** @param {string} url */
 const listeners = url => pids_of(['lsof', '-nP', `-iTCP:${new URL(url).port || 443}`, '-sTCP:LISTEN', '-t'])
 
+/**
+ * A `npm run start:x:watch` wrapper whose run is gone: orphaned, it keeps its
+ * service up and restarts it whenever it dies. Only its own process group.
+ */
+const stale_wrappers = () =>
+  spawn_sync('ps', ['-axo', 'pid=,ppid=,pgid=,command='], { encoding: 'utf8' })
+    .stdout.trim()
+    .split('\n')
+    .map(row => row.trim().split(/\s+/))
+    .filter(
+      ([pid, ppid, pgid, ...words]) =>
+        ppid === '1' &&
+        pgid === pid &&
+        words.join(' ').startsWith('npm run start:') &&
+        words.some(word => word.endsWith(':watch'))
+    )
+    .map(([pid]) => Number(pid))
+
 /** @param {number[]} pids @param {NodeJS.Signals} signal */
 const signal_all = (pids, signal) => {
   for (const pid of pids) {
@@ -66,8 +84,10 @@ const stop_all = async services => {
     ...services.filter(service => service.url && service !== halo).flatMap(service => listeners(service.url)),
     ...pids_of(['pgrep', '-f', 'watch-workers.js'])
   ]
-  signal_all(rest, 'SIGTERM')
-  await wait_gone(rest)
+  const wrappers = stale_wrappers()
+  signal_all([...rest, ...wrappers], 'SIGTERM')
+  await wait_gone([...rest, ...wrappers])
+  await sweep_leftovers({ orphans_only: false })
 }
 
 const args = process.argv.slice(2)
@@ -75,12 +95,17 @@ if (args.length > 1 || (args.length && !['--dry-run', '--help', '--stop'].includ
   throw new Error('usage: npm run local -- [--dry-run|--help|--stop]')
 if (args[0] === '--help') {
   process.stdout.write(
-    'npm run local starts the local sync, halo, worker watchers, gate, and frontend.\nCtrl-C stops its local child processes and, when it started it, the halo and the Lima VM.\nA halo it reused stays up.\nnpm run local -- --stop stops every local service and the halo, whichever run started them.\nnpm start still starts Pi; npm start -- --local starts both and stops the stack when Pi exits.\n'
+    'npm run local starts the local sync, halo, worker watchers, gate, and frontend.\nCtrl-C, a closed window, or --stop stops its local child processes and, when it started it, the halo and the Lima VM.\nA halo it reused stays up.\nnpm run local -- --stop stops every local service and the halo, whichever run started them.\nnpm start still starts Pi; npm start -- --local starts both and stops the stack when Pi exits.\n'
   )
 } else if (args[0] === '--stop') {
   await stop_all(local_plan().services)
 } else {
   await refresh_host_name()
+  const left = await sweep_leftovers()
+  const wrappers = stale_wrappers()
+  signal_all(wrappers, 'SIGTERM')
+  const gone = [...left, ...wrappers]
+  if (gone.length) process.stdout.write(`stopped a dead run's ${gone.join(', ')}\n`)
   const plan = local_plan()
   if (args[0] === '--dry-run')
     process.stdout.write(
@@ -91,6 +116,7 @@ if (args[0] === '--help') {
     const abort = () => controller.abort()
     process.on('SIGINT', abort)
     process.on('SIGTERM', abort)
+    process.on('SIGHUP', abort)
     let cleanup
     try {
       cleanup = await start_local(plan.services, {
@@ -108,8 +134,10 @@ if (args[0] === '--help') {
     } finally {
       stop_started_halo(plan.services)
       await cleanup?.()
+      await sweep_leftovers({ orphans_only: false })
       process.off('SIGINT', abort)
       process.off('SIGTERM', abort)
+      process.off('SIGHUP', abort)
     }
   }
 }

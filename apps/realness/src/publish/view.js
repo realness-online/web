@@ -164,12 +164,18 @@ const copy_files = async (from, to) => {
  *
  * @param {string} root Harness root.
  * @param {string} name App name.
- * @param {{drafts?: boolean, example?: string, seen?: Set<string>}} [options]
+ * @param {{drafts?: boolean, example?: string, watch?: boolean, loose?: boolean, seen?: Set<string>}} [options]
  */
 export const build_app = async (
   root,
   name,
-  { drafts = false, example: local, seen = new Set() } = {}
+  {
+    drafts = false,
+    example: local,
+    watch = false,
+    loose = false,
+    seen = new Set()
+  } = {}
 ) => {
   if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`bad app name: ${name}`)
   if (seen.has(name)) throw new Error(`app includes itself: ${name}`)
@@ -189,7 +195,9 @@ export const build_app = async (
       app_dir,
       example,
       output,
-      drafts
+      drafts,
+      watch,
+      loose
     })
     await swap_in(output, target)
   } finally {
@@ -206,6 +214,8 @@ export const build_app = async (
     const built = await build_app(root, include.app, {
       drafts,
       example: local,
+      watch,
+      loose,
       seen: seen_next
     })
     await overlay_app(join(target, 'dist'), built.dist, include.path)
@@ -226,6 +236,18 @@ export const build_app = async (
       ...included
     ]
   }
+}
+
+/**
+ * One build with the renderer's watch output: a build stamp and the reload
+ * script, so a served page refreshes itself.
+ * @param {string} example Renderer directory.
+ * @param {boolean} drafts
+ */
+const render_watch = (example, drafts) => {
+  const engine = JSON.stringify(join(example, 'src/build.js'))
+  return `const { build_site } = await import(${engine})
+await build_site(${JSON.stringify(example)}, { drafts: ${drafts}, watch: true })`
 }
 
 /** An included app serves pages beside this one, with its partials kept apart. */
@@ -302,7 +324,7 @@ const swap_in = async (output, target) => {
 /**
  * Write one app build into a private staging folder, so overlapping builds
  * never delete each other's files.
- * @param {{ app: any, sources: any[], assets: any[], pages: any[], app_dir: string, example: string, output: string, drafts: boolean }} build
+ * @param {{ app: any, sources: any[], assets: any[], pages: any[], app_dir: string, example: string, output: string, drafts: boolean, watch?: boolean, loose?: boolean }} build
  */
 const stage_app = async ({
   app,
@@ -312,7 +334,9 @@ const stage_app = async ({
   app_dir,
   example,
   output,
-  drafts
+  drafts,
+  watch = false,
+  loose = false
 }) => {
   await mkdir(join(output, 'content/articles'), { recursive: true })
   for (const source of sources) {
@@ -367,13 +391,54 @@ const stage_app = async ({
   const poster = join(output, 'static/posters', site.poster)
   const fallback = join(example, 'static/posters', site.poster)
   if (!exists_sync(poster) && exists_sync(fallback)) await cp(fallback, poster)
+  if (loose) await fill_posters(app, app_dir, sources, output)
   if (exists_sync(join(app_dir, 'pages')))
     await copy_files(join(app_dir, 'pages'), join(output, 'pages'))
   await run(
     process.execPath,
-    [join(example, 'build.js'), ...(drafts ? ['--drafts'] : [])],
+    watch
+      ? ['--input-type=module', '-e', render_watch(example, drafts)]
+      : [join(example, 'build.js'), ...(drafts ? ['--drafts'] : [])],
     { cwd: output, maxBuffer: MAX }
   )
+}
+
+/**
+ * A dev preview fills poster files the app did not list, so a post with a new
+ * poster still renders. Publishing stays strict: it copies only listed assets.
+ * @param {any} app
+ * @param {string} app_dir
+ * @param {any[]} sources
+ * @param {string} output
+ */
+const fill_posters = async (app, app_dir, sources, output) => {
+  const vault = resolve(app_dir, app.vault)
+  for (const source of sources) {
+    const text = await read_file(source.file, 'utf8')
+    const img = /^img:\s*"?([^"\n]+)"?/m.exec(text)?.[1]?.trim()
+    if (!img) continue
+    const target = join(output, 'static/posters', img)
+    if (exists_sync(target)) continue
+    const found = await find_file(vault, img)
+    if (found) await cp(found, target)
+  }
+}
+
+/**
+ * The first file with this name under a folder.
+ * @param {string} folder
+ * @param {string} name
+ */
+const find_file = async (folder, name) => {
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue
+    const path = join(folder, entry.name)
+    if (entry.isDirectory()) {
+      const found = await find_file(path, name)
+      if (found) return found
+    } else if (entry.isFile() && entry.name === name) return path
+  }
+  return null
 }
 
 export { app_assets } from './sources.js'

@@ -340,6 +340,7 @@ export default (
   const append = (ctx, kind, fields) => {
     const at = new Date().toISOString()
     pi.appendEntry('prewalk', { kind, ...fields, at })
+    if (process.env.PI_REPLAY) return
     mkdirSync(dirname(log), { recursive: true })
     appendFileSync(
       log,

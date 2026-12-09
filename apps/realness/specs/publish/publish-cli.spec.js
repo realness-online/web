@@ -84,7 +84,7 @@ it('an unknown action names the ones that exist', () => {
     )
     assert.match(
       publish(root, ['app', 'nope']).err,
-      /app add\|build\|list\|publish\|unpublish/
+      /app add\|build\|list\|serve\|publish\|unpublish/
     )
   } finally {
     rmSync(root, { recursive: true, force: true })

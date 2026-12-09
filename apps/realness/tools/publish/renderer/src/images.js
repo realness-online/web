@@ -51,7 +51,8 @@ export const create_images = default_poster => {
     poster_sizes,
     /** Cache the pending render too: parallel articles share one raster operation. @param {string} [img] */
     raster_og_image(img) {
-      const name = img || default_poster
+      const chosen = img || default_poster
+      const name = /\.html$/i.test(chosen) ? default_poster : chosen
       if (!og_images.has(name)) og_images.set(name, render_image(name))
       return og_images.get(name)
     },

@@ -16,6 +16,7 @@
   import { useRoute as use_route } from 'vue-router'
   import { settled_token } from '@/utils/settled-user'
   import { load_article } from '@/blog/vault-blog'
+  import { attach_plates } from '#root/tools/publish/renderer/static/scripts/plates.js'
   import { draw_diagrams, mark_diagrams } from '@/utils/diagrams'
   import '@/style/mermaid.css'
   import '#root/tools/publish/renderer/static/scripts/diagrams.css'
@@ -23,11 +24,14 @@
   const route = use_route()
   const message = ref('Loading')
   const html = ref('')
+  /** Stops the plate listeners when the article unmounts. */
+  let detach_plates = () => {}
   /** @type {import('vue').Ref<HTMLElement | null>} */
   const body = ref(null)
 
   on_mounted(apply_blog_style)
   on_unmounted(clear_blog_style)
+  on_unmounted(() => detach_plates())
 
   on_mounted(async () => {
     const token = await settled_token()
@@ -41,6 +45,8 @@
       await next_tick()
       mark_diagrams(body.value)
       await draw_diagrams(body.value)
+      detach_plates()
+      if (body.value) detach_plates = attach_plates(body.value)
     }
   })
 </script>

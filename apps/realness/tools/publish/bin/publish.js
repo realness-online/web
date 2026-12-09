@@ -7,6 +7,7 @@
  *   realness-publish items settle      give each copied itemid to its copy
  *   realness-publish app add <name> --type blog|plans [--source <id>=<slug>]...
  *   realness-publish app build <name> [--drafts]
+ *   realness-publish app serve <name> [--port <n>]
  *   realness-publish app list
  *   realness-publish app publish <name> [--url <sync-url>] [--site-url <public-url>]
  *   realness-publish app publish <name> --github <owner/repo> [--branch gh-pages] [--dry-run]
@@ -30,6 +31,7 @@ import {
   write_app
 } from '#root/src/publish/sources.js'
 import { build_app } from '#root/src/publish/view.js'
+import { DEFAULT_PORT, serve_app } from '#root/src/publish/serve.js'
 import { publish_app, unpublish_app } from '#root/src/publish/publish.js'
 import { publish_github } from '#root/src/publish/github.js'
 import { SYNC_URL } from '#root/src/files/client.js'
@@ -135,6 +137,13 @@ const app_actions = {
     for (const source of built.sources)
       console.info(`  ${source.route}  ${source.id}`)
   },
+  serve: async ({ root, words, values }) => {
+    const [name] = words
+    const port = values.port ? Number(values.port) : DEFAULT_PORT
+    const served = await serve_app(root, name, { port })
+    console.info(`${name} in dev: ${served.url}`)
+    console.info('edits rebuild in place; ctrl-c stops it')
+  },
   publish: given =>
     given.values.github ? publish_github_app(given) : publish_sync_app(given),
   unpublish: async ({ root, words, values }) => {
@@ -219,7 +228,7 @@ const commands = {
   app() {
     const [action, ...args] = rest
     const run = Object.hasOwn(app_actions, action) ? app_actions[action] : null
-    if (!run) throw new Error('app add|build|list|publish|unpublish')
+    if (!run) throw new Error('app add|build|list|serve|publish|unpublish')
     return run({ root: root_here(), args, ...options(args) })
   }
 }

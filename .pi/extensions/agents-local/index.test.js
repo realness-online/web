@@ -138,6 +138,15 @@ test('a file with no second heading gets the section appended', async () => {
   assert.match(text, /No git: \.\n<!-- \/agents-local:work-sync -->\n$/)
 })
 
+test('a replay writes no harness file', async () => {
+  const root = scratch('replay', { starter: '# Personal\n' })
+  project(root, 'alpha', { '.git': '' })
+  process.env.PI_REPLAY = '1'
+  await discover(join(root, 'work/alpha'))
+  delete process.env.PI_REPLAY
+  assert.equal(existsSync(join(root, 'AGENTS.md')), false)
+})
+
 test('outside a harness root nothing is created or changed', async () => {
   const root = join(base, 'nowhere')
   mkdirSync(root, { recursive: true })

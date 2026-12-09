@@ -103,6 +103,22 @@ describe('@/views/Article', () => {
     expect(header.get('p > a').attributes('href')).toBe('/blog')
   })
 
+  it('lets a plate in the article open to focus', async () => {
+    respond({
+      html: `<article itemscope itemid="/+1555/articles/2"><section
+        itemprop="articleBody"><div class="plates"><figure class="plate"><img
+        src="/v1/blog-diagram/one.svg" alt="One home" loading="lazy"></figure>
+        </div></section></article>`
+    })
+    const page = show()
+    await flush_promises()
+    const plate = page.get('.plates > .plate')
+    expect(plate.attributes('role')).toBe('button')
+    expect(plate.get('figcaption').text()).toBe('One home')
+    await plate.trigger('click')
+    expect(page.get('.plate').classes()).toContain('focused')
+  })
+
   it('says so when no article has that address', async () => {
     respond({ html: '', status: 404 })
     mock_params.slug = 'gone'

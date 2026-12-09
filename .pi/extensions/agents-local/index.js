@@ -168,6 +168,7 @@ const agentsLocalExtension = pi => {
   /** @type {string | null} */
   let localFile = null
   pi.on('resources_discover', async event => {
+    if (process.env.PI_REPLAY) return
     localFile = findLocalContextFile(event.cwd)
     if (!localFile) return
     const harnessRoot = findHarnessRoot(event.cwd) ?? dirname(localFile)

@@ -23,6 +23,7 @@ import { trusted_sync, two_way } from '#root/src/files/two-way.js'
 import { zip } from '#root/src/files/zip.js'
 import { PREVIEW_LINK } from '#root/src/files/preview-styles.js'
 import { out_path } from '#root/lib/output.js'
+import { read_items } from '#root/lib/items.js'
 
 const PHONE = '+15555550100'
 const base = `people/${PHONE}/`
@@ -165,6 +166,45 @@ it('both moving keeps the Mac copy, and no conflict file is written', async t =>
   assert.equal(await run.remote('vault/note.md'), 'edited here\n')
   assert.deepEqual(await readdir(join(run.root, 'vault')), ['note.md'])
   assert.equal(await run.store.get(`${base}vault/note.conflict.md`), null)
+})
+
+it('a conflict copy is recorded with the three versions and the run', async t => {
+  const run = await mac(t)
+  await run.put('quarantine/x.md', 'first\n')
+  await run.sync()
+  await run.put('quarantine/x.md', 'mac\n')
+  await run.store.put(`${base}quarantine/x.md`, Buffer.from('cloud\n'))
+  const report = await run.sync()
+  assert.deepEqual(report.kept_both, ['quarantine/x.md'])
+  const page = await read_file(
+    join(dirname(run.record), 'conflicts.html'),
+    'utf8'
+  )
+  const [copy] = read_items(page, 'sync-conflict')
+  assert.equal(copy.file, 'quarantine/x.md')
+  assert.equal(copy.copy, 'quarantine/x.conflict.md')
+  assert.ok(copy.was && copy.here && copy.there)
+  assert.notEqual(copy.was, copy.here)
+  assert.notEqual(copy.was, copy.there)
+  assert.equal(copy.pid, String(process.pid))
+  assert.ok(copy.record_read)
+  const pushes = read_items(page, 'sync-push')
+  assert.ok(
+    pushes.some(
+      push => push.file === 'quarantine/x.md' && push.version === copy.was
+    )
+  )
+})
+
+it('r1: two syncs at once make no echo copy of the Mac own edit', async t => {
+  const run = await mac(t)
+  await run.put('quarantine/x.md', 'first\n')
+  await Promise.all([run.sync(), run.sync()])
+  await run.put('quarantine/x.md', 'second\n')
+  const report = await run.sync()
+  assert.deepEqual(report.kept_both, [])
+  await assert.rejects(run.local('quarantine/x.conflict.md'))
+  assert.equal(await run.remote('quarantine/x.md'), 'second\n')
 })
 
 it('quarantine travels both ways, at the same path', async t => {

@@ -161,6 +161,18 @@ describe('Account', () => {
     expect(wrapper.find('#sign-in').exists()).toBe(false)
   })
 
+  it('puts Sign out above the Advanced toggle, before the tools', () => {
+    mock_current_user.value = { getIdToken: async () => 't1' }
+    mock_is_valid_name.value = true
+    const wrapper = mount()
+    const sign_out = wrapper.find('#sign-out').element
+    const advanced = wrapper.find('input[name="advanced"]').element
+    expect(
+      sign_out.compareDocumentPosition(advanced) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   it('shows the name field when signed in', () => {
     const wrapper = mount()
     expect(wrapper.find('.name-as-form-stub').exists()).toBe(true)

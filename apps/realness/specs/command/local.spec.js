@@ -1,12 +1,16 @@
 import { it } from 'node:test'
 import { environment_settings } from '#root/src/settings/environments.js'
 import assert from 'node:assert/strict'
-import { spawnSync as spawn_sync } from 'node:child_process'
+import { spawn, spawnSync as spawn_sync } from 'node:child_process'
 import {
   readFileSync as read_file_sync,
   existsSync as exists_sync
 } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import {
+  readFile as read_file,
+  rm,
+  writeFile as write_file
+} from 'node:fs/promises'
 import { sync_dir } from '../../src/settings/output.js'
 import { randomUUID as random_uuid } from 'node:crypto'
 import path from 'node:path'
@@ -19,6 +23,7 @@ import {
   probe_local,
   signal_group,
   start_local,
+  sweep_leftovers,
   local_artifacts,
   refresh_host_name
 } from '../../src/command/local-stack.js'
@@ -52,6 +57,9 @@ const fixture = (running = []) => {
     },
     stop: async (child, service) => {
       stopped.push(service.name)
+    },
+    take_over: async service => {
+      ready.delete(service.name)
     }
   }
   return { services, launched, stopped, options }
@@ -183,7 +191,7 @@ it('a slow halo does not hold the other services back', async () => {
   ])
 })
 
-it('never restarts or stops an already running service', async () => {
+it('never restarts or stops an already running service, and takes over the sync alone', async () => {
   const { services, launched, stopped, options } = fixture([
     'sign-in',
     'sync',
@@ -194,11 +202,18 @@ it('never restarts or stops an already running service', async () => {
     'gate',
     'frontend'
   ])
-  const cleanup = await start_local(services, options)
+  const taken = []
+  const cleanup = await start_local(services, {
+    ...options,
+    take_over: async service => taken.push(service.name)
+  })
   await cleanup()
-  assert.deepEqual(launched, [])
-  assert.deepEqual(stopped, [])
-  assert.ok(services.every(service => service.reused))
+  assert.deepEqual(taken, ['sync'])
+  assert.deepEqual(launched, ['sync'])
+  assert.deepEqual(stopped, ['sync'])
+  assert.ok(
+    services.filter(service => service.name !== 'sync').every(one => one.reused)
+  )
 })
 
 it('waits for an existing halo to finish becoming ready without starting another', async () => {
@@ -218,9 +233,15 @@ it('waits for an existing halo to finish becoming ready without starting another
       ? { running: true, ready: ++halo_reads > 2 }
       : original(service)
   options.pause = async () => {}
+  options.take_over = async service => {
+    service.state = 'starting'
+  }
   const cleanup = await start_local(services, options)
   await cleanup()
-  assert.deepEqual(launched, [])
+  assert.deepEqual(
+    launched.filter(name => name !== 'sync'),
+    []
+  )
   assert.equal(halo_reads, 3)
 })
 
@@ -409,4 +430,95 @@ it('lc3: REALNESS_HOST_REFRESH=off never reaches DNS or certificates', async () 
     null
   )
   assert.deepEqual(notes, [])
+})
+
+const KEEP_ALIVE = 'setInterval(() => {}, 1000)'
+const ORPHAN = [
+  "const { spawn } = require('node:child_process')",
+  `const c = spawn(process.execPath, ['-e', '${KEEP_ALIVE}'], { detached: true, stdio: 'ignore' })`,
+  'c.unref()',
+  'console.log(c.pid)'
+].join('; ')
+
+/** A long-running process in its own group, as a service is launched. */
+const group = async (t, orphaned = false) => {
+  if (orphaned)
+    return Number(
+      spawn_sync(process.execPath, ['-e', ORPHAN], {
+        encoding: 'utf8'
+      }).stdout.trim()
+    )
+  const child = spawn(process.execPath, ['-e', KEEP_ALIVE], {
+    detached: true,
+    stdio: 'ignore'
+  })
+  t.after(() =>
+    signal_group(child.pid, 'SIGKILL', (pid, signal) =>
+      process.kill(pid, signal)
+    )
+  )
+  return child.pid
+}
+
+const pid_file = t => {
+  const file = path.join(local_artifacts, `spec-stack-${random_uuid()}.pids`)
+  t.after(() => rm(file, { force: true }))
+  return file
+}
+
+const alive = pid => {
+  try {
+    process.kill(-pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+it('sweep_leftovers stops a group a dead run left behind', async t => {
+  const pid = await group(t, true)
+  assert.ok(alive(pid))
+  const file = pid_file(t)
+  await write_file(file, `${pid}\t${process.execPath} -e setInterval\n`)
+  const stopped = await sweep_leftovers({ file })
+  assert.deepEqual(stopped, [pid])
+  assert.equal(alive(pid), false)
+  assert.equal(await read_file(file, 'utf8'), '')
+})
+
+it('sweep_leftovers leaves a stack another terminal still runs', async t => {
+  const pid = await group(t)
+  const file = pid_file(t)
+  await write_file(file, `${pid}\t${process.execPath} -e setInterval\n`)
+  assert.deepEqual(await sweep_leftovers({ file }), [])
+  assert.ok(alive(pid))
+  assert.match(await read_file(file, 'utf8'), new RegExp(`^${pid}`))
+})
+
+it('the run takes over a sync another program started, so Ctrl-C owns it', async t => {
+  const { services, launched, stopped, options } = fixture(['sync', 'frontend'])
+  const taken = []
+  const ready = new Set(['sync', 'frontend'])
+  const cleanup = await start_local(services, {
+    ...options,
+    probe: async service => ({
+      running: ready.has(service.name),
+      ready: ready.has(service.name)
+    }),
+    launch: async service => {
+      launched.push(service.name)
+      ready.add(service.name)
+      return { pid: 500 + launched.length }
+    },
+    take_over: async service => {
+      taken.push(service.name)
+      ready.delete(service.name)
+    }
+  })
+  assert.deepEqual(taken, ['sync'])
+  assert.ok(launched.includes('sync'))
+  assert.ok(!launched.includes('frontend'))
+  await cleanup()
+  assert.ok(stopped.includes('sync'))
+  assert.ok(!stopped.includes('frontend'))
 })

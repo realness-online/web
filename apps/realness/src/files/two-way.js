@@ -31,6 +31,7 @@ import {
 import { version_sync } from '#root/src/files/version-node.js'
 import { ORG_OWN } from '#root/src/can/marks.js'
 import { orgs_of } from '#root/src/sync/orgs.js'
+import { item_html, read_item } from '#root/lib/items.js'
 /* eslint-disable no-await-in-loop -- one folder at a time; files inside move in lanes */
 
 /** The folders that sync both ways, each at its own path on the Mac and in the store. */
@@ -73,6 +74,101 @@ const save_record = async (path, record) => {
     Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1))
   )
   await write_file(path, `${JSON.stringify(sorted, null, 2)}\n`)
+}
+
+/** A second sync waits for the first, so neither saves over the other's record. */
+const LOCK_WAIT_MS = 300_000
+const LOCK_POLL_MS = 50
+
+const pause = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms)
+  })
+
+const alive = pid => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
+}
+
+/** Take the lock, or take over one a dead process left. */
+const take_lock = async (path, deadline) => {
+  try {
+    await write_file(path, String(process.pid), { flag: 'wx' })
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    const holder = Number(await read_file(path, 'utf8').catch(() => ''))
+    if (!holder || !alive(holder)) {
+      await rm(path, { force: true })
+      return take_lock(path, deadline)
+    }
+    if (Date.now() > deadline)
+      throw new Error(`sync is still locked by ${holder}`)
+    await pause(LOCK_POLL_MS)
+    return take_lock(path, deadline)
+  }
+}
+
+/**
+ * One sync per record at a time: a run holds `<record>.lock` and the next waits.
+ * @template T @param {string} record @param {() => Promise<T>} run @returns {Promise<T>}
+ */
+const with_lock = async (record, run) => {
+  const path = `${record}.lock`
+  await mkdir(dirname(path), { recursive: true })
+  await take_lock(path, Date.now() + LOCK_WAIT_MS)
+  try {
+    return await run()
+  } finally {
+    await rm(path, { force: true })
+  }
+}
+
+/** How long a push stays on the conflicts page: long enough to name an echo. */
+const PUSH_HOURS = 1
+
+const HOUR_MS = 3_600_000
+const SECOND_MS = 1000
+
+/**
+ * This run's pushes and copies, added to `conflicts.html` beside the record.
+ * A copy names the three versions and the run, so its cause is read, not guessed.
+ * @param {string} record @param {{ record_read: string, pushed: string[], kept_both: string[], copies: Record<string, unknown>[] }} run @param {Record<string, string>} next
+ */
+const save_ledger = async (
+  record,
+  { record_read, pushed, kept_both, copies },
+  next
+) => {
+  const moved = [...pushed, ...kept_both]
+  if (moved.length === 0 && copies.length === 0) return
+  const path = join(dirname(record), 'conflicts.html')
+  const at = new Date().toISOString()
+  const who = {
+    pid: String(process.pid),
+    command: process.argv.slice(1).join(' '),
+    started: new Date(Date.now() - process.uptime() * SECOND_MS).toISOString(),
+    record_read
+  }
+  const cutoff = Date.now() - PUSH_HOURS * HOUR_MS
+  const kept = (await read_file(path, 'utf8').catch(() => ''))
+    .split('\n')
+    .filter(line => {
+      const push = read_item(line, 'sync-push')
+      return line && (!push || Date.parse(push.at) > cutoff)
+    })
+  const added = [
+    ...copies.map(copy =>
+      item_html('sync-conflict', { ...copy, ...who, record_saved: at })
+    ),
+    ...moved.map(key =>
+      item_html('sync-push', { file: key, version: next[key], at, ...who })
+    )
+  ].map(line => line.trimEnd())
+  await write_file(path, `${[...kept, ...added].join('\n')}\n`)
 }
 
 /** A session transcript: kept packed on disk, synced as plain `x.html`. */
@@ -143,7 +239,7 @@ const mac_wins = async ({
 
 /**
  * One folder both ways, or one way when `wins` is `mac`.
- * @param {{ root: string, store: any, base: string, folder: string, shallow?: boolean, wins?: 'mac' | 'both', trusted?: boolean, saved: Record<string, string>, next: Record<string, string>, report: { pushed: string[], pulled: string[], deleted: string[], kept_both: string[], unchanged: string[], too_big: string[], postponed: string[] } }} run
+ * @param {{ root: string, store: any, base: string, folder: string, shallow?: boolean, wins?: 'mac' | 'both', trusted?: boolean, saved: Record<string, string>, next: Record<string, string>, report: { pushed: string[], pulled: string[], deleted: string[], kept_both: string[], copies: Record<string, unknown>[], unchanged: string[], too_big: string[], postponed: string[] } }} run
  */
 const one_folder = async ({
   root,
@@ -280,6 +376,15 @@ const one_folder = async ({
     if (!theirs) return
     const aside = conflict_path(name)
     await write_local(aside, join(root, folder, aside), theirs.body)
+    report.copies.push({
+      file: key,
+      copy: `${folder}/${aside}`,
+      found: new Date().toISOString(),
+      was,
+      here,
+      there,
+      fetched: version_sync(theirs.body)
+    })
     const version = await push({
       store,
       key: `${prefix}${name}`,
@@ -303,35 +408,37 @@ const one_folder = async ({
  * z6: the Mac's whole `vault/` overwrites the store's: every change goes up
  * and every file the Mac lacks is deleted, record or not.
  * @param {{ root: string, store: any, phone: string, record: string }} run
- * @returns {Promise<{ pushed: string[], pulled: string[], deleted: string[], kept_both: string[], unchanged: string[], too_big: string[], postponed: string[] }>}
+ * @returns {Promise<{ pushed: string[], pulled: string[], deleted: string[], kept_both: string[], copies: Record<string, unknown>[], unchanged: string[], too_big: string[], postponed: string[] }>}
  */
-export const trusted_sync = async ({ root, store, phone, record }) => {
-  const saved = await read_record(record)
-  const next = { ...saved }
-  /** @type {{ pushed: string[], pulled: string[], deleted: string[], kept_both: string[], unchanged: string[], too_big: string[], postponed: string[] }} */
-  const report = {
-    pushed: [],
-    pulled: [],
-    deleted: [],
-    kept_both: [],
-    unchanged: [],
-    too_big: [],
-    postponed: []
-  }
-  await one_folder({
-    root,
-    store,
-    base: `people/${phone}/`,
-    folder: 'vault',
-    wins: 'mac',
-    trusted: true,
-    saved,
-    next,
-    report
+export const trusted_sync = ({ root, store, phone, record }) =>
+  with_lock(record, async () => {
+    const saved = await read_record(record)
+    const next = { ...saved }
+    /** @type {{ pushed: string[], pulled: string[], deleted: string[], kept_both: string[], copies: Record<string, unknown>[], unchanged: string[], too_big: string[], postponed: string[] }} */
+    const report = {
+      pushed: [],
+      pulled: [],
+      deleted: [],
+      kept_both: [],
+      copies: [],
+      unchanged: [],
+      too_big: [],
+      postponed: []
+    }
+    await one_folder({
+      root,
+      store,
+      base: `people/${phone}/`,
+      folder: 'vault',
+      wins: 'mac',
+      trusted: true,
+      saved,
+      next,
+      report
+    })
+    await save_record(record, next)
+    return report
   })
-  await save_record(record, next)
-  return report
-}
 
 /**
  * One file up, guarded by the version the store holds. A session goes up as
@@ -370,69 +477,75 @@ const push = async ({ store, key, sync, file, there, report }) => {
  * `vault/X` is that folder whole, and `orgs/+name/dir` is that org folder's
  * own files. With no `folders`, everything moves, every org whole.
  * @param {{ root: string, store: any, phone: string, record: string, folders?: string[] }} run
- * @returns {Promise<{ pushed: string[], pulled: string[], deleted: string[], kept_both: string[], unchanged: string[], too_big: string[], postponed: string[] }>}
+ * @returns {Promise<{ pushed: string[], pulled: string[], deleted: string[], kept_both: string[], copies: Record<string, unknown>[], unchanged: string[], too_big: string[], postponed: string[] }>}
  */
-export const two_way = async ({ root, store, phone, record, folders }) => {
-  const base = `people/${phone}/`
-  const saved = await read_record(record)
-  const next = { ...saved }
-  const report = {
-    pushed: [],
-    pulled: [],
-    deleted: [],
-    kept_both: [],
-    unchanged: [],
-    too_big: [],
-    postponed: []
-  }
-  const own = folders?.filter(folder => !folder.startsWith('orgs/')) ?? TWO_WAY
-  for (const folder of own)
-    await one_folder({
-      root,
-      store,
-      base,
-      folder,
-      shallow: folders !== undefined && folder === 'vault',
-      wins: folder === 'vault' || folder.startsWith('vault/') ? 'mac' : 'both',
-      saved,
-      next,
-      report
-    })
-  for (const name of OWN_FILES) {
-    const file = join(root, name)
-    const on_mac = (await local_paths(root, name)).length > 0
-    await mac_wins({
-      store,
-      prefix: base,
-      key: name,
-      name,
-      file,
-      on_mac,
-      here: on_mac ? await version_local(name, file) : null,
-      there: await store.stat(`${base}${name}`),
-      was: saved[name],
-      next,
-      report
-    })
-  }
-  const member = await orgs_of(store, phone)
-  const org_folders = folders
-    ? folders.filter(
-        folder =>
-          folder.startsWith('orgs/') && member.includes(folder.split('/')[1])
-      )
-    : member.map(name => `orgs/${name}`)
-  for (const folder of org_folders)
-    await one_folder({
-      root,
-      store,
-      base: '',
-      folder,
-      shallow: folders !== undefined,
-      saved,
-      next,
-      report
-    })
-  await save_record(record, next)
-  return report
-}
+export const two_way = ({ root, store, phone, record, folders }) =>
+  with_lock(record, async () => {
+    const base = `people/${phone}/`
+    const record_read = new Date().toISOString()
+    const saved = await read_record(record)
+    const next = { ...saved }
+    const report = {
+      pushed: [],
+      pulled: [],
+      deleted: [],
+      kept_both: [],
+      copies: [],
+      unchanged: [],
+      too_big: [],
+      postponed: []
+    }
+    const own =
+      folders?.filter(folder => !folder.startsWith('orgs/')) ?? TWO_WAY
+    for (const folder of own)
+      await one_folder({
+        root,
+        store,
+        base,
+        folder,
+        shallow: folders !== undefined && folder === 'vault',
+        wins:
+          folder === 'vault' || folder.startsWith('vault/') ? 'mac' : 'both',
+        saved,
+        next,
+        report
+      })
+    for (const name of OWN_FILES) {
+      const file = join(root, name)
+      const on_mac = (await local_paths(root, name)).length > 0
+      await mac_wins({
+        store,
+        prefix: base,
+        key: name,
+        name,
+        file,
+        on_mac,
+        here: on_mac ? await version_local(name, file) : null,
+        there: await store.stat(`${base}${name}`),
+        was: saved[name],
+        next,
+        report
+      })
+    }
+    const member = await orgs_of(store, phone)
+    const org_folders = folders
+      ? folders.filter(
+          folder =>
+            folder.startsWith('orgs/') && member.includes(folder.split('/')[1])
+        )
+      : member.map(name => `orgs/${name}`)
+    for (const folder of org_folders)
+      await one_folder({
+        root,
+        store,
+        base: '',
+        folder,
+        shallow: folders !== undefined,
+        saved,
+        next,
+        report
+      })
+    await save_record(record, next)
+    await save_ledger(record, { record_read, ...report }, next)
+    return report
+  })

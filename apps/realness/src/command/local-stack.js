@@ -4,7 +4,8 @@ import { existsSync as exists_sync } from 'node:fs'
 import {
   mkdir,
   readFile as read_file,
-  appendFile as append_file
+  appendFile as append_file,
+  writeFile as write_file
 } from 'node:fs/promises'
 import { get as http_get } from 'node:http'
 import { get as https_get } from 'node:https'
@@ -307,6 +308,32 @@ const port_holder = url => {
   return directory ? `${pid} (${directory})` : pid
 }
 
+/** The service run owns its sync: one another program started stops first. */
+const STOP_FIRST = ['sync']
+
+/**
+ * Stop whoever holds a service's port, its process group with it, so the run
+ * that started this one owns it and Ctrl-C reaches it.
+ * @param {LocalService} service @param {typeof delay} pause
+ */
+const stop_holder = async (service, pause = delay) => {
+  const port = Number(new URL(service.url).port || HTTPS_PORT)
+  const listing = exec_file_sync(
+    'lsof',
+    ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'],
+    { encoding: 'utf8' }
+  ).trim()
+  for (const pid of listing.split('\n').filter(Boolean).map(Number))
+    signal_group(pid, 'SIGTERM')
+  const deadline = Date.now() + STOP_TIMEOUT_MS
+  while (port_holder(service.url) && Date.now() < deadline) await pause(POLL_MS)
+  if (port_holder(service.url)) {
+    for (const pid of listing.split('\n').filter(Boolean).map(Number))
+      signal_group(pid, 'SIGKILL')
+    await pause(POLL_MS)
+  }
+}
+
 export const probe_local = async service => {
   if (service.name === 'workers') {
     const pid = worker_pid()
@@ -349,6 +376,83 @@ export const probe_local = async service => {
   return { running: true, ready: true }
 }
 
+/** Every process group a run launched, so a later stop can find what a dead run left. */
+export const stack_pids_file = path.join(local_artifacts, 'stack.pids')
+
+/** @param {import('node:child_process').ChildProcess} child @param {LocalService} service */
+const remember_pid = async (child, service) => {
+  if (!child.pid) return
+  await append_file(
+    stack_pids_file,
+    `${child.pid}\t${service.command} ${service.args.join(' ')}\n`
+  )
+}
+
+/** One pid row as `ps` sees it: the command and its parent, or nothing when gone. */
+const process_row = pid => {
+  const row = exec_file_sync(
+    'ps',
+    ['-o', 'ppid=,command=', '-p', String(pid)],
+    {
+      encoding: 'utf8'
+    }
+  ).trim()
+  if (!row) return null
+  const [ppid, ...words] = row.split(/\s+/)
+  return { ppid: Number(ppid), command: words.join(' ') }
+}
+
+const group_alive = pid => {
+  try {
+    process.kill(-pid, 0)
+    return true
+  } catch (error) {
+    if (error.code === 'EPERM') return true
+    return false
+  }
+}
+
+/**
+ * Stop every group a run launched and left behind. A run that dies hard never
+ * reaches its cleanup, so its children are re-parented and keep the ports.
+ * @param {{ file?: string, orphans_only?: boolean, pause?: typeof delay, alive?: (pid: number) => boolean }} [options]
+ *   `orphans_only` leaves a stack another terminal is still running alone.
+ * @returns {Promise<number[]>} the pids that were stopped
+ */
+export const sweep_leftovers = async ({
+  file = stack_pids_file,
+  orphans_only = true,
+  pause = delay,
+  alive = group_alive
+} = {}) => {
+  const rows = await read_file(file, 'utf8')
+    .then(text => text.split('\n').filter(Boolean))
+    .catch(() => [])
+  const stopped = []
+  const keep = []
+  for (const row of rows) {
+    const [pid_text, command = ''] = row.split('\t')
+    const pid = Number(pid_text)
+    if (!pid || !alive(pid)) continue
+    const live = process_row(pid)
+    if (!live || !live.command.startsWith(command)) continue
+    if (orphans_only && live.ppid !== 1) {
+      keep.push(row)
+      continue
+    }
+    signal_group(pid, 'SIGTERM')
+    stopped.push(pid)
+  }
+  const deadline = Date.now() + STOP_TIMEOUT_MS
+  while (stopped.some(pid => alive(pid)) && Date.now() < deadline)
+    await pause(POLL_MS)
+  for (const pid of stopped) if (alive(pid)) signal_group(pid, 'SIGKILL')
+  await write_file(file, keep.length ? `${keep.join('\n')}\n` : '').catch(
+    () => {}
+  )
+  return stopped
+}
+
 const launch_local = async service => {
   await mkdir(local_artifacts, { recursive: true })
   const env = { ...process.env, ...service.env }
@@ -379,6 +483,7 @@ const launch_local = async service => {
   child.stderr.on('data', chunk => {
     void append_file(log_file, chunk, { mode: 0o600 })
   })
+  await remember_pid(child, service)
   child.on('error', error => {
     service.error = error.message
   })
@@ -416,6 +521,8 @@ const stop_local = async (child, service) => {
 /**
  * One local service, as the stack tracks it.
  * @typedef {object} LocalService
+ * @property {string} command
+ * @property {string[]} args
  * @property {string} name
  * @property {string} url
  * @property {string} [state]
@@ -437,6 +544,7 @@ const stop_local = async (child, service) => {
  * @param {typeof delay} [options.pause]
  * @param {() => number} [options.now]
  * @param {(service: LocalService) => void} [options.changed]
+ * @param {(service: LocalService) => Promise<void>} [options.take_over]
  */
 export const start_local = async (
   services,
@@ -447,7 +555,8 @@ export const start_local = async (
     stop = stop_local,
     pause = delay,
     now = Date.now,
-    changed = () => {}
+    changed = () => {},
+    take_over = service => stop_holder(service, pause)
   } = {}
 ) => {
   const owned = []
@@ -478,6 +587,14 @@ export const start_local = async (
       service.state = state.ready ? 'running' : 'starting'
       service.reused = state.running
       changed(service)
+      if (state.running && STOP_FIRST.includes(service.name)) {
+        await take_over(service)
+        service.reused = false
+        service.state = 'starting'
+        changed(service)
+        state.running = false
+        state.ready = false
+      }
       if (!state.running) {
         const child = await launch(service)
         service.pid = child.pid

@@ -94,6 +94,25 @@
         <as-fieldset-pricing v-if="signed_in" />
         <as-fieldset-orgs v-if="signed_in" />
         <as-fieldset-notifications v-if="signed_in" />
+      </section>
+
+      <footer v-if="auth_resolved">
+        <fieldset>
+          <div>
+            <h4>{{ signed_in ? 'Signed in' : 'Account' }}</h4>
+            <button
+              v-if="signed_in"
+              type="button"
+              id="sign-out"
+              @click="on_ask_sign_out">
+              Sign out
+            </button>
+            <router-link v-else id="sign-in" to="/sign-on">Sign in</router-link>
+          </div>
+        </fieldset>
+      </footer>
+
+      <section itemprop="preferences">
         <preference name="advanced" label="Advanced" />
         <preference
           v-if="advanced"
@@ -133,22 +152,6 @@
         </preference>
         <as-fieldset-wipe />
       </section>
-
-      <footer v-if="auth_resolved">
-        <fieldset>
-          <div>
-            <h4>{{ signed_in ? 'Signed in' : 'Account' }}</h4>
-            <button
-              v-if="signed_in"
-              type="button"
-              id="sign-out"
-              @click="on_ask_sign_out">
-              Sign out
-            </button>
-            <router-link v-else id="sign-in" to="/sign-on">Sign in</router-link>
-          </div>
-        </fieldset>
-      </footer>
 
       <dialog id="confirm-sign-out" ref="confirm" data-modal>
         <p>Sign out?</p>
@@ -212,6 +215,8 @@
       }
 
       & > footer {
+        margin-block-end: calc(var(--base-line) * 1.5);
+
         & > fieldset {
           margin: 0;
 

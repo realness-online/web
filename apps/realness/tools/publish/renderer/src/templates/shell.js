@@ -11,6 +11,7 @@ import { OG_WIDTH, OG_HEIGHT } from '../og.js'
 export const shell = (site, title, body, meta = {}, watch = false) => {
   const plans = site.type === 'plans'
   const diagrams = body.includes('<pre class="mermaid">')
+  const plates = body.includes('class="plates"')
   const full_title = meta.root
     ? `${title} — ${site.tagline}`
     : `${title} — ${site.name}`
@@ -52,6 +53,7 @@ export const shell = (site, title, body, meta = {}, watch = false) => {
     ${plans ? '<script type="module" src="/scripts/plan-covers.js"></script>\n    <script type="module" src="/scripts/plan-filter.js"></script>' : ''}
     <link rel="stylesheet" href="/scripts/diagrams.css">
     <script type="module" src="/scripts/diagrams.js"></script>
+    ${plates ? '<script type="module" src="/scripts/plates.js"></script>' : ''}
     ${watch ? '<script type="module" src="/scripts/live-reload.js"></script>' : ''}
   </head>
   <body>

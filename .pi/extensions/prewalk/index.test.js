@@ -425,6 +425,23 @@ test('each node leaving active logs one outcome beside the escalations', async (
   assert.match(html, /itemtype="\/prewalk\/escalation"/)
 })
 
+test('a replay writes no escalation to the harness log', async () => {
+  const h = harness('replay')
+  h.write({ gate: '- Gate 1: approved', active: 'a1' })
+  await h.turn()
+  h.spec(true)
+  h.write({ gate: '- Gate 1: approved', done: 'a1', active: 'b2' })
+  await h.turn()
+  const before = readFileSync(h.log, 'utf8')
+  process.env.PI_REPLAY = '1'
+  try {
+    await h.turn({ stopReason: 'error', errorMessage: 'provider 503' })
+  } finally {
+    delete process.env.PI_REPLAY
+  }
+  assert.equal(readFileSync(h.log, 'utf8'), before)
+})
+
 test('an error turn on the frontier model changes nothing', async () => {
   const h = harness('frontier-error')
   h.write({ gate: '- Gate 1: approved' })
