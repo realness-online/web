@@ -4,6 +4,9 @@
 
 - **A plan opens without waiting for the list** - The plan an address names
   is read on its own first, so it shows while the full list loads.
+- **Buying credits asks for a card and an email only** - Checkout takes card
+  payments, keeps the phone field off, and asks for a billing address only
+  where a card network demands one.
 - **A fresh server opens a note without reading the vault** - The itemid of
   every note is kept as one page per person, so the first read on a new
   instance costs one page and one note, not the whole vault.

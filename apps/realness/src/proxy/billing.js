@@ -92,7 +92,11 @@ export const stripe_api = (key, fetcher = fetch) => {
 
 export const WEBHOOK_EVENTS = ['checkout.session.completed']
 
-/** A Checkout Session for one credit pack, paid once; returns Stripe's hosted URL. */
+/**
+ * A Checkout Session for one credit pack, paid once; returns Stripe's hosted
+ * URL. It asks for an email and a card, and nothing else: Stripe collects a
+ * billing address only where the card network demands one.
+ */
 export const checkout = async (
   stripe,
   { phone, amount, account_url = ACCOUNT_URL }
@@ -112,6 +116,9 @@ export const checkout = async (
         }
       }
     },
+    payment_method_types: ['card'],
+    billing_address_collection: 'auto',
+    phone_number_collection: { enabled: false },
     client_reference_id: phone,
     metadata: { phone, amount },
     success_url: `${account_url}?paid=1`,
