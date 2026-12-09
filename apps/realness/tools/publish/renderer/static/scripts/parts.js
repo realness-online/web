@@ -125,7 +125,11 @@ const PELE_ROLES = {
   '--pele-border': '--muted-text',
   '--pele-accent': '--accent',
   '--pele-critical': '--emphasis',
-  '--pele-error': '--emphasis'
+  '--pele-error': '--emphasis',
+  '--pele-series-1': '--water-fill',
+  '--pele-series-2': '--clay-fill',
+  '--pele-series-3': '--slate-fill',
+  '--pele-series-4': '--ochre'
 }
 
 /**

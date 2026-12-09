@@ -247,6 +247,8 @@ it('a diagram takes its colors from Realness roles and the page font', t => {
   assert.equal(node.styles.get('--pele-line'), 'var(--muted-text)')
   assert.equal(node.styles.get('--pele-accent'), 'var(--accent)')
   assert.equal(node.styles.get('--pele-error'), 'var(--emphasis)')
+  assert.equal(node.styles.get('--pele-series-1'), 'var(--water-fill)')
+  assert.equal(node.styles.get('--pele-series-2'), 'var(--clay-fill)')
   assert.equal(node.styles.get('--pele-font'), 'Realness Sans')
 })
 
