@@ -45,6 +45,10 @@ import {
   record_halo
 } from '#root/src/sign-on/node/halo-pass.js'
 import { verify_gate_pass } from '#root/src/sign-on/node/gate-pass.js'
+import {
+  issue_person_key,
+  verify_person_key
+} from '#root/src/sign-on/node/person-key.js'
 import { run_halo_alerts } from './halo-alerts.js'
 import { halo_health } from './halo-watch.js'
 import { site_request } from './sites.js'
@@ -312,6 +316,8 @@ const harness_org_allowed = ({ action, org, path, who }) => {
  * @property {boolean} [instance]
  * @property {boolean} [admin] set for folders whose rules ask
  * @property {string} [harness] the harness owner's phone
+ * @property {string} [key] the phone a person key belongs to
+ * @property {string} [key_id] the person key's own id
  * @property {string} [recovery] the recovering owner's phone
  * @property {boolean} [halo]
  * @property {string} [id] the actor a pass belongs to
@@ -327,6 +333,11 @@ const caller_allowed = ({ action, grants, member_of, org, path, who }) => {
   if (who?.harness && path.startsWith('orgs/'))
     return harness_org_allowed({ action, org, path, who })
   if (who?.harness) return harness_path(path, who.harness, who.paths)
+  if (who?.key)
+    return (
+      ['get', 'list'].includes(action) &&
+      recovery_path(path, who.key, who.paths)
+    )
   if (who?.recovery)
     return (
       ['get', 'list'].includes(action) &&
@@ -578,6 +589,9 @@ const pass_identity = async (token, { halo_pass_secret, storage, fenced }) => {
     }
   if (harness)
     return { harness: harness.phone, id: harness.id, paths: harness.paths }
+  const key = attempt(() => verify_person_key(token, halo_pass_secret))
+  if (key && !(await person_key_revoked(storage, key)))
+    return { key: key.phone, key_id: key.key_id, paths: key.paths }
   const gate = attempt(() => verify_gate_pass(token, halo_pass_secret))
   if (gate) return gate
   const halo = attempt(() => verify_halo_pass(token, halo_pass_secret))
@@ -733,7 +747,7 @@ const alert_caller = alert_token => request => {
 
 /** A signed-in person, not a halo, harness, or recovery pass. */
 const person_only = who => {
-  if (!who?.phone || who.halo || who.harness || who.recovery)
+  if (!who?.phone || who.halo || who.harness || who.recovery || who.key)
     throw new Status(HTTP.UNAUTHORIZED)
   return who
 }
@@ -777,12 +791,99 @@ const answer_decision = async (
   return who
 }
 
+/** s1: mint, list, or remove a person key; null when the path is not one. */
+const person_key_call = async (
+  request,
+  response,
+  path,
+  { secret, storage, who_is }
+) => {
+  const listed = path === 'v1/person-keys'
+  const removed =
+    request.method === 'DELETE' && path.startsWith('v1/person-keys/')
+  if (!listed && !removed) return null
+  const who = await who_is(request)
+  const owner = person_only(who)
+  if (!removed)
+    await answer_person_keys(request, response, owner, { secret, storage })
+  else {
+    const key_id = path.slice('v1/person-keys/'.length)
+    const record = `${person_keys_folder(owner.phone)}${key_id}.json`
+    if (!(await storage.get(record))) throw new Status(HTTP.NOT_FOUND)
+    await storage.delete(record)
+    await answer_json(response, { removed: key_id })
+  }
+  return who
+}
+
 const answer_json = (response, value) => {
   response.writeHead(HTTP.OK, {
     'content-type': 'application/json',
     'cache-control': 'no-store'
   })
   response.end(JSON.stringify(value))
+}
+
+/** Where a person's keys are kept, one record per key so Remove can delete it. */
+const person_keys_folder = phone => `person-keys/${phone}/`
+
+/** s1: a key record; a key with no record was removed. */
+const person_key_revoked = async (storage, key) => {
+  const record = await storage.get(
+    `${person_keys_folder(key.phone)}${key.key_id}.json`
+  )
+  return !record
+}
+
+/** s1: POST v1/person-keys mints one; GET lists them; DELETE removes one. */
+const answer_person_keys = async (
+  request,
+  response,
+  who,
+  { secret, storage }
+) => {
+  const folder = person_keys_folder(who.phone)
+  const { method } = request
+  if (method === 'POST') {
+    let asked
+    try {
+      asked = JSON.parse((await read_body(request)).toString('utf8'))
+    } catch {
+      throw new Status(HTTP.BAD_REQUEST)
+    }
+    let minted
+    try {
+      minted = issue_person_key(
+        { phone: who.phone, days: Number(asked?.days), paths: asked?.paths },
+        secret
+      )
+    } catch {
+      throw new Status(HTTP.BAD_REQUEST)
+    }
+    const created = new Date().toISOString()
+    await storage.put(
+      `${folder}${minted.key_id}.json`,
+      `${JSON.stringify({ key_id: minted.key_id, paths: asked.paths, exp: minted.exp, created })}\n`
+    )
+    return answer_json(response, {
+      key: minted.pass,
+      key_id: minted.key_id,
+      exp: minted.exp
+    })
+  }
+  if (method === 'GET') {
+    const records = await storage.walk_meta(folder)
+    const keys = await Promise.all(
+      Object.keys(records)
+        .filter(name => name.endsWith('.json'))
+        .map(async name => {
+          const body = await storage.get(`${folder}${name}`)
+          return JSON.parse(body.body.toString('utf8'))
+        })
+    )
+    return answer_json(response, { keys })
+  }
+  throw new Status(HTTP.METHOD_NOT_ALLOWED)
 }
 
 /** GET v1/orgs: the caller's orgs, and whether they are the network admin who may start one. */
@@ -1589,6 +1690,12 @@ export const sync_service = ({
       await answer_org_call({ request, response, org_call, who, storage })
       return caller
     }
+    const key_caller = await person_key_call(request, response, path, {
+      secret: halo_pass_secret,
+      storage,
+      who_is
+    })
+    if (key_caller) return key_caller
     if (route === 'POST v1/git-token') {
       const who = await who_is(request)
       if (!who?.harness) throw new Status(HTTP.UNAUTHORIZED)

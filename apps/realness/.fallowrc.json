@@ -243,43 +243,7 @@
           "symbol-use",
           "api-surface"
         ],
-        "project_config_hash": "sha256:80cc185636d718891461e2f48c3f33ac213464466078b33ab14e6b6aa297a115",
-        "backend_family": "typescript-go",
-        "completeness": "unavailable"
-      },
-      "totalIssues": 2,
-      "unusedFiles": 0,
-      "unusedExports": 2,
-      "unusedTypes": 0,
-      "unusedDependencies": 0,
-      "unusedDevDependencies": 0,
-      "unusedOptionalDependencies": 0,
-      "unusedEnumMembers": 0,
-      "unusedClassMembers": 0,
-      "unresolvedImports": 0,
-      "unlistedDependencies": 0,
-      "duplicateExports": 0,
-      "circularDependencies": 0,
-      "reExportCycles": 0,
-      "typeOnlyDependencies": 0,
-      "testOnlyDependencies": 0,
-      "devDependenciesInProduction": 0,
-      "boundaryViolations": 0,
-      "boundaryCoverageViolations": 0,
-      "boundaryCallViolations": 0,
-      "policyViolations": 0
-    }
-  },
-  "regression": {
-    "baseline":     {
-      "analysisIdentity": {
-        "mode": "type-aware",
-        "semantic_schema_version": 2,
-        "capabilities": [
-          "symbol-use",
-          "api-surface"
-        ],
-        "project_config_hash": "sha256:aab1fba953b18feb1f3ad7cc6c96e43319f0e9294bd46bdd4095b87091595f54",
+        "project_config_hash": "sha256:2167eabaa2f3683fd72184836d9c2d5de0365846f64e7fdde51ff5586facbca1",
         "backend_family": "typescript-go",
         "completeness": "unavailable"
       },
