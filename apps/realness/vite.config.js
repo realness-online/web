@@ -189,7 +189,8 @@ export default define_config(({ mode }) => ({
       'checks/**',
       '**/test/**',
       'src/app/wasm/tracer.js',
-      'src/app/prerender/toc.js'
+      'src/app/prerender/toc.js',
+      'scripts/*.html'
     ],
     rules: {
       'compat/compat': 'error',
@@ -351,7 +352,8 @@ export default define_config(({ mode }) => ({
       'coverage/',
       'public/*.worker.js',
       'src/app/wasm/tracer.js',
-      'src/app/prerender/toc.js'
+      'src/app/prerender/toc.js',
+      'scripts/*.html'
     ]
   },
   build: {

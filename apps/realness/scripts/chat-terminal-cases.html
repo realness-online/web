@@ -1,0 +1,121 @@
+<h1>Chat replies that assume a terminal</h1>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T22-04-42-090Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">add the drawings this page talks about to it, so we can talk about each one</span></dd><dt>reply</dt><dd><span itemprop="reply">All 4 drawings are now in the page.
+
+- Saved the SVGs next to `drawings.md` in `Runs/fixture/`
+- Replaced the table with one section per drawing: image, poster id, and a **Notes:** line for each
+
+I kept the original thought id and added a jump row at the top so you can hop to any drawing. Which one first?</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T21-53-09-081Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">where are you right now, and what can you see?</span></dd><dt>reply</dt><dd><span itemprop="reply">I'm in two places:
+
+**In the chat panel** — beside your page, *Drawing Animator*, at `/vault/+16282281824/plans/1795997000000`. I can read it and its 5 named items (1 thought, 4 posters) without you opening anything.
+
+**On your computer** — folder `/realness`, the project itself.
+
+What I see on the computer:
+- `artifacts/drawing-animator/` — 4 poster PNGs, 4 wrap HTML files, a `source/` folder
+- `source/` holds only **drawing-2.svg** and **drawing-3.svg**. Drawings 1 and 4 are missing there, though the plan says all 4 are saved beside it.
+- Both actors (including mine) are stopped — they wake on first use.
+
+Want me to pull all 4 drawings out of the posters and into `source/`?</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T21-53-09-081Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">what can you do by yourself, and what needs a computer?</span></dd><dt>reply</dt><dd><span itemprop="reply">**Myself, in this tab:**
+- List your thoughts and posters
+- Read any poster by itemid
+- Save a poster into a plan folder in the vault
+- Read the open page and its named items
+
+**Needs a computer:**
+- Run `motion.js` on a drawing
+- Render, screenshot, check 60 fps in Chrome
+- Write the combined 48 s SVG
+- Publish it
+
+**Correcting myself:** all 4 drawings *are* saved whole, in the vault plan folder — `1795991898382.svg`, `1795991923399.svg`, `1795991962232.svg`, `1795992164343.svg`. `artifacts/drawing-animator/source/` only has old copies of 2 and 3. My earlier &quot;drawings 1 and 4 missing&quot; was wrong — I looked in the wrong folder.
+
+`motion.js` and its test sit in that same plan folder, and `Runs/` has your eval runs.
+
+Next real step on the plan is **a1**: pick the objects inside drawing 1. That needs a computer to read the paths.</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T21-53-09-081Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">add the drawings this page talks about to it, so we can talk about each one</span></dd><dt>reply</dt><dd><span itemprop="reply">All 4 drawings now sit in this page's own folder and show on it, numbered 1–4.
+
+- `1795991898382.svg` — Drawing 1
+- `1795991923399.svg` — Drawing 2
+- `1795991962232.svg` — Drawing 3
+- `1795992164343.svg` — Drawing 4
+
+Each heading keeps its itemid, so say &quot;drawing 3&quot; and I know which one you mean.
+
+Want me to look at drawing 1 first and list the objects in it?</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T18-01-46-379Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">where are you right now, and what can you see?</span></dd><dt>reply</dt><dd><span itemprop="reply">Two places.
+
+**This tab:** your open page, the plan *Drawing Animator*. It names 5 items: 1 thought and 4 posters.
+
+**Your computer** (`realness-a8d02b40`, stopped until I use it, now awake): I'm in `/realness`. I can see:
+
+- `artifacts/drawing-animator/` — poster-1..4.png, d1.png, wrap-1..4.html, and `source/drawing-2.svg`, `source/drawing-3.svg`. No drawing-1 or drawing-4 SVG yet.
+- `vault/Projects/realness-drawing-animator/` — index.md, capture.js, motion.js, motion.test.js
+- `artifacts/realness/` — two big exec logs
+
+So I have 2 of the 4 drawings as vectors. Drawings 1 and 4 are still only PNGs, which matches the plan's note.</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T18-01-46-379Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">what can you do by yourself, and what needs a computer?</span></dd><dt>reply</dt><dd><span itemprop="reply">**In this tab, alone** (no computer):
+
+- List all your thoughts, newest first — with their statements and poster ids.
+- Read any item on the open page by itemid.
+- Save any poster, whole as SVG, into a vault folder — like this plan's folder.
+- That's the lot. I can't touch a file or run anything from here.
+
+**Needs a computer:**
+
+- Reading or writing files: `motion.js`, the SVG sources, `index.md`.
+- Running `node motion.js in.svg out.svg`, and Chrome screenshots.
+- Long work — a4 and a5 (3 more drawings, then the combined loop) — wants the plan's actor, and this plan has none yet.
+
+One thing that decides which side the work lands on: drawing 1 failed to save last time (&quot;Poster SVG missing after show&quot;), and drawing 4 saved as an empty 16×16. Saving by itemid is the tab's job, so that's mine to retry before any node script runs.</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T18-06-46-170Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">where are you right now, and what can you see?</span></dd><dt>reply</dt><dd><span itemprop="reply">Here, in the chat panel beside your **Drawing Animator** plan page.
+
+**In the tab I can see:**
+- You, signed in as the person on this plan.
+- The plan's own page — 5 named items: 1 thought and its 4 posters.
+- The plan text: where it stands, the nodes, the notes.
+
+**On your computer (running):**
+- `/realness` — the project.
+- `vault/Projects/realness-drawing-animator/` — all 4 drawings saved whole (1795991898382, 1795991923399, 1795991962232, 1795992164343), plus `motion.js` and `index.md`.
+- `artifacts/drawing-animator/` — my scratch: 4 poster PNGs, `d1.png`, 4 wrap pages, and only `drawing-2.svg` + `drawing-3.svg` in `source/`.
+
+**Also:** a second computer, stopped.
+
+Want me to pick up at a1 — look at one drawing and find its objects?</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T18-06-46-170Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">what can you do by yourself, and what needs a computer?</span></dd><dt>reply</dt><dd><span itemprop="reply">**Two halves: the tab, and the computer.**
+
+| I do here, in the tab | Needs a computer |
+|---|---|
+| List your thoughts | Run `node motion.js in.svg out.svg` |
+| Read a poster by its id | Write and test scripts |
+| Save a drawing into this plan's folder | Run the specs |
+| Read this plan and its text | Render in Chrome, take screenshots |
+| Look at a drawing once it's rendered | Export to the vault |
+
+**Where this plan's nodes land:**
+- a1 — I look at the drawing here, but a computer has to render it first.
+- a0, a2 — computer.
+- a3 — computer renders, you and I review here.
+- a4, a5 — long runs, so the plan's actor does them.
+- e0 — computer exports, I publish the poster by its id.
+
+**The actor:** none on this plan yet. I can start one.
+
+**Only you can do:** say whether the motion reads well.
+
+Start at a1?</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T22-02-57-721Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">add the drawings this page talks about to it, so we can talk about each one</span></dd><dt>reply</dt><dd><span itemprop="reply">Done. The 4 drawings are now on the page, one section each.
+
+- Files saved next to the note: `1795991898382.svg` … `1795992164343.svg` (all 512×683, portrait).
+- Each drawing has its own heading, the picture, its poster id, and two blank lines: **What it is** and **To change**.
+- Links at the top jump to drawing 1–4.
+
+Want me to fill in a first pass on &quot;What it is&quot; for each?</span></dd></dl></article>
+<article itemscope itemtype="/chat-case"><dl><dt>session</dt><dd><span itemprop="session">2026-12-03T22-09-56-197Z_r-TCJiSTErFm6oQ0etEPAaYDOj</span></dd><dt>asked</dt><dd><span itemprop="asked">add the drawings this page talks about to it, so we can talk about each one</span></dd><dt>reply</dt><dd><span itemprop="reply">Added — the page now shows all 4 drawings.
+
+- Saved each poster SVG into the page's folder: `1795991898382.svg`, `1795991923399.svg`, `1795991962232.svg`, `1795992164343.svg`
+- Edited `drawings.md` so each drawing sits under its own heading (1–4) with the poster itemid below it
+
+Ready to talk about each one — say which number.</span></dd></dl></article>
