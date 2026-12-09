@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A plan tells its story in the Vault** - A plan with a Promote section
+  gets a Work and Story switch. A finished plan opens on its story.
+- **Diagrams color their series from Realness** - Charts with several series
+  use the Realness fills in place of their own colors.
 - **A plan opens without waiting for the list** - The plan an address names
   is read on its own first, so it shows while the full list loads.
 - **Buying credits asks for a card and an email only** - Checkout takes card
