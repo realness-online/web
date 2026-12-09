@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Chat starts and stops the actor itself** - Chat wakes the actor a plan
+  needs, sends the turn, and puts the actor back to sleep when the work is
+  done. It never asks you to start one, and there is no button.
+- **An actor fits in 1 GiB** - Actors were sized for models at 4 GiB. They
+  run pi and plan scripts, so the same halo now holds about 30 of them.
+- **Plan filters name where a plan lives** - Filters read My vault, then each
+  org, then Commons. A plan may carry a `topic:` line to add its own filter,
+  and a filter with one plan stays hidden.
+- **A plan shows when its actor runs** - A play icon marks the plan whose
+  actor is running, so a long turn is visible from the list.
+- **Terminal sign-in asks for the code the terminal prints** - The sign-on
+  page asks for the six digits `realness login` prints and sends nothing
+  until they match, so a program that opens the page unseen gets nothing.
+- **Sign out sits above Advanced** - The account page offers Sign out before
+  the tools Advanced reveals, not after them.
+
 ## v3.0.9 - 2026-12-09
 
 - **Chat remembers after a break** - A pause no longer starts chat over;
