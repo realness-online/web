@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Chat remembers after a break** - A pause no longer starts chat over;
+  it keeps the whole conversation.
+- **Long chats stay quick** - Chat draws the newest turns and shows older
+  ones when you scroll up.
+- **Chat talks in pages and items** - Replies name a plan by its title and a
+  poster by its number or link, never a file, folder, or command.
+
 ## v3.0.8 - 2026-12-09
 
 - **A plan tells its story in the Vault** - A plan with a Promote section
