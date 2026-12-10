@@ -23,8 +23,8 @@ const seed_for = (t, record_mib) => {
   const store = {
     seed_dir,
     template,
-    kernel: '/opt/fc/vmlinux-6.1.155',
-    firecracker_version: 'Firecracker v1.17.0',
+    kernel: '/opt/fc/vmlinux-6.1.188',
+    firecracker_version: 'Firecracker v1.18.0',
     vcpus: 2,
     mib: ACTOR_MIB
   }
@@ -41,8 +41,8 @@ it('a1: actors default to 1 GiB, sized for pi and plan scripts, not models', () 
   assert.equal(ACTOR_MIB, 1024)
 })
 
-it('local boxes default to 4 GiB, room for the poster recipe at 3.3 GB', () => {
-  assert.equal(BOX_MIB, 4096)
+it('local boxes get the same memory as production actors', () => {
+  assert.equal(BOX_MIB, ACTOR_MIB)
 })
 
 it('a seed snapshotted at another memory size is rebuilt', t => {
@@ -70,8 +70,8 @@ it('a seed from before the model disk existed is rebuilt', t => {
   const store = {
     seed_dir,
     template: models,
-    kernel: '/opt/fc/vmlinux-6.1.155',
-    firecracker_version: 'Firecracker v1.17.0',
+    kernel: '/opt/fc/vmlinux-6.1.188',
+    firecracker_version: 'Firecracker v1.18.0',
     vcpus: 2,
     mib: ACTOR_MIB,
     models: null

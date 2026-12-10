@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="${ROOT:-/opt/fc}"
 IMG="${IMG:-$ROOT/app.ext4}"
-KERNEL="${KERNEL:-$ROOT/vmlinux-6.1.155}"
+KERNEL="${KERNEL:-$ROOT/vmlinux-6.1.188}"
 TAP="${TAP:-fc-tap0}"
 . "$(dirname "${BASH_SOURCE[0]}")/../../../lib/check.sh"
 check_start app-image-check

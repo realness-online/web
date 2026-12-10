@@ -15,7 +15,7 @@ if (!bucket || !token) {
 const store = new ActorStore({
   volume: '/opt/fc/actors/mnt',
   template: '/opt/fc/template.ext4',
-  kernel: '/opt/fc/vmlinux-6.1.155',
+  kernel: '/opt/fc/vmlinux-6.1.188',
   firecracker: '/opt/fc/firecracker'
 })
 const mirror = create_gcs({ bucket, token: async () => token })

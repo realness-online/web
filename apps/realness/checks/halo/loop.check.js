@@ -47,7 +47,7 @@ rm_sync(file, { force: true })
 const store = new ActorStore({
   volume,
   template: '/opt/fc/template.ext4',
-  kernel: '/opt/fc/vmlinux-6.1.155',
+  kernel: '/opt/fc/vmlinux-6.1.188',
   firecracker: '/opt/fc/firecracker'
 })
 const loops = new Loops(store, { file, mirror, deadline_ms: 60 * 60_000 })

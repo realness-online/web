@@ -10,7 +10,7 @@ mkdir -p "$RUN"
 cat > "$RUN/vmconfig.json" <<JSON
 {
   "boot-source": {
-    "kernel_image_path": "$ROOT/vmlinux-6.1.155",
+    "kernel_image_path": "$ROOT/vmlinux-6.1.188",
     "boot_args": "keep_bootcon console=ttyS0 reboot=k panic=1"
   },
   "drives": [

@@ -72,7 +72,7 @@ const actors = {
 }
 const apps = new AppStore({
   volume: fixtures,
-  kernel: '/opt/fc/vmlinux-6.1.155',
+  kernel: '/opt/fc/vmlinux-6.1.188',
   firecracker: '/opt/fc/firecracker'
 })
 const server = make_server(actors, apps)

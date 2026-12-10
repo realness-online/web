@@ -1003,7 +1003,7 @@ Cost and design facts. Build and runtime gotchas are below.
   is for the `artifacts.tar.gz` _inside_ the archive, not the archive the stream
   makes. A fresh gzip is not byte-identical, so compare after extracting.
 - Guest RNG comes from VMGenID on kernel >= 5.18; the wall clock needs VMClock
-  or a manual `clock_settime` after restore. arm64 reseeds on the CI 6.1.155
+  or a manual `clock_settime` after restore. arm64 reseeds on the CI 6.1.188
   kernel, and x1 re-proves it per-kernel.
 - A vsock device owns a host unix socket, one path per VM, and an actor's unix
   sockets must fit AF_UNIX's 108-byte limit, which is why the actors volume is

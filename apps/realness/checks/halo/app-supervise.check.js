@@ -36,7 +36,7 @@ const returns = async (record, before, seconds = 90) => {
 const fixtures = mkdtemp_sync('/opt/fc/actors/mnt/.app-supervise-check-')
 const options = {
   volume: fixtures,
-  kernel: '/opt/fc/vmlinux-6.1.155',
+  kernel: '/opt/fc/vmlinux-6.1.188',
   firecracker: '/opt/fc/firecracker'
 }
 let apps = new AppStore(options)
