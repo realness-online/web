@@ -524,9 +524,7 @@
                 :style="variant_bar_paint(combo.a, combo.b)"
                 @click="preview = { a: combo.a, b: combo.b }">
                 <span aria-hidden="true"></span>
-                <p>
-                  <samp>{{ combo.a }}</samp> · <samp>{{ combo.b }}</samp>
-                </p>
+                <p><samp>{{ combo.a }}</samp> · <samp>{{ combo.b }}</samp></p>
               </button>
             </li>
           </ul>

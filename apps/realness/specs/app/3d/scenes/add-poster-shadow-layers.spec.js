@@ -101,10 +101,9 @@ describe('add_poster_shadow_layers', () => {
       color_space: THREE.NoColorSpace
     })
 
-    const painted =
-      /** @type {THREE.Mesh} */ (
-        root.getObjectByName('shadow-background')
-      ).material
+    const painted = /** @type {THREE.Mesh} */ (
+      root.getObjectByName('shadow-background')
+    ).material
     expect(painted.alphaMap).toBeTruthy()
     expect(painted.map.wrapS).toBe(THREE.MirroredRepeatWrapping)
     expect(painted.map.wrapT).toBe(THREE.MirroredRepeatWrapping)
@@ -144,8 +143,8 @@ describe('add_poster_shadow_layers', () => {
       })
     )
 
-    const flat =
-      /** @type {THREE.Mesh} */ (root.getObjectByName('shadow-bold')).material
+    const flat = /** @type {THREE.Mesh} */ (root.getObjectByName('shadow-bold'))
+      .material
     expect(flat.map).toBeTruthy()
     expect(flat.alphaMap).toBeNull()
 

@@ -1023,9 +1023,12 @@ describe('App.vue', () => {
       return input.trigger('change')
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
       mock_select_photo.mockClear()
       mock_open_camera.mockClear()
+      await new Promise(resolve =>
+        requestAnimationFrame(() => setTimeout(resolve, 0))
+      )
     })
 
     it('navigates to thoughts before upload when not on home', async () => {

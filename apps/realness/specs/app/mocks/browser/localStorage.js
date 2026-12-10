@@ -76,13 +76,11 @@ const create_memory_local_storage = () => {
 }
 
 const memory_storage = create_memory_local_storage()
-globalThis.localStorage = memory_storage
-if (typeof window !== 'undefined')
-  Object.defineProperty(window, 'localStorage', {
-    value: memory_storage,
-    writable: true,
-    configurable: true
-  })
+Object.defineProperty(globalThis, 'localStorage', {
+  value: memory_storage,
+  writable: true,
+  configurable: true
+})
 
 beforeEach(() => {
   memory_storage.clear()

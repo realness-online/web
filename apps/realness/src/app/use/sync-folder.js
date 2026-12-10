@@ -380,10 +380,13 @@ const gather_poster_items = async me => {
     : []
   for (const items of archives) for (const item of items) created.add(item)
 
-  return [...created].map(c => /** @type {Item} */ ({
-    id: /** @type {Id} */ (`${me}/posters/${c}`),
-    type: 'posters'
-  }))
+  return [...created].map(
+    c =>
+      /** @type {Item} */ ({
+        id: /** @type {Id} */ (`${me}/posters/${c}`),
+        type: 'posters'
+      })
+  )
 }
 
 /**
