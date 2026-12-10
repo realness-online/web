@@ -30,7 +30,7 @@
     "idb-keyval": "^6.2.2"
   },
   "peerDependencies": {
-    "firebase": "^12.0.0"
+    "firebase": "^12.0.0 || ^13.0.0"
   },
   "peerDependenciesMeta": {
     "firebase": {
