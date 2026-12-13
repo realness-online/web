@@ -1228,7 +1228,7 @@ export class BoxStore extends Store {
    * @param {Actor} record
    */
   async #current(record) {
-    if (record.state === 'stopped' || this.is_busy(record.id)) return
+    if (this.is_busy(record.id)) return
     const stale = stale_code(record.code, this.code_now())
     if (!stale.length) return
     if (
