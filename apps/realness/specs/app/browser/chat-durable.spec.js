@@ -722,6 +722,26 @@ describe('chat with the real Durable browser bundle', () => {
     listener.close()
   })
 
+  it('saves on hide and leave without disturbing the conversation', async () => {
+    const value = chat()
+    replies.push({ content: 'Kept.' })
+    await send(value, 'Hide me.')
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'hidden',
+      configurable: true
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('pagehide'))
+    delete document.visibilityState
+    expect(value.messages.value.map(message => message.text)).toEqual([
+      'Hide me.',
+      'Kept.'
+    ])
+    replies.push({ content: 'Still here.' })
+    await send(value, 'Again.')
+    expect(value.messages.value.at(-1).text).toBe('Still here.')
+  })
+
   it('shows the model reasoning beside the answer, live and after reopening', async () => {
     const value = chat()
     replies.push({ reasoning: 'Check the folder first.', ...bash_reply() })
