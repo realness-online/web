@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.1.1 - 2026-12-13
+
 - **Chat runs pi 1.10.0** - The browser bundle, the actor image, and the
   pinned runtime run the newer pi fork.
 - **Actors boot kernel 6.1.194** - The image carries the kernel we built
