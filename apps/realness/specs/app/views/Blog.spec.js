@@ -14,9 +14,15 @@ import {
   mount
 } from '@vue/test-utils'
 
-const { load_blog } = vi.hoisted(() => ({ load_blog: vi.fn() }))
+const { load_blog, article_note, use_poster_on_article } = vi.hoisted(() => ({
+  load_blog: vi.fn(),
+  article_note: vi.fn(),
+  use_poster_on_article: vi.fn()
+}))
 
-vi.mock('@/blog/vault-blog', () => ({ load_blog }))
+vi.mock('@/blog/vault-blog', () => ({ load_blog, article_note }))
+
+vi.mock('@/blog/pick-poster', () => ({ use_poster_on_article }))
 
 vi.mock('@/utils/settled-user', () => ({ settled_token: async () => null }))
 
@@ -56,7 +62,10 @@ const at_page = () =>
         'router-link': router_link_stub,
         AsPosterPicker: {
           props: ['choices'],
-          template: '<aside aria-label="Your posters"></aside>'
+          emits: ['pick', 'close'],
+          template: `<aside aria-label="Your posters"><button
+            type="button" @click="$emit('pick', '/+1555/posters/9')">Poster
+            nine</button></aside>`
         }
       }
     }
@@ -64,7 +73,11 @@ const at_page = () =>
 
 const shows = html => load_blog.mockResolvedValue(html)
 
-after_each(() => load_blog.mockReset())
+after_each(() => {
+  load_blog.mockReset()
+  article_note.mockReset()
+  use_poster_on_article.mockReset()
+})
 
 describe('@/views/Blog', () => {
   it('shows the renderer index: posters, dates, and each article link', async () => {
@@ -104,6 +117,39 @@ describe('@/views/Blog', () => {
     expect(page.find('aside[aria-label="Your posters"]').exists()).toBe(false)
     await page.get('button.pick-poster').trigger('click')
     expect(page.find('aside[aria-label="Your posters"]').exists()).toBe(true)
+  })
+
+  it('puts a picked poster on the note and the card', async () => {
+    const bare = INDEX_HTML.replace(
+      '<img src="/posters/p.svg" alt="" loading="lazy">',
+      '<button type="button" class="pick-poster" aria-label="Add a poster"></button>'
+    )
+    load_blog
+      .mockResolvedValueOnce(bare)
+      .mockResolvedValueOnce(
+        INDEX_HTML.replace('/posters/p.svg', '/v1/poster/nine.svg')
+      )
+    article_note.mockResolvedValue({
+      path: 'Areas/Blog/2026/two.md',
+      text: 'x'
+    })
+    localStorage.me = '/+1555'
+    const page = at_page()
+    await flush_promises()
+    await page.get('button.pick-poster').trigger('click')
+    await page.get('aside[aria-label="Your posters"] button').trigger('click')
+    await flush_promises()
+    expect(article_note).toHaveBeenCalledWith('/+1555/articles/2', null)
+    expect(use_poster_on_article).toHaveBeenCalledWith({
+      me: '/+1555',
+      poster_id: '/+1555/posters/9',
+      path: 'Areas/Blog/2026/two.md',
+      text: 'x'
+    })
+    expect(page.find('aside[aria-label="Your posters"]').exists()).toBe(false)
+    expect(page.get('article img').attributes('src')).toBe(
+      '/v1/poster/nine.svg'
+    )
   })
 
   it('says so when the index cannot load', async () => {

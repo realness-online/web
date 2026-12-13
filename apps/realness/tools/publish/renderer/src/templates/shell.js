@@ -53,7 +53,7 @@ export const shell = (site, title, body, meta = {}, watch = false) => {
     ${plans ? '<script type="module" src="/scripts/plan-covers.js"></script>\n    <script type="module" src="/scripts/plan-filter.js"></script>' : ''}
     <link rel="stylesheet" href="/scripts/diagrams.css">
     <script type="module" src="/scripts/diagrams.js"></script>
-    ${plates ? '<script type="module" src="/scripts/plates.js"></script>' : ''}
+    ${plates ? '<script type="module">import { attach_plates } from \'/scripts/plates.js\'; attach_plates(document)</script>' : ''}
     ${watch ? '<script type="module" src="/scripts/live-reload.js"></script>' : ''}
   </head>
   <body>

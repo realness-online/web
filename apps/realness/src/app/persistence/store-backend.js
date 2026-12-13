@@ -91,6 +91,7 @@ export const after_directory = async itemids => {
 }
 
 /**
+ * A body the store already holds is not sent again.
  * storage.rules refuse to overwrite a poster the prints webhook tagged sold.
  * Keep the stored copy, sale and all; sync swaps it in for the local edit.
  * Throwing would strand the offline queue behind a lock it never releases.
@@ -100,6 +101,10 @@ export const after_directory = async itemids => {
  * @returns {Promise<object>} the upload, or the stored copy's metadata
  */
 const upload_unless_sold = async (path, body, meta) => {
+  const stored_hash = (await metadata(path).catch(() => null))?.customMetadata
+    ?.hash
+  const { hash, version } = meta?.customMetadata ?? {}
+  if (stored_hash && [hash, version].includes(stored_hash)) return null
   try {
     return await upload(path, body, meta)
   } catch (error) {

@@ -90,7 +90,7 @@ export const refresh_vault = async ({
   const folders = changed_folders(page, seen).filter(
     folder => folder === 'vault' || folder.startsWith('vault/')
   )
-  const started = await read_start_copy(state).catch(() => new Map())
+  const started = await read_start_copy(state)
   for (const folder of folders) {
     const remote = await remote_files(store, folder)
     for (const [path, version] of Object.entries(remote)) {

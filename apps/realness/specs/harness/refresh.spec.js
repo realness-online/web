@@ -12,6 +12,7 @@ import { disk } from '#root/src/can/disk.js'
 import { store_of } from '#root/src/can/store.js'
 import { actor_client } from '#root/src/harness/actor.js'
 import { refresh_actor, refresh_vault } from '#root/src/harness/refresh.js'
+import { return_files } from '#root/src/harness/return.js'
 import { own_versions, write_start_copy } from '#root/src/harness/start-copy.js'
 import { issue_harness_pass } from '#root/src/sign-on/node/recovery-pass.js'
 import { rights } from '#root/src/sync/rights.js'
@@ -94,6 +95,35 @@ it('an actor keeps its own change to a file the cloud moved', async () => {
       await readFile(join(root, 'vault/Projects/plan.md'), 'utf8'),
       'actor work\n'
     )
+  } finally {
+    await new Promise(done => server.close(done))
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+it('a lost start copy never sends untouched files home as new', async () => {
+  const { directory, root, state, storage, server, url, issue } = await setup()
+  try {
+    await rm(join(state, 'start-copy.html'))
+    await storage.put(`people/${phone}/vault/Projects/added.md`, 'cloud\n')
+    await storage.rebuild(phone)
+    const { store } = await actor_client({ url, issue, state })
+    const refreshed = await refresh_vault({ root, state, store }).then(
+      () => 'ran',
+      () => 'refused'
+    )
+    /** @type {string[]} */
+    const sent = []
+    const returned = await return_files({
+      root,
+      state,
+      store: { hand_back: async path => void sent.push(path) }
+    }).then(
+      () => 'ran',
+      () => 'refused'
+    )
+    assert.deepEqual(sent, [])
+    assert.deepEqual([refreshed, returned], ['refused', 'refused'])
   } finally {
     await new Promise(done => server.close(done))
     await rm(directory, { recursive: true, force: true })

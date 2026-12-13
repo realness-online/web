@@ -9,7 +9,6 @@ import {
 
 const PLATES = '#root/tools/publish/renderer/static/scripts/plates.js'
 const OPEN = 'data-plate-focus'
-const STYLE = 'plate-preview'
 
 /** @type {(root: Document | HTMLElement) => () => void} */
 let attach_plates
@@ -17,10 +16,6 @@ let attach_plates
 let detach = null
 
 before_all(async () => {
-  Object.defineProperty(document, 'readyState', {
-    value: 'loading',
-    configurable: true
-  })
   ;({ attach_plates } = await import(PLATES))
 })
 
@@ -70,13 +65,7 @@ describe('plates a reader can enlarge', () => {
   it('opens a plate, marks the page, and offers Close', () => {
     page()
     const plate = document.querySelector('.plate')
-    console.log(
-      'ready',
-      document.readyState,
-      document.querySelectorAll('.plate').length
-    )
     plate.click()
-    console.log('after', plate.className)
     expect(plate.classList.contains('focused')).toBe(true)
     expect(plate.getAttribute('aria-expanded')).toBe('true')
     expect(document.documentElement.hasAttribute(OPEN)).toBe(true)
@@ -145,28 +134,6 @@ describe('plates a reader can enlarge', () => {
       })
     )
     expect(document.querySelector('.focused')).toBe(null)
-  })
-
-  it('shows every frame step while focused, and drops it on close', () => {
-    document.body.innerHTML = `
-      <section class="plates">
-        <figure class="plate">
-          <iframe title="Steps"></iframe>
-        </figure>
-      </section>`
-    detach = attach_plates(document)
-    const plate = document.querySelector('.plate')
-    const frame = plate.querySelector('iframe')
-    expect(frame.contentDocument.getElementById(STYLE)).not.toBe(null)
-
-    plate.click()
-    expect(frame.contentDocument.getElementById(STYLE)).toBe(null)
-
-    const again = document.createElement('style')
-    again.id = STYLE
-    frame.contentDocument.head.append(again)
-    frame.dispatchEvent(new Event('load'))
-    expect(frame.contentDocument.getElementById(STYLE)).not.toBe(null)
   })
 
   it('detaching stops the page answering a click', () => {

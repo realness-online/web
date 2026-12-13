@@ -47,8 +47,8 @@ it('poster labels and attributes cannot insert new HTML attributes', () => {
 it('a body with plate groups loads the focus script', () => {
   const { shell } = create_templates(site, {})
   const plates = '<div class="plates"><figure class="plate">x</figure></div>'
-  assert.match(shell('T', plates), /src="\/scripts\/plates.js"/)
-  assert.doesNotMatch(shell('T', '<p>plain</p>'), /src="\/scripts\/plates.js"/)
+  assert.match(shell('T', plates), /\/scripts\/plates.js/)
+  assert.doesNotMatch(shell('T', '<p>plain</p>'), /\/scripts\/plates.js/)
 })
 
 it('a page as the header image shows in a frame', () => {

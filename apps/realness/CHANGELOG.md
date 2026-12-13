@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Saves only when something changed** - The page checks the stored
+  copy first and sends nothing when it already matches.
+- **Actor files come back safely** - A file an actor hands back is recorded
+  as it goes, so a stopped return never sends it twice.
+- **Small screens get a More menu** - About and Legal sit behind a `…`
+  button so the top bar fits on one line. Terminal shows its icon.
+- **Diagram plates open cleanly** - A lone plate fills the row, a focused
+  plate fills the screen, and links in a caption work.
+- **Every actor box is 1 GiB** - Boxes match the actor size.
+
 ## v3.0.10 - 2026-12-09
 
 - **Chat starts and stops the actor itself** - Chat wakes the actor a plan

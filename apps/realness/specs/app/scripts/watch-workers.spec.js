@@ -24,6 +24,11 @@ describe('watch-workers main', () => {
     expect(started[0].args).toContain('--watch')
   })
 
+  it('lets the parallel builds share the project lock', () => {
+    const { started } = setup()
+    for (const { args } of started) expect(args).toContain('--bypass-lock')
+  })
+
   it('ignores a clean exit', () => {
     const { started, exit } = setup()
     started[0].child.emit('exit', 0)

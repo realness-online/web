@@ -4,11 +4,11 @@ import {
   copyFileSync as copy_file_sync,
   existsSync as exists_sync,
   mkdirSync as mkdir_sync,
-  readFileSync as read_file_sync,
-  writeFileSync as write_file_sync
+  readFileSync as read_file_sync
 } from 'node:fs'
 import path from 'node:path'
 import { out_path } from './lib/output.js'
+import { write_changed } from './lib/write-changed.js'
 import { product_paths } from '#root/src/settings/layout.js'
 
 const project_root = file_url_to_path(new URL('.', import.meta.url))
@@ -46,7 +46,7 @@ const sync_tracer_wasm = () => {
 
   mkdir_sync(path.dirname(tracer_output_path), { recursive: true })
   mkdir_sync(path.dirname(wasm_output_path), { recursive: true })
-  write_file_sync(tracer_output_path, tracer_output)
+  write_changed(tracer_output_path, tracer_output)
   copy_file_sync(wasm_source_path, wasm_output_path)
 }
 

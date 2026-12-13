@@ -1,33 +1,8 @@
 const focused_class = 'focused'
 const open_attr = 'data-plate-focus'
-const preview_id = 'plate-preview'
-const preview_css = 'svg .step.dim, svg .step.off { opacity: 0.35 }'
-
-/**
- * Show every step of a slide deck at once, so a small plate reads as a whole
- * diagram rather than one empty stage.
- * @param {Element} plate
- * @param {boolean} on
- */
-const preview = (plate, on) => {
-  for (const frame of plate.querySelectorAll('iframe')) {
-    const doc = frame.contentDocument
-    const existing = doc?.getElementById(preview_id)
-    if (!on) {
-      existing?.remove()
-      continue
-    }
-    if (!doc?.head || existing) continue
-    const style = doc.createElement('style')
-    style.id = preview_id
-    style.textContent = preview_css
-    doc.head.append(style)
-  }
-}
 
 /** @param {Element} plate */
 const close = plate => {
-  preview(plate, true)
   plate.classList.remove(focused_class)
   plate.setAttribute('aria-expanded', 'false')
   plate.querySelector('.plate-close')?.remove()
@@ -37,7 +12,6 @@ const close = plate => {
 
 /** @param {Element} plate */
 const open = plate => {
-  preview(plate, false)
   plate.classList.add(focused_class)
   plate.setAttribute('aria-expanded', 'true')
   document.documentElement.setAttribute(open_attr, '')
@@ -67,10 +41,6 @@ const enhance = root => {
       const caption = document.createElement('figcaption')
       caption.textContent = title
       plate.append(caption)
-    }
-    for (const frame of plate.querySelectorAll('iframe')) {
-      frame.addEventListener('load', () => preview(plate, true))
-      preview(plate, true)
     }
   }
 }
@@ -116,7 +86,3 @@ export const attach_plates = root => {
   root.addEventListener('keydown', on_key, { signal })
   return () => controller.abort()
 }
-
-if (document.readyState === 'loading')
-  document.addEventListener('DOMContentLoaded', () => attach_plates(document))
-else attach_plates(document)

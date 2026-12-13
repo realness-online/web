@@ -52,6 +52,23 @@ describe('upload', () => {
     warn.mockRestore()
   })
 
+  it('sends nothing when the store already holds the same body', async () => {
+    vi.mocked(metadata).mockResolvedValue({ customMetadata: { hash: 'v1' } })
+    const meta = { customMetadata: { hash: 'h1', version: 'v1' } }
+
+    await backend.upload('people/+1/index.html', 'html', meta)
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('sends a body that changed', async () => {
+    vi.mocked(metadata).mockResolvedValue({ customMetadata: { hash: 'v0' } })
+    vi.mocked(upload).mockResolvedValue({})
+    const meta = { customMetadata: { hash: 'h1', version: 'v1' } }
+
+    await backend.upload('people/+1/index.html', 'html', meta)
+    expect(upload).toHaveBeenCalled()
+  })
+
   it('still throws a refusal that is not a sale', async () => {
     vi.mocked(upload).mockRejectedValue(refused)
     vi.mocked(metadata).mockResolvedValue({ customMetadata: {} })

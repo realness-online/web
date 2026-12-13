@@ -47,17 +47,28 @@ export const return_files = async ({ root, state, store }) => {
   const now = await own_versions(root)
   /** @type {{ written: string[], deleted: string[], refused: string[] }} */
   const report = { written: [], deleted: [], refused: [] }
-  for (const [path, version] of now) {
-    if (path === STARTER_FILE || started.get(path) === version) continue
-    const bytes = await read_file(join(root, path))
-    const taken = await hand_back(store, path, bytes, started.get(path) ?? null)
-    report[taken ? 'written' : 'refused'].push(path)
+  const sent = new Map(started)
+  try {
+    for (const [path, version] of now) {
+      if (path === STARTER_FILE || started.get(path) === version) continue
+      const bytes = await read_file(join(root, path))
+      const taken = await hand_back(
+        store,
+        path,
+        bytes,
+        started.get(path) ?? null
+      )
+      sent.set(path, version)
+      report[taken ? 'written' : 'refused'].push(path)
+    }
+    for (const [path, version] of started) {
+      if (path === STARTER_FILE || now.has(path)) continue
+      const taken = await hand_back(store, path, null, version)
+      sent.delete(path)
+      report[taken ? 'deleted' : 'refused'].push(path)
+    }
+  } finally {
+    await write_start_copy(root, state, sent)
   }
-  for (const [path, version] of started) {
-    if (path === STARTER_FILE || now.has(path)) continue
-    const taken = await hand_back(store, path, null, version)
-    report[taken ? 'deleted' : 'refused'].push(path)
-  }
-  await write_start_copy(root, state, now)
   return report
 }

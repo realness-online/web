@@ -110,13 +110,17 @@ describe('@/views/Article', () => {
         src="/v1/blog-diagram/one.svg" alt="One home" loading="lazy"></figure>
         </div></section></article>`
     })
-    const page = show()
+    const page = mount(Article, {
+      attachTo: document.body,
+      global: { stubs: { 'router-link': router_link_stub } }
+    })
     await flush_promises()
     const plate = page.get('.plates > .plate')
     expect(plate.attributes('role')).toBe('button')
     expect(plate.get('figcaption').text()).toBe('One home')
     await plate.trigger('click')
     expect(page.get('.plate').classes()).toContain('focused')
+    page.unmount()
   })
 
   it('says so when no article has that address', async () => {

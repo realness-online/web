@@ -183,12 +183,23 @@ describe('one menu on every page', () => {
       expect(wrapper.find('details').exists()).toBe(false)
       expect(
         wrapper
-          .get('nav > menu')
-          .findAll('a')
+          .findAll('nav > menu > a')
           .map(link => link.attributes('aria-label') ?? link.text())
       ).toEqual(['Vault', 'About', 'Legal'])
       wrapper.unmount()
     }
+  })
+
+  it('folds About and Legal behind a more button for phones', () => {
+    const wrapper = mount()
+    expect(wrapper.get('nav > menu > button').attributes('popovertarget')).toBe(
+      'site-more'
+    )
+    expect(wrapper.findAll('#site-more > a').map(link => link.text())).toEqual([
+      'About',
+      'Legal'
+    ])
+    wrapper.unmount()
   })
 
   it('d1: keeps the About link in the experience the reader is in', () => {

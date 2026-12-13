@@ -42,6 +42,7 @@ vi.mock('@/utils/serverless', () => ({
   me: mock_me,
   current_user: mock_current_user,
   upload: vi.fn(),
+  metadata: vi.fn(async () => null),
   remove: vi.fn(),
   move: vi.fn(),
   directory: vi.fn(async () => ({ items: [], prefixes: [] }))

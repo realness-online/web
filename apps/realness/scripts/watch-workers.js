@@ -20,11 +20,15 @@ export const main = ({
     for (const child of children) child.kill('SIGTERM')
   }
   for (const worker_name of worker_names) {
-    const child = start('vp', ['build', '-c', 'workers.config.js', '--watch'], {
-      stdio: 'inherit',
-      shell: true,
-      env: { ...process.env, WORKER_NAME: worker_name }
-    })
+    const child = start(
+      'vp',
+      ['build', '-c', 'workers.config.js', '--watch', '--bypass-lock'],
+      {
+        stdio: 'inherit',
+        shell: true,
+        env: { ...process.env, WORKER_NAME: worker_name }
+      }
+    )
     child.on('exit', exit_code => {
       if (exit_code === 0) return
       stop_all()

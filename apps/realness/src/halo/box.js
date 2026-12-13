@@ -53,7 +53,7 @@ import { local_person_file } from '#root/src/harness/settings.js'
 import { issue_recovery_pass } from '#root/src/sign-on/node/recovery-pass.js'
 import { halo_pass_secret } from '#root/src/sign-on/node/halo-secret.js'
 import { hostname } from 'node:os'
-import { Mutex, PTY_PORT, check_command } from '#root/src/halo/actors.js'
+import { ACTOR_MIB, Mutex, PTY_PORT, check_command } from '#root/src/halo/actors.js'
 import { halo_packages } from '#root/src/settings/layout.js'
 import { ID_BYTES, MIB, MS_PER_DAY, MS_PER_SECOND } from '#root/lib/units.js'
 import {
@@ -86,7 +86,7 @@ const VERSIONS = 'published-versions'
 const EXPORTS = 'exports'
 const ARTIFACT_PATHS = ['realness']
 /** Per-box cgroup limits: one runaway box cannot starve the others. */
-export const BOX_MIB = 4096
+export const BOX_MIB = ACTOR_MIB
 export const BOX_CPUS = 2
 const BOX_PIDS = 1024
 const CPU_PERIOD = 100_000

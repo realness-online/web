@@ -43,7 +43,14 @@
       current: route?.path === '/vault'
     },
     ...(advanced.value
-      ? [{ name: 'Terminal', to: '/terminal', current: starts('/terminal') }]
+      ? [
+          {
+            name: 'Terminal',
+            to: '/terminal',
+            icon: 'terminal',
+            current: starts('/terminal')
+          }
+        ]
       : []),
     {
       name: 'About',
@@ -52,6 +59,10 @@
     },
     { name: 'Legal', to: '/terms', current: starts('/terms') }
   ])
+  const more = computed(() =>
+    links.value.filter(link => ['About', 'Legal'].includes(link.name))
+  )
+  const close_more = () => document.getElementById('site-more')?.hidePopover()
 </script>
 
 <template>
@@ -74,6 +85,24 @@
           link.name
         }}</template></router-link
       >
+      <button
+        type="button"
+        popovertarget="site-more"
+        aria-label="More"
+        title="More">
+        …
+      </button>
+      <menu id="site-more" popover>
+        <router-link
+          v-for="link in more"
+          :key="link.to"
+          :to="link.to"
+          replace
+          :aria-current="link.current ? 'page' : undefined"
+          @click="close_more"
+          >{{ link.name }}</router-link
+        >
+      </menu>
     </menu>
     <span data-identity>
       <a v-if="from_blog" :href="from_blog">←</a>
@@ -123,6 +152,35 @@
 
       & > a[href='/terms'] {
         font-size: smaller;
+      }
+
+      & > button {
+        display: none;
+        background: none;
+        border: none;
+        padding: 0;
+        color: var(--accent);
+        font-size: calc(var(--base-line) * 1.33);
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      & > menu[popover] {
+        margin: 0;
+        inset: auto;
+        top: calc(env(safe-area-inset-top, 0px) + var(--header-size));
+        left: var(--base-line);
+        padding: var(--base-line);
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--base-line);
+        background: var(--background);
+        border: 1px solid var(--accent);
+        border-radius: calc(var(--base-line) * 0.5);
+
+        &:not(:popover-open) {
+          display: none;
+        }
       }
     }
 
@@ -230,6 +288,19 @@
   @media (max-width: 40rem) {
     nav[itemtype$='/SiteNavigationElement'] {
       gap: calc(var(--base-line) * 0.5);
+
+      menu {
+        flex-wrap: nowrap;
+      }
+
+      & > menu > a[href='/terms'],
+      & > menu > a[href$='/about'] {
+        display: none;
+      }
+
+      & > menu > button {
+        display: block;
+      }
     }
   }
 </style>

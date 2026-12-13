@@ -206,6 +206,12 @@ figcaption {
   grid-area: 1 / 1;
   align-self: end;
   padding: var(--base-line);
+  pointer-events: none;
+
+  a {
+    pointer-events: auto;
+  }
+
   background: linear-gradient(
     to top,
     color-mix(in srgb, var(--basalt) 72%, transparent) 0%,
@@ -630,6 +636,11 @@ section[itemprop='articleBody'] {
     > .plate {
       flex: 1 1 14rem;
       max-inline-size: 20rem;
+
+      &:only-child {
+        flex-basis: 100%;
+        max-inline-size: 40rem;
+      }
       margin: 0;
       cursor: zoom-in;
       overflow: hidden;
@@ -644,6 +655,8 @@ section[itemprop='articleBody'] {
       & img {
         pointer-events: none;
         border-radius: 0;
+        justify-self: stretch;
+        transition: none;
       }
 
       & figcaption {
@@ -671,9 +684,11 @@ section[itemprop='articleBody'] {
     }
   }
 
-  .plate.focused {
+  > .plates > .plate.focused {
     position: fixed;
     inset: 0;
+    flex: none;
+    transform: none;
     z-index: 30;
     display: grid;
     place-content: center;
