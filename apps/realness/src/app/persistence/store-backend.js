@@ -101,15 +101,16 @@ export const after_directory = async itemids => {
  * @returns {Promise<object>} the upload, or the stored copy's metadata
  */
 const upload_unless_sold = async (path, body, meta) => {
-  const stored_hash = (await metadata(path).catch(() => null))?.customMetadata
-    ?.hash
-  const { hash, version } = meta?.customMetadata ?? {}
-  if (stored_hash && [hash, version].includes(stored_hash)) return null
+  const stored = await metadata(path).catch(() => null)
+  const stored_hash = stored?.customMetadata?.hash
+  const { hash, version } =
+    /** @type {{ customMetadata?: Record<string, string> }} */ (meta)
+      .customMetadata ?? {}
+  if (stored_hash && [hash, version].includes(stored_hash)) return stored
   try {
     return await upload(path, body, meta)
   } catch (error) {
     if (error?.code !== 'storage/unauthorized') throw error
-    const stored = await metadata(path).catch(() => null)
     if (stored?.customMetadata?.sold !== 'true') throw error
     console.warn(path, 'is sold; kept the stored copy')
     return stored

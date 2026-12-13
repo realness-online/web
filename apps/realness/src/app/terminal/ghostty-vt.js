@@ -156,121 +156,6 @@ export const apply_theme = (terminal, theme) => {
   if (result !== SUCCESS) throw new Error(`theme palette: ${result}`)
 }
 
-/**
- * Load the wasm engine and return a Terminal factory.
- * @param {URL|string|Uint8Array|ArrayBuffer} source bytes, or a URL to fetch
- */
-export const load_engine = async source => {
-  const bytes = await to_bytes(source)
-  const { instance } = await WebAssembly.instantiate(
-    /** @type {BufferSource} */ (bytes),
-    { env: { log: () => {} } }
-  )
-  const engine = new Engine(instance.exports)
-  check_version(engine)
-  return engine
-}
-
-const VERSION_MAJOR = 1
-
-const check_version = engine => {
-  const ptr = engine.ex.ghostty_version()
-  const memory = engine.bytes()
-  let end = ptr
-  while (memory[end] !== 0) end++
-  const version = new TextDecoder().decode(memory.slice(ptr, end))
-  if (Number(version.split('.')[0]) !== VERSION_MAJOR)
-    throw new Error(`ghostty-vt ${version}, expected ${VERSION_MAJOR}.x`)
-}
-
-const to_bytes = async source => {
-  if (source instanceof Uint8Array || source instanceof ArrayBuffer)
-    return source
-  const response = await fetch(source)
-  return new Uint8Array(await response.arrayBuffer())
-}
-
-class Engine {
-  constructor(ex) {
-    this.ex = ex
-  }
-
-  /** @returns {Uint8Array} a live view of wasm memory */
-  bytes() {
-    return new Uint8Array(this.ex.memory.buffer)
-  }
-
-  /** @returns {DataView} a live view of wasm memory */
-  view() {
-    return new DataView(this.ex.memory.buffer)
-  }
-
-  alloc(len) {
-    const ptr = this.ex.ghostty_wasm_alloc(len)
-    if (ptr === 0) throw new Error(`wasm alloc failed for ${len} bytes`)
-    return ptr
-  }
-
-  free(ptr, len) {
-    this.ex.ghostty_wasm_free(ptr, len)
-  }
-
-  /** Allocate an opaque out-parameter slot (4 bytes). */
-  alloc_opaque() {
-    const ptr = this.ex.ghostty_wasm_alloc_opaque()
-    if (ptr === 0) throw new Error('wasm opaque alloc failed')
-    return ptr
-  }
-
-  free_opaque(ptr) {
-    this.ex.ghostty_wasm_free_opaque(ptr)
-  }
-
-  take_opaque(slot) {
-    return this.ex.ghostty_wasm_take_opaque(slot)
-  }
-
-  write_bytes(ptr, data) {
-    this.bytes().set(data, ptr)
-  }
-
-  read_u32(ptr) {
-    return this.view().getUint32(ptr, true)
-  }
-
-  /**
-   * Create a terminal and copy a VT stream into it.
-   * @param {number} cols
-   * @param {number} rows
-   * @returns {Terminal}
-   */
-  terminal(cols, rows) {
-    const slot = this.alloc_opaque()
-    const result = this.ex.ghostty_terminal_new(0, slot, cols, rows)
-    if (result !== SUCCESS) throw new Error(`ghostty_terminal_new: ${result}`)
-    const handle = this.take_opaque(slot)
-    this.free_opaque(slot)
-    return new Terminal(this, handle, cols, rows)
-  }
-
-  /**
-   * Create a key encoder, seeded from the terminal's current modes.
-   * @param {Terminal} terminal
-   * @returns {Encoder}
-   */
-  key_encoder(terminal) {
-    const slot = this.alloc_opaque()
-    const result = this.ex.ghostty_key_encoder_new(0, slot)
-    if (result !== SUCCESS)
-      throw new Error(`ghostty_key_encoder_new: ${result}`)
-    const handle = this.take_opaque(slot)
-    this.free_opaque(slot)
-    const encoder = new Encoder(this, handle)
-    if (terminal) encoder.set_from_terminal(terminal)
-    return encoder
-  }
-}
-
 class Encoder {
   constructor(engine, handle) {
     this.engine = engine
@@ -915,4 +800,119 @@ class Terminal {
       return { palette: view.getUint8(ptr + color.palette) }
     return null
   }
+}
+
+const VERSION_MAJOR = 1
+
+const check_version = engine => {
+  const ptr = engine.ex.ghostty_version()
+  const memory = engine.bytes()
+  let end = ptr
+  while (memory[end] !== 0) end++
+  const version = new TextDecoder().decode(memory.slice(ptr, end))
+  if (Number(version.split('.')[0]) !== VERSION_MAJOR)
+    throw new Error(`ghostty-vt ${version}, expected ${VERSION_MAJOR}.x`)
+}
+
+const to_bytes = async source => {
+  if (source instanceof Uint8Array || source instanceof ArrayBuffer)
+    return source
+  const response = await fetch(source)
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+class Engine {
+  constructor(ex) {
+    this.ex = ex
+  }
+
+  /** @returns {Uint8Array} a live view of wasm memory */
+  bytes() {
+    return new Uint8Array(this.ex.memory.buffer)
+  }
+
+  /** @returns {DataView} a live view of wasm memory */
+  view() {
+    return new DataView(this.ex.memory.buffer)
+  }
+
+  alloc(len) {
+    const ptr = this.ex.ghostty_wasm_alloc(len)
+    if (ptr === 0) throw new Error(`wasm alloc failed for ${len} bytes`)
+    return ptr
+  }
+
+  free(ptr, len) {
+    this.ex.ghostty_wasm_free(ptr, len)
+  }
+
+  /** Allocate an opaque out-parameter slot (4 bytes). */
+  alloc_opaque() {
+    const ptr = this.ex.ghostty_wasm_alloc_opaque()
+    if (ptr === 0) throw new Error('wasm opaque alloc failed')
+    return ptr
+  }
+
+  free_opaque(ptr) {
+    this.ex.ghostty_wasm_free_opaque(ptr)
+  }
+
+  take_opaque(slot) {
+    return this.ex.ghostty_wasm_take_opaque(slot)
+  }
+
+  write_bytes(ptr, data) {
+    this.bytes().set(data, ptr)
+  }
+
+  read_u32(ptr) {
+    return this.view().getUint32(ptr, true)
+  }
+
+  /**
+   * Create a terminal and copy a VT stream into it.
+   * @param {number} cols
+   * @param {number} rows
+   * @returns {Terminal}
+   */
+  terminal(cols, rows) {
+    const slot = this.alloc_opaque()
+    const result = this.ex.ghostty_terminal_new(0, slot, cols, rows)
+    if (result !== SUCCESS) throw new Error(`ghostty_terminal_new: ${result}`)
+    const handle = this.take_opaque(slot)
+    this.free_opaque(slot)
+    return new Terminal(this, handle, cols, rows)
+  }
+
+  /**
+   * Create a key encoder, seeded from the terminal's current modes.
+   * @param {Terminal} terminal
+   * @returns {Encoder}
+   */
+  key_encoder(terminal) {
+    const slot = this.alloc_opaque()
+    const result = this.ex.ghostty_key_encoder_new(0, slot)
+    if (result !== SUCCESS)
+      throw new Error(`ghostty_key_encoder_new: ${result}`)
+    const handle = this.take_opaque(slot)
+    this.free_opaque(slot)
+    const encoder = new Encoder(this, handle)
+    if (terminal) encoder.set_from_terminal(terminal)
+    return encoder
+  }
+}
+
+/**
+ * Load the wasm engine and return a Terminal factory.
+ * @param {URL|string|Uint8Array|ArrayBuffer} source bytes, or a URL to fetch
+ */
+export const load_engine = async source => {
+  const bytes = await to_bytes(source)
+  const { instance } = await WebAssembly.instantiate(
+    /** @type {BufferSource} */ (bytes),
+    { env: { log: () => {} } }
+  )
+  const engine = new Engine(instance.exports)
+  check_version(engine)
+  return engine
 }

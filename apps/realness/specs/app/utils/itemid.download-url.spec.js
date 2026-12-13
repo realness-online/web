@@ -21,7 +21,7 @@ vi.mock('@/utils/upload-processor', () => ({
 }))
 
 vi.mock('@/utils/item', () => ({
-  default: vi.fn((html, itemid) => ({ id: itemid, type: 'person', html }))
+  get_item: vi.fn((html, itemid) => ({ id: itemid, type: 'person', html }))
 }))
 
 vi.mock('@/utils/serverless', () => ({

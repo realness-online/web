@@ -148,7 +148,7 @@ export const usage_row = ({
  * Reads rows back with the defaults the proxy fills in. `payer` fills older
  * rows. A row seen twice (composed, its piece not yet deleted) counts once.
  */
-export const read_rows = (html, payer = '') =>
+export const read_filled_rows = (html, payer = '') =>
   parse_rows(html, payer).map(row => ({
     ...row,
     via: row.via || via_of(row.actor),
@@ -344,7 +344,7 @@ export const usage_ledger = (storage, append = {}) => {
           .map(name => storage.get(folder + name))
       )
       const index = files.length ? await storage.get(folder + INDEX) : null
-      const rows = read_rows(
+      const rows = read_filled_rows(
         [index, ...pieces]
           .map(page => page?.body.toString('utf8') ?? '')
           .join(''),

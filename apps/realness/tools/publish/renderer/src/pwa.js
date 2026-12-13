@@ -16,12 +16,15 @@ const ICON_SIZES = [ICON_SIZE.small, ICON_SIZE.large]
 const fill_icons = async (dir = 'dist') => {
   const have = ICON_SIZES.find(size => exists(join(dir, `${size}.png`)))
   if (!have) throw new Error('a PWA needs 192.png or 512.png in static/')
-  for (const size of ICON_SIZES)
-    if (!exists(join(dir, `${size}.png`)))
-      await sharp(join(dir, `${have}.png`))
+  const missing = ICON_SIZES.filter(size => !exists(join(dir, `${size}.png`)))
+  await Promise.all(
+    missing.map(size =>
+      sharp(join(dir, `${have}.png`))
         .resize(size, size)
         .png()
         .toFile(join(dir, `${size}.png`))
+    )
+  )
 }
 
 /** Generate a worker for the selected public snapshot through the plugin's integration API. */

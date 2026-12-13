@@ -19,13 +19,22 @@ describe('a5: the Waiting list on the Vault page', () => {
   let pages
   beforeEach(() => {
     localStorage.me = '/+1628'
-    pages = { 'Waiting.html': item_html('change', change) }
+    pages = {
+      'Waiting.html': item_html('change', change),
+      'vault/Waiting.html': item_html('waiting', {
+        path: change.path,
+        at: change.at,
+        reasons: 'it carries a script'
+      })
+    }
     globalThis.fetch = vi.fn(async (url, init = {}) => {
       if (url === '/v1/quarantine/approve') {
         pages['Waiting.html'] = ''
         return new Response('{}', { status: 200 })
       }
-      if (url.endsWith('Waiting.html'))
+      if (url.endsWith('/vault/Waiting.html'))
+        return new Response(pages['vault/Waiting.html'], { status: 200 })
+      if (url.endsWith('/quarantine/Waiting.html'))
         return new Response(pages['Waiting.html'], { status: 200 })
       if (url.endsWith('run.sh'))
         return new Response('echo hi', { status: 200 })
@@ -34,21 +43,31 @@ describe('a5: the Waiting list on the Vault page', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('lists each waiting file with its count, signed in as the person', async () => {
+  it('groups waiting files by actor and plan, signed in as the person', async () => {
     const wrapper = mount(Waiting)
     await flushPromises()
-    expect(wrapper.find('h2').text()).toBe('Waiting · 1')
-    expect(wrapper.find('summary code').text()).toBe('vault/Projects/a/run.sh')
+    expect(wrapper.find('h3').text()).toBe('a')
+    expect(wrapper.find('header p').text()).toContain('changed 1 file,')
+    expect(wrapper.find('menu button').text()).toBe('Admit 1 file')
+    expect(wrapper.find('details details summary code').text()).toBe(
+      'vault/Projects/a/run.sh'
+    )
     expect(fetch.mock.calls[0][0]).toBe(
       '/v1/people/+1628/quarantine/Waiting.html'
     )
     expect(fetch.mock.calls[0][1].headers.authorization).toBe('Bearer tok')
   })
 
+  it('says in plain words why a file waits', async () => {
+    const wrapper = mount(Waiting)
+    await flushPromises()
+    expect(wrapper.text()).toContain('1 wait: the page has a script')
+  })
+
   it('opening a file shows what it holds', async () => {
     const wrapper = mount(Waiting)
     await flushPromises()
-    const details = wrapper.find('details')
+    const details = wrapper.find('details details')
     details.element.open = true
     await details.trigger('toggle')
     await flushPromises()

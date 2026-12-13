@@ -314,6 +314,11 @@
         max-width: none;
       }
 
+      img {
+        max-width: 100%;
+        height: auto;
+      }
+
       tr:has(del) {
         opacity: 0.45;
       }

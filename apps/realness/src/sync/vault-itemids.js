@@ -21,7 +21,7 @@ const TAIL = `</main></body>
  * The page, one `/note` item per path that carries an itemid.
  * @param {{ itemid: string, path: string }[]} entries
  */
-export const itemid_page = entries =>
+const itemid_page = entries =>
   HEAD +
   entries
     .map(({ itemid, path }) => item_html('note', { itemid, path }))
@@ -33,7 +33,7 @@ export const itemid_page = entries =>
  * @param {string} text
  * @returns {Map<string, string>}
  */
-export const itemid_entries = text => {
+const itemid_entries = text => {
   const held = new Map()
   for (const { itemid, path } of read_items(text, 'note'))
     if (itemid && path) held.set(itemid, path)

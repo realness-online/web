@@ -1,7 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "minimumVersion": "3.34.0",
   "entry": [
     ".pi/bin/*.js",
+    ".pi/bin/{calendar,checks,graphics,plans,prewalk,sessions,secrets,web,pi}/*.js",
     ".pi/bin/harness/commands/*.js",
     ".pi/extensions/*/index.js",
     ".pi/skills/**/scripts/*.js",
@@ -16,6 +18,7 @@
     "artifacts/**",
     "plans/**",
     ".pi/bin/specs/fixtures/**",
+    ".pi/bin/prompt-eval/fixtures/**",
     ".pi/agent/**",
     ".pi/runtime/**",
     ".pi/starter/**",
@@ -35,10 +38,20 @@
     "sharp",
     "yaml"
   ],
+  "ignoreBinaries": [
+    "agent-browser",
+    "brctl",
+    "gcloud",
+    "gtac",
+    "python3.11",
+    "realness-model-pass"
+  ],
   "ignoreExports": [
     {
       "file": ".pi/extensions/memory/index-db.js",
-      "exports": ["SESSIONS_DIR"]
+      "exports": [
+        "SESSIONS_DIR"
+      ]
     }
   ],
   "ignoreUnresolvedImports": [

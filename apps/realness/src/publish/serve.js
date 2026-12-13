@@ -45,6 +45,7 @@ const serve_file = async (dist, request, response) => {
     : [file, `${file}.html`, join(file, 'index.html')]
   for (const candidate of candidates)
     try {
+      // eslint-disable-next-line no-await-in-loop -- the first file that exists wins
       const body = await read_file(candidate)
       response.writeHead(HTTP.OK, {
         'content-type': types[extname(candidate)] ?? 'application/octet-stream',

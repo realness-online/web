@@ -19,7 +19,7 @@ const TOLERANCE_S = 300
 /** The ramp: a warning at each step, once per limit per day; 100 is the cutoff. */
 export const WARN_AT = [FIRST_WARNING, 90, PERCENT]
 export const PAY_URL = `${person_settings.public_url}/pay`
-export const ACCOUNT_URL = `${person_settings.public_url}/account`
+const ACCOUNT_URL = `${person_settings.public_url}/account`
 
 /**
  * What limits a person has now: free always, and paid from their balance.

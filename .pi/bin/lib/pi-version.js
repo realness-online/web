@@ -2,7 +2,7 @@ import { existsSync as exists_sync, readFileSync as read_file_sync } from 'node:
 import { dirname, join, resolve } from 'node:path'
 
 /** The version a runtime release pin names. */
-export const pinned_version = runtime => JSON.parse(read_file_sync(join(runtime, 'release.json'), 'utf8')).version
+const pinned_version = runtime => JSON.parse(read_file_sync(join(runtime, 'release.json'), 'utf8')).version
 
 /** The install folder above a selected fork's command, found by its proof file. */
 const install_root = binary => {
@@ -15,7 +15,7 @@ const install_root = binary => {
 }
 
 /** The version a selected fork installs, or null when the checkout selects none. */
-export const selected_version = root => {
+const selected_version = root => {
   const marker = join(root, '.pi/agent/state/fork-path')
   if (!exists_sync(marker)) return null
   const binary = resolve(root, read_file_sync(marker, 'utf8').trim())
@@ -26,7 +26,7 @@ export const selected_version = root => {
 }
 
 /** Every place that names a Pi version, and the version it names. */
-export const version_places = (root, runtime = join(root, '.pi/runtime')) => {
+const version_places = (root, runtime = join(root, '.pi/runtime')) => {
   const places = [{ place: runtime, version: pinned_version(runtime) }]
   const selected = selected_version(root)
   if (selected) places.push({ place: '.pi/agent/state/fork-path', version: selected })

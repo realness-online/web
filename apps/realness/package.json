@@ -64,7 +64,7 @@
   },
   "scripts": {
     "spec:node": "node --test 'specs/!(app)/**/*.spec.js'",
-    "dead-code": "fallow dead-code --type-aware --type-aware-project tsconfig.backend.json --fail-on-regression",
+    "dead-code": "fallow dead-code --type-aware --type-aware-project tsconfig.backend.json --fail-on-issues",
     "test:functions": "npm --prefix functions test",
     "check:functions": "npm --prefix functions run lint",
     "serve:functions": "npm --prefix functions run serve",
@@ -139,7 +139,6 @@
     "prints:previews": "node tools/cli/bin/realness.js frontend build --env production && CHROME_PATH=\"${CHROME_PATH:-/Applications/Brave Browser.app/Contents/MacOS/Brave Browser}\" node scripts/render-print-previews.js",
     "score": "CHROME_PATH=\"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser\" lhci autorun --collect.url=https://realness.online/ --collect.numberOfRuns=5 --collect.settings.maxWaitForLoad=90000 --upload.target=temporary-public-storage && node scripts/print-lighthouse-metrics.js",
     "serve:frontend": "vp preview",
-    "serve:frontend:https": "serve \"$(node src/settings/cli.js output frontend)\"",
     "preversion": "node scripts/check-release.js --unreleased",
     "version": "node scripts/promote-changelog.js && git add CHANGELOG.md package.json",
     "postversion": "git commit -m v$npm_package_version && git tag v$npm_package_version && git push -u origin HEAD && git push origin v$npm_package_version",
@@ -182,9 +181,7 @@
     "ag-psd": "31.0.2",
     "comark": "0.4.0",
     "country-code-emoji": "2.3.0",
-    "dompurify": "3.5.1",
     "firebase": "13.5.0",
-    "firebase-admin": "14.6.0",
     "idb-keyval": "6.2.2",
     "libphonenumber-js": "1.12.41",
     "marked": "18.0.9",
@@ -215,7 +212,8 @@
     "eslint-plugin-compat": "7.0.1",
     "fake-indexeddb": "6.2.5",
     "fallow": "3.56.0",
-    "happy-dom": "20.14.6",
+    "fallow-type-aware": "3.56.0",
+    "happy-dom": "21.0.4",
     "jsdoc": "4.0.5",
     "playwright": "1.64.1",
     "stylus": "0.64.0",
@@ -230,7 +228,22 @@
     "@vitest/ui": "5.1.2",
     "cross-spawn": "8.0.0",
     "websocket-driver": "0.8.3",
-    "node-forge": "1.4.4"
+    "node-forge": "1.4.4",
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "editorconfig": "4.0.3",
+    "stylus": {
+      "glob": "15.0.3"
+    },
+    "js-beautify": {
+      "glob": "15.0.3"
+    },
+    "workbox-build": {
+      "glob": "15.0.3"
+    },
+    "glob@15.0.3": {
+      "minimatch": "11.0.13"
+    }
   },
   "browserslist": [
     ">0.5%",

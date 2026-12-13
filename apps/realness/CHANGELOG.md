@@ -534,7 +534,7 @@
   out with the realness icon burned into a corner.
 
 - **Making a movie from a poster moved to the harness** - `npm run
-make:animation` from the realness root does what `render-poster-video.js`
+  make:animation` from the realness root does what `render-poster-video.js`
   did inside this repo. The driver page and the documentation say so, and the
   prompt the page hands a coding assistant points at the new script.
 

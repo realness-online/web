@@ -1,42 +1,60 @@
-import {
-  afterEach as after_each,
-  describe,
-  expect,
-  it,
-  vi
-} from 'vite-plus/test'
-import { decide, load_waiting } from '@/utils/waiting'
+import { describe, it, expect } from 'vite-plus/test'
+import { group_waiting, summarize } from '@/utils/waiting'
 
-after_each(() => vi.unstubAllGlobals())
+const change = (path, at, actor = 'a-1') => ({
+  path,
+  at,
+  actor,
+  action: 'write'
+})
 
-describe('@/utils/waiting', () => {
-  it('a5: a person who is not signed in waits for nothing', async () => {
-    const fetch = vi.fn()
-    vi.stubGlobal('fetch', fetch)
-    expect(await load_waiting(null, null)).toEqual([])
-    expect(fetch).not.toHaveBeenCalled()
+describe('group_waiting', () => {
+  it('groups a plan folder into one row and counts each file once', () => {
+    const groups = group_waiting([
+      change(
+        'vault/Projects/harness-optimization/tasks.js',
+        '2026-12-12T06:58'
+      ),
+      change(
+        'vault/Projects/harness-optimization/tasks/a/session.html',
+        '2026-12-12T06:57'
+      ),
+      change('vault/Projects/harness-optimization/tasks.js', '2026-12-12T06:52')
+    ])
+    expect(groups).toHaveLength(1)
+    expect(groups[0].name).toBe('harness optimization')
+    expect(groups[0].files).toBe(2)
+    expect(groups[0].changes.map(c => c.at)).toEqual([
+      '2026-12-12T06:52',
+      '2026-12-12T06:57',
+      '2026-12-12T06:58'
+    ])
   })
 
-  it('a5: the waiting list reads the page for the person', async () => {
-    const fetch = vi.fn(async () => ({ ok: false }))
-    vi.stubGlobal('fetch', fetch)
-    expect(await load_waiting('tok', '/+1628')).toEqual([])
-    expect(fetch.mock.calls[0][0]).toBe(
-      '/v1/people/+1628/quarantine/Waiting.html'
-    )
-    expect(fetch.mock.calls[0][1].headers.authorization).toBe('Bearer tok')
+  it('keeps top level files and other senders apart, newest group first', () => {
+    const groups = group_waiting([
+      change('AGENTS.md', '2026-12-12T06:58'),
+      change('vault/Projects/p/index.md', '2026-12-12T07:00', 'a-2')
+    ])
+    expect(groups.map(g => g.name)).toEqual(['p', 'top level'])
   })
+})
 
-  it('a5: a verdict posts the change and says whether it was taken', async () => {
-    const fetch = vi.fn(async () => ({ ok: true }))
-    vi.stubGlobal('fetch', fetch)
-    const taken = await decide('tok', 'approve', { path: 'a.md', at: '1' })
-    expect(taken).toBe(true)
-    expect(fetch.mock.calls[0][0]).toBe('/v1/quarantine/approve')
-    expect(fetch.mock.calls[0][1].method).toBe('POST')
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
-      path: 'a.md',
-      at: '1'
-    })
+describe('summarize', () => {
+  it('counts new and changed files once, by kind and plain reason', () => {
+    const summary = summarize([
+      { path: 't/a/session.html', base: 'new', reasons: 'it carries a script' },
+      {
+        path: 't/b/session.html',
+        base: 'v1',
+        reasons: ['it carries a script', 'its itemid names someone else']
+      },
+      { path: 't/b/session.html', base: 'v2', reasons: 'it carries a script' },
+      { path: 't/runs.html', base: 'new' }
+    ])
+    expect(summary.added).toBe(2)
+    expect(summary.changed).toBe(1)
+    expect(summary.kinds[0]).toEqual(['session.html', 2])
+    expect(summary.reasons).toEqual([['the page has a script', 2]])
   })
 })

@@ -495,17 +495,14 @@ export default define_config(({ mode }) => ({
     testTimeout: 30000,
     coverage: {
       include: [
-        path.join(app_root, '**/*.js'),
-        path.join(app_root, '**/*.vue'),
+        'src/app/**/*.js',
+        'src/app/**/*.vue',
         'packages/*/src/**/*.js',
         'scripts/**/*.js',
         'public/push-handlers.js',
-        path.join(product_root, 'src/sign-on/browser/**/*.js'),
-        path.join(
-          product_root,
-          'tools/publish/renderer/static/scripts/**/*.js'
-        ),
-        path.join(product_root, '..', '.pi/bin/harness/commands/page.js')
+        'src/sign-on/browser/**/*.js',
+        'tools/publish/renderer/static/scripts/**/*.js',
+        '../../.pi/bin/harness/commands/page.js'
       ],
       allowExternal: true,
       exclude: [
@@ -515,9 +512,9 @@ export default define_config(({ mode }) => ({
         'node_modules/**',
         'dist/**',
         'docs/**',
-        path.join(app_root, 'main.js'),
-        path.join(app_root, 'router.js'),
-        path.join(app_root, 'wasm/**'),
+        'src/app/main.js',
+        'src/app/router.js',
+        'src/app/wasm/**',
         ...browser_only
       ],
       thresholds: {

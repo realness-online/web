@@ -6,7 +6,7 @@ import { parseArgs as parse_args } from 'node:util'
  * @param {Record<string, number | number[]>} hits
  * @returns {{ covered: number, total: number, pct: number }}
  */
-export const metric = hits => {
+const metric = hits => {
   let covered = 0
   let total = 0
   for (const v of Object.values(hits || {})) {
@@ -25,7 +25,7 @@ export const metric = hits => {
 }
 
 /** @param {import('istanbul-lib-coverage').FileCoverageData} file */
-export const file_metrics = file => {
+const file_metrics = file => {
   const statements = metric(file.s || {})
   const branches = metric(file.b || {})
   const functions = metric(file.f || {})

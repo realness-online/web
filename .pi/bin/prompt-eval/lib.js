@@ -10,7 +10,7 @@ export const pi = join(root, '.pi/bin/pi')
  * @param {string} text
  * @param {string} heading
  */
-export const drop_section = (text, heading) => {
+const drop_section = (text, heading) => {
   const lines = text.split('\n')
   const start = lines.findIndex(line => line === `## ${heading}`)
   if (start < 0) throw new Error(`no section: ${heading}`)
@@ -22,7 +22,7 @@ export const drop_section = (text, heading) => {
  * @param {string} text
  * @param {string} heading
  */
-export const drop_intro = (text, heading) => {
+const drop_intro = (text, heading) => {
   const lines = text.split('\n')
   const start = lines.findIndex(line => line === `## ${heading}`)
   if (start < 0) throw new Error(`no section: ${heading}`)
@@ -34,7 +34,7 @@ export const drop_intro = (text, heading) => {
  * @param {string} text
  * @param {string} start_text
  */
-export const drop_rule = (text, start_text) => {
+const drop_rule = (text, start_text) => {
   const lines = text.split('\n')
   const start = lines.findIndex(line => line.startsWith(`- ${start_text}`))
   if (start < 0) throw new Error(`no rule: ${start_text}`)

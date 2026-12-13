@@ -123,4 +123,3 @@ const itemprop_value = element => {
   if (handler) return handler(element)
   return (element.textContent ?? '').trim()
 }
-export default get_item

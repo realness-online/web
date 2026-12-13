@@ -10,7 +10,7 @@ import {
   days_since,
   free_limits,
   month_days,
-  read_rows,
+  read_filled_rows,
   sum_rows
 } from '#root/src/proxy/usage.js'
 import { limit_status } from '#root/src/proxy/billing.js'
@@ -162,7 +162,7 @@ export const usage = async (
       })
     pages.push(page?.toString('utf8') ?? '')
   }
-  const rows = read_rows(
+  const rows = read_filled_rows(
     [pages.at(-1) ?? '', ...pages.slice(0, -1)].join(''),
     phone
   )
@@ -199,10 +199,13 @@ export const limit = async (sync, phone, now = new Date()) => {
   ].filter(day => days.includes(day) || days.includes(`${day}/`))
   const rows = new Map(
     await Promise.all(
-      wanted.map(async day => /** @type {[string, object[]]} */ ([
-        day,
-        (await usage(sync, phone, day)).rows
-      ]))
+      wanted.map(
+        async day =>
+          /** @type {[string, object[]]} */ ([
+            day,
+            (await usage(sync, phone, day)).rows
+          ])
+      )
     )
   )
   const total = list => sum_rows(list.flatMap(day => rows.get(day) ?? []))

@@ -68,7 +68,7 @@ export const hide_until_drawn = (document = globalThis.document) => {
 }
 
 /** A cover off screen draws when it arrives, so the wait must end anyway. */
-export const DIAGRAM_WAIT_MS = 1200
+const DIAGRAM_WAIT_MS = 1200
 
 /**
  * Keep the page hidden until every diagram now on it has drawn or failed.

@@ -75,6 +75,7 @@ export const use_actor_startup = (user, { set_working = () => {} } = {}) => {
       })
     /** While Realness is not answering yet, say why and ask again. */
     const request = async () => {
+      /* eslint-disable no-await-in-loop -- each try waits for the last to fail */
       for (;;)
         try {
           const ready = await ask()
@@ -86,6 +87,7 @@ export const use_actor_startup = (user, { set_working = () => {} } = {}) => {
           problem.value = readable_error(error.message)
           await pause(RETRY_MS, observing.signal)
         }
+      /* eslint-enable no-await-in-loop */
     }
     pending = (async () => {
       try {

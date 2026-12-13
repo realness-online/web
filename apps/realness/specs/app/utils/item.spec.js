@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vite-plus/test'
-import get_item, { hydrate, get_itemprops } from '@/utils/item'
+import { get_item, hydrate, get_itemprops } from '@/utils/item'
 import { item_html } from '#root/lib/items.js'
 
 describe('@/utils/item', () => {

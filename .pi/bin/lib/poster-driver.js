@@ -5,7 +5,7 @@ import { mkdtempSync as mkdtemp_sync, rmSync as rm_sync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
 export const base_url = process.env.REALNESS_URL || 'https://realness.online'
-export const DRIVER_ROUTE = '/poster-driver'
+const DRIVER_ROUTE = '/poster-driver'
 
 const READY_TIMEOUT_MS = 120000
 const POLL_MS = 1000

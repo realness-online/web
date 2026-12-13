@@ -8,7 +8,7 @@ import {
   days_since,
   month_days,
   over_limit,
-  read_rows,
+  read_filled_rows,
   usage_key,
   usage_ledger,
   usage_meter,
@@ -78,7 +78,7 @@ it('a row keeps sizes and cost, never text', () => {
     usage: { prompt_tokens: 7, completion_tokens: 3, cost: 0.002 }
   })
   assert.doesNotMatch(html, /secret|content"\s*>/)
-  assert.deepEqual(read_rows(html), [
+  assert.deepEqual(read_filled_rows(html), [
     {
       model: 'm',
       actor: 'a-abcdef123456',
@@ -112,7 +112,7 @@ it('a row keeps the caller, provider, latency, and cached tokens', () => {
     latency_ms: 412,
     usage: { prompt_tokens: 9, completion_tokens: 1, cached_tokens: 7 }
   })
-  const [row] = read_rows(html)
+  const [row] = read_filled_rows(html)
   assert.deepEqual(
     [
       row.client,
@@ -128,7 +128,7 @@ it('a row keeps the caller, provider, latency, and cached tokens', () => {
 it('rows written before the new fields read as zero and empty', () => {
   const old =
     '<p itemscope itemtype="/usage"><meta itemprop="model" content="m"><meta itemprop="actor" content="phone"><meta itemprop="status" content="200"><meta itemprop="cost" content="0.5"></p>\n'
-  const [row] = read_rows(old)
+  const [row] = read_filled_rows(old)
   assert.deepEqual(
     [
       row.cached_tokens,
@@ -252,7 +252,7 @@ it('values show as escaped text and read back unchanged', () => {
   })
   assert.match(row, /<span itemprop="model">&quot;&gt;&lt;script&gt;<\/span>/)
   assert.doesNotMatch(row, /<script>/)
-  assert.equal(read_rows(row)[0].model, '"><script>')
+  assert.equal(read_filled_rows(row)[0].model, '"><script>')
 })
 
 it("key sits under the person's day", () => {
@@ -459,7 +459,7 @@ it('b1b: either limit refuses; month wins when both are spent', () => {
 it('b1a: each row names its payer and how the call came', () => {
   const A = '+14155550123'
   const row = actor =>
-    read_rows(
+    read_filled_rows(
       usage_row({
         model: 'm',
         actor,
@@ -479,7 +479,7 @@ it('b1a: each row names its payer and how the call came', () => {
 it("b1a: rows written before payer existed read with the folder's phone", () => {
   const old =
     '<p itemscope itemtype="/usage"><meta itemprop="model" content="m"><meta itemprop="actor" content="a-abcdef123456"><meta itemprop="status" content="200"><meta itemprop="request_bytes" content="1"><meta itemprop="reply_bytes" content="2"><meta itemprop="prompt_tokens" content="3"><meta itemprop="completion_tokens" content="4"><meta itemprop="cost" content="0.5"></p>\n'
-  const [row] = read_rows(old, '+14155550123')
+  const [row] = read_filled_rows(old, '+14155550123')
   assert.equal(row.payer, '+14155550123')
   assert.equal(row.via, 'actor')
   assert.equal(row.cost, 0.5)

@@ -126,7 +126,7 @@ vi.mock('@/utils/numbers', () => ({
 }))
 
 vi.mock('@/utils/item', () => ({
-  default: vi.fn((html, id) => ({
+  get_item: vi.fn((html, id) => ({
     light: document.createElementNS('http://www.w3.org/2000/svg', 'path'),
     regular: document.createElementNS('http://www.w3.org/2000/svg', 'path'),
     medium: document.createElementNS('http://www.w3.org/2000/svg', 'path'),

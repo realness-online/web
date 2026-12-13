@@ -164,7 +164,7 @@ const as_html = async response => {
  * @returns {Promise<import('@/types').Item | null>}
  */
 const item_from_html = async (html, itemid) => {
-  const { default: get_item } = await import('@/utils/item')
+  const { get_item } = await import('@/utils/item')
   return get_item(html, itemid)
 }
 

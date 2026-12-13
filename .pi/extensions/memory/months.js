@@ -140,16 +140,15 @@ export const seal = (db, { root, folder, files, now = new Date() }) => {
       const same = month_files.every(file => names.has(portable(root, file)) || !has_turns.get(file))
       if (sessions > month_files.length || (sessions === month_files.length && same)) continue
     }
-    const rows = month_files.flatMap(
-      file =>
-        /** @type {Array<Record<string, string>>} */ (select.all(file)).map(row => ({
-          turn_id: String(row.turn_id),
-          session_id: String(row.session_id),
-          session: portable(root, file),
-          project: String(row.project),
-          ts: String(row.ts),
-          text: String(row.text)
-        }))
+    const rows = month_files.flatMap(file =>
+      /** @type {Array<Record<string, string>>} */ (select.all(file)).map(row => ({
+        turn_id: String(row.turn_id),
+        session_id: String(row.session_id),
+        session: portable(root, file),
+        project: String(row.project),
+        ts: String(row.ts),
+        text: String(row.text)
+      }))
     )
     mkdirSync(folder, { recursive: true })
     const html = month_html(rows, month_files.length)

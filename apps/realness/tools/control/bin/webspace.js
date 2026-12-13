@@ -581,8 +581,9 @@ const commands = {
   },
   reconcile: async ({ envName, config, args }) => {
     if (args.length) throw new Error('usage: realness <env> reconcile')
+    const reader = await reads.reader(envName)
     const [models, gcp] = await Promise.allSettled([
-      reconcile_models(await reads.reader(envName), config),
+      reconcile_models(reader, config),
       reconcile_cloud(config)
     ])
     const settled = result =>

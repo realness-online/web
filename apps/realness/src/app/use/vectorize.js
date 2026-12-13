@@ -21,7 +21,7 @@ import { create_path_element } from '@/use/path'
 import { IMAGE } from '@/utils/numbers'
 import { as_query_id, as_layer_id, as_created_at } from '@/utils/itemid'
 import { as_directory_id } from '@/persistence/Directory'
-import get_item from '@/utils/item'
+import { get_item } from '@/utils/item'
 
 import * as Queue from '@/persistence/Queue'
 import { Poster, Cutout, Shadow } from '@/persistence/Storage'

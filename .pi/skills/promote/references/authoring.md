@@ -82,7 +82,7 @@ prices, captions - without editing the source HTML.
    `window.__hyperframes.getVariables()`. Returns the merged result of
    declared defaults + per-instance overrides + CLI overrides.
 3. **Override** at render time with `npx hyperframes render --variables
-'{...}'` (top-level) or with `data-variable-values='{...}'` on the host
+   '{...}'` (top-level) or with `data-variable-values='{...}'` on the host
    element (per-instance for sub-comps).
 
 ```html

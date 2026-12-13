@@ -1,6 +1,6 @@
 ---
 name: vault
-description: Read, search, and maintain the user's Obsidian vault at vault, a PARA-structured knowledge base of projects, interests, and reference material. Creates one if none exists. Use when the user asks about their notes or interests, or wants links categorized or feeds rebuilt, or asks to pause or resume sync.
+description: Read, search, and maintain the user's Obsidian vault at vault, a PARA-structured knowledge base of projects, interests, and reference material. Creates one if none exists. Use when the user asks about their notes or interests, or wants links categorized or feeds rebuilt, or asks to pause or resume sync, or asks what waits in Waiting and why.
 metadata:
   check: 'command -v rg && bash -n rebuild-feeds.sh'
 ---
@@ -86,6 +86,32 @@ Change both together.
 - A note's `layout:` line opens it in that frame: `article`, `canvas`, `deck`, or `print`.
 - HTML tool pages are listed at `/vault/tools`.
 - The app shows an edit live; nothing needs a build.
+
+## Waiting
+
+An actor returns a change; it goes to quarantine on the sync server. The
+Mac admits each change that passes its checks into the vault. The rest wait.
+
+- Read `vault/Waiting.html` with `read_items(html, 'waiting')`. Each item:
+  `path`, `action`, `actor`, `base`, `held`, `held_version`, `at`, `reasons`.
+- Direction is always actor to vault. Say it that way: "actor
+  `a-b7aa48d400b4` wants to write `<path>` into your vault".
+- Compare two sides: **In your vault** is the file at `path`; **From the
+  actor** is `held`, read with `realness files cat <held>`.
+- Group by actor and plan folder; count each path once. Lead with the count
+  and the main reason.
+- Only the person decides. Name the result: "Admit the actor's copy" or
+  "Keep your vault's copy". The Waiting list in the Vault page holds the
+  buttons; an actor's pass is refused.
+
+| Reason                                   | Meaning                                             |
+| ---------------------------------------- | --------------------------------------------------- |
+| the file changed since the actor started | your vault's copy is newer; admitting overwrites it |
+| its itemid names someone else            | the page claims another owner                       |
+| it carries a script                      | a page with a script never moves in by itself       |
+| this file does not move in               | that file type never enters a vault                 |
+| only pages move into the vault           | only `.md`, `.html`, `.svg`                         |
+| code comes back as a patch               | `work/` changes return as a patch                   |
 
 ## Pause sync
 

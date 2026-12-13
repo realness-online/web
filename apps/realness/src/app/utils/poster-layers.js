@@ -3,7 +3,7 @@
 
 import { get } from 'idb-keyval'
 import { as_layer_id, load_from_cache, as_created_at } from '@/utils/itemid'
-import get_item from '@/utils/item'
+import { get_item } from '@/utils/item'
 import { is_inline_poster_html } from '@/utils/poster-format'
 
 const GEOLOGY_DATE = 1767138344991

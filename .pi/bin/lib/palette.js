@@ -2,12 +2,10 @@ import { readFileSync as read_file_sync } from 'node:fs'
 import { join } from 'node:path'
 import { oklch_hex } from 'realness/oklch'
 
-export { oklch_hex } from 'realness/oklch'
-
 const PALETTE = 'apps/realness/themes/realness/palette.css'
 
 /** Every `--name: oklch(...)` swatch as { name: hex }. */
-export const swatches = root => {
+const swatches = root => {
   const css = read_file_sync(join(root, PALETTE), 'utf8')
   const out = {}
   for (const [, name, L, C, H] of css.matchAll(/--([\w-]+):\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)/g))

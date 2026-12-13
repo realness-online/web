@@ -234,10 +234,13 @@ const plan_sync = async ({
       await walk(local, (path, is_dir) =>
         exclude(relative(local, path).split(sep).join('/'), is_dir)
       ).catch(() => [])
-    ).map(file => /** @type {[string, string]} */ ([
-      relative(local, file).split(sep).join('/'),
-      file
-    ]))
+    ).map(
+      file =>
+        /** @type {[string, string]} */ ([
+          relative(local, file).split(sep).join('/'),
+          file
+        ])
+    )
   )
   const locals = new Map()
   for (const [name, on_disk] of sync_names([...walked.keys()]))

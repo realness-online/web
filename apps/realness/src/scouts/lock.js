@@ -27,6 +27,7 @@ const path_of = key =>
  */
 export const with_lock = async (key, change) => {
   const file = path_of(key)
+  /* eslint-disable no-await-in-loop -- polls until the lock frees */
   for (;;)
     try {
       const handle = await open(file, 'wx')
@@ -41,6 +42,7 @@ export const with_lock = async (key, change) => {
       if (age > STALE_MS) await unlink(file).catch(() => {})
       else await wait(POLL_MS)
     }
+  /* eslint-enable no-await-in-loop */
 
   try {
     return await change()

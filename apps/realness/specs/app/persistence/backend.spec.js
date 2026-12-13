@@ -53,11 +53,22 @@ describe('upload', () => {
   })
 
   it('sends nothing when the store already holds the same body', async () => {
-    vi.mocked(metadata).mockResolvedValue({ customMetadata: { hash: 'v1' } })
+    const stored = { customMetadata: { hash: 'v1' } }
+    vi.mocked(metadata).mockResolvedValue(stored)
+    const meta = { customMetadata: { hash: 'h1', version: 'v1' } }
+
+    const result = await backend.upload('people/+1/index.html', 'html', meta)
+    expect(upload).not.toHaveBeenCalled()
+    expect(result).toBe(stored)
+  })
+
+  it('sends a body the store does not hold yet', async () => {
+    vi.mocked(metadata).mockRejectedValue({ code: 'storage/object-not-found' })
+    vi.mocked(upload).mockResolvedValue({})
     const meta = { customMetadata: { hash: 'h1', version: 'v1' } }
 
     await backend.upload('people/+1/index.html', 'html', meta)
-    expect(upload).not.toHaveBeenCalled()
+    expect(upload).toHaveBeenCalled()
   })
 
   it('sends a body that changed', async () => {

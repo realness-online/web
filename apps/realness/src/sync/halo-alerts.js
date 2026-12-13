@@ -101,6 +101,7 @@ export const run_halo_alerts = async ({
   const sent = []
   for (const action of halo_alerts(state, quiet, now()))
     try {
+      // eslint-disable-next-line no-await-in-loop -- alerts arrive in the order they happen
       await deliver(webhook, action.text, fetcher)
       if (action.next) state[action.name] = action.next
       else delete state[action.name]

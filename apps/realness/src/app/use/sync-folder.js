@@ -215,10 +215,7 @@ const remove_path = async (root, path) => {
  */
 const clean_aborted_run = async (root, run) => {
   const paths = new Set([...run.created_paths, ...run.writing_paths])
-  for (const path of paths)
-    try {
-      await remove_path(root, path)
-    } catch {}
+  await Promise.allSettled([...paths].map(path => remove_path(root, path)))
 }
 
 /**

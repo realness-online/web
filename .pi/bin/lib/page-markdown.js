@@ -25,7 +25,7 @@ const tag_text = (xml, tag) =>
     .trim()
 
 /** An RSS or Atom feed as a markdown list, one entry per item. */
-export const feed_markdown = xml => {
+const feed_markdown = xml => {
   const entries = xml.match(/<(item|entry)[\s>][\s\S]*?<\/\1>/gi) ?? []
   const markdown = entries
     .map(entry => {
@@ -67,14 +67,14 @@ export const to_markdown = html => {
  * @param {string} markdown
  * @param {{ links?: boolean }} [options]
  */
-export const present = (markdown, { links = false } = {}) => {
+const present = (markdown, { links = false } = {}) => {
   let md = markdown.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
   if (!links) md = md.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
   return md.replace(/\n{3,}/g, '\n\n').trim()
 }
 
 /** Paragraphs that match the word, with the headings above them. */
-export const filter = (md, grep) => {
+const filter = (md, grep) => {
   if (!grep) return md
   const re = new RegExp(grep, 'i')
   return md
