@@ -1238,16 +1238,23 @@ export class BoxStore extends Store {
       return
     this.trace(record.id, 'code-wipe', { stale })
     LOG.info(`actor ${record.id} runs old ${stale.join(' and ')} code; wiping`)
-    await this.lock.run(() => this.#wipe(record.id))
+    const wiped = await this.lock.run(() => this.#wipe(record.id))
+    if (!wiped) return
+    const startup = this.#startup(record.id)
+    if (this.sync_url) await this.#recover(wiped, startup)
+    else await this.#start_pi(wiped, startup)
   }
 
   /**
    * The actor's disk goes; its record stays, so its id still answers. It
-   * boots from the image and takes a new start copy from sync.
+   * boots from the image; the caller then takes a new start copy from sync.
+   * An actor another call already wiped is left alone.
    * @param {string} id
+   * @returns {Promise<Actor | null>}
    */
   async #wipe(id) {
     const record = this.get(id)
+    if (!stale_code(record.code, this.code_now()).length) return null
     await this.#release_runtime(record)
     for (const name of readdir_sync(record.dir))
       if (name !== 'actor.json')
@@ -1263,9 +1270,7 @@ export class BoxStore extends Store {
       pi_after_recovery: Boolean(this.sync_url)
     })
     this.#write(record)
-    const startup = this.#startup(id)
-    if (this.sync_url) await this.#recover(record, startup)
-    else await this.#start_pi(record, startup)
+    return record
   }
 
   /* node:coverage disable */
