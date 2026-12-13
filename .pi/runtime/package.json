@@ -3,21 +3,21 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "file:./tarballs/earendil-works-pi-coding-agent-1.7.0-66f336ff3c86-118db2561d55.tgz"
+    "@earendil-works/pi-coding-agent": "file:./tarballs/earendil-works-pi-coding-agent-1.10.0-d4c5d4ebf0e4.tgz"
   },
   "overrides": {
-    "@earendil-works/chord": "file:./tarballs/earendil-works-chord-1.7.0-eba4fcac18a4-e1fbc67df0d5.tgz",
-    "@earendil-works/pi-agent-core": "file:./tarballs/earendil-works-pi-agent-core-1.7.0-a4bb3fc1301c-60a49caed275.tgz",
-    "@earendil-works/pi-ai": "file:./tarballs/earendil-works-pi-ai-1.7.0-4dba2a02dfb4-c445140f0648.tgz",
-    "@earendil-works/pi-codemode": "file:./tarballs/earendil-works-pi-codemode-1.7.0-7e10a887c4cb-423b548f690c.tgz",
-    "@earendil-works/pi-coding-agent": "file:./tarballs/earendil-works-pi-coding-agent-1.7.0-66f336ff3c86-118db2561d55.tgz",
-    "@earendil-works/pi-durable": "file:./tarballs/earendil-works-pi-durable-1.7.0-a8bf4f9457d7-1ca07905ca99.tgz",
-    "@earendil-works/pi-env": "file:./tarballs/earendil-works-pi-env-1.7.0-12d9d417e150-337f990fa82f.tgz",
-    "@earendil-works/pi-mcp": "file:./tarballs/earendil-works-pi-mcp-1.7.0-49cb038ee157-c6e771cdd17d.tgz",
-    "@earendil-works/pi-schema": "file:./tarballs/earendil-works-pi-schema-1.7.0-b248e2e0c70b-37a41ff7758c.tgz",
-    "@earendil-works/pi-telemetry": "file:./tarballs/earendil-works-pi-telemetry-1.7.0-41992782a92d-43e8a99697b3.tgz",
-    "@earendil-works/pi-tui": "file:./tarballs/earendil-works-pi-tui-1.7.0-df961e915b8f-0dbde9c05c9b.tgz",
-    "cross-spawn": "7.1.1",
+    "@earendil-works/chord": "file:./tarballs/earendil-works-chord-1.10.0-b61f7270b446.tgz",
+    "@earendil-works/pi-agent-core": "file:./tarballs/earendil-works-pi-agent-core-1.10.0-771b0e79e248.tgz",
+    "@earendil-works/pi-ai": "file:./tarballs/earendil-works-pi-ai-1.10.0-82b39a789732.tgz",
+    "@earendil-works/pi-codemode": "file:./tarballs/earendil-works-pi-codemode-1.10.0-2119eff0baf3.tgz",
+    "@earendil-works/pi-coding-agent": "file:./tarballs/earendil-works-pi-coding-agent-1.10.0-d4c5d4ebf0e4.tgz",
+    "@earendil-works/pi-durable": "file:./tarballs/earendil-works-pi-durable-1.10.0-0ab2960e8996.tgz",
+    "@earendil-works/pi-env": "file:./tarballs/earendil-works-pi-env-1.10.0-885a3a912ba8.tgz",
+    "@earendil-works/pi-mcp": "file:./tarballs/earendil-works-pi-mcp-1.10.0-188d1fde952b.tgz",
+    "@earendil-works/pi-schema": "file:./tarballs/earendil-works-pi-schema-1.10.0-1b79a8280a22.tgz",
+    "@earendil-works/pi-telemetry": "file:./tarballs/earendil-works-pi-telemetry-1.10.0-ef447c832fe8.tgz",
+    "@earendil-works/pi-tui": "file:./tarballs/earendil-works-pi-tui-1.10.0-2eb3269dfb2a.tgz",
+    "cross-spawn": "7.1.2",
     "minimatch": "11.0.13"
   }
 }

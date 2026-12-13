@@ -72,6 +72,28 @@ it('unapproved registry dependencies are refused before installation', () => {
   }
 })
 
+it('an exact registry override for a transitive advisory is accepted', () => {
+  const f = fixture()
+  try {
+    f.manifest.overrides = { minimatch: '11.0.13' }
+    f.save()
+    assert.deepEqual(verify_release(f.runtime), f.release)
+  } finally {
+    f.cleanup()
+  }
+})
+
+it('an override that is not an exact version is refused', () => {
+  const f = fixture()
+  try {
+    f.manifest.overrides = { minimatch: 'latest' }
+    f.save()
+    assert.throws(() => verify_release(f.runtime), /not an approved archive/)
+  } finally {
+    f.cleanup()
+  }
+})
+
 it('archive paths cannot leave the pinned runtime', () => {
   const f = fixture()
   try {

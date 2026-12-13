@@ -29,9 +29,13 @@ export const verify_release = runtime => {
   const dependencies = Object.values({ ...manifest.overrides, ...manifest.dependencies })
   const references = [
     ...new Set(
-      dependencies.map(value => {
+      dependencies.flatMap(value => {
+        if (!value.startsWith('file:')) {
+          assert.match(value, /^\d+\.\d+\.\d+$/, `Fork dependency is not an approved archive: ${value}`)
+          return []
+        }
         assert.match(value, /^file:\.\/tarballs\/[a-zA-Z0-9._-]+\.tgz$/)
-        return value.slice('file:./'.length)
+        return [value.slice('file:./'.length)]
       })
     )
   ].sort()
