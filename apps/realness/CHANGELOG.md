@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Chat runs pi 1.10.0** - The browser bundle, the actor image, and the
+  pinned runtime run the newer pi fork.
+- **Actors boot kernel 6.1.194** - The image carries the kernel we built
+  from Firecracker's 6.1 config.
+- **Dependencies carry no advisories** - npm audit and Dependabot report
+  zero alerts.
+
 ## v3.1.0 - 2026-12-13
 
 - **Saves only when something changed** - The page checks the stored
