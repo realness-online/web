@@ -1222,8 +1222,9 @@ export class BoxStore extends Store {
   }
 
   /**
-   * An idle actor that runs old code restarts before it works, so it always
-   * runs what the halo would give it now. A busy one keeps its work.
+   * An idle actor that runs old code starts over on a fresh disk before it
+   * works, so it runs what the halo would give it now and its start copy is
+   * new. A busy one keeps its work.
    * @param {Actor} record
    */
   async #current(record) {
@@ -1235,11 +1236,36 @@ export class BoxStore extends Store {
       (await sessions_busy(record, this.vsock_port).catch(() => [])).length
     )
       return
-    this.trace(record.id, 'code-restart', { stale })
-    LOG.info(
-      `actor ${record.id} runs old ${stale.join(' and ')} code; restarting`
+    this.trace(record.id, 'code-wipe', { stale })
+    LOG.info(`actor ${record.id} runs old ${stale.join(' and ')} code; wiping`)
+    await this.lock.run(() => this.#wipe(record.id))
+  }
+
+  /**
+   * The actor's disk goes; its record stays, so its id still answers. It
+   * boots from the image and takes a new start copy from sync.
+   * @param {string} id
+   */
+  async #wipe(id) {
+    const record = this.get(id)
+    await this.#release_runtime(record)
+    for (const name of readdir_sync(record.dir))
+      if (name !== 'actor.json')
+        rm_sync(join(record.dir, name), { recursive: true, force: true })
+    record.state = 'stopped'
+    await this.#boot(record)
+    await vsock.wait_for_agent(
+      record.vsock_path,
+      this.boot_timeout,
+      this.vsock_port
     )
-    await this.idle(record.id, 'disk')
+    await this.#init_actor(record, {
+      pi_after_recovery: Boolean(this.sync_url)
+    })
+    this.#write(record)
+    const startup = this.#startup(id)
+    if (this.sync_url) await this.#recover(record, startup)
+    else await this.#start_pi(record, startup)
   }
 
   /* node:coverage disable */

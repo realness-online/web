@@ -16,7 +16,7 @@ import {
 } from './start-copy.js'
 
 /**
- * @typedef {{ hand_back: (path: string, bytes: Buffer | null, base: string | null) => Promise<void> }} ReturnStore
+ * @typedef {{ hand_back: (path: string, bytes: Buffer | null, base: string | null) => Promise<void>, version: (path: string) => Promise<string | null> }} ReturnStore
  */
 
 /**
@@ -38,6 +38,22 @@ const hand_back = async (store, path, bytes, base) => {
 }
 
 /**
+ * Whether the vault already holds a file. A pass that may not read it
+ * answers no, and the server's refusal of the change records it.
+ * @param {ReturnStore} store
+ * @param {string} path
+ * @returns {Promise<boolean>}
+ */
+const held_already = async (store, path) => {
+  try {
+    return Boolean(await store.version(`can://~/${path}`))
+  } catch (error) {
+    if (error.status === HTTP.FORBIDDEN) return false
+    throw error
+  }
+}
+
+/**
  * @param {{ root: string, state: string, store: ReturnStore }} options
  * @returns {Promise<{ written: string[], deleted: string[], refused: string[] }>}
  */
@@ -51,6 +67,10 @@ export const return_files = async ({ root, state, store }) => {
   try {
     for (const [path, version] of now) {
       if (path === STARTER_FILE || started.get(path) === version) continue
+      if (!started.has(path) && (await held_already(store, path))) {
+        report.refused.push(path)
+        continue
+      }
       const bytes = await read_file(join(root, path))
       const taken = await hand_back(
         store,
