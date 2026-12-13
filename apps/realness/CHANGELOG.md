@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.1.0 - 2026-12-13
+
 - **Saves only when something changed** - The page checks the stored
   copy first and sends nothing when it already matches.
 - **Actor files come back safely** - A file an actor hands back is recorded
