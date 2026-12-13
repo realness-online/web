@@ -16,6 +16,8 @@
     "@earendil-works/pi-mcp": "file:./tarballs/earendil-works-pi-mcp-1.7.0-49cb038ee157-c6e771cdd17d.tgz",
     "@earendil-works/pi-schema": "file:./tarballs/earendil-works-pi-schema-1.7.0-b248e2e0c70b-37a41ff7758c.tgz",
     "@earendil-works/pi-telemetry": "file:./tarballs/earendil-works-pi-telemetry-1.7.0-41992782a92d-43e8a99697b3.tgz",
-    "@earendil-works/pi-tui": "file:./tarballs/earendil-works-pi-tui-1.7.0-df961e915b8f-0dbde9c05c9b.tgz"
+    "@earendil-works/pi-tui": "file:./tarballs/earendil-works-pi-tui-1.7.0-df961e915b8f-0dbde9c05c9b.tgz",
+    "cross-spawn": "7.1.1",
+    "minimatch": "11.0.13"
   }
 }
