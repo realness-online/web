@@ -8,7 +8,7 @@ const { positionals, values } = parse_args({
   options: {
     volume: { type: 'string', default: '/opt/fc/actors/mnt' },
     image: { type: 'string', default: '/opt/fc/app.ext4' },
-    kernel: { type: 'string', default: '/opt/fc/vmlinux-6.1.188' },
+    kernel: { type: 'string', default: '/opt/fc/vmlinux-6.1.194' },
     firecracker: { type: 'string', default: '/opt/fc/firecracker' }
   }
 })

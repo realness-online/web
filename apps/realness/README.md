@@ -133,8 +133,10 @@ rootfs (f3), and the capability it carries, an actor that builds a site (a1).
 
 Firecracker cannot run on macOS, so the dev loop is Lima: one aarch64 guest with
 `/dev/kvm` and this directory mounted at `/mnt/fc`. Pinned: firecracker
-`v1.18.0` (sha256 checked), kernel `vmlinux-6.1.188` and `ubuntu-24.04.squashfs`
-from `firecracker-ci/v1.15/aarch64`; artifacts live in the guest at `/opt/fc`.
+`v1.18.0` (sha256 checked), kernel `vmlinux-6.1.194` (built from Firecracker's
+6.1 config, see `orgs/+realness/Projects/vulnerabilities/build-guest-kernel.sh`)
+and `ubuntu-24.04.squashfs` from `firecracker-ci/v1.15/aarch64`; artifacts live
+in the guest at `/opt/fc`.
 
 ```bash
 node tools/cli/bin/realness.js local setup   # once: Lima, firecracker, kernel, rootfs, boot check

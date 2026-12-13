@@ -9,8 +9,13 @@ case "$ARCH" in
   *) echo "unsupported architecture $ARCH" >&2; exit 1 ;;
 esac
 CI_PREFIX="firecracker-ci/v1.15/$ARCH"
-KERNEL_VERSION="6.1.188"
+KERNEL_VERSION="6.1.194"
+CI_KERNEL_VERSION="6.1.188"
 KERNEL_PREFIX="firecracker-ci/20261209-90f750c9a2cf-0/$ARCH"
+case "$ARCH" in
+  aarch64) KERNEL_SHA256="63c89e0ed0caaa3a7cb186c9c9de2584416cf9f35fdf59972b3ff853ff0058fd" ;;
+  x86_64) KERNEL_SHA256="280ada5348b39c86fb0c32955003442ea51f96979e6542a41e05398394de8072" ;;
+esac
 S3="https://s3.amazonaws.com/spec.ccfc.min"
 ROOT="/opt/fc"
 
@@ -39,7 +44,8 @@ fi
 
 if [ ! -f "vmlinux-$KERNEL_VERSION" ]; then
   log "kernel vmlinux-$KERNEL_VERSION"
-  curl -fsSL -o "vmlinux-$KERNEL_VERSION" "$S3/$KERNEL_PREFIX/vmlinux-$KERNEL_VERSION"
+  echo "$KERNEL_SHA256  vmlinux-$KERNEL_VERSION" | sha256sum -c - \
+    || { echo "kernel vmlinux-$KERNEL_VERSION is missing and Firecracker CI carries only $CI_KERNEL_VERSION; build it with orgs/+realness/Projects/vulnerabilities/build-guest-kernel.sh $KERNEL_VERSION $ARCH and copy it to $ROOT" >&2; exit 1; }
 fi
 
 if ! e2fsck -fn rootfs.ext4 > /dev/null 2>&1; then

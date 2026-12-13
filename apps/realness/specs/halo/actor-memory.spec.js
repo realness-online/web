@@ -23,7 +23,7 @@ const seed_for = (t, record_mib) => {
   const store = {
     seed_dir,
     template,
-    kernel: '/opt/fc/vmlinux-6.1.188',
+    kernel: '/opt/fc/vmlinux-6.1.194',
     firecracker_version: 'Firecracker v1.18.0',
     vcpus: 2,
     mib: ACTOR_MIB
@@ -70,7 +70,7 @@ it('a seed from before the model disk existed is rebuilt', t => {
   const store = {
     seed_dir,
     template: models,
-    kernel: '/opt/fc/vmlinux-6.1.188',
+    kernel: '/opt/fc/vmlinux-6.1.194',
     firecracker_version: 'Firecracker v1.18.0',
     vcpus: 2,
     mib: ACTOR_MIB,
