@@ -102,13 +102,13 @@ describe('a GUI chat session file', () => {
     expect(rows).not.toContain('thinking')
   })
 
-  it('names the file the way pi names a session', () => {
-    expect(session_name(details)).toBe('2026-12-02T22-00-00-000Z_abc.html.gz')
+  it('names the file by the chat id alone', () => {
+    expect(session_name(details)).toBe('abc.html.gz')
   })
 
   it('names the folder sync puts the session in', () => {
     expect(session_path(details)).toBe(
-      'people/+16282281824/vault/Sessions/2026-12-02T22-00-00-000Z_abc.html.gz'
+      'people/+16282281824/vault/Sessions/abc.html.gz'
     )
   })
 
@@ -138,13 +138,19 @@ describe('d9: saving a chat turn', () => {
     )
     expect(uploads).toHaveLength(1)
     expect(uploads[0].path).toBe(
-      'people/+16282281824/vault/Sessions/2026-12-02T22-00-00-000Z_abc.html.gz'
+      'people/+16282281824/vault/Sessions/abc.html.gz'
     )
     expect(uploads[0].data.startsWith('<link rel="stylesheet"')).toBe(true)
     expect(uploads[0].data).toContain('Four posters found.')
     expect(saved.bytes).toBe(new TextEncoder().encode(uploads[0].data).length)
     expect(localStorage.getItem('realness.explorer.session-bytes.abc')).toBe(
       String(saved.bytes)
+    )
+  })
+
+  it('uses one name for a chat saved at two different times', () => {
+    expect(session_name({ id: 'abc', at: '2026-12-02T22:00:00.000Z' })).toBe(
+      session_name({ id: 'abc', at: '2026-12-03T09:15:00.000Z' })
     )
   })
 

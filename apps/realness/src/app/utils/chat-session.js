@@ -8,19 +8,15 @@ import { synced } from '@/utils/storage-mode'
 const SITE = 'https://realness.online'
 const STYLE = `<link rel="stylesheet" href="${SITE}/style.css">`
 
-/** A stamp as pi writes it in a session file name. */
-const stamp = at => at.replace(/[:.]/g, '-')
-
-/** The file name pi gives a session: its time, then its id. */
-export const session_name = ({ id, at }) => `${stamp(at)}_${id}.html.gz`
+/** One file per chat: the id names it, so every browser rewrites the same file. */
+export const session_name = ({ id }) => `${id}.html.gz`
 
 /** Where the session sits in one person's vault. */
-export const session_path = ({ id, at, owner }) =>
-  `people/${owner}/vault/Sessions/${session_name({ id, at })}`
+export const session_path = ({ id, owner }) =>
+  `people/${owner}/vault/Sessions/${session_name({ id })}`
 
 /**
- * The time this chat's file is named by: fixed at its first save, so every
- * later save rewrites one file.
+ * The time this chat's header shows: fixed at its first save.
  * @param {string} id
  * @param {string} now
  */
