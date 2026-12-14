@@ -56,6 +56,19 @@ import { stripVTControlCharacters as strip_vt } from 'node:util'
 const WARM_TAIL = 600
 const LOG_TAIL = 4000
 const ERROR_TAIL = 200
+
+/**
+ * A failed run's error: its first line names the cause, its end the place.
+ * @param {Buffer} err
+ * @returns {string}
+ */
+const error_text = err => {
+  const text = err.toString().trim()
+  const lines = text.split('\n')
+  const first = lines.find(line => /Error\b/.test(line)) ?? lines[0]
+  const end = text.slice(-ERROR_TAIL)
+  return end.includes(first) ? end : `${first} ... ${end}`
+}
 const FIRST_ECHO_MS = 3000
 const DIGEST_SHOWN = 12
 
@@ -708,11 +721,11 @@ export class ActorStore extends Store {
         exit_code: code,
         ms: Date.now() - started,
         out: out.toString().trim().slice(-ERROR_TAIL),
-        err: err.toString().trim().slice(-ERROR_TAIL)
+        err: error_text(err)
       })
       if (code !== 0)
         LOG.warn(
-          `actor ${record.id} recovery exited ${code}: ${err.toString().trim().slice(-ERROR_TAIL)}`
+          `actor ${record.id} recovery exited ${code}: ${error_text(err)}`
         )
     } catch (error) {
       LOG.warn(`actor ${record.id} recovery failed: ${error.message}`)

@@ -15,7 +15,7 @@ import {
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { out_path } from '#root/lib/output.js'
-import { is_history } from '#root/src/files/skip.js'
+import { is_history, skipped_name } from '#root/src/files/skip.js'
 import { cpSync as cp_sync } from 'node:fs'
 import { environment_settings } from '#root/src/settings/environments.js'
 import {
@@ -171,6 +171,7 @@ export const starter_manifest = stage => {
     for (const name of readdir_sync(dir).sort()) {
       const from = join(dir, name)
       const path = base ? `${base}/${name}` : name
+      if (skipped_name(name)) continue
       const info = lstat_sync(from)
       if (info.isDirectory()) walk(from, path)
       else if (info.isSymbolicLink())

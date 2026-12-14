@@ -41,6 +41,10 @@ export const next_step = (
   )
     return 'retire'
   if (record.state === 'idle' && (tight || age >= DISK_AFTER)) return 'disk'
-  if (record.state === 'stopped' && age >= EXPORT_AFTER) return 'export'
+  if (
+    record.state === 'stopped' &&
+    age >= (synced ? RETIRE_AFTER : EXPORT_AFTER)
+  )
+    return 'export'
   return null
 }

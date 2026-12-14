@@ -23,9 +23,15 @@ set -eu
 # has recovered the harness: extensions read plans and memory when Pi starts.
 pty="${REALNESS_PTY:-/usr/local/bin/realness-pty}"
 pty_sock="${REALNESS_PTY_SOCK:-/run/realness-pty.sock}"
+# A Pi typed in the last minute that is gone died on its newest session:
+# the next opener starts a fresh session, so one bad session cannot hold chat.
+tried="${REALNESS_PI_TRIED:-/run/realness-pi-tried}"
 type_opener() {
   for _ in $(seq 50); do [ -e "$pty_sock" ] && break; sleep 0.1; done
-  opener="$(printf 'realness -c\r' | base64)"
+  line='realness -c'
+  [ -n "$(find "$tried" -mmin -1 2> /dev/null)" ] && line='realness'
+  touch "$tried"
+  opener="$(printf '%s\r' "$line" | base64)"
   # The client can outlive its one line; bound it so start-pi returns and retries.
   printf '{"op":"data","data_b64":"%s"}\n' "$opener" |
     timeout "${REALNESS_OPENER_SECONDS:-5}" "$pty" > /dev/null 2>&1 || true

@@ -30,6 +30,18 @@ it('an actor without a verified owner is never retired', () => {
   assert.equal(next_step(owned('running', MEMORY_AFTER, ''), now), null)
 })
 
+it('h1: with sync, an actor that never synced exports at two hours', () => {
+  assert.equal(
+    next_step(owned('stopped', RETIRE_AFTER), now, { synced: true }),
+    'export'
+  )
+  assert.equal(
+    next_step(owned('stopped', RETIRE_AFTER - 1), now, { synced: true }),
+    null
+  )
+  assert.equal(next_step(owned('stopped', RETIRE_AFTER), now), null)
+})
+
 it('recent activity holds an actor back', () => {
   const record = owned('running', MEMORY_AFTER * 4)
   record.last_activity = new Date(now - 1000).toISOString()

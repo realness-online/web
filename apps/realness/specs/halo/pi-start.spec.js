@@ -68,10 +68,17 @@ const actor_init = file_url_to_path(
 )
 
 /** Run `realness-actor-init start-pi` with `pgrep` answering `running` for those patterns. */
-const start_pi = (t, running, { pty = '', seconds, read = false } = {}) => {
+const start_pi = (
+  t,
+  running,
+  { pty = '', seconds, read = false, directory = null } = {}
+) => {
   mkdir_sync(scratch, { recursive: true })
-  const directory = mkdtemp_sync(join(scratch, 'opener-'))
-  t.after(() => rm_sync(directory, { recursive: true, force: true }))
+  if (!directory) {
+    directory = mkdtemp_sync(join(scratch, 'opener-'))
+    t.after(() => rm_sync(directory, { recursive: true, force: true }))
+  }
+  rm_sync(join(directory, 'typed'), { force: true })
   const typed = join(directory, 'typed')
   const executable = (name, body) =>
     write_file_sync(join(directory, name), `#!/bin/sh\n${body}\n`, {
@@ -91,6 +98,7 @@ const start_pi = (t, running, { pty = '', seconds, read = false } = {}) => {
       PATH: `${directory}:/usr/bin:/bin`,
       REALNESS_PTY: join(directory, 'pty'),
       REALNESS_PTY_SOCK: join(directory, 'sock'),
+      REALNESS_PI_TRIED: join(directory, 'tried'),
       ...(seconds && { REALNESS_OPENER_SECONDS: String(seconds) })
     }
   })
@@ -110,6 +118,14 @@ it('types the opener once when no Pi is starting', t => {
 
 it('b1: the opener continues the newest session', t => {
   assert.equal(start_pi(t, [], { read: true }), 'realness -c\r')
+})
+
+it('a Pi that died on the newest session starts a fresh one', t => {
+  mkdir_sync(scratch, { recursive: true })
+  const directory = mkdtemp_sync(join(scratch, 'opener-'))
+  t.after(() => rm_sync(directory, { recursive: true, force: true }))
+  assert.equal(start_pi(t, [], { read: true, directory }), 'realness -c\r')
+  assert.equal(start_pi(t, [], { read: true, directory }), 'realness\r')
 })
 
 it('a terminal client that never exits cannot hold start-pi past its bound', t => {

@@ -22,6 +22,7 @@ import {
   starter_manifest
 } from '../../tools/control/scripts/ship-stage.js'
 import { out_path } from '#root/lib/output.js'
+import { limit_path } from '#root/src/files/paths.js'
 import { development_settings } from '#root/src/settings/environments.js'
 
 const project = new URL('../../', import.meta.url).pathname
@@ -298,6 +299,11 @@ it('the starter names its version and every shipped file', () => {
     Object.keys(starter.files).every(
       path => !path.includes('node_modules') && !path.endsWith('.DS_Store')
     )
+  )
+  assert.deepEqual(
+    Object.keys(starter.files).filter(path => !limit_path(path)),
+    [],
+    'recovery refuses a starter that lists a path sync never carries'
   )
 })
 

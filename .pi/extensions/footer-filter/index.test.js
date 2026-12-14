@@ -17,6 +17,9 @@ import footer_filter, {
   usage_label,
   week_label
 } from './index.js'
+import { aliases } from '../model-latest/aliases.js'
+
+const deepseek_id = aliases.find(alias => alias.id === 'deepseek').target
 
 const scratch = join(process.cwd(), 'artifacts/footer-filter')
 
@@ -106,7 +109,7 @@ describe('labels', () => {
     ]
     assert.equal(model_label(entries, { id: 'opus', reasoning: true }, 'low'), 'high · opus')
     assert.equal(model_label([], { id: 'plain' }, 'off'), 'plain')
-    assert.equal(model_label([], { id: 'deepseek/deepseek-v4.1-flash-1017' }, 'off'), 'deepseek')
+    assert.equal(model_label([], { id: deepseek_id }, 'off'), 'deepseek')
     assert.equal(model_label([], { id: 'qwen/qwen-9' }, 'off'), 'qwen-9')
   })
 
