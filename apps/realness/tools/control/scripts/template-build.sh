@@ -291,7 +291,16 @@ export TMPDIR=/var/tmp
 export PI_SESSION_FORMAT=html.gz
 export PI_SESSION_READER=/usr/local/bin/pi-session-read
 export PI_HARDWARE_CURSOR=1
-exec /realness/.pi/bin/pi --approve "$@"
+/realness/.pi/bin/pi --approve "$@" 2> /run/realness-pi-stderr
+status=$?
+if [ -s /run/realness-pi-stderr ]; then
+  tail -n 3 /run/realness-pi-stderr > /run/realness-pi-exit
+  cat /run/realness-pi-stderr >&2
+else
+  echo "Pi exited with status $status" > /run/realness-pi-exit
+fi
+rm -f /run/realness-pi-stderr
+exit "$status"
 WRAPPER
 chmod 0755 "$TREE/usr/local/bin/realness"
 

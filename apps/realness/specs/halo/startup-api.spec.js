@@ -18,7 +18,7 @@ const deferred = () => {
   return { promise, resolve }
 }
 
-const fixture = async t => {
+const fixture = async (t, { create_error = null } = {}) => {
   const waiting = deferred()
   const calls = []
   const actors = []
@@ -30,6 +30,7 @@ const fixture = async t => {
         ...startup,
         report: event => startup.report({ ...event, actor_id: 'a-new' })
       })
+      if (create_error) throw create_error
       await trace.run('starting_actor', () => waiting.promise)
       const record = { id: 'a-new', owner }
       actors.push(record)
@@ -214,4 +215,17 @@ it('invalid startup requests are refused before any startup work', async t => {
     assert.equal((await request(payload)).status, 400)
   }
   assert.deepEqual(calls, [])
+})
+
+it('h3: startup failure tells the person why', { timeout: 5000 }, async t => {
+  const { request } = await fixture(t, {
+    create_error: new Error('guest unavailable: boot timed out')
+  })
+  const events = await collect(records((await request()).body))
+  const failure = events.at(-1)
+  assert.equal(failure.type, 'error')
+  assert.equal(
+    failure.text,
+    'Actor startup failed: guest unavailable: boot timed out'
+  )
 })

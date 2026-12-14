@@ -26,11 +26,39 @@ pty_sock="${REALNESS_PTY_SOCK:-/run/realness-pty.sock}"
 # A Pi typed in the last minute that is gone died on its newest session:
 # the next opener starts a fresh session, so one bad session cannot hold chat.
 tried="${REALNESS_PI_TRIED:-/run/realness-pi-tried}"
+sessions_dir="${REALNESS_SESSIONS:-/realness/vault/Sessions}"
+pi_exit="${REALNESS_PI_EXIT:-/run/realness-pi-exit}"
+newest_session() {
+  for file in $(ls -1t "$sessions_dir"/*.html.gz 2> /dev/null); do
+    if gzip -cd "$file" 2> /dev/null | head -c 2000 |
+      grep -q 'itemprop="cwd">/realness<' 2> /dev/null; then
+      printf '%s\n' "$file"
+      return 0
+    fi
+  done
+}
 type_opener() {
   for _ in $(seq 50); do [ -e "$pty_sock" ] && break; sleep 0.1; done
   line='realness -c'
-  [ -n "$(find "$tried" -mmin -1 2> /dev/null)" ] && line='realness'
+  failed=''
+  if [ -n "$(find "$tried" -mmin -1 2> /dev/null)" ]; then
+    line='realness'
+    failed="$(cat "$tried.session" 2> /dev/null || true)"
+    [ -n "$failed" ] && [ ! -e "$failed" ] && failed=''
+    reason="$(tail -n 1 "$pi_exit" 2> /dev/null || true)"
+    echo "pi-failed: ${reason:-exit status unknown}"
+  fi
+  session=''
+  [ "$line" = 'realness -c' ] && session="$(newest_session)"
+  printf '%s\n' "$session" > "$tried.session"
   touch "$tried"
+  if [ -n "$failed" ]; then
+    if mv "$failed" "$failed.bad" 2> /dev/null; then
+      echo "pi-quarantine: $failed"
+    fi
+  fi
+  rm -f "$pi_exit"
+  echo "pi-open: $line${session:+ $session}"
   opener="$(printf '%s\r' "$line" | base64)"
   # The client can outlive its one line; bound it so start-pi returns and retries.
   printf '{"op":"data","data_b64":"%s"}\n' "$opener" |

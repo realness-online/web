@@ -9,6 +9,7 @@ const HTTP_OK = 200
 const RETAIN_MS = 60_000
 const OPERATION_LIMIT = 128
 const EVENT_LIMIT = 64
+const CAUSE_LIMIT = 200
 const WATCHER_LIMIT = 16
 const NDJSON = {
   'content-type': 'application/x-ndjson; charset=utf-8',
@@ -87,10 +88,14 @@ export const startup_handlers = ({
         elapsed_ms: clock() - operation.started_at
       })
     } catch (error) {
-      LOG.warn(`actor startup failed: ${error?.message ?? error}`)
+      const raw = String(error?.message ?? error)
+        .split('\n')[0]
+        .trim()
+      const cause = /[/\\]|secret/i.test(raw) ? '' : raw.slice(0, CAUSE_LIMIT)
+      LOG.warn(`actor startup failed: ${raw}`)
       publish(operation, {
         type: 'error',
-        text: 'Actor startup failed',
+        text: cause ? `Actor startup failed: ${cause}` : 'Actor startup failed',
         elapsed_ms: clock() - operation.started_at
       })
     } finally {

@@ -28,7 +28,7 @@ const modules = {
     export const spawn = () => { state.clock += 10; state.running = true; return { pid: 123 } }
     export const wait_for_api_socket = async () => { state.clock += 20 }
     export class Api {}
-    export const load_snapshot = async () => { state.clock += 30; state.calls.push("snapshot") }
+    export const load_snapshot = async () => { state.clock += 30; state.calls.push("snapshot"); if (state.fail_snapshot) { state.fail_snapshot = false; throw new Error("snapshot corrupt") } }
     export const boot = async () => { state.clock += 60; state.calls.push("boot") }
     export const pid_for_api_sock = () => state.running ? 123 : null
     export const terminate = async () => { state.running = false }
@@ -107,6 +107,7 @@ const fixture = t => {
   state.recover_code = 0
   state.pi_code = 0
   state.no_tap = false
+  state.fail_snapshot = false
   const volume = mkdtempSync(join(scratch, 'timing-'))
   t.after(() => rmSync(volume, { recursive: true, force: true }))
   const store = new ActorStore({ volume, firecracker: 'test' })
@@ -175,6 +176,31 @@ for (const from_memory of [true, false]) {
     assert.deepEqual(state.calls, ['boot'])
   })
 }
+
+it('h2: a stopped actor on old code wipes its disk and recovers from sync', async t => {
+  const store = fixture(t)
+  store.sync_url = 'https://sync.test'
+  const actor = await store.create('+14156667777')
+  writeFileSync(join(actor.dir, 'old-file'), 'old')
+  const path = join(actor.dir, 'actor.json')
+  const saved = JSON.parse(readFileSync(path, 'utf8'))
+  saved.code = { halo: 'old', image: 'old' }
+  writeFileSync(path, JSON.stringify(saved))
+  state.running = false
+  state.guest_argv = []
+  await store.reload(actor.id)
+  assert.equal(existsSync(join(actor.dir, 'old-file')), false)
+  assert.ok(
+    store.trace_of(actor.id).some(row => row.event === 'code-wipe'),
+    'the old disk is wiped'
+  )
+  assert.ok(
+    state.guest_argv.some(args =>
+      args.includes('/usr/local/bin/realness-recover')
+    ),
+    'the fresh disk recovers its files'
+  )
+})
 
 it('z12: a cold reconnect starts Pi as its own stage, after initialization', async t => {
   const store = fixture(t)
@@ -462,5 +488,18 @@ it('z12: a reconnect leaves Pi to start-pi, so the opener is typed once', async 
   assert.deepEqual(
     init.map(args => args.at(-1)),
     ['--after-recovery', 'start-pi']
+  )
+})
+
+it('h3: a snapshot that cannot load falls back to booting the actor disk', async t => {
+  const store = fixture(t)
+  state.fail_snapshot = true
+  const actor = await store.create('+14156667777')
+  assert.deepEqual(state.calls, ['snapshot', 'boot'])
+  assert.equal(store.get(actor.id).state, 'running')
+  assert.ok(
+    store
+      .trace_of(actor.id)
+      .find(row => row.event === 'start-fallback' && row.to === 'disk')
   )
 })

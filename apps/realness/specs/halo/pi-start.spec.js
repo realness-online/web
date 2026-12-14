@@ -5,11 +5,13 @@ import {
   mkdirSync as mkdir_sync,
   mkdtempSync as mkdtemp_sync,
   writeFileSync as write_file_sync,
+  existsSync as exists_sync,
   readFileSync as read_file_sync,
   rmSync as rm_sync
 } from 'node:fs'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { join } from 'node:path'
+import { gzipSync as gzip_sync } from 'node:zlib'
 import { pi_start_argv } from '../../src/halo/pi-start.js'
 
 const scratch = file_url_to_path(
@@ -71,7 +73,15 @@ const actor_init = file_url_to_path(
 const start_pi = (
   t,
   running,
-  { pty = '', seconds, read = false, directory = null } = {}
+  {
+    pty = '',
+    seconds,
+    read = false,
+    directory = null,
+    sessions = null,
+    stdout = false,
+    pi_exit = null
+  } = {}
 ) => {
   mkdir_sync(scratch, { recursive: true })
   if (!directory) {
@@ -92,24 +102,29 @@ const start_pi = (
   // The guest's coreutils `timeout`, from what every test host has.
   executable('timeout', `exec perl -e 'alarm shift; exec @ARGV or die' "$@"`)
   write_file_sync(join(directory, 'sock'), '')
-  spawn_sync('/bin/sh', [actor_init, 'start-pi'], {
+  const result = spawn_sync('/bin/sh', [actor_init, 'start-pi'], {
     env: {
       ...process.env,
       PATH: `${directory}:/usr/bin:/bin`,
       REALNESS_PTY: join(directory, 'pty'),
       REALNESS_PTY_SOCK: join(directory, 'sock'),
       REALNESS_PI_TRIED: join(directory, 'tried'),
+      ...(sessions && { REALNESS_SESSIONS: sessions }),
+      ...(pi_exit && { REALNESS_PI_EXIT: pi_exit }),
       ...(seconds && { REALNESS_OPENER_SECONDS: String(seconds) })
-    }
+    },
+    encoding: 'utf8'
   })
+  let typed_result
   try {
     const lines = read_file_sync(typed, 'utf8').trim().split('\n')
-    if (read)
-      return Buffer.from(JSON.parse(lines[0]).data_b64, 'base64').toString()
-    return lines.length
+    typed_result = read
+      ? Buffer.from(JSON.parse(lines[0]).data_b64, 'base64').toString()
+      : lines.length
   } catch {
-    return 0
+    typed_result = 0
   }
+  return stdout ? { typed: typed_result, out: result.stdout } : typed_result
 }
 
 it('types the opener once when no Pi is starting', t => {
@@ -118,6 +133,43 @@ it('types the opener once when no Pi is starting', t => {
 
 it('b1: the opener continues the newest session', t => {
   assert.equal(start_pi(t, [], { read: true }), 'realness -c\r')
+})
+
+it('h4: a failed session is logged and renamed bad', t => {
+  const directory = mkdtemp_sync(join(scratch, 'h4-'))
+  t.after(() => rm_sync(directory, { recursive: true, force: true }))
+  const sessions = join(directory, 'Sessions')
+  mkdir_sync(sessions, { recursive: true })
+  const bad = join(sessions, '2026-12-03T22-45-23-770Z_r-bad.html.gz')
+  write_file_sync(
+    bad,
+    gzip_sync(
+      '<article itemscope itemtype="/sessions/session"><span itemprop="cwd">/realness</span></article>'
+    )
+  )
+  const exit_log = join(directory, 'pi-exit')
+  const first = start_pi(t, [], {
+    directory,
+    sessions,
+    stdout: true,
+    read: true,
+    pi_exit: exit_log
+  })
+  assert.equal(first.typed, 'realness -c\r')
+  assert.match(first.out, /pi-open: realness -c .*r-bad\.html\.gz/)
+  write_file_sync(exit_log, 'TypeError: usage is undefined\n')
+  const second = start_pi(t, [], {
+    directory,
+    sessions,
+    stdout: true,
+    read: true,
+    pi_exit: exit_log
+  })
+  assert.equal(second.typed, 'realness\r')
+  assert.match(second.out, /pi-failed: TypeError: usage is undefined/)
+  assert.match(second.out, /pi-quarantine: .*r-bad\.html\.gz/)
+  assert.equal(exists_sync(bad), false)
+  assert.equal(exists_sync(`${bad}.bad`), true)
 })
 
 it('a Pi that died on the newest session starts a fresh one', t => {

@@ -38,6 +38,7 @@ import { logger } from './log.js'
 import { Store, now_iso } from './store.js'
 import * as vsock from './vsock.js'
 import { next_step } from './lifecycle.js'
+import { halo_code, read_code_stamp, stale_code } from '#root/lib/code-stamp.js'
 import { sessions_busy } from './sessions-busy.js'
 import { wait_for_door } from './door.js'
 import { create_startup_trace } from '#root/src/harness/startup.js'
@@ -196,6 +197,8 @@ export class Actor {
   last_activity = ''
   /** @type {string} */
   synced_at = ''
+  /** @type {{ halo: string | null, image: string | null } | null} */
+  code = null
   /** @type {string} */
   api_sock = ''
   /** @type {string} */
@@ -235,7 +238,8 @@ export class Actor {
       owner,
       paths,
       last_activity,
-      synced_at
+      synced_at,
+      code
     } = this
     return {
       id,
@@ -250,7 +254,8 @@ export class Actor {
       owner,
       paths,
       last_activity,
-      synced_at
+      synced_at,
+      code
     }
   }
 }
@@ -737,7 +742,7 @@ export class ActorStore extends Store {
   async #start_pi(record, startup) {
     try {
       const pi_started = performance.now()
-      const { code, err } = await startup.run(
+      const { code, out, err } = await startup.run(
         'starting_pi',
         () =>
           vsock.exec_in_guest(record.vsock_path, pi_start_argv(ACTOR_INIT), {
@@ -746,6 +751,13 @@ export class ActorStore extends Store {
           }),
         { succeeded: result => result.code === 0 }
       )
+      for (const note of out
+        .toString()
+        .split('\n')
+        .filter(line => /^pi-(open|quarantine|failed): /.test(line))) {
+        LOG.info(`actor ${record.id} ${note}`)
+        this.trace(record.id, 'pi-session', { note })
+      }
       if (code !== 0)
         throw new HaloError(
           `Pi did not start: ${err.toString().trim().slice(-ERROR_TAIL) || `exit ${code}`}`
@@ -841,19 +853,33 @@ export class ActorStore extends Store {
       dir: join(this.volume, id),
       owner,
       paths,
-      last_activity: now_iso()
+      last_activity: now_iso(),
+      code: this.code_now()
     })
     try {
       mkdir_sync(record.dir, { recursive: true })
       this.#reflink_seed_disk(record.dir)
       record.tap = this.#free_tap()
       syscalls.create_tap(record.tap)
-      const timings = await this.#start(
-        record,
-        join(this.seed_dir, STATE),
-        join(this.seed_dir, MEM),
-        startup
-      )
+      let timings
+      try {
+        timings = await this.#start(
+          record,
+          join(this.seed_dir, STATE),
+          join(this.seed_dir, MEM),
+          startup
+        )
+      } catch (error) {
+        LOG.warn(
+          `actor ${id} snapshot start failed, booting disk: ${error.message}`
+        )
+        this.trace(id, 'start-fallback', {
+          from: 'snapshot',
+          to: 'disk',
+          error: error.message
+        })
+        timings = await this.#boot_actor(record, startup)
+      }
       const init_started = performance.now()
       Object.assign(
         record,
@@ -1357,6 +1383,30 @@ export class ActorStore extends Store {
     return this.lock.run(() => this.#reload(id, startup))
   }
 
+  code_now() {
+    return {
+      halo: halo_code(),
+      image: this.template
+        ? read_code_stamp(join(dirname(this.template), 'template-code'))
+        : null
+    }
+  }
+
+  /** An idle actor on old code starts over on a fresh seed disk. */
+  #wipe_stale(record) {
+    const now = this.code_now()
+    const stale = stale_code(record.code, now)
+    if (!stale.length) return false
+    this.trace(record.id, 'code-wipe', { stale })
+    LOG.info(`actor ${record.id} runs old ${stale.join(' and ')} code; wiping`)
+    for (const name of readdir_sync(record.dir))
+      if (name !== 'actor.json')
+        rm_sync(join(record.dir, name), { recursive: true, force: true })
+    this.#reflink_seed_disk(record.dir)
+    record.code = now
+    return true
+  }
+
   async #reload(id, progress = null) {
     const record = this.get(id)
     if (record.state === 'running') return record
@@ -1364,6 +1414,7 @@ export class ActorStore extends Store {
     await this.check_credit(record.owner)
     const started = performance.now()
     const startup = this.#startup(id, progress ?? {})
+    const wiped = this.#wipe_stale(record)
     let timings
     const state = join(record.dir, STATE)
     const mem = join(record.dir, MEM)
@@ -1405,6 +1456,10 @@ export class ActorStore extends Store {
       ms: performance.now() - started
     })
     LOG.info(`actor ${id} is up, ${record.hostname}`)
+    if (wiped && this.sync_url) {
+      await this.#recover(record, startup)
+      return this.get(id)
+    }
     await this.#start_pi(record, startup)
     return this.get(id)
   }
@@ -1780,7 +1835,8 @@ export class ActorStore extends Store {
       boot_id,
       owner,
       paths,
-      last_activity
+      last_activity,
+      code
     } = record
     write_json(join(record.dir, 'actor.json'), {
       id,
@@ -1792,7 +1848,8 @@ export class ActorStore extends Store {
       boot_id,
       owner,
       paths,
-      last_activity
+      last_activity,
+      code
     })
   }
 
@@ -1810,7 +1867,8 @@ export class ActorStore extends Store {
       boot_id: stored.boot_id ?? '',
       owner: stored.owner ?? null,
       paths: stored.paths ?? null,
-      last_activity: stored.last_activity ?? stored.created ?? ''
+      last_activity: stored.last_activity ?? stored.created ?? '',
+      code: stored.code ?? null
     })
     if (firecracker.pid_for_api_sock(record.api_sock)) record.state = 'running'
     else if (exists_sync(join(dir, STATE)) && exists_sync(join(dir, MEM)))
