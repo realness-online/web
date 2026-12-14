@@ -1,16 +1,16 @@
 {
-  "name": "realness-pi-runtime",
+  "name": "realness-pi-fork-1.10.0",
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "file:./tarballs/earendil-works-pi-coding-agent-1.10.0-d4c5d4ebf0e4.tgz"
+    "@earendil-works/pi-coding-agent": "file:./tarballs/earendil-works-pi-coding-agent-1.10.0-201c73b9a9dc.tgz"
   },
   "overrides": {
     "@earendil-works/chord": "file:./tarballs/earendil-works-chord-1.10.0-b61f7270b446.tgz",
     "@earendil-works/pi-agent-core": "file:./tarballs/earendil-works-pi-agent-core-1.10.0-771b0e79e248.tgz",
-    "@earendil-works/pi-ai": "file:./tarballs/earendil-works-pi-ai-1.10.0-82b39a789732.tgz",
+    "@earendil-works/pi-ai": "file:./tarballs/earendil-works-pi-ai-1.10.0-c7cd4dcf3c6d.tgz",
     "@earendil-works/pi-codemode": "file:./tarballs/earendil-works-pi-codemode-1.10.0-2119eff0baf3.tgz",
-    "@earendil-works/pi-coding-agent": "file:./tarballs/earendil-works-pi-coding-agent-1.10.0-d4c5d4ebf0e4.tgz",
+    "@earendil-works/pi-coding-agent": "file:./tarballs/earendil-works-pi-coding-agent-1.10.0-201c73b9a9dc.tgz",
     "@earendil-works/pi-durable": "file:./tarballs/earendil-works-pi-durable-1.10.0-0ab2960e8996.tgz",
     "@earendil-works/pi-env": "file:./tarballs/earendil-works-pi-env-1.10.0-885a3a912ba8.tgz",
     "@earendil-works/pi-mcp": "file:./tarballs/earendil-works-pi-mcp-1.10.0-188d1fde952b.tgz",

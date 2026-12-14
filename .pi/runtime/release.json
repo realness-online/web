@@ -1,15 +1,15 @@
 {
   "version": "1.10.0",
-  "source_commit": "d2e2553ea749dc38a269b80d21779b1e06951a45",
+  "source_commit": "d401444a3693f6409d4657cc9770324880af15ee",
   "source_dirty": false,
   "upstream_tag": "v1.10.0",
   "upstream_commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
   "archives": {
     "tarballs/earendil-works-chord-1.10.0-b61f7270b446.tgz": "0bd3b6efca8769c938805fdd12b81a1d73926eba90ba76b2fc2c39bc9b882021",
     "tarballs/earendil-works-pi-agent-core-1.10.0-771b0e79e248.tgz": "41225b05f746b11f076c34a356d5ad991f8c0987f0f7a4587f116ebec318f3d2",
-    "tarballs/earendil-works-pi-ai-1.10.0-82b39a789732.tgz": "4a72f6389d51956f3b9e33ad648c14ef9dfde27650df08f63eecf7cd0565cf40",
+    "tarballs/earendil-works-pi-ai-1.10.0-c7cd4dcf3c6d.tgz": "6a8b3d6e288d20cebe5571a8d7e571683ab60b218b9255ad85a39624c27f6049",
     "tarballs/earendil-works-pi-codemode-1.10.0-2119eff0baf3.tgz": "fb68b089b495bae2548cfca26bab4ce6b14708692f38a3d33ec1a2deb98a5395",
-    "tarballs/earendil-works-pi-coding-agent-1.10.0-d4c5d4ebf0e4.tgz": "33373ec348768e42e58d872de55e731d64bbb4fed6497fbeed33dcd3bbaa0394",
+    "tarballs/earendil-works-pi-coding-agent-1.10.0-201c73b9a9dc.tgz": "0a049340c64c8eec233a022514d8425c840196fb0c34d31d290b9f976d10b313",
     "tarballs/earendil-works-pi-durable-1.10.0-0ab2960e8996.tgz": "7a664ebed4c6fcfc12ac7f5890afdd3ce076e98865dd8135d8c52bd2a6726ec6",
     "tarballs/earendil-works-pi-env-1.10.0-885a3a912ba8.tgz": "d5f20dc3a90b82fb621c739b897f413712e347cbccdd0eb16e8c78ae32fe0ac1",
     "tarballs/earendil-works-pi-mcp-1.10.0-188d1fde952b.tgz": "cc8b9935e21d7c848d212379fb68727f626aa7078dfc9fe0976bef88d8d1191a",
