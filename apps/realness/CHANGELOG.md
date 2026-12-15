@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.1.3 - 2026-12-15
+
 - **Halo deploys copy only source** - A halo gets the files git keeps,
   so build caches stay on your machine and a deploy copies 15 MB, not 800.
 
