@@ -8,6 +8,7 @@ import {
   PLAN_GRAPH_REV,
   REV_GAP_MS,
   bump_revision,
+  plan_graph,
   revision_written
 } from '#root/src/sync/plan-graph.js'
 
@@ -46,4 +47,22 @@ it('a refused revision write retries until it lands', async () => {
   assert.equal(storage.times.length, 2)
   assert.equal(logged.length, 1)
   assert.match(logged[0], /429/)
+})
+
+it('closing a graph waits for its pending revision write', async () => {
+  const puts = []
+  const storage = {
+    async put(key) {
+      puts.push(key)
+    },
+    async delete() {}
+  }
+  const graph = plan_graph({
+    storage,
+    rights: { grants: async () => ({ grants: [] }) }
+  })
+  await storage.put('people/+14155550123/vault/Projects/a.md', 'a')
+  await storage.put('people/+14155550123/vault/Projects/b.md', 'b')
+  await graph.close()
+  assert.equal(puts.filter(key => key === PLAN_GRAPH_REV).length, 2)
 })

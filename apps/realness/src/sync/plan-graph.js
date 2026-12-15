@@ -730,6 +730,8 @@ export const plan_graph = ({
       timer = null
       dirty = false
       serve.stop()
+      if (rebuilding) await rebuilding.catch(() => {})
+      await revision_written(storage)
       if (dir) await rm(dir, { recursive: true, force: true })
       dir = null
       file = null

@@ -1597,8 +1597,11 @@ const answer_failure = (error, response, log) => {
 const closes_graph = (server, graph) => {
   const close_server = server.close.bind(server)
   server.close = callback => {
-    void graph.close()
-    return close_server(callback)
+    const closing = graph.close().catch(() => {})
+    return close_server(async error => {
+      await closing
+      callback?.(error)
+    })
   }
   return server
 }
