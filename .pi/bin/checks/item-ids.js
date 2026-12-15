@@ -37,8 +37,9 @@ const walk = directory => {
   for (const entry of readdir_sync(directory, { withFileTypes: true })) {
     if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
     const path = join(directory, entry.name)
-    if (entry.isDirectory()) walk(path)
-    else if (ITEM_FILE.test(entry.name)) {
+    if (entry.isDirectory()) {
+      if (entry.name !== 'vault') walk(path)
+    } else if (ITEM_FILE.test(entry.name)) {
       const id = id_of(path)
       if (id) ids.set(id, [...(ids.get(id) ?? []), relative(root, path)])
     }
