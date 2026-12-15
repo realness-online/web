@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import {
+  app_paths,
   choose,
   next_version,
   release_plan,
@@ -57,6 +58,34 @@ it('halo source needs the halo and nothing else', () => {
     'frontend',
     'halo'
   ])
+})
+
+it('repo paths keep root harness files and strip the app prefix', () => {
+  assert.deepEqual(
+    app_paths([
+      'apps/realness/src/halo/server.js',
+      '.pi/skills/animations/scripts/remote.js',
+      'README.md'
+    ]),
+    [
+      'src/halo/server.js',
+      '.pi/skills/animations/scripts/remote.js',
+      'README.md'
+    ]
+  )
+})
+
+it('a harness change reaches the halo template', () => {
+  for (const path of [
+    '.pi/skills/animations/scripts/remote.js',
+    '.pi/bin/checks/check-skills.js',
+    '.pi/starter/settings.json',
+    '.pi/runtime/package.json',
+    '.pi/examples/static/package.json',
+    'work/nvim/init.lua',
+    'tools/publish/renderer/site.json'
+  ])
+    assert.deepEqual(choose([path]), ['frontend', 'halo'], path)
 })
 
 it('a functions change deploys functions', () => {

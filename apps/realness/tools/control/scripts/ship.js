@@ -8,13 +8,17 @@ import {
   readFileSync as read_file_sync
 } from 'node:fs'
 import { fileURLToPath as file_url_to_path } from 'node:url'
+import { relative } from 'node:path'
 import { environment_settings } from '#root/src/settings/environments.js'
 import {
+  actor_folders,
   halo_files,
   halo_folders,
+  project_root as project,
   service_folders
 } from '#root/src/settings/layout.js'
 import { run_entry } from '#root/scripts/lib/entry.js'
+import { HARNESS_INPUTS } from '#root/tools/control/scripts/ship-stage.js'
 
 const SERVICES = ['proxy', 'gate', 'sync']
 const FUNCTIONS = 'functions'
@@ -24,11 +28,13 @@ const ENVIRONMENT = 'production'
 const HALO_FLAG = '--halo='.length
 const REPO = file_url_to_path(new URL('../../../../../', import.meta.url))
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([a-z]))?$/
+const APP_PREFIX = `${relative(REPO, project)}/`
 
 const out = text => process.stdout.write(`${text}\n`)
 const err = text => process.stderr.write(`${text}\n`)
 
-const git = args => exec_file_sync('git', args, { encoding: 'utf8' }).trim()
+const git = args =>
+  exec_file_sync('git', args, { cwd: REPO, encoding: 'utf8' }).trim()
 
 const run = (program, args) => {
   const result = spawn_sync(program, args, { stdio: 'inherit' })
@@ -67,6 +73,12 @@ export const next_version = (current, { alpha = false } = {}) => {
   return `${major}.${minor}.${patch}-${following}`
 }
 
+/** App paths relative to the app root; repo paths keep their path. */
+export const app_paths = paths =>
+  paths.map(path =>
+    path.startsWith(APP_PREFIX) ? path.slice(APP_PREFIX.length) : path
+  )
+
 /** True when a changed path sits inside one of the given folders or files. */
 export const touches = (paths, inputs) =>
   paths.some(path =>
@@ -81,7 +93,14 @@ export const choose = paths => [
   'frontend',
   ...SERVICES.filter(service => touches(paths, service_folders(service))),
   ...(touches(paths, [FUNCTIONS]) ? ['functions'] : []),
-  ...(touches(paths, [...halo_folders(), ...halo_files]) ? ['halo'] : [])
+  ...(touches(paths, [
+    ...halo_folders(),
+    ...halo_files,
+    ...actor_folders(),
+    ...HARNESS_INPUTS
+  ])
+    ? ['halo']
+    : [])
 ]
 
 const revisions = settings =>
@@ -197,12 +216,9 @@ export const main = () => {
     '--abbrev=0',
     resume ? 'HEAD^' : 'HEAD'
   ])
-  const changed = git([
-    'diff',
-    '--name-only',
-    '--relative',
-    `${previous}..HEAD`
-  ]).split('\n')
+  const changed = app_paths(
+    git(['diff', '--name-only', `${previous}..HEAD`]).split('\n')
+  )
   const targets = choose(changed)
   const settings = environment_settings(ENVIRONMENT)
 

@@ -93,6 +93,15 @@ export const SHIPPED_EXAMPLES = ['static']
 
 export const HOME_FOLDERS = ['apps', 'artifacts', 'vault', 'work']
 
+/** Repo paths whose changes land in the actor harness tar. */
+export const HARNESS_INPUTS = [
+  ...INCLUDE,
+  ...Object.keys(STARTER_DEFAULTS),
+  ...Object.keys(EDITORS),
+  ...SHIPPED_EXAMPLES.map(name => `.pi/examples/${name}`),
+  relative(project, STATIC_RENDERER)
+]
+
 /** The starter's identity, written last so it never hashes itself. */
 export { STARTER_FILE as STARTER } from '#root/src/files/starter.js'
 import { STARTER_FILE as STARTER } from '#root/src/files/starter.js'
