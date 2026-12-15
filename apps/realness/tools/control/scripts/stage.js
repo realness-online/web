@@ -1,6 +1,8 @@
 #!/usr/bin/env node
+import { execFileSync as exec_file_sync } from 'node:child_process'
 import {
   copyFileSync as copy_file_sync,
+  existsSync as exists_sync,
   cpSync as cp_sync,
   mkdirSync as mkdir_sync,
   readdirSync as readdir_sync,
@@ -10,6 +12,7 @@ import {
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { RELEASE_FILE, stamp_of } from '#root/lib/release.js'
+import { MIB } from '#root/lib/units.js'
 import { actor_code, halo_code } from '#root/lib/code-stamp.js'
 import { out_root } from '#root/src/settings/output.js'
 import {
@@ -21,24 +24,45 @@ import {
 } from '#root/src/settings/layout.js'
 
 const SERVICES = ['sync', 'proxy', 'gate']
+const LISTING_MIB = 64
 
 /**
- * Copy folders from the project into `stage`, leaving out directories named
- * in `skip_dirs` and files named in `skip_files` at any depth.
+ * The files git would keep under `folders`: tracked, or new and not ignored.
+ * @param {string[]} folders
+ * @returns {string[]}
+ */
+const kept_files = folders =>
+  exec_file_sync(
+    'git',
+    [
+      'ls-files',
+      '-z',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '--',
+      ...folders
+    ],
+    { cwd: root, encoding: 'utf8', maxBuffer: LISTING_MIB * MIB }
+  )
+    .split('\0')
+    .filter(file => file && exists_sync(join(root, file)))
+
+/**
+ * Copy the files git keeps under `folders` into `stage`, leaving out
+ * directories named in `skip_dirs` and files named in `skip_files` at any depth.
  * @param {string} stage
  * @param {string[]} folders
  * @param {{ skip_dirs: string[], skip_files?: string[] }} options
  */
 const copy_folders = (stage, folders, { skip_dirs, skip_files = [] }) => {
-  for (const folder of folders)
-    cp_sync(join(root, folder), join(stage, folder), {
-      recursive: true,
-      preserveTimestamps: true,
-      filter: source => {
-        const name = basename(source)
-        return !skip_dirs.includes(name) && !skip_files.includes(name)
-      }
-    })
+  for (const file of kept_files(folders)) {
+    const parts = file.split('/')
+    if (parts.slice(0, -1).some(part => skip_dirs.includes(part))) continue
+    if (skip_files.includes(basename(file))) continue
+    mkdir_sync(join(stage, dirname(file)), { recursive: true })
+    cp_sync(join(root, file), join(stage, file), { preserveTimestamps: true })
+  }
 }
 
 /**
@@ -63,7 +87,7 @@ export const stage_service = (service, output = '', environment = '') => {
   })
   if (service === 'sync')
     copy_folders(stage, ['server/sync/graph-helper'], {
-      skip_dirs: ['target'],
+      skip_dirs: [],
       skip_files: ['.DS_Store']
     })
   const args = environment ? `, "--environment", "${environment}"` : ''
@@ -114,8 +138,7 @@ export const stage_halo = stage => {
       'browser',
       'node_modules',
       'dist',
-      '__pycache__',
-      'target'
+      '__pycache__'
     ]
   })
 }

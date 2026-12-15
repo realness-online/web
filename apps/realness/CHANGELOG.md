@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Halo deploys copy only source** - A halo gets the files git keeps,
+  so build caches stay on your machine and a deploy copies 15 MB, not 800.
+
 ## v3.1.2 - 2026-12-15
 
 - **Plan lists come from one graph** - Sync keeps a graph of people, orgs,
