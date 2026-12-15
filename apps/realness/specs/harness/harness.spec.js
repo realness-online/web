@@ -28,6 +28,7 @@ import { task_paths } from '#root/src/harness/task.js'
 import { light_skips } from '#root/src/harness/light.js'
 import { rights } from '#root/src/sync/rights.js'
 import { sync_service } from '#root/src/sync/server.js'
+import { revision_written } from '#root/src/sync/plan-graph.js'
 
 const A = '+15555550100'
 const RESTORE_OWNER = '+15555550102'
@@ -63,6 +64,7 @@ after(async () => {
   if (git_ceiling === undefined) delete process.env.GIT_CEILING_DIRECTORIES
   else process.env.GIT_CEILING_DIRECTORIES = git_ceiling
   server.close()
+  await revision_written(storage)
   await rm(root, { recursive: true, force: true })
 })
 

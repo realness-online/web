@@ -10,7 +10,7 @@ models_zone="${MODELS_ZONE:-us-central1-a}"
 models_host="$(gcloud compute instances describe "$models_name" --zone "$models_zone" --project "$project" --format='value(networkInterfaces[0].networkIP)')"
 models_phones="${MODELS_PHONES:-+16282281824}"
 SERVICE_ACCOUNT="$account" GATE_HALO_NAME="$models_name" GATE_HALO_ZONE="$models_zone" \
-  bash "$root/server/gate/scripts/wake-access.sh"
+  bash "$root/server/gate/scripts/wake-access.sh" "${1:-}"
 
 secrets="MODEL_PASS_SECRET=MODEL_PASS_SECRET:latest,OPENROUTER_API_KEY=OPENROUTER_API_KEY:latest"
 if gcloud secrets describe STRIPE_SECRET_KEY --project "$project" > /dev/null 2>&1 &&
