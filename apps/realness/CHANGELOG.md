@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.1.4 - 2026-12-15
+
 - **Animations call models from a smaller actor** - Actors carry no models
   disk; an actor gets its model pass from the halo.
 
