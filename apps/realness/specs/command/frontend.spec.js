@@ -71,8 +71,7 @@ it('deploy requires a valid explicit environment before any execution', () => {
 
 it('development deploy preserves hosting-only target', () => {
   const { steps } = plan(['deploy', '--env', 'development'])
-  assert.deepEqual(steps.at(-1).args.slice(3), [
-    'deploy',
+  assert.deepEqual(steps.at(-1).args.slice(1), [
     '--only',
     'hosting',
     '--project',
@@ -94,8 +93,7 @@ it('production deploy explicitly selects production, builds once, then verifies'
   const { steps } = plan(['deploy', '--env', 'production'])
   assert.deepEqual(steps[0].args, ['run', 'build:workers'])
   assert.equal(steps.filter(step => step.args.includes('build:wasm')).length, 1)
-  assert.deepEqual(steps.at(-2).args.slice(3), [
-    'deploy',
+  assert.deepEqual(steps.at(-2).args.slice(1), [
     '--only',
     'hosting:app',
     '--project',

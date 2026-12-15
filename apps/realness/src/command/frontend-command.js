@@ -107,11 +107,8 @@ export const run_frontend = async (
     const target = environment_settings(environment).project
     node('scripts/build-hosting-config.js', ['--env', environment])
     steps.push({
-      command: 'npm',
+      command: 'firebase',
       args: [
-        'exec',
-        '--',
-        'firebase',
         'deploy',
         '--only',
         production ? 'hosting:app' : 'hosting',
