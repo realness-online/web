@@ -48,7 +48,7 @@ const { positionals, values } = parse_args({
     template: { type: 'string', default: '/opt/fc/template.ext4' },
     'app-image': { type: 'string', default: '/opt/fc/app.ext4' },
     kernel: { type: 'string', default: '/opt/fc/vmlinux-6.1.194' },
-    models: { type: 'string', default: '/opt/fc/models.ext4' },
+    models: { type: 'string', default: '' },
     firecracker: { type: 'string', default: '/opt/fc/firecracker' },
     'guest-mac': { type: 'string', default: '06:00:AC:10:00:02' },
     'guest-cid': { type: 'string', default: '3' },

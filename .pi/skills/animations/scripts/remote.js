@@ -3,8 +3,10 @@
  * sends named tensors and returns named tensors, each `{ data, dims }`.
  * With `{ keep: true }` the outputs stay on the machine; each comes back as
  * `{ ref, dims }` and goes into a later call without crossing the network.
+ * On an actor the halo signs the pass (`realness-model-pass`); on the Mac,
+ * the `gcloud` login reads the secret and signs it here.
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -17,6 +19,8 @@ const { issue_model_pass } = await import(pathToFileURL(join(root, 'apps/realnes
 
 let secret
 const pass = () => {
+  const halo = spawnSync('realness-model-pass', { encoding: 'utf8' })
+  if (halo.status === 0) return halo.stdout.trim()
   secret ??= execFileSync('gcloud', [
     'secrets',
     'versions',
