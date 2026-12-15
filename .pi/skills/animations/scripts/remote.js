@@ -4,7 +4,8 @@
  * With `{ keep: true }` the outputs stay on the machine; each comes back as
  * `{ ref, dims }` and goes into a later call without crossing the network.
  * On an actor the halo signs the pass (`realness-model-pass`); on the Mac,
- * the `gcloud` login reads the secret and signs it here.
+ * the `gcloud` login reads the secret and signs it here. The Mac helper is
+ * imported only then, so an actor needs no app source.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
@@ -15,10 +16,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const URL_DEFAULT = 'https://realness-proxy-276668807926.us-west2.run.app'
 const OWNER = { phone: '+16282281824', id: 'a-000000000001' }
 const TYPES = { float32: Float32Array, int64: BigInt64Array, int32: Int32Array, uint8: Uint8Array }
-const { issue_model_pass } = await import(pathToFileURL(join(root, 'apps/realness/src/proxy/model-pass.js')).href)
 
 let secret
-const pass = () => {
+const pass = async () => {
   const halo = spawnSync('realness-model-pass', { encoding: 'utf8' })
   if (halo.status === 0) return halo.stdout.trim()
   secret ??= execFileSync('gcloud', [
@@ -31,6 +31,7 @@ const pass = () => {
   ])
     .toString()
     .trim()
+  const { issue_model_pass } = await import(pathToFileURL(join(root, 'apps/realness/src/proxy/model-pass.js')).href)
   return issue_model_pass(OWNER, secret)
 }
 
@@ -84,7 +85,7 @@ export const tensor = (data, dims) => ({ data, dims })
 export const run = async (model, feeds, { keep = false } = {}) => {
   const reply = await fetch(`${process.env.MODELS_URL ?? URL_DEFAULT}/models/run/${model}${keep ? '?keep' : ''}`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${pass()}`, 'content-type': 'application/octet-stream' },
+    headers: { authorization: `Bearer ${await pass()}`, 'content-type': 'application/octet-stream' },
     body: pack(feeds)
   })
   if (!reply.ok) throw new Error(`${model}: ${reply.status} ${await reply.text()}`)

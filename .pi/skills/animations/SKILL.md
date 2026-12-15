@@ -2,13 +2,14 @@
 name: animations
 description: Animate a poster or drawing as SVG with CSS keyframes, and split a picture into objects that move on their own - mask, name, sort into paths, then motion. Runs on an actor, local or GCP, where the models are. Use when asked to "animate this drawing", "make this poster move", or "pull the parts out of this poster".
 metadata:
-  check: 'node --test scripts/check-parts.test.js scripts/drawing-motion.test.js scripts/itemid.test.js'
+  check: 'node --test scripts/check-parts.test.js scripts/drawing-motion.test.js scripts/itemid.test.js scripts/remote.test.js'
 ---
 
 # Animations
 
-Always run on an actor, local or GCP. Every actor mounts the models
-read-only at `/models`, so nothing downloads and nothing is paid.
+Always run on an actor, local or GCP. No model weights sit on the actor: every
+model call goes to the GPU machine `realness-gpu` through `realness-proxy`,
+and the actor's halo signs the pass.
 
 - From chat: your computer is an actor; run the scripts there.
 - From the Mac terminal: start the plan's actor with
