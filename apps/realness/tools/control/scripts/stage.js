@@ -114,7 +114,8 @@ export const stage_halo = stage => {
       'browser',
       'node_modules',
       'dist',
-      '__pycache__'
+      '__pycache__',
+      'target'
     ]
   })
 }

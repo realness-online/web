@@ -76,8 +76,11 @@ Save output beside the note that shows it, and link it by file name.
 
 ## Models
 
-`ls /models` lists what the actor has: Depth Anything, YOLO-World, SAM 2.1,
-CLIP, and GeoCalib. Use these first. `scripts/models.sh` rebuilds them.
+Depth Anything, YOLO-World, SAM 2.1, CLIP, and GeoCalib run on the GPU
+machine `realness-gpu` in Iowa, through `realness-proxy` (`scripts/remote.js`).
+The first call wakes it, in about 70 seconds; it stops 8 minutes after the
+last call. `scripts/models.sh` installs the Node packages; no model weights
+live on the Mac. The machine's setup is in the Models Server plan.
 
 Two scripts call paid models through OpenRouter: `shadow-boxes.js`
 (Gemini 2.5 Pro) and `street-paint.js` (Nano Banana, the most costly). Ask

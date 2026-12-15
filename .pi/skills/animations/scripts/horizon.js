@@ -3,7 +3,8 @@
  *   node horizon.js
  */
 import { writeFileSync } from 'node:fs'
-import { model_path, opencv, ort, read_rgb, write_raw } from './lib.js'
+import { opencv, read_rgb, write_raw } from './lib.js'
+import { run, tensor } from './remote.js'
 
 const cv = await opencv()
 
@@ -174,9 +175,7 @@ const fit = (geo, steps = 30) => {
 
 const FILE = 'chrome-2x.png'
 const pre = await preprocess(FILE)
-const session = await ort.InferenceSession.create(model_path('geocalib_fields.onnx'))
-const out = await session.run({ image: new ort.Tensor('float32', pre.image, [1, 3, pre.th, pre.tw]) })
-await session.release()
+const out = await run('geocalib_fields.onnx', { image: tensor(pre.image, [1, 3, pre.th, pre.tw]) })
 const fields = {
   up: out.up_field.data,
   up_conf: out.up_confidence.data,

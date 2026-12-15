@@ -83,6 +83,21 @@ it('the owner wakes the machine and reaches the model route', async () => {
   }
 })
 
+it('the query string reaches the machine', async () => {
+  const { handler, sent } = handler_with({ wake: async () => {} })
+  const { url, close } = await serve(handler)
+  try {
+    await fetch(`${url}/models/run/sam.onnx?keep`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer owner.token.signature' },
+      body: 'x'
+    })
+    assert.equal(sent[0].url, 'http://gpu:8080/run/sam.onnx?keep')
+  } finally {
+    close()
+  }
+})
+
 it('a machine that will not wake answers a timeout, and nothing is sent', async () => {
   const { handler, sent } = handler_with({
     wake: async () => {

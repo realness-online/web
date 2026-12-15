@@ -366,6 +366,24 @@ it('the starter rides in the tarball new actors install', () => {
   assert.ok(listing.includes('./.ignore'), 'the default sync rules ship')
 })
 
+it('the apps tarball leaves build caches behind', () => {
+  execFileSync('bash', [
+    join(project, 'tools/control/scripts/harness-stage.sh'),
+    'development'
+  ])
+  const listing = execFileSync(
+    'tar',
+    ['tzf', out_path('realness-apps.tar.gz')],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+  )
+  const caches = listing
+    .split('\n')
+    .filter(path =>
+      /(^|\/)(target|venv|\.venv|__pycache__|\.pytest_cache|\.git)\//.test(path)
+    )
+  assert.deepEqual(caches.slice(0, 5), [])
+})
+
 it('the wrapper lets an installed pi win over the harness copy', () => {
   const wrapper = readFileSync(join(ship, '.pi/bin/pi'), 'utf8')
   assert.match(

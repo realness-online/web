@@ -15,6 +15,7 @@ apps="$(cd "$project/.." && pwd)"
 tar czf "$out/realness-apps.tar.gz" --owner=0 --group=0 --numeric-owner --no-mac-metadata --no-xattrs \
   --exclude=node_modules --exclude=dist --exclude=.cache --exclude=.fallow \
   --exclude=coverage --exclude=tracer --exclude=artifacts --exclude=.DS_Store \
-  --exclude='*.pem' --exclude='.env*' \
+  --exclude='*.pem' --exclude='.env*' --exclude=target --exclude=venv --exclude=.venv \
+  --exclude=__pycache__ --exclude=.pytest_cache --exclude=.git \
   -C "$apps" .
 echo "staged $out/realness-apps.tar.gz (read-only reference at /apps)"

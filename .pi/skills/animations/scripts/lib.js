@@ -1,10 +1,11 @@
 /**
- * Library: models, OpenCV, sharp, and file helpers. Models load from artifacts/poster-node under the repo root.
+ * Library: models, OpenCV, sharp, and file helpers. Models run on the GPU machine (`remote.js`); packages load from artifacts/poster-node under the repo root.
  */
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { run, tensor } from './remote.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 export const root = join(here, '../../../..')
@@ -12,7 +13,6 @@ export const home = join(root, 'artifacts/poster-node')
 const require = createRequire(join(home, 'package.json'))
 
 export const sharp = require('sharp')
-export const ort = require('onnxruntime-node')
 const hf_module = await import(pathToFileURL(require.resolve('@huggingface/transformers')).href)
 const hf = hf_module.env ? hf_module : hf_module.default
 hf.env.cacheDir = join(home, 'hf')
@@ -25,8 +25,6 @@ export const opencv = () =>
     const loaded = require('@techstark/opencv-js')
     Promise.resolve(loaded).then(cv => (cv.Mat ? ok(cv) : (cv.onRuntimeInitialized = () => ok(cv))))
   }))
-
-export const model_path = name => join(home, 'models', name)
 
 /**
  * An image as packed RGB bytes.
@@ -109,7 +107,7 @@ const iou = (a, b) => {
 const WORDS_MAX = 80
 const STRIDE = 32
 const SIDE = 640
-let world, clip
+let tokenizer
 
 /**
  * YOLO-World with any words, as Ultralytics runs it: letterbox to 640 on the
@@ -120,12 +118,9 @@ let world, clip
  */
 export const find_words = async (file, words, conf, exact = false) => {
   if (words.length > WORDS_MAX) throw new Error(`at most ${WORDS_MAX} words`)
-  world ??= await ort.InferenceSession.create(model_path('yolo-world.onnx'))
-  clip ??= {
-    tokenizer: await hf.AutoTokenizer.from_pretrained('Xenova/clip-vit-base-patch32'),
-    model: await hf.CLIPTextModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32', { dtype: 'fp32' })
-  }
-  const { text_embeds } = await clip.model(clip.tokenizer(words, { padding: true, truncation: true }))
+  tokenizer ??= await hf.AutoTokenizer.from_pretrained('Xenova/clip-vit-base-patch32')
+  const { input_ids } = tokenizer(words, { padding: true, truncation: true })
+  const { text_embeds } = await run('clip/text_model.onnx', { input_ids: tensor(input_ids.data, input_ids.dims) })
   const feats = new Float32Array(WORDS_MAX * 512)
   for (let i = 0; i < words.length; i++) {
     let s = 0
@@ -162,9 +157,9 @@ export const find_words = async (file, words, conf, exact = false) => {
   src.delete()
   small.delete()
   padded.delete()
-  const out = await world.run({
-    images: new ort.Tensor('float32', input, [1, 3, H, W]),
-    txt_feats: new ort.Tensor('float32', feats, [1, WORDS_MAX, 512])
+  const out = await run('yolo-world.onnx', {
+    images: tensor(input, [1, 3, H, W]),
+    txt_feats: tensor(feats, [1, WORDS_MAX, 512])
   })
   const o = out.output0,
     n = o.dims[2],
@@ -201,8 +196,12 @@ export const find_words = async (file, words, conf, exact = false) => {
   return kept.slice(0, 300).map(k => [k.conf, words[k.cls], exact ? k.box : k.box.map(Math.trunc)])
 }
 
-const SAM_ID = 'onnx-community/sam2.1-hiera-base-plus-ONNX'
-let sam
+/** The inputs each SAM decoder takes. */
+const SAM_INPUTS = {
+  box: ['prompt', 'e0', 'e1', 'e2'],
+  point: ['prompt', 'labels', 'e0', 'e1', 'e2'],
+  box_points: ['box', 'points', 'labels', 'e0', 'e1', 'e2']
+}
 /** Ultralytics' default `conf`: masks scored at or under it are dropped. */
 const SAM_CONF = 0.25
 
@@ -219,12 +218,6 @@ const SAM_STD = [58.395, 57.12, 57.375]
  * @param {string} file
  */
 export const segmenter = async file => {
-  sam ??= {
-    model: await hf.Sam2Model.from_pretrained(SAM_ID, { dtype: 'fp32', device: 'cpu' }),
-    box: await ort.InferenceSession.create(model_path('sam-decoder-box.onnx')),
-    point: await ort.InferenceSession.create(model_path('sam-decoder-point.onnx')),
-    box_points: await ort.InferenceSession.create(model_path('sam-decoder-box-points.onnx'))
-  }
   const { data, w, h } = await read_rgb(file)
   const r = Math.min(SAM_SIDE / w, SAM_SIDE / h)
   const nw = Math.round(w * r),
@@ -242,13 +235,12 @@ export const segmenter = async file => {
         pixels[c * plane + y * SAM_SIDE + x] = (small.data[(y * nw + x) * 3 + c] - SAM_MEAN[c]) / SAM_STD[c]
   src.delete()
   small.delete()
-  const embeddings = await sam.model.get_image_embeddings({
-    pixel_values: new hf.Tensor('float32', pixels, [1, 3, SAM_SIDE, SAM_SIDE])
-  })
-  const e = ['image_embeddings.0', 'image_embeddings.1', 'image_embeddings.2'].map(k => {
-    const t = embeddings[k]
-    return new ort.Tensor('float32', t.data, t.dims)
-  })
+  const embeddings = await run(
+    'sam/vision_encoder.onnx',
+    { pixel_values: tensor(pixels, [1, 3, SAM_SIDE, SAM_SIDE]) },
+    { keep: true }
+  )
+  const e = ['image_embeddings.0', 'image_embeddings.1', 'image_embeddings.2'].map(k => embeddings[k])
   const span_h = (nh * SAM_LOW) / SAM_SIDE,
     span_w = (nw * SAM_LOW) / SAM_SIDE
   const full_size = low => {
@@ -271,22 +263,23 @@ export const segmenter = async file => {
     return mask
   }
   const scaled = (coords, dims) =>
-    new ort.Tensor(
-      'float32',
+    tensor(
       Float32Array.from(coords, v => v * r),
       dims
     )
   const mask_of = async (kind, coords, dims, extra = {}) => {
-    const session = sam[kind]
     const feeds = {
       prompt: scaled(coords, dims),
-      labels: new ort.Tensor('int64', new BigInt64Array([1n]), [1, 1, 1]),
+      labels: tensor(new BigInt64Array([1n]), [1, 1, 1]),
       ...extra,
       e0: e[0],
       e1: e[1],
       e2: e[2]
     }
-    const out = await session.run(Object.fromEntries(session.inputNames.map(n => [n, feeds[n]])))
+    const out = await run(
+      `sam-decoder-${kind.replace('_', '-')}.onnx`,
+      Object.fromEntries(SAM_INPUTS[kind].map(n => [n, feeds[n]]))
+    )
     if (out.iou_scores.data[0] <= SAM_CONF) return null
     return full_size(out.pred_masks.data)
   }
@@ -299,7 +292,7 @@ export const segmenter = async file => {
       mask_of('box_points', box, [1, 1, 4], {
         box: scaled(box, [1, 1, 4]),
         points: scaled(points.flat(), [1, 1, points.length, 2]),
-        labels: new ort.Tensor('int64', BigInt64Array.from(labels, BigInt), [1, 1, labels.length])
+        labels: tensor(BigInt64Array.from(labels, BigInt), [1, 1, labels.length])
       }),
     points: async points => {
       const out = []
@@ -308,8 +301,6 @@ export const segmenter = async file => {
     }
   }
 }
-
-let depth
 
 const cubic = (t, A = -0.75) => {
   const x = Math.abs(t)
@@ -401,10 +392,6 @@ const DEPTH_STD = [0.229, 0.224, 0.225]
  * @param {string} file
  */
 export const depth_of = async file => {
-  depth ??= await hf.pipeline('depth-estimation', 'onnx-community/depth-anything-v2-small', {
-    dtype: 'fp32',
-    device: 'cpu'
-  })
   const { data, w, h } = await read_rgb(file)
   const fit = v => Math.max(Math.round(v / DEPTH_MULTIPLE) * DEPTH_MULTIPLE, 0)
   const scale = Math.abs(1 - DEPTH_SIDE / w) < Math.abs(1 - DEPTH_SIDE / h) ? DEPTH_SIDE / w : DEPTH_SIDE / h
@@ -415,7 +402,7 @@ export const depth_of = async file => {
   const pixels = new Float32Array(3 * plane)
   for (let i = 0; i < plane; i++)
     for (let c = 0; c < 3; c++) pixels[c * plane + i] = (resized[i * 3 + c] / 255 - DEPTH_MEAN[c]) / DEPTH_STD[c]
-  const { predicted_depth } = await depth.model({ pixel_values: new hf.Tensor('float32', pixels, [1, 3, nh, nw]) })
+  const { predicted_depth } = await run('depth/model.onnx', { pixel_values: tensor(pixels, [1, 3, nh, nw]) })
   const [sh, sw] = predicted_depth.dims.slice(-2)
   const values = bicubic(predicted_depth.data, sh, sw, h, w)
   let lo = Infinity,

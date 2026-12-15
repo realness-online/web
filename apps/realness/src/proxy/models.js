@@ -43,10 +43,8 @@ export const models_handler = ({
     if (!who) return response.writeHead(HTTP.UNAUTHORIZED).end()
     if (!allowed.includes(who.phone))
       return response.writeHead(HTTP.FORBIDDEN).end()
-    const path = new URL(request.url ?? '/', 'http://proxy').pathname.replace(
-      /^\/models/,
-      ''
-    )
+    const asked = new URL(request.url ?? '/', 'http://proxy')
+    const path = asked.pathname.replace(/^\/models/, '') + asked.search
     try {
       await wake()
     } catch (error) {
