@@ -36,7 +36,7 @@ export const wants_house = body =>
   /^(house|deepseek)/.test(String(body?.model ?? '').replace(/^realness\//, ''))
 
 /** Bearer: a model pass (actor or app) or a phone ID token. */
-const bearer_identity = ({ identify_phone, secret }) => {
+export const bearer_identity = ({ identify_phone, secret }) => {
   if (!secret || Buffer.byteLength(secret) < MIN_SECRET_BYTES)
     throw new Error('model pass secret must be at least 32 bytes')
   const identify = token => {
@@ -365,10 +365,11 @@ export const webhook_handler =
  * @param {Function} handlers.pay
  * @param {Function} handlers.webhook
  * @param {Function} [handlers.usage]
+ * @param {Function} [handlers.models]
  * @param {string[]} [handlers.origins]
  */
 export const proxy_handler =
-  ({ agent, limit, pay, webhook, usage, origins = [] }) =>
+  ({ agent, limit, pay, webhook, usage, models, origins = [] }) =>
   (request, response) => {
     if (answer_release(request, response)) return
     const path = new URL(request.url ?? '/', 'http://proxy').pathname.replace(
@@ -416,6 +417,10 @@ export const proxy_handler =
       return request.method === 'POST' && pay
         ? pay(request, response)
         : response.writeHead(HTTP.METHOD_NOT_ALLOWED).end()
+    if (path.startsWith('/models/'))
+      return models
+        ? models(request, response)
+        : response.writeHead(HTTP.NOT_FOUND).end()
     if (path === '/pay/webhook')
       return request.method === 'POST' && webhook
         ? webhook(request, response)

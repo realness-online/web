@@ -22,6 +22,7 @@ export const plans_html = plans =>
         actor: plan.actor ?? '',
         created: plan.created ?? '',
         diagram: plan.diagram ?? '',
+        story: plan.story ?? '',
         nodes: plan.nodes,
         source: plan.source ?? '',
         commons: plan.commons ?? false,

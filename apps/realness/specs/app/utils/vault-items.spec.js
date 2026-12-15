@@ -28,6 +28,7 @@ describe('@/utils/vault-items', () => {
       created: '2026-11-17T15:33:32-08:00',
       updated: '2026-11-18T01:00:00.000Z',
       diagram: 'flowchart TD',
+      story: '**One line:** A ships.',
       source: 'commons',
       commons: true,
       nodes: { open: 2, done: 0, active: ['s1'], blocked: [] }
@@ -83,6 +84,7 @@ describe('@/utils/vault-items', () => {
         created: '',
         updated: '',
         diagram: null,
+        story: '',
         source: '',
         commons: false,
         nodes: { open: 0, done: 0, active: [], blocked: [] }

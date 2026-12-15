@@ -10,7 +10,7 @@ export const aliases = [
   { provider: 'openai-codex', id: 'astra', name: 'pro', target: 'gpt-astra-latest' },
   { provider: 'openai-codex', id: 'sol', name: 'pro', target: 'gpt-sol-latest' },
   { provider: 'openrouter', id: 'kimi', name: 'api', target: 'moonshotai/kimi-k3.1-pro' },
-  { provider: 'openrouter', id: 'deepseek', name: 'api', target: 'deepseek/deepseek-v4.1-flash-1017' }
+  { provider: 'openrouter', id: 'deepseek', name: 'api', target: 'deepseek/deepseek-v4.1-flash-1214' }
 ]
 
 /**

@@ -77,10 +77,12 @@ export const halo_packages = [
 
 export const halo_files = [
   'package.json',
+  'lib/at-most.js',
   'lib/check.sh',
   'lib/code-stamp.js',
   'lib/http.js',
   'lib/items.js',
+  'lib/plan-story.js',
   'lib/path-parts.js',
   'lib/units.js',
   'lib/lines.js',
@@ -128,6 +130,6 @@ export const service_folders = service => {
     ...(service === 'sync'
       ? []
       : [source_folders.proxy, source_folders.telemetry]),
-    ...(service === 'gate' ? [source_folders.gate] : [])
+    ...(service === 'sync' ? [] : [source_folders.gate])
   ]
 }

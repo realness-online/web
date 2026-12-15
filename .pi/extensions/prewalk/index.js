@@ -59,7 +59,7 @@ export const plan_folders = (plans, orgs) => [
 export const plan_path = (folders, file) =>
   folders.map(folder => relative(folder, file)).find(path => !path.startsWith('..')) ?? file
 
-export const DEFAULT_TARGET = 'openrouter/deepseek/deepseek-v4.1-flash-1017'
+export const DEFAULT_TARGET = 'openrouter/deepseek/deepseek-v4.1-flash-1214'
 
 /** Mid-session switches one session may make: out to the cheap model, back once for a lost Scott. */
 export const MAX_SWITCHES = 2
@@ -681,7 +681,7 @@ export default (
     errors.clear()
     failed.clear()
     models.clear()
-    const from = event?.previousSessionFile && ['new', 'fork'].includes(event.reason)
+    const from = event?.previousSessionFile && event.reason === 'fork'
     const file = bound_in(from ? session_id_of(event.previousSessionFile) : session_of(ctx))
     if (file) bind(file, ctx)
   })

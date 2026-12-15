@@ -45,8 +45,17 @@ it('reads a plan: title, area, diagram, and node states', () => {
     created: '2026-11-13T14:19:24-08:00',
     diagram:
       'flowchart LR\n  h1["h1 one"] --> h2["h2 two"]\n  class h1 active;\n  class h2 blocked;\n',
+    story: '',
     nodes: { open: 1, done: 1, active: ['h1'], blocked: ['h2'] }
   })
+})
+
+it('reads the story a plan writes in its Promote section', () => {
+  const plan = plan_summary(
+    'Projects/a.md',
+    note('/+1555/plans/2', '# A\n\n## Promote\n\nWins so far.\n\n## Nodes\n')
+  )
+  assert.equal(plan?.story, 'Wins so far.')
 })
 
 it('names a folder plan by its folder and skips notes that are not plans', () => {
@@ -59,7 +68,10 @@ it('names a folder plan by its folder and skips notes that are not plans', () =>
   )
   assert.equal(plan_summary('Projects/notes.md', '# Not a plan\n'), null)
   assert.equal(plan_summary('Areas/Blog/post.md', PLAN), null)
-  assert.equal(plan_summary('Projects/deep/inner/index.md', PLAN), null)
+  const inner = plan_summary('Projects/deep/inner/index.md', PLAN)
+  assert.equal(inner?.title, 'Hosting')
+  assert.equal(inner?.path, 'Projects/deep/inner/index.md')
+  assert.equal(inner?.area, 'Deep')
 })
 
 it('reads an archived plan and marks it archived', () => {

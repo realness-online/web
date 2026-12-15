@@ -210,6 +210,9 @@ One order, every time. Text above the nodes does not get read.
 ## Summary
 <for a reader outside the plan>
 
+## Promote
+<the story, written as the work goes>
+
 ## Nodes
 <table>
 
@@ -378,6 +381,18 @@ Plain execution is the default. A node that iterates toward a measurable target
 runs as an autoresearch loop; there are no subagents.
 
 After each node, read `soundness` (its critique part) and verify before marking it done.
+
+Every plan carries its story in `## Promote` from the start, in the shape of
+[`../promote/references/plan-story.md`](../promote/references/plan-story.md). A new plan writes the
+problem a person has as `**The story.**`, and the open work as no wins yet.
+When a node is done, before the next one starts:
+
+- Add one plain win to `**Wins:**`, with its number and the date.
+- Rewrite `**The story.**` so it ends where the work stands now.
+- Change `**One line:**` when the biggest result changes.
+
+The plan index Story view and a plan's Story view show this section, so it
+stays readable to someone outside the plan.
 
 ### 6. Critic - verify
 

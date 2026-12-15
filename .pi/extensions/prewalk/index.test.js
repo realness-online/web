@@ -25,7 +25,7 @@ const dir = mkdtempSync(join(scratch, 'prewalk-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
 
 const FRONTIER = { provider: 'anthropic', id: 'opus' }
-const CHEAP = { provider: 'openrouter', id: 'deepseek/deepseek-v4.1-flash-1017' }
+const CHEAP = { provider: 'openrouter', id: 'deepseek/deepseek-v4.1-flash-1214' }
 
 /** @param {{ gate?: string, active?: string, done?: string }} shape */
 const plan_text = ({ gate = '', active = '', done = '' }) =>
@@ -44,7 +44,7 @@ const plan_text = ({ gate = '', active = '', done = '' }) =>
   ].join('\n')
 
 /** A pi and a ctx that record what the extension does. */
-const harness = name => {
+const harness = (name, session = `session-${name}`) => {
   const plans = join(dir, name, 'plans')
   mkdirSync(plans, { recursive: true })
   const log = join(dir, name, 'escalations.html')
@@ -56,7 +56,7 @@ const harness = name => {
   const ctx = {
     cwd: dir,
     model: FRONTIER,
-    sessionManager: { getSessionId: () => `session-${name}`, getSessionFile: () => `${name}.jsonl` },
+    sessionManager: { getSessionId: () => session, getSessionFile: () => `${name}.jsonl` },
     newSession: async ({ withSession }) => withSession({ sendUserMessage: text => (ctx.kickoff = text) }),
     modelRegistry: { find: (provider, id) => [FRONTIER, CHEAP].find(m => m.provider === provider && m.id === id) },
     ui: {
@@ -420,7 +420,7 @@ test('each node leaving active logs one outcome beside the escalations', async (
   )
   assert.match(
     outcomes[1],
-    /itemprop="node">b2<.*itemprop="models">anthropic\/opus, openrouter\/deepseek\/deepseek-v4.1-flash-1017<.*itemprop="spec">none<.*itemprop="escalated">no</s
+    /itemprop="node">b2<.*itemprop="models">anthropic\/opus, openrouter\/deepseek\/deepseek-v4.1-flash-1214<.*itemprop="spec">none<.*itemprop="escalated">no</s
   )
   assert.match(html, /itemtype="\/prewalk\/escalation"/)
 })
@@ -674,15 +674,15 @@ test('the session moves to the approved plan it works, and says so', async () =>
   assert.equal(h.ctx.model, CHEAP)
 })
 
-test('a new session after a gap binds the plan the last session bound', () => {
+test('a /new session does not carry the previous session plan; a fork does', () => {
   const h = harness('gap')
   h.write({ gate: '- Gate 1: approved' })
-  const fresh = harness('gap')
+  const fresh = harness('gap', 'session-gap-new')
   fresh.start({ reason: 'new', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
-  assert.equal(fresh.statuses.plan, 'p')
-  const other = harness('gap-other')
-  other.start({ reason: 'new', previousSessionFile: '/s/2026_session-none.html.gz' })
-  assert.equal(other.statuses.plan, undefined)
+  assert.equal(fresh.statuses.plan, undefined)
+  const forked = harness('gap', 'session-gap-fork')
+  forked.start({ reason: 'fork', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
+  assert.equal(forked.statuses.plan, 'p')
 })
 
 test('the bound plan is named in a status the footer shows', () => {

@@ -4,6 +4,20 @@
     itemtype="https://schema.org/CollectionPage"
     aria-label="Plans">
     <header>
+      <fieldset v-if="plans.length" aria-label="Plan view">
+        <span>Work</span>
+        <label>
+          <input
+            type="checkbox"
+            switch
+            role="switch"
+            aria-label="Story"
+            :checked="story"
+            @change="toggle_story" />
+          <span data-slider></span>
+        </label>
+        <span>Story</span>
+      </fieldset>
       <nav v-if="areas.length" aria-label="Plans by area">
         <button
           type="button"
@@ -72,6 +86,7 @@
         :key="plan.path"
         :plan="plan"
         :running="running.has(plan.actor)"
+        :story="story"
         :hidden="!keeps(plan)" />
     </section>
     <p v-else role="status">No plans yet.</p>
@@ -117,6 +132,7 @@
   const show_archived = ref(params.has('archived'))
   const by_created = ref(params.has('created'))
   const whose = ref(params.get('whose') ?? '')
+  const story = ref(params.has('story'))
 
   /** Last edited first, as sync sends them, or newest first. */
   const ordered = computed(() =>
@@ -191,6 +207,7 @@
     if (show_archived.value) params.set('archived', '')
     if (by_created.value) params.set('created', '')
     if (whose.value) params.set('whose', whose.value)
+    if (story.value) params.set('story', '')
     const query = params.toString()
     history.replaceState(
       history.state,
@@ -219,6 +236,14 @@
   const choose_whose = value => {
     whose.value = value
     write_filters()
+  }
+
+  const toggle_story = async () => {
+    story.value = !story.value
+    write_filters()
+    if (story.value) return
+    await next_tick()
+    await Promise.all([...covers.values()].map(draw_diagrams))
   }
 
   const toggle_archived = () => {

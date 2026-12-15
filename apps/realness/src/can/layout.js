@@ -18,7 +18,9 @@ const SERVER = new Set([
   'pins',
   'pins-realness',
   'loops',
-  'git'
+  'git',
+  'plan-graph.rl',
+  'plan-graph-rev'
 ])
 const PERSONAL = new Set(['usage', 'billing', 'subscriptions'])
 const PERSON = /^\+[1-9]\d{6,14}$/

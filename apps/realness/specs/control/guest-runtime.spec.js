@@ -148,6 +148,6 @@ it('harness extensions call the realness command, never a runtime file path', ()
 })
 
 it('the realness wrapper starts pi from the shipped harness', () => {
-  const [, path] = build.match(/^exec \/realness\/(\S+) --approve "\$@"$/m)
+  const [, path] = build.match(/^\/realness\/(\S+) --approve "\$@"/m)
   assert.ok(exists_sync(join(ROOT, '../..', path)), path)
 })

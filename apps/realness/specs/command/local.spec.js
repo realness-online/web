@@ -20,6 +20,7 @@ import { fileURLToPath as file_url_to_path } from 'node:url'
 import {
   local_plan,
   local_request,
+  port_listeners,
   probe_local,
   signal_group,
   start_local,
@@ -521,4 +522,44 @@ it('the run takes over a sync another program started, so Ctrl-C owns it', async
   await cleanup()
   assert.ok(stopped.includes('sync'))
   assert.ok(!stopped.includes('frontend'))
+})
+
+it('port_listeners reads an empty port as no listener', () => {
+  const none = () => {
+    throw Object.assign(new Error('Command failed: lsof'), { status: 1 })
+  }
+  assert.equal(port_listeners('http://127.0.0.1:8787', none), '')
+  const broken = () => {
+    throw Object.assign(new Error('lsof missing'), { status: 127 })
+  }
+  assert.throws(
+    () => port_listeners('http://127.0.0.1:8787', broken),
+    /lsof missing/
+  )
+})
+
+const STALE_WRAPPER = [
+  "const { spawn } = require('node:child_process')",
+  "const c = spawn('bash', ['-c', 'exec -a \"npm run start:spec-guard:watch\" sleep 30'], { detached: true, stdio: 'ignore' })",
+  'c.unref()',
+  'console.log(c.pid)'
+].join('; ')
+
+it('a dry run stops nothing, not even a stale watch wrapper', async t => {
+  const pid = Number(
+    spawn_sync(process.execPath, ['-e', STALE_WRAPPER], {
+      encoding: 'utf8'
+    }).stdout.trim()
+  )
+  t.after(() =>
+    signal_group(pid, 'SIGKILL', (one, signal) => process.kill(one, signal))
+  )
+  await delay(100)
+  assert.ok(alive(pid))
+  const result = spawn_sync(process.execPath, [entry, '--dry-run'], {
+    encoding: 'utf8'
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.doesNotThrow(() => JSON.parse(result.stdout))
+  assert.ok(alive(pid))
 })

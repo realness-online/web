@@ -34,15 +34,9 @@ describe('plan_story', () => {
 })
 
 describe('opens_on_story', () => {
-  it('opens an archived plan on its story', () => {
-    expect(
-      opens_on_story('vault/Archive/Projects/realness.md', undefined)
-    ).toBe(true)
-    expect(opens_on_story('vault/Projects/realness.md', undefined)).toBe(false)
-  })
-
-  it('lets the link pick the view', () => {
-    expect(opens_on_story('vault/Projects/a.md', 'story')).toBe(true)
-    expect(opens_on_story('vault/Archive/Projects/a.md', 'work')).toBe(false)
+  it('opens on the story only when the index chose it', () => {
+    expect(opens_on_story('story')).toBe(true)
+    expect(opens_on_story('work')).toBe(false)
+    expect(opens_on_story(undefined)).toBe(false)
   })
 })

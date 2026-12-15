@@ -283,17 +283,28 @@ const worker_pid = () => {
 }
 
 /**
+ * The pids listening on a url's port, one per line. lsof exits 1 when none do.
+ * @param {string} url
+ * @param {typeof exec_file_sync} [run]
+ */
+export const port_listeners = (url, run = exec_file_sync) => {
+  const port = Number(new URL(url).port || HTTPS_PORT)
+  try {
+    return run('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], {
+      encoding: 'utf8'
+    }).trim()
+  } catch (error) {
+    if (error.status === 1) return ''
+    throw error
+  }
+}
+
+/**
  * Whoever holds a port, as `pid (directory)`, so a refusal names the blocker.
  * @param {string} url
  */
 const port_holder = url => {
-  const port = Number(new URL(url).port || HTTPS_PORT)
-  const listing = exec_file_sync(
-    'lsof',
-    ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'],
-    { encoding: 'utf8' }
-  ).trim()
-  const [pid] = listing.split('\n')
+  const [pid] = port_listeners(url).split('\n')
   if (!pid) return null
   const directory = exec_file_sync(
     'lsof',
@@ -317,12 +328,7 @@ const STOP_FIRST = ['sync']
  * @param {LocalService} service @param {typeof delay} pause
  */
 const stop_holder = async (service, pause = delay) => {
-  const port = Number(new URL(service.url).port || HTTPS_PORT)
-  const listing = exec_file_sync(
-    'lsof',
-    ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'],
-    { encoding: 'utf8' }
-  ).trim()
+  const listing = port_listeners(service.url)
   for (const pid of listing.split('\n').filter(Boolean).map(Number))
     signal_group(pid, 'SIGTERM')
   const deadline = Date.now() + STOP_TIMEOUT_MS

@@ -493,6 +493,22 @@ describe('@/views/Planning', () => {
     ).toEqual(['Big plan'])
   })
 
+  it('draws the diagrams again when the story view goes back to work', async () => {
+    at('')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    const toggle = page.get(
+      'fieldset[aria-label="Plan view"] input[role="switch"]'
+    )
+    await toggle.setValue(true)
+    await flush_promises()
+    draw_diagrams.mockClear()
+    await toggle.setValue(false)
+    await flush_promises()
+    expect(draw_diagrams).toHaveBeenCalled()
+  })
+
   it('toggles between active and archived plans, each with its areas', async () => {
     at('')
     const replace = vi.spyOn(history, 'replaceState')

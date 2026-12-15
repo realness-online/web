@@ -55,6 +55,18 @@ describe('@/blog/blog-css', () => {
     expect(limited).toContain('main[data-blog] p {\n  max-width: none;\n}')
   })
 
+  it('wraps a long bare link inside the article body on a phone', () => {
+    expect(renderer_css).toMatch(
+      /section\[itemprop='articleBody'\] \{[^}]*?overflow-wrap: anywhere;/
+    )
+  })
+
+  it('wraps the page header on a phone', () => {
+    expect(renderer_css).toMatch(
+      /^main \{\n  min-height: 100dvh;\n\n  > header \{\n    display: flex;\n    flex-wrap: wrap;/m
+    )
+  })
+
   it('lets posters run the full width, free of vault page columns', () => {
     expect(renderer_css).toContain('&:not(:has(> header))')
     expect(limited).not.toContain(':not(:has(> header))')

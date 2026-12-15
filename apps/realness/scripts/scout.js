@@ -36,6 +36,7 @@ import { person } from '../src/harness/settings.js'
 import { readFileSync as read_file_sync } from 'node:fs'
 import { appendFileSync as append_file_sync } from 'node:fs'
 import { run_entry } from './lib/entry.js'
+import { at_most } from '#root/lib/at-most.js'
 
 /** The harness root: this checkout's, or the box's `/realness` when given. */
 const here =
@@ -284,28 +285,6 @@ const keys_of = page => {
   })()
   const keys = source_sections(doc).map(one => one.key)
   return keys.length ? keys : ['']
-}
-
-/**
- * Run every job, at most `limit` at a time; each starts as one ends.
- * @template T, R
- * @param {T[]} jobs
- * @param {number} limit
- * @param {(job: T) => Promise<R>} work
- * @returns {Promise<R[]>}
- */
-export const at_most = async (jobs, limit, work) => {
-  const results = []
-  let next = 0
-  const lane = async () => {
-    while (next < jobs.length) {
-      const at = next
-      next += 1
-      results[at] = await work(jobs[at])
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, lane))
-  return results
 }
 
 /** `--at-once <n>`, or every job at once. */

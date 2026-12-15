@@ -170,6 +170,19 @@ export const touch_patterns = file => {
 }
 
 /**
+ * The full-text phrase that every turn touching a plan holds.
+ * @param {string} file repo path
+ * @returns {string} FTS5 phrase
+ */
+const touch_phrase = file => {
+  const slug = file.endsWith('/index.md') ? basename(dirname(file)) : basename(file, '.md')
+  return `"${slug
+    .split(/[^\p{L}\p{N}_]+/u)
+    .filter(Boolean)
+    .join(' ')}"`
+}
+
+/**
  * Fill the graph tables: plans, nodes, gates, and a session-to-plan link for
  * each plan a session's turns touched.
  * @param {import('node:sqlite').DatabaseSync} db
@@ -184,15 +197,16 @@ export const build_graph = (db, root, { after_rowid = 0 } = {}) => {
   const drop_links = db.prepare("DELETE FROM graph_link WHERE kind = 'touched' AND from_id = ?")
   for (const n of nodes) add_node.run(n.id, n.kind, n.label, n.file ?? null)
   for (const e of edges) add_link.run(e.from, e.to, e.kind, e.label ?? null, null)
-  const has_turn = db.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = 'turn'`).get()?.n
+  const has_turn = db.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = 'turn_fts'`).get()?.n
   let links = edges.length
   if (has_turn)
     for (const plan of nodes.filter(n => n.kind === 'plan')) {
       const patterns = touch_patterns(plan.file)
       const rows = db
         .prepare(`SELECT session_id, session_file, max(ts) AS last, count(*) AS turns FROM turn
-          WHERE rowid > ? AND (${patterns.map(() => 'text LIKE ?').join(' OR ')}) GROUP BY session_id`)
-        .all(after_rowid, ...patterns)
+          WHERE rowid IN (SELECT rowid FROM turn_fts WHERE turn_fts MATCH ?)
+          AND rowid > ? AND (${patterns.map(() => 'text LIKE ?').join(' OR ')}) GROUP BY session_id`)
+        .all(touch_phrase(plan.file), after_rowid, ...patterns)
       for (const r of rows) {
         const from = `session:${r.session_id}`
         add_node.run(from, 'session', String(r.session_file), null)

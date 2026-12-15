@@ -68,6 +68,8 @@ import {
 import { read_members } from '#root/src/can/members.js'
 import { itemid_cache } from './vault-itemids.js'
 import { public_plans } from './public-plans.js'
+import { plan_graph } from './plan-graph.js'
+import { plan_listed } from './vault-plans.js'
 import { admins as admin_list, network_people } from './admins.js'
 import { keeper } from './trash.js'
 import { git_token, GitRefused } from './git.js'
@@ -973,28 +975,43 @@ const answer_vault = async (vault, path, request, response) => {
 /**
  * A reader's own vault: its pages, or a stream of its changes. Signed out
  * opens only the plans shared with everyone.
- * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, events: import('./vault-events.js').VaultEvents, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, commons_plans: () => Promise<import('./vault-plans.js').PlanSummary[]>, who: Caller | null, path: string, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse }} call
+ * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, events: import('./vault-events.js').VaultEvents, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, graph: ReturnType<typeof plan_graph>, commons_plans: () => Promise<import('./vault-plans.js').PlanSummary[]>, who: Caller | null, path: string, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, door_own?: boolean, log?: (line: string) => void }} call
  */
 const answer_own_vault = async ({
   door_for,
   events,
   storage,
   rights,
+  graph,
   commons_plans,
   who,
   path,
   request,
-  response
+  response,
+  door_own = false,
+  log = console.info
 }) => {
   if (!who) {
     if (path !== 'v1/vault/projects') throw new Status(HTTP.NOT_FOUND)
+    const started_commons = performance.now()
+    let plans
+    try {
+      plans = graph ? await graph.commons_plans() : await commons_plans()
+    } catch (error) {
+      log(`vault/projects graph fallback: ${error.message}`)
+      plans = await commons_plans()
+    }
+    const commons_ms = performance.now() - started_commons
+    const timing = server_timing({ commons: commons_ms, total: commons_ms })
     response.writeHead(HTTP.OK, {
       'content-type': 'text/html; charset=utf-8',
-      'cache-control': SHORT
+      'cache-control': SHORT,
+      'server-timing': timing
     })
-    response.end(plans_html(await commons_plans()))
+    response.end(plans_html(plans))
     return
   }
+  const started = performance.now()
   const owner = who.harness ?? who.phone
   if (!owner) throw new Status(HTTP.NOT_FOUND)
   const door = door_for(owner)
@@ -1014,14 +1031,13 @@ const answer_own_vault = async ({
     who
   })
   if (!door?.ready || !allowed) throw new Status(HTTP.NOT_FOUND)
-  if (path === 'v1/vault/events')
-    events.listen(response, `people/${owner}/vault/`)
-  else if (path === 'v1/vault/projects') {
-    const [mine, orgs, commons] = await Promise.all([
-      door.plans(),
-      org_plans(storage, owner),
-      commons_plans()
-    ])
+  const legacy_plans = async () => {
+    const [[mine, mine_ms], [orgs, orgs_ms], [commons, commons_ms]] =
+      await Promise.all([
+        timed(door.plans()),
+        timed(org_plans(storage, owner)),
+        timed(commons_plans())
+      ])
     const key_of = plan => `people/${owner}/vault/${plan.path}`
     const open = new Set(commons.map(plan => plan.path))
     const own = mine.map(plan => ({
@@ -1038,13 +1054,115 @@ const answer_own_vault = async ({
     const others = commons
       .filter(plan => !seen.has(plan.itemid) && !seen.has(plan.path))
       .map(plan => ({ ...plan, source: 'commons', commons: true }))
-    response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
     const newest = [...own, ...shared, ...others].sort((a, b) =>
       (b.updated ?? '').localeCompare(a.updated ?? '')
     )
+    return {
+      plans: newest,
+      steps: { mine: mine_ms, orgs: orgs_ms, commons: commons_ms }
+    }
+  }
+  if (path === 'v1/vault/events')
+    events.listen(response, `people/${owner}/vault/`)
+  else if (path === 'v1/vault/projects' && door_own) {
+    const rights_ms = performance.now() - started
+    const { plans, steps } = await legacy_plans()
+    const timing = server_timing({
+      rights: rights_ms,
+      ...steps,
+      total: performance.now() - started
+    })
+    log(`vault/projects ${timing}`)
+    response.writeHead(HTTP.OK, {
+      'content-type': 'text/html; charset=utf-8',
+      'server-timing': timing
+    })
+    response.end(plans_html(plans))
+  } else if (path === 'v1/vault/projects') {
+    const rights_ms = performance.now() - started
+    const graph_started = performance.now()
+    let rows
+    try {
+      rows = graph ? await graph.plans_for(owner) : []
+    } catch (error) {
+      log(`vault/projects graph fallback: ${error.message}`)
+      const { plans, steps } = await legacy_plans()
+      const timing = server_timing({
+        rights: rights_ms,
+        ...steps,
+        total: performance.now() - started
+      })
+      log(`vault/projects ${timing}`)
+      response.writeHead(HTTP.OK, {
+        'content-type': 'text/html; charset=utf-8',
+        'server-timing': timing
+      })
+      response.end(plans_html(plans))
+      return
+    }
+    const mine_raw = rows.filter(plan => plan.source === 'mine')
+    const org_raw = rows.filter(plan => plan.source === 'org')
+    const commons_raw = rows.filter(plan => plan.source === 'commons')
+    const graph_ms = performance.now() - graph_started
+    const vault_prefix = `people/${owner}/vault/`
+    const open = new Set(commons_raw.map(plan => plan.path))
+    const own = mine_raw.map(({ source, ...plan }) => {
+      const path = plan.path.startsWith(vault_prefix)
+        ? plan.path.slice(vault_prefix.length)
+        : plan.path
+      return {
+        ...plan_listed(path, plan.updated ?? ''),
+        path,
+        source: 'mine',
+        commons: open.has(plan.path)
+      }
+    })
+    const seen = new Set(own.map(plan => plan.itemid).filter(Boolean))
+    own.forEach(plan => seen.add(vault_prefix + plan.path))
+    const shared = org_raw
+      .filter(plan => !seen.has(plan.itemid))
+      .map(plan => ({ ...plan, source: 'org' }))
+    shared.forEach(plan => seen.add(plan.itemid))
+    const others = commons_raw
+      .filter(plan => !seen.has(plan.itemid) && !seen.has(plan.path))
+      .map(plan => ({ ...plan, source: 'commons', commons: true }))
+    const newest = [...own, ...shared, ...others].sort((a, b) =>
+      (b.updated ?? '').localeCompare(a.updated ?? '')
+    )
+    const timing = server_timing({
+      rights: rights_ms,
+      graph: graph_ms,
+      total: performance.now() - started
+    })
+    log(`vault/projects ${timing}`)
+    response.writeHead(HTTP.OK, {
+      'content-type': 'text/html; charset=utf-8',
+      'server-timing': timing
+    })
     response.end(plans_html(newest))
   } else await answer_vault(door, path, request, response)
 }
+
+/**
+ * A promise's value and how long it took.
+ * @template T
+ * @param {Promise<T>} promise
+ * @returns {Promise<[T, number]>}
+ */
+const timed = async promise => {
+  const started = performance.now()
+  const value = await promise
+  return [value, performance.now() - started]
+}
+
+/**
+ * A Server-Timing header: one metric per step, in milliseconds.
+ * @param {Record<string, number>} steps
+ */
+const server_timing = steps =>
+  Object.entries(steps)
+    .map(([name, ms]) => `${name};dur=${ms.toFixed(1)}`)
+    .join(', ')
 
 /**
  * x9: one note, by itemid, opened only where `can` allows it.
@@ -1263,13 +1381,13 @@ const hold_write = async ({ storage, request, action, path, owner, who }) => {
 /**
  * Read, list, write, or delete one stored file, after can() allows it. An
  * anonymous read gets a cache header the CDN may keep.
- * @param {{ storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, admins: { has: (phone: string) => Promise<boolean> }, keep: ReturnType<typeof keeper>, events: ReturnType<typeof vault_events>, found: ReturnType<typeof folder_index>, door_for: ReturnType<typeof vault_doors>, on_hold: (owner: string) => void }} sync
+ * @param {{ storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, admins: { has: (phone: string) => Promise<boolean> }, keep: ReturnType<typeof keeper>, events: ReturnType<typeof vault_events>, found: ReturnType<typeof folder_index>, door_for: ReturnType<typeof vault_doors>, on_hold: (owner: string) => void, graph?: ReturnType<typeof plan_graph> }} sync
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
  * @param {{ path: string, action: string, caller: Caller | null }} call caller is null when anonymous
  */
 const answer_record = async (
-  { storage, rights, admins, keep, events, door_for, on_hold, found },
+  { storage, rights, admins, keep, events, door_for, on_hold, found, graph },
   request,
   response,
   { path, action, caller }
@@ -1350,6 +1468,7 @@ const answer_record = async (
   await found
     .changed(path)
     .catch(error => console.error('folder index', path, error))
+  graph?.touch(path)
   response.end()
   if (!is_vault_note(path)) return
   events.send(path)
@@ -1388,6 +1507,7 @@ const vault_doors = (storage, vault) => {
  * @typedef {object} SyncStorage
  * @property {(key: string, options?: { raw?: boolean }) => Promise<{ body: Buffer, version: string | null, meta?: Record<string, string>, packed?: boolean } | null>} get
  * @property {(key: string, body: Buffer | string, options?: object) => Promise<string>} put
+ * @property {(key: string, sources: string[], options?: object) => Promise<string>} [compose]
  * @property {(key: string, options?: object) => Promise<void>} delete
  * @property {(path: string) => Promise<{ files: string[], folders: string[] }>} list
  * @property {(path: string) => Promise<Record<string, string>>} walk
@@ -1470,6 +1590,40 @@ const answer_failure = (error, response, log) => {
 }
 
 /**
+ * The server, closing its plan graph when it closes.
+ * @param {import('node:http').Server} server
+ * @param {{ close: () => Promise<void> }} graph
+ */
+const closes_graph = (server, graph) => {
+  const close_server = server.close.bind(server)
+  server.close = callback => {
+    void graph.close()
+    return close_server(callback)
+  }
+  return server
+}
+
+/**
+ * Set the CORS headers for an allowed origin; answer a preflight.
+ * @param {import('node:http').IncomingMessage} request
+ * @param {import('node:http').ServerResponse} response
+ * @param {Set<string>} allowed
+ * @returns {boolean} true when the request was a preflight, now answered
+ */
+const answer_cors = (request, response, allowed) => {
+  const { origin } = request.headers
+  if (origin && allowed.has(origin)) {
+    response.setHeader('access-control-allow-origin', origin)
+    response.setHeader('access-control-expose-headers', `etag, ${META_LIST}`)
+  }
+  response.setHeader('vary', 'origin')
+  if (request.method !== 'OPTIONS') return false
+  if (!origin || !allowed.has(origin)) throw new Status(HTTP.FORBIDDEN)
+  response.writeHead(HTTP.NO_CONTENT, PREFLIGHT).end()
+  return true
+}
+
+/**
  * The sync service.
  * @param {object} options
  * @param {SyncStorage} options.storage
@@ -1515,6 +1669,7 @@ export const sync_service = ({
   const fenced = fence_reader(storage)
   const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
   const commons_plans = held_commons(storage, rights, commons_ms)
+  const graph = plan_graph({ storage, rights, log })
   void warm_shared(storage, found, log)
 
   /** A halo's record pass, checked against the key it registered. */
@@ -1616,10 +1771,13 @@ export const sync_service = ({
         commons_plans,
         storage,
         rights,
+        graph,
         who,
         path,
         request,
-        response
+        response,
+        door_own: Boolean(vault),
+        log
       })
       return who
     }
@@ -1635,7 +1793,17 @@ export const sync_service = ({
     if (!action) throw new Status(HTTP.METHOD_NOT_ALLOWED)
     const who = await who_is(request)
     await answer_record(
-      { storage, rights, admins, keep, events, door_for, on_hold, found },
+      {
+        storage,
+        rights,
+        admins,
+        keep,
+        events,
+        door_for,
+        on_hold,
+        found,
+        graph
+      },
       request,
       response,
       {
@@ -1647,28 +1815,17 @@ export const sync_service = ({
     return who
   }
 
-  return create_server((request, response) =>
+  const server = create_server((request, response) =>
     timing(async () => {
       if (answer_release(request, response)) return
       const started = Date.now()
       const path = request_path(request.url)
-      const { origin } = request.headers
       /** @type {{ phone: string } | { halo_name: string } | { recovery: string, id: string, paths: string[] | null } | { harness: string, id: string, paths: string[] | null } | null} */
       let who = null
       /** @type {number} */
       let status = HTTP.OK
-      if (origin && allowed.has(origin)) {
-        response.setHeader('access-control-allow-origin', origin)
-        response.setHeader(
-          'access-control-expose-headers',
-          `etag, ${META_LIST}`
-        )
-      }
-      response.setHeader('vary', 'origin')
       try {
-        if (request.method === 'OPTIONS') {
-          if (!origin || !allowed.has(origin)) throw new Status(HTTP.FORBIDDEN)
-          response.writeHead(HTTP.NO_CONTENT, PREFLIGHT).end()
+        if (answer_cors(request, response, allowed)) {
           status = HTTP.NO_CONTENT
           return
         }
@@ -1682,4 +1839,5 @@ export const sync_service = ({
       }
     })
   )
+  return closes_graph(server, graph)
 }

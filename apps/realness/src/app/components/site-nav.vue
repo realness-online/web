@@ -40,7 +40,8 @@
       name: 'Vault',
       to: '/vault',
       icon: 'vault',
-      current: route?.path === '/vault'
+      current:
+        route?.path === '/vault' || Boolean(route?.path?.startsWith('/vault/+'))
     },
     ...(advanced.value
       ? [

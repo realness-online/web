@@ -153,6 +153,15 @@ describe('@/components/site-nav', () => {
     }
   })
 
+  it('marks Vault current on a single vault item page', () => {
+    mock_route.path = '/vault/+A/plans/2026-12-14/'
+    const wrapper = mount()
+    expect(wrapper.get('a[href="/vault"]').attributes('aria-current')).toBe(
+      'page'
+    )
+    wrapper.unmount()
+  })
+
   it('types the nav with an absolute itemtype, as microdata requires', () => {
     const nav = mount().find('nav[aria-label="Site"]')
     expect(nav.attributes('itemtype')).toBe(

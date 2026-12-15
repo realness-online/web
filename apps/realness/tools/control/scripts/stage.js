@@ -43,6 +43,7 @@ const copy_folders = (stage, folders, { skip_dirs, skip_files = [] }) => {
 
 /**
  * A Cloud Run service, ready to build: code, Dockerfile, release stamp.
+ * Copies keep their old times, so `.keep` holds off the artifacts prune.
  * @param {string} service sync, proxy, or gate
  * @param {string} [output] parent folder; the output root by default
  * @param {string} [environment] passed to the service at start
@@ -54,15 +55,34 @@ export const stage_service = (service, output = '', environment = '') => {
   const stage = join(output || out_root(), `${service}-deploy`)
   rm_sync(stage, { recursive: true, force: true })
   mkdir_sync(stage, { recursive: true })
+  write_file_sync(join(stage, '.keep'), '')
   copy_file_sync(join(root, 'package.json'), join(stage, 'package.json'))
   copy_folders(stage, service_folders(service), {
     skip_dirs: ['test', 'browser'],
     skip_files: ['.DS_Store']
   })
+  if (service === 'sync')
+    copy_folders(stage, ['server/sync/graph-helper'], {
+      skip_dirs: ['target'],
+      skip_files: ['.DS_Store']
+    })
   const args = environment ? `, "--environment", "${environment}"` : ''
   write_file_sync(
     join(stage, 'Dockerfile'),
-    `FROM node:22-slim
+    service === 'sync'
+      ? `FROM rust:1.100.1-bookworm AS graph
+WORKDIR /graph
+COPY server/sync/graph-helper ./
+RUN cargo build --release --locked
+
+FROM node:22-slim
+WORKDIR /app
+COPY . .
+COPY --from=graph /graph/target/release/sync-graph-helper /app/server/sync/graph-helper/target/release/sync-graph-helper
+ENV NODE_ENV=production
+CMD ["node", "server/${service}/bin/${service}-service.js"${args}]
+`
+      : `FROM node:22-slim
 WORKDIR /app
 COPY . .
 ENV NODE_ENV=production

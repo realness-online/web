@@ -16,7 +16,7 @@ then a cheaper model finishes it in the same context, so nothing is read twice.
    works that node only: it sets the pattern, and nothing switches yet.
 3. When that node's spec passes and it leaves `active`, the pattern counts as set.
    Every later active node runs on the cheap model
-   (`openrouter/deepseek/deepseek-v4.1-flash-1017`), told to run the node's spec after each change.
+   (`openrouter/deepseek/deepseek-v4.1-flash-1214`), told to run the node's spec after each change.
 4. A session on the cheap model stays there, since a switch back rewrites the whole cache.
    A failing spec or a cheap-model error tells the cheap model to stop and report, and
    asks Scott for `/prewalk next`. The failed node stays on the frontier model in later

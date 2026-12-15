@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Plan lists come from one graph** - Sync keeps a graph of people, orgs,
+  and plans, so the plans you can open come back in one query.
+- **Sync no longer fails on busy plan writes** - Many plan writes at once
+  share one revision write, and a slow revision never fails your save.
+- **Each session is one file** - A chat saves under the same name pi uses,
+  and sessions stored twice are folded back into one, keeping every row.
+- **Plans show as work or story** - A switch on Planning turns the plan
+  covers into their story.
+- **Plans can sit deeper in folders** - A plan inside a plan inside a plan
+  is listed.
+
 ## v3.1.1 - 2026-12-13
 
 - **Chat runs pi 1.10.0** - The browser bundle, the actor image, and the

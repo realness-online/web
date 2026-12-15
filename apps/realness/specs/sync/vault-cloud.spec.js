@@ -79,6 +79,14 @@ it('a person reads their own uploaded plans from storage', async () => {
   assert.match(await note.text(), /Mine/)
 })
 
+it('the plan list says how long each step took', async () => {
+  const listed = await call('GET', 'v1/vault/projects', { headers: as(A) })
+  const steps = (listed.headers.get('server-timing') ?? '')
+    .split(', ')
+    .map(step => step.split(';')[0])
+  assert.deepEqual(steps, ['rights', 'graph', 'total'])
+})
+
 it('v7: the access check decides a vault read; a pass for one folder reads no plans', async () => {
   const read = pass =>
     call('GET', 'v1/vault/projects', {

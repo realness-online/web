@@ -3,6 +3,7 @@
     itemscope
     itemtype="https://schema.org/Article"
     :aria-label="label"
+    :data-archived="archived ? '' : null"
     @click="open_in_app">
     <nav v-if="related.length" aria-label="Related">
       <a v-for="link in related" :key="link.href" :href="link.href">
@@ -27,7 +28,8 @@
     html: { type: String, required: true },
     related: { type: Array, default: () => [] },
     links: { type: Object, default: () => ({}) },
-    label: { type: String, default: 'Note' }
+    label: { type: String, default: 'Note' },
+    archived: { type: Boolean, default: false }
   })
 
   const body = ref(null)

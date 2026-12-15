@@ -166,6 +166,7 @@ const sha256_file = path =>
  * @property {string[] | null} [paths]
  * @property {string} last_activity
  * @property {string} synced_at
+ * @property {{ halo: string | null, image: string | null } | null} [code]
  */
 
 export class Actor {

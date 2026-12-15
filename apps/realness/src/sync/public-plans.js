@@ -8,7 +8,7 @@ import { network_people } from './admins.js'
 import { read_org_along, text_of } from './orgs.js'
 import { plan_summary } from './vault-plans.js'
 
-const PLAN_FILE = /^(?:[^/]+\.md|[^/]+\/index\.md)$/
+const PLAN_FILE = /^(?:[^/]+\.md|[^/]+(?:\/[^/]+)*\/index\.md)$/
 
 /**
  * @param {import('./server.js').SyncStorage} storage

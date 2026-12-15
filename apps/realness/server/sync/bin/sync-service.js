@@ -152,7 +152,7 @@ sync_service({
   certs,
   issuer,
   origins,
-  halo_pass_secret: halo_pass_secret(),
+  halo_pass_secret: halo_pass_secret(process.env, { dev }),
   /** vlt1: on the Mac, the owner's vault folder; in the cloud, each person's storage. */
   vault:
     vault_dir && vault_owner

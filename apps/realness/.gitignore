@@ -53,6 +53,7 @@ scripts/service-account*
 /tracer/tracer
 /tracer/pkg/
 /tracer/target/
+/server/sync/graph-helper/target/
 /tracer/Cargo.lock
 /docs/generated/
 /docs/keymap.md

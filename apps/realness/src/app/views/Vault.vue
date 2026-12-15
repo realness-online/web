@@ -28,7 +28,8 @@
       v-else-if="html"
       :html="html"
       :related="related"
-      :links="links" />
+      :links="links"
+      :archived="archived" />
     <footer v-if="html" aria-label="Note file">
       <code>{{ note_path }}</code>
     </footer>
@@ -64,6 +65,7 @@
   const related = ref([])
   const links = ref({})
   const note_path = ref('')
+  const archived = ref(false)
   const error = ref('')
   const loading = ref(false)
   const has_story = ref(false)
@@ -76,6 +78,7 @@
   /** @param {Event} event */
   const pick_view = event =>
     router.replace({
+      path: route.path,
       query: {
         view: /** @type {HTMLInputElement} */ (event.target).checked
           ? 'story'
@@ -93,6 +96,7 @@
       html.value = ''
       framed.value = ''
       related.value = []
+      archived.value = false
     }
     error.value = ''
     if (!value) return
@@ -119,6 +123,7 @@
         return
       }
       note_path.value = note.path
+      archived.value = /(^|\/)Archive\//.test(note.path)
       if (note.layout && note.layout !== 'app') {
         const { framed_note } = await import('@/utils/note-layout')
         framed.value = String(await framed_note(note))
@@ -127,8 +132,7 @@
       framed.value = ''
       const story = plan_story(note.text)
       has_story.value = story !== null
-      on_story.value =
-        story !== null && opens_on_story(note.path, route.query.view)
+      on_story.value = story !== null && opens_on_story(route.query.view)
       const shown = await with_attachments(
         await highlight_code(markdown_html(on_story.value ? story : note.text)),
         value,
@@ -323,10 +327,18 @@
         opacity: 0.45;
       }
 
-      tr:has(td:first-child strong) td {
+      tr:has(td:first-child strong):has(td:nth-child(4)) td {
         background: var(--accent);
         color: var(--contrast);
       }
+    }
+
+    &[data-archived] tr:has(del) {
+      opacity: 1;
+    }
+
+    &[data-archived] table del {
+      color: var(--muted-text);
     }
   }
 </style>

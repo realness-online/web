@@ -9,7 +9,7 @@ const SITE = 'https://realness.online'
 const STYLE = `<link rel="stylesheet" href="${SITE}/style.css">`
 
 /** One file per chat: the id names it, so every browser rewrites the same file. */
-export const session_name = ({ id }) => `${id}.html.gz`
+export const session_name = ({ id }) => `${id}.html`
 
 /** Where the session sits in one person's vault. */
 export const session_path = ({ id, owner }) =>

@@ -1,4 +1,4 @@
-const PROMOTE = /^## Promote\n([\s\S]*?)(?=^## |(?![\s\S]))/m
+import { story_of } from '#root/lib/plan-story.js'
 
 /**
  * The plan's title and its `## Promote` section, or null when it has none.
@@ -6,16 +6,14 @@ const PROMOTE = /^## Promote\n([\s\S]*?)(?=^## |(?![\s\S]))/m
  * @returns {string | null}
  */
 export const plan_story = text => {
-  const story = text.match(PROMOTE)?.[1]?.trim()
+  const story = story_of(text)
   if (!story) return null
   const title = text.match(/^# .+$/m)?.[0] ?? ''
   return `${title}\n\n${story}\n`
 }
 
 /**
- * A finished plan opens on its story; `?view=` picks either view.
- * @param {string} path
+ * A plan opens on its story when the index chose Story.
  * @param {unknown} view
  */
-export const opens_on_story = (path, view) =>
-  view === 'story' || (view !== 'work' && /(^|\/)Archive\//.test(path))
+export const opens_on_story = view => view === 'story'

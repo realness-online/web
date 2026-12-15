@@ -82,6 +82,7 @@ main {
 
   > header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     padding: calc(var(--base-line) * 0.5) var(--base-line);
@@ -532,6 +533,7 @@ section[itemprop='articleBody'] {
     minmax(0, var(--bleed))
     [wide-end] minmax(var(--gutter), 1fr) [full-end];
   padding: calc(var(--base-line) * 2) 0;
+  overflow-wrap: anywhere;
 
   > * {
     grid-column: text;

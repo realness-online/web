@@ -31,8 +31,20 @@ import {
 import { version_sync } from '#root/src/files/version-node.js'
 import { ORG_OWN } from '#root/src/can/marks.js'
 import { orgs_of } from '#root/src/sync/orgs.js'
+import {
+  affects_graph,
+  bump_revision,
+  revision_written
+} from '#root/src/sync/plan-graph.js'
 import { item_html, read_item } from '#root/lib/items.js'
 /* eslint-disable no-await-in-loop -- one folder at a time; files inside move in lanes */
+
+const bump_after = async (store, key) => {
+  if (!affects_graph(key)) return
+  bump_revision(store)
+  if (key.endsWith('/members.html') || key.endsWith('/rights.html'))
+    await revision_written(store)
+}
 
 /** The folders that sync both ways, each at its own path on the Mac and in the store. */
 const TWO_WAY = ['vault', 'quarantine']
@@ -214,6 +226,7 @@ const mac_wins = async ({
         report.postponed.push(key)
         return
       }
+      await bump_after(store, `${prefix}${name}`)
       report.deleted.push(key)
     }
     delete next[key]
@@ -318,6 +331,7 @@ const one_folder = async ({
         report.postponed.push(key)
         return
       }
+      await bump_after(store, `${prefix}${name}`)
       delete next[key]
       report.deleted.push(key)
       return
@@ -465,6 +479,7 @@ const push = async ({ store, key, sync, file, there, report }) => {
     }
     throw error
   }
+  await bump_after(store, key)
   return version_sync(bytes)
 }
 

@@ -1,11 +1,12 @@
 /**
  * v1: the planning index. A plan is a note in `Projects/` or
- * `Archive/Projects/`, a file or a folder's
- * `index.md`, whose itemid names a plan. Its summary comes from the note alone:
- * title, area, first diagram, and how many nodes stand in each state.
+ * `Archive/Projects/`, a file or a folder's `index.md`, including an inner plan
+ * below a plan folder, whose itemid names a plan. Its summary comes from the
+ * note alone: title, area, first diagram, and how many nodes stand in each state.
  */
 
 import { read_frontmatter } from './frontmatter.js'
+import { story_of } from '#root/lib/plan-story.js'
 
 const AREAS = {
   art: 'Art',
@@ -17,10 +18,10 @@ const AREAS = {
 }
 
 export const PLAN_PATH =
-  /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+\/index\.md)$/
+  /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+(?:\/[^/]+)*\/index\.md)$/
 
 /**
- * @typedef {{ itemid: string, path: string, title: string, area: string, topic: string, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, updated?: string, source?: string, commons?: boolean, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
+ * @typedef {{ itemid: string, path: string, title: string, area: string, topic: string, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, story: string, updated?: string, source?: string, commons?: boolean, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
  */
 
 /**
@@ -59,6 +60,7 @@ export const plan_listed = (path, updated, scout = false) => {
     actor: '',
     created: '',
     diagram: null,
+    story: '',
     nodes: { open: 0, done: 0, active: [], blocked: [] },
     updated
   }
@@ -110,6 +112,7 @@ export const plan_summary = (path, raw, scout = false) => {
     actor: data.actor ? String(data.actor) : '',
     created: data.created ? String(data.created) : '',
     diagram,
+    story: story_of(body) ?? '',
     nodes: {
       open: rows.length - done,
       done,

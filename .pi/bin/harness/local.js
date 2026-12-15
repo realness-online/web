@@ -99,6 +99,10 @@ if (args[0] === '--help') {
   )
 } else if (args[0] === '--stop') {
   await stop_all(local_plan().services)
+} else if (args[0] === '--dry-run') {
+  process.stdout.write(
+    `${JSON.stringify(local_plan(), (name, value) => (name === 'OPENROUTER_API_KEY' ? 'set' : value), 2)}\n`
+  )
 } else {
   await refresh_host_name()
   const left = await sweep_leftovers()
@@ -107,37 +111,31 @@ if (args[0] === '--help') {
   const gone = [...left, ...wrappers]
   if (gone.length) process.stdout.write(`stopped a dead run's ${gone.join(', ')}\n`)
   const plan = local_plan()
-  if (args[0] === '--dry-run')
-    process.stdout.write(
-      `${JSON.stringify(plan, (name, value) => (name === 'OPENROUTER_API_KEY' ? 'set' : value), 2)}\n`
-    )
-  else {
-    const controller = new AbortController()
-    const abort = () => controller.abort()
-    process.on('SIGINT', abort)
-    process.on('SIGTERM', abort)
-    process.on('SIGHUP', abort)
-    let cleanup
-    try {
-      cleanup = await start_local(plan.services, {
-        signal: controller.signal,
-        changed: service =>
-          process.stdout.write(`${service.name}: ${service.state}${service.reused ? ' (already running)' : ''}\n`)
-      })
-      process.stdout.write(`${plan.url}\n`)
-      await watch_screen(plan.services[0].cwd, controller.signal)
-    } catch (error) {
-      if (error.name !== 'AbortError') {
-        process.stderr.write(`${error.message}\n`)
-        process.exitCode = 1
-      }
-    } finally {
-      stop_started_halo(plan.services)
-      await cleanup?.()
-      await sweep_leftovers({ orphans_only: false })
-      process.off('SIGINT', abort)
-      process.off('SIGTERM', abort)
-      process.off('SIGHUP', abort)
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  process.on('SIGINT', abort)
+  process.on('SIGTERM', abort)
+  process.on('SIGHUP', abort)
+  let cleanup
+  try {
+    cleanup = await start_local(plan.services, {
+      signal: controller.signal,
+      changed: service =>
+        process.stdout.write(`${service.name}: ${service.state}${service.reused ? ' (already running)' : ''}\n`)
+    })
+    process.stdout.write(`${plan.url}\n`)
+    await watch_screen(plan.services[0].cwd, controller.signal)
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      process.stderr.write(`${error.message}\n`)
+      process.exitCode = 1
     }
+  } finally {
+    stop_started_halo(plan.services)
+    await cleanup?.()
+    await sweep_leftovers({ orphans_only: false })
+    process.off('SIGINT', abort)
+    process.off('SIGTERM', abort)
+    process.off('SIGHUP', abort)
   }
 }

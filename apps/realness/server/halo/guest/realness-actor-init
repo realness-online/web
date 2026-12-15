@@ -27,7 +27,7 @@ pty_sock="${REALNESS_PTY_SOCK:-/run/realness-pty.sock}"
 # the next opener starts a fresh session, so one bad session cannot hold chat.
 tried="${REALNESS_PI_TRIED:-/run/realness-pi-tried}"
 sessions_dir="${REALNESS_SESSIONS:-/realness/vault/Sessions}"
-pi_exit="${REALNESS_PI_EXIT:-/var/tmp/realness-pi-exit}"
+pi_exit="${REALNESS_PI_EXIT:-/run/realness-pi-exit}"
 newest_session() {
   for file in $(ls -1t "$sessions_dir"/*.html.gz 2> /dev/null); do
     if gzip -cd "$file" 2> /dev/null | head -c 2000 |

@@ -16,6 +16,7 @@ import {
   webhook_handler
 } from '#root/src/proxy/server.js'
 import { usage_ledger } from '#root/src/proxy/usage.js'
+import { gpu_waker, models_handler } from '#root/src/proxy/models.js'
 import { balance_store } from '#root/src/proxy/balance.js'
 import { PAY_URL, plan_source, stripe_api } from '#root/src/proxy/billing.js'
 import { export_traces, otel_config } from '#root/src/telemetry/otlp.js'
@@ -25,6 +26,7 @@ import { create_gcs, gcloud_token, metadata_token } from '#root/src/can/gcs.js'
 import { out_path } from '#root/lib/output.js'
 
 const DEFAULT_PORT = 8788
+const MODELS_PORT = 8080
 
 const { env } = process
 const project = env.IDENTITY_PROJECT ?? 'realness-online'
@@ -63,6 +65,11 @@ const origins = (env.ORIGINS ?? '')
   .map(origin => origin.trim())
   .filter(Boolean)
 const operator_secret = env.OPERATOR_SECRET?.trim()
+const models_phones = (env.MODELS_PHONES ?? '')
+  .split(',')
+  .map(phone => phone.trim())
+  .filter(Boolean)
+const models_port = Number(env.MODELS_PORT ?? MODELS_PORT)
 const traces = otel_config(env)
 const telemetry = traces ? span => export_traces([span], traces) : undefined
 
@@ -89,6 +96,23 @@ const handler = proxy_handler({
   usage: operator_secret
     ? usage_handler({ ledger, secret: operator_secret })
     : undefined,
+  models:
+    models_phones.length && env.MODELS_HOST
+      ? models_handler({
+          identify_phone,
+          secret,
+          allowed: models_phones,
+          base: `http://${env.MODELS_HOST}:${models_port}`,
+          wake: gpu_waker({
+            project,
+            zone: env.MODELS_ZONE ?? 'us-central1-a',
+            name: env.MODELS_MACHINE ?? 'realness-gpu',
+            host: String(env.MODELS_HOST),
+            port: models_port,
+            token: env.K_SERVICE ? metadata_token() : gcloud_token()
+          })
+        })
+      : undefined,
   origins
 })
 const port = Number(env.PORT ?? DEFAULT_PORT)

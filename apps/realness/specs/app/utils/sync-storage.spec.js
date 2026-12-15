@@ -122,6 +122,17 @@ describe('sync storage', () => {
     expect(calls[0].headers).toEqual({ authorization: 'Bearer tok' })
   })
 
+  it('a write production owns is dropped on a dev server', async () => {
+    const { storage } = store(() =>
+      reply(403, {
+        body: 'people/+1/index.html belongs to production; change it on realness.online'
+      })
+    )
+    await expect(
+      storage.upload('people/+1/index.html', 'x')
+    ).resolves.toMatchObject({ metadata: { customMetadata: { hash: null } } })
+  })
+
   it('a refused write reads as storage/unauthorized; other failures name the status', async () => {
     const { storage } = store(url => reply(url.includes('sold') ? 403 : 500))
     await expect(storage.upload('a/sold.html', 'x')).rejects.toMatchObject({

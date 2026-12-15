@@ -20,11 +20,12 @@ finished work, for customers and marketing. Archiving a plan runs it too.
 ```
 ## Promote
 
-**Who hears it:** <the readers>.
 **One line:** <the biggest result, with its number>.
 
 **The story.** <three to five short sentences: the problem a person had, what
 was built, what changed for them. Past tense.>
+
+**Who hears it:** <the readers>.
 
 **Wins:**
 - <result, with its number> (<month day>)

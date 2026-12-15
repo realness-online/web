@@ -53,11 +53,24 @@ first. It holds what posters 2 and 3 taught:
 `scripts/drawing-motion.js in.svg out.svg` moves a drawing by its layers.
 The written poster takes a new itemid, so it never shares its source's address.
 Each layer is a tone band spread over the whole picture, so it moves the
-whole picture. To move one part, run steps 1 to 7 first, then animate the
-groups `sort.js` writes.
+whole picture.
 
-`scripts/check-parts.js split.svg` checks a split drawing: two or more named
-parts, each holding its own paths, every stroke in exactly one part.
+SAM returns a drawing as one sheet, and grouping its fragments gives one
+mass. Split a drawing by its ink instead:
+
+1. `scripts/paper.js in.svg clean.svg` drops light, grey paper fills.
+2. Make `ink.png`: white where ink is darker than the paper near it.
+   Hide the table with a polygon at the page edges.
+3. `scripts/ink-parts.js clean.svg ink.png parts.svg` groups ink by
+   distance; each group is a masked `<g itemprop="part">`.
+   Two touching figures stay one part.
+
+`scripts/check-parts.js split.svg` checks a drawing split by paths (steps 1
+to 7): two or more named parts, each holding its own paths, every stroke in
+exactly one part. It does not apply to masked parts from `ink-parts.js`.
+
+The plan `art-poster-decompression/art-drawing-animator` holds a finished
+drawing run.
 
 Save output beside the note that shows it, and link it by file name.
 

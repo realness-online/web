@@ -88,6 +88,14 @@ export const sync_storage = ({ base, token, me = () => null }) => {
       throw storage_error(what, 'storage/unauthorized')
     throw new Error(`sync ${what}: ${response.status}`)
   }
+  /**
+   * A dev server keeps production's people files read-only; a write there is
+   * dropped, not failed.
+   * @param {Response} response
+   */
+  const production_owned = async response =>
+    response.status === FORBIDDEN &&
+    (await response.clone().text()).includes('belongs to production')
   const path_of = place =>
     typeof place === 'string' ? place : String(place.fullPath)
   const meta_headers = meta =>
@@ -129,7 +137,8 @@ export const sync_storage = ({ base, token, me = () => null }) => {
         ...(await packing_headers(data, meta))
       }
     })
-    if (!response.ok) await failed(path, response)
+    if (!response.ok && !(await production_owned(response)))
+      await failed(path, response)
     const version = response.headers.get('etag')?.replace(/"/g, '') ?? null
     return {
       ref: ref_of(path),

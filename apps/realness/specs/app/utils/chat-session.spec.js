@@ -103,12 +103,16 @@ describe('a GUI chat session file', () => {
   })
 
   it('names the file by the chat id alone', () => {
-    expect(session_name(details)).toBe('abc.html.gz')
+    expect(session_name(details)).toBe('abc.html')
+  })
+
+  it('names the file as sync carries a session, so the store packs it once', () => {
+    expect(session_name(details)).not.toMatch(/\.gz$/)
   })
 
   it('names the folder sync puts the session in', () => {
     expect(session_path(details)).toBe(
-      'people/+16282281824/vault/Sessions/abc.html.gz'
+      'people/+16282281824/vault/Sessions/abc.html'
     )
   })
 
@@ -137,9 +141,7 @@ describe('d9: saving a chat turn', () => {
       { ...details, store }
     )
     expect(uploads).toHaveLength(1)
-    expect(uploads[0].path).toBe(
-      'people/+16282281824/vault/Sessions/abc.html.gz'
-    )
+    expect(uploads[0].path).toBe('people/+16282281824/vault/Sessions/abc.html')
     expect(uploads[0].data.startsWith('<link rel="stylesheet"')).toBe(true)
     expect(uploads[0].data).toContain('Four posters found.')
     expect(saved.bytes).toBe(new TextEncoder().encode(uploads[0].data).length)

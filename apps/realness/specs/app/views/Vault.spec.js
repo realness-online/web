@@ -126,10 +126,24 @@ describe('@/views/Vault', () => {
     expect(page.get('section[itemprop="articleBody"] h1').text()).toBe('Plan')
   })
 
-  it('opens an archived plan on its story, with a switch to the work', async () => {
-    at('/vault/+16282281824/plans/1785887078791')
+  it('keeps the plain itemid address when the switch picks a view', async () => {
+    at('/vault/+16282281824/plans/1785887078791?view=story')
+    respond({ text: '# Realness\n\n## Promote\n\nWins.\n' })
+    const page = await at_page()
+    await flush_promises()
+    await page
+      .get('fieldset[aria-label="Plan view"] input[role="switch"]')
+      .setValue(false)
+    await flush_promises()
+    expect(page.vm.$router.currentRoute.value.fullPath).toBe(
+      '/vault/+16282281824/plans/1785887078791?view=work'
+    )
+  })
+
+  it('opens a plan on its story when the link asks for it', async () => {
+    at('/vault/+16282281824/plans/1785887078791?view=story')
     respond({
-      path: 'Archive/Projects/realness.md',
+      path: 'Projects/realness.md',
       text: '# Realness\n\n## Promote\n\nWins.\n\n## Nodes\n\nSteps.\n'
     })
     const page = await at_page()
@@ -143,8 +157,8 @@ describe('@/views/Vault', () => {
     ).toBe(true)
   })
 
-  it('opens the work when the link asks for it', async () => {
-    at('/vault/+16282281824/plans/1785887078791?view=work')
+  it('opens an archived plan on its work by default', async () => {
+    at('/vault/+16282281824/plans/1785887078791')
     respond({
       path: 'Archive/Projects/realness.md',
       text: '# Realness\n\n## Promote\n\nWins.\n\n## Nodes\n\nSteps.\n'

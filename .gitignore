@@ -16,6 +16,7 @@
 /.claude/
 /.cursor/
 .DS_Store
+._*
 node_modules/
 
 # The harness installs here; only the files that decide what it loads stay tracked.
