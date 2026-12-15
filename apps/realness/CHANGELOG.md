@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.1.2 - 2026-12-15
+
 - **Plan lists come from one graph** - Sync keeps a graph of people, orgs,
   and plans, so the plans you can open come back in one query.
 - **Sync no longer fails on busy plan writes** - Many plan writes at once
