@@ -68,7 +68,7 @@ try {
   console.log(`PASS: smaller actor ${id} runs the animations test`)
   const skills = await exec(
     id,
-    'cd /realness && node .pi/bin/checks/check-skills.js --run'
+    'cd /realness && node .pi/bin/checks/check-skills.js --run --no-browser'
   )
   console.log(skills.out.trim())
   assert.equal(skills.code, 0, "a shipped skill's check failed in the actor")
