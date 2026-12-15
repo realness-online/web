@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Animations call models from a smaller actor** - Actors carry no models
+  disk; an actor gets its model pass from the halo.
+
 ## v3.1.3 - 2026-12-15
 
 - **Halo deploys copy only source** - A halo gets the files git keeps,
