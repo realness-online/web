@@ -20,15 +20,14 @@ import { born, set_born } from './birth.js'
 import {
   chmod,
   copyFile as copy_file,
-  lstat,
   mkdir,
   readFile as read_file,
   readdir,
   rename,
   rm,
-  stat,
-  writeFile as write_file
+  stat
 } from 'node:fs/promises'
+import { statSync as stat_sync } from 'node:fs'
 import { edit_log, edit_log_path } from './edits.js'
 import { apply, is_session_file, load_calls, replayable } from './replay.js'
 import { homedir } from 'node:os'
@@ -48,6 +47,19 @@ import { zip } from './zip.js'
 import { carried_itemid } from '#root/lib/carried-itemid.js'
 import { skipped, skipped_name } from './skip.js'
 import { trashed_from } from '#root/src/can/trash-keys.js'
+import { write_whole } from '#root/src/files/whole.js'
+import { safe_target } from './safe-target.js'
+import { case_collisions } from './case-names.js'
+import {
+  load_tombstones,
+  save_tombstones,
+  tombstone_path
+} from '#root/src/files/tombstones.js'
+import {
+  journal_path,
+  open_journal,
+  read_journal
+} from '#root/src/files/journal.js'
 import {
   STARTER_FILE,
   starter_base,
@@ -58,7 +70,6 @@ import { harness_root, state_path } from '#root/src/harness/settings.js'
 import { person_settings } from '#root/src/settings/environments.js'
 import { HTTP } from '#root/lib/http.js'
 import { MIB } from '#root/lib/units.js'
-import { unsafe_part } from '#root/lib/path-parts.js'
 /* eslint-disable no-await-in-loop -- a fixed pool of workers each takes the next file; tree walks bound open files */
 
 const CONCURRENCY = 32
@@ -320,7 +331,7 @@ const settle_starter = async ({
     }
   if (report.conflicts.length) return
   await mkdir(join(local, '.pi'), { recursive: true })
-  await write_file(join(local, STARTER_FILE), bytes)
+  await write_whole(join(local, STARTER_FILE), bytes)
   if (!pull_only) agree(STARTER_FILE, bytes, version)
 }
 
@@ -358,7 +369,7 @@ const save_sync_record = async ({
   if (pull_only && !baseline) return
   await mkdir(dirname(record_path), { recursive: true })
   const synced_at = new Date().toISOString()
-  await write_file(
+  await write_whole(
     record_path,
     `${JSON.stringify({ ...pair, files: manifest, deferred, synced_at }, null, 2)}\n`
   )
@@ -454,8 +465,10 @@ const local_moved_only = async (run, { base, bytes, local_sha, name }) => {
     file_of,
     folder,
     forget,
+    local,
     log,
-    report
+    report,
+    trash
   } = run
   if (
     deferred[name] &&
@@ -465,8 +478,14 @@ const local_moved_only = async (run, { base, bytes, local_sha, name }) => {
   )
     return report.deferred.push(name)
   if (!bytes) {
+    const tomb = run.tombstones.get(name)
     const moved = await run.moved_away(base, name)
-    if (deletes !== 'all' && !moved && !log.explained(file_of(name), null))
+    if (
+      deletes !== 'all' &&
+      !moved &&
+      tomb?.side !== 'mac' &&
+      !log.explained(file_of(name), null)
+    )
       return report.held.push(name)
     if (moved) report.moved.push(name)
     await expect(
@@ -477,7 +496,21 @@ const local_moved_only = async (run, { base, bytes, local_sha, name }) => {
       [HTTP.NO_CONTENT]
     )
     forget(name)
+    run.tombstones.set(name, {
+      side: 'mac',
+      at: Date.now(),
+      version: base?.version ?? null
+    })
     return report.deleted.push(name)
+  }
+  const waiting = run.tombstones.get(name)
+  if (waiting?.side === 'cloud') {
+    if (waiting.version === local_sha) {
+      await run.fx.to_trash(join(local, name), trash)
+      forget(name)
+      return report.removed.push(name)
+    }
+    run.tombstones.delete(name)
   }
   if (await can_defer(name, base, bytes)) {
     deferred[name] = local_sha
@@ -499,8 +532,10 @@ const remote_moved_only = async (
   const {
     agree,
     api,
+    call,
     conditional,
     deferred,
+    expect,
     fetch_remote,
     folder,
     forget,
@@ -546,6 +581,10 @@ const remote_moved_only = async (
     return report.kept_both.push(name)
   }
   if (!remote_version) {
+    if (!bytes && run.tombstones.get(name)?.side === 'mac') {
+      forget(name)
+      return report.deleted.push(name)
+    }
     if (in_sessions(name)) {
       agree(
         name,
@@ -557,8 +596,26 @@ const remote_moved_only = async (
     if (mass_removal) return report.held.push(name)
     await run.fx.to_trash(join(local, name), trash)
     forget(name)
+    run.tombstones.set(name, {
+      side: 'cloud',
+      at: Date.now(),
+      version: base?.version ?? null
+    })
     return report.removed.push(name)
   }
+  const tomb = run.tombstones.get(name)
+  if (!bytes && tomb?.side === 'mac' && tomb.version === remote_version) {
+    await expect(
+      await call('DELETE', `${folder}${name}`, {
+        headers: conditional({ version: remote_version })
+      }),
+      `rm ${name}`,
+      [HTTP.NO_CONTENT]
+    )
+    forget(name)
+    return report.deleted.push(name)
+  }
+  if (!bytes && tomb?.side === 'mac') run.tombstones.delete(name)
   const theirs = await fetch_remote(name)
   if (!theirs) return report.conflicts.push(name)
   await pull(name, theirs)
@@ -750,6 +807,8 @@ const transfer_phase = async (
     remote_version
   }
 ) => {
+  if (bytes && run.tombstones.get(name)?.side === 'mac')
+    run.tombstones.delete(name)
   if (pull_only)
     return await pull_only_transfer(run, {
       bytes,
@@ -894,7 +953,11 @@ const dated_api = (api, folder, locals) => ({
 })
 
 /** Local writes a transfer may make; a dry run swaps in no-ops. */
-const real_fx = { write_file, to_trash: (...a) => to_trash(...a), mkdir }
+const real_fx = {
+  write_file: write_whole,
+  to_trash: (...a) => to_trash(...a),
+  mkdir
+}
 const nothing = () => Promise.resolve()
 const dry_fx = { write_file: nothing, to_trash: nothing, mkdir: nothing }
 
@@ -942,32 +1005,51 @@ const where_of = (locals, local, in_sessions) => name =>
   locals.get(name) ?? new_local_path(local, name, in_sessions(name))
 
 /**
+ * i1: the file system's own identity for a path, which a rename or move keeps
+ * even when the bytes change. Null when the path is gone.
+ */
+const inode_of = path => {
+  const info = stat_sync(path, { bigint: true, throwIfNoEntry: false })
+  return info ? `${info.dev}:${info.ino}` : null
+}
+
+/**
  * Versions of the files new to this folder since the last agreement, read
  * once and only when a delete needs them. A file missing at its old path
  * whose version lives on at a new one was moved, so its delete loses nothing.
  * A file edited as it moved still carries its itemid to the new path.
  */
 const mover = ({ locals, manifest, read_local, fetch_remote }) => {
-  /** @type {Promise<{ versions: Set<string>, itemids: Set<string> }> | null} */
+  /** @type {Promise<{ versions: Set<string>, itemids: Set<string>, inodes: Set<string> }> | null} */
   let arrived = null
   return async (base, name) => {
     if (!base?.version) return false
-    arrived ??= Promise.all(
-      [...locals]
-        .filter(([name]) => !manifest[name])
-        .map(([name, path]) =>
-          read_local(name, path).catch(() => Buffer.from(''))
+    const current =
+      arrived ??
+      Promise.all(
+        [...locals]
+          .filter(([name]) => !manifest[name])
+          .map(([name, path]) =>
+            read_local(name, path).catch(() => Buffer.from(''))
+          )
+      ).then(bodies => ({
+        inodes: new Set(
+          [...locals]
+            .filter(([name]) => !manifest[name])
+            .map(([, path]) => inode_of(path))
+            .filter(inode => inode !== null)
+        ),
+        versions: new Set(bodies.map(body => sha(body))),
+        itemids: new Set(
+          bodies
+            .map(body => carried_itemid(body.toString('utf8')))
+            .filter(itemid => itemid !== null)
         )
-    ).then(bodies => ({
-      versions: new Set(bodies.map(body => sha(body))),
-      itemids: new Set(
-        bodies
-          .map(body => carried_itemid(body.toString('utf8')))
-          .filter(Boolean)
-      )
-    }))
-    const { versions, itemids } = await arrived
+      }))
+    arrived = current
+    const { versions, itemids, inodes } = await current
     if (versions.has(base.local ?? base.version)) return true
+    if (base.inode && inodes.has(base.inode)) return true
     if (!itemids.size) return false
     const theirs = await fetch_remote(name)
     const itemid = theirs && carried_itemid(theirs.bytes.toString('utf8'))
@@ -1002,6 +1084,7 @@ const make_transfer = ({
   sha,
   plain = sha,
   stock,
+  tombstones,
   trash
 }) => {
   const api = dated_api(plain_api, folder, locals)
@@ -1024,10 +1107,12 @@ const make_transfer = ({
   const agree = (name, bytes, version) => {
     delete deferred[name]
     const ours = bytes ? sha(Buffer.from(bytes)) : version
+    const inode = inode_of(where(name))
     manifest[name] = {
       version,
       at: new Date().toISOString(),
-      ...(ours !== version && { local: ours })
+      ...(ours !== version && { local: ours }),
+      ...(inode && { inode })
     }
   }
   const moved_away = mover({
@@ -1099,7 +1184,7 @@ const make_transfer = ({
     const target = where(name)
     if (dry_run) return agree(name, theirs.bytes, theirs.version)
     await mkdir(dirname(target), { recursive: true })
-    await write_file(target, disk_bytes(name, target, theirs.bytes))
+    await write_whole(target, disk_bytes(name, target, theirs.bytes))
     if (theirs.created) await set_born(target, theirs.created)
     agree(name, theirs.bytes, theirs.version)
   }
@@ -1123,6 +1208,7 @@ const make_transfer = ({
   const fx = dry_run ? dry_fx : real_fx
   const run = {
     fx,
+    tombstones,
     /** Write a sync name back to its file, packed if it lives packed. */
     put_local: (name, bytes) => {
       const path = where(name)
@@ -1165,7 +1251,7 @@ const make_transfer = ({
 }
 
 /** The plain read and write calls, without the sync machinery. */
-const read_api = ({ call, expect, key }) => {
+const read_api = ({ call, expect, key, pace }) => {
   const trash_root = org =>
     org ? `can://trash/orgs/${org}/` : `can://trash/${key('can://~/')}`
   const api = {
@@ -1178,11 +1264,15 @@ const read_api = ({ call, expect, key }) => {
 
     async cat(path) {
       const response = await expect(await call('GET', path), `cat ${path}`)
-      return Buffer.from(await response.arrayBuffer())
+      const body = Buffer.from(await response.arrayBuffer())
+      if (body.byteLength) await pace?.(body.byteLength)
+      return body
     },
 
     async put(path, bytes, headers = {}) {
-      const upload = packed_upload(Buffer.from(bytes))
+      const plain = Buffer.from(bytes)
+      if (plain.byteLength) await pace?.(plain.byteLength)
+      const upload = packed_upload(plain)
       const response = await expect(
         await call('PUT', path, {
           body: upload.body,
@@ -1242,15 +1332,22 @@ const read_api = ({ call, expect, key }) => {
     },
 
     /** Put one trashed file back where it was; refuses if that path is taken. */
-    async restore(name, org = null) {
+    async restore(name, org = null, { replace = false } = {}) {
       const from = `${trash_root(org)}${name}`
       const to = trashed_from(key(from))
       if (!to) throw new Error(`not a trashed file: ${name}`)
-      await api.put(`can://${to}`, await api.cat(from), {
-        'if-none-match': '*'
-      })
+      const target = `can://${to}`
+      /** @type {Record<string, string>} */
+      let guard = { 'if-none-match': '*' }
+      if (replace) {
+        const current = await api.version(target)
+        guard = current
+          ? { 'if-match': `"${current}"` }
+          : { 'if-none-match': '*' }
+      }
+      await api.put(target, await api.cat(from), guard)
       await api.rm(from)
-      return `can://${to}`
+      return target
     },
 
     /** Local file to remote, or remote file to local. Folders take the basename. */
@@ -1266,7 +1363,7 @@ const read_api = ({ call, expect, key }) => {
       if (to.endsWith(sep) || to.endsWith('/') || (await is_dir(to)))
         target = join(to, basename(key(from)))
       await mkdir(dirname(target), { recursive: true })
-      await write_file(target, await api.cat(from))
+      await write_whole(target, await api.cat(from))
       return target
     },
 
@@ -1355,6 +1452,105 @@ const in_pool = async (all, concurrency, work) => {
 }
 
 /**
+ * Restore the saved journal into the manifest and deferred maps.
+ * @param {Map<string, any> | null} prior
+ * @param {Record<string, string>} manifest
+ * @param {Record<string, unknown>} deferred
+ */
+const restore_prior = (prior, manifest, deferred) => {
+  if (!prior) return null
+  const pending = new Set()
+  for (const [name, row] of prior)
+    if (row.status === 'pending') pending.add(name)
+    else if (row.status === 'forgotten') {
+      delete manifest[name]
+      delete deferred[name]
+    } else if (row.entry) {
+      manifest[name] = row.entry
+      delete deferred[name]
+    }
+  return pending
+}
+
+const work_names_for = (names, pending, held) => {
+  const all = new Set([...names, ...(pending ?? [])])
+  return [...all]
+    .sort()
+    .filter(name => !held.has(name) && (!pending || pending.has(name)))
+}
+
+const work_held = (names, locals, report) => {
+  const held = case_collisions(names, new Set(locals.keys()))
+  for (const name of held) report.held.push(name)
+  return held
+}
+
+const remote_side = ({ dry_run, api, call, folder, remotes, ver }) =>
+  dry_run ? dry_remote({ api, call, folder, remotes, ver }) : { api, call }
+
+const open_work_journal = ({ prior, path, pull_only, dry_run, work_names }) =>
+  prior || (!pull_only && !dry_run && work_names.length)
+    ? open_journal(path, prior ?? work_names)
+    : null
+
+const run_journal = async ({ names, concurrency, one, journal, manifest }) => {
+  try {
+    await in_pool(names, concurrency, async name => {
+      await one(name)
+      if (journal) await journal.mark(name, manifest[name] ?? null)
+    })
+  } finally {
+    if (journal) await journal.flush()
+  }
+}
+
+const settle_result = async ({
+  agree,
+  api,
+  baseline,
+  conditional,
+  deferred,
+  dry_run,
+  folder,
+  journal,
+  legacy_path,
+  local,
+  manifest,
+  pair,
+  pull_only,
+  record_path,
+  remotes,
+  report,
+  stock,
+  tombstones
+}) => {
+  if (dry_run) return sorted(report)
+  await settle_starter({
+    agree,
+    api,
+    conditional,
+    folder,
+    local,
+    pull_only,
+    remotes,
+    report,
+    stock
+  })
+  await save_sync_record({
+    baseline,
+    deferred,
+    legacy_path,
+    manifest,
+    pair,
+    pull_only,
+    record_path
+  })
+  if (!pull_only) await save_tombstones(tombstone_path(record_path), tombstones)
+  if (journal) await journal.remove()
+  return sorted(report)
+}
+
+/**
  * @param {object} options
  * @param {string} options.url
  * @param {string | null | ((options?: { refresh?: boolean }) => string | null | Promise<string | null>)} [options.token] a function is asked again with `refresh` after a 401
@@ -1362,6 +1558,7 @@ const in_pool = async (all, concurrency, work) => {
  * @param {string | null} [options.phone]
  * @param {string} [options.state]
  * @param {string} [options.trash]
+ * @param {(bytes: number) => Promise<void>} [options.pace]
  */
 export const client = ({
   url,
@@ -1369,7 +1566,8 @@ export const client = ({
   fetcher = fetch,
   phone = phone_of(token),
   state: default_state,
-  trash: default_trash
+  trash: default_trash,
+  pace
 }) => {
   const key = key_for(phone)
   const call = caller({ url, token, fetcher, key })
@@ -1384,7 +1582,7 @@ export const client = ({
   const api = {
     me: phone,
     key,
-    ...read_api({ call, expect, key }),
+    ...read_api({ call, expect, key, pace }),
 
     /**
      * Two-way: whichever side moved from the base wins; both moving is a
@@ -1443,7 +1641,11 @@ export const client = ({
       })
       const manifest = saved.files ?? {}
       const deferred = saved.deferred ?? {}
+      const tombstones = await load_tombstones(tombstone_path(record_path))
       const report = empty_report()
+      const j_path = journal_path(record_path)
+      const prior = pull_only || dry_run ? null : await read_journal(j_path)
+      const pending = restore_prior(prior, manifest, deferred)
 
       const log = edit_log(edit_log_path(state))
       const session_folder = sessions && resolve(sessions)
@@ -1473,9 +1675,7 @@ export const client = ({
       })
       if (dry_run) report.dry_run = true
       const ver = sha
-      const side = dry_run
-        ? dry_remote({ api, call, folder, remotes, ver })
-        : { api, call }
+      const side = remote_side({ dry_run, api, call, folder, remotes, ver })
       const { one, agree, conditional } = make_transfer({
         api: side.api,
         call: side.call,
@@ -1503,32 +1703,46 @@ export const client = ({
         sha: ver,
         plain: sha,
         stock,
+        tombstones,
         trash
       })
-      await in_pool([...names].sort(), concurrency, one)
+      const case_held = work_held(names, locals, report)
+      const work_names = work_names_for(names, pending, case_held)
+      const journal = open_work_journal({
+        prior,
+        path: j_path,
+        pull_only,
+        dry_run,
+        work_names
+      })
+      await run_journal({
+        names: work_names,
+        concurrency,
+        one,
+        journal,
+        manifest
+      })
       log.close()
-      if (dry_run) return sorted(report)
-      await settle_starter({
+      return settle_result({
         agree,
         api,
-        conditional,
-        folder,
-        local,
-        pull_only,
-        remotes,
-        report,
-        stock
-      })
-      await save_sync_record({
         baseline,
+        conditional,
         deferred,
+        dry_run,
+        folder,
+        journal,
         legacy_path,
+        local,
         manifest,
         pair: { ...pair, server },
         pull_only,
-        record_path
+        record_path,
+        remotes,
+        report,
+        stock,
+        tombstones
       })
-      return sorted(report)
     }
   }
   return api
@@ -1571,21 +1785,6 @@ export const conflict_name = (name, taken) => {
   for (let n = 1; ; n++) {
     const candidate = `${stem}.conflict${n === 1 ? '' : `-${n}`}${ext}`
     if (!taken(candidate)) return candidate
-  }
-}
-
-/** Refuse traversal and links before a remote file can replace local bytes. */
-const safe_target = async (root, name) => {
-  const parts = name.split('/')
-  if (parts.some(unsafe_part)) throw new Error(`unsafe sync path: ${name}`)
-  let target = resolve(root)
-  for (const part of ['', ...parts]) {
-    if (part) target = join(target, part)
-    const info = await lstat(target).catch(error => {
-      if (error.code === 'ENOENT') return null
-      throw error
-    })
-    if (info?.isSymbolicLink()) throw new Error(`target is a link: ${target}`)
   }
 }
 

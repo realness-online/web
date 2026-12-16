@@ -18,6 +18,7 @@ import { run_admit } from './admit-command.js'
 import { run_job } from './job-command.js'
 import { run_link } from './link-command.js'
 import { run_door } from './door-command.js'
+import { run_sync_control } from './sync-control.js'
 import { run_upload } from './upload-command.js'
 import { actor_client, actor_url } from '#root/src/harness/actor.js'
 import { prepare_actor_state } from '#root/src/harness/state.js'
@@ -29,14 +30,40 @@ import { MS_PER_HOUR, MS_PER_SECOND } from '#root/lib/units.js'
 /* eslint-disable no-await-in-loop -- reads one file at a time to bound open files */
 
 const FILES_SYNC_WORDS = 4
+const SYNC_CONTROL_COMMANDS = new Set([
+  'pause',
+  'resume',
+  'bandwidth',
+  'limit',
+  'local-only',
+  'status'
+])
+
+/**
+ * Route sync controls and the ordinary sync commands through one branch.
+ * @param {string[]} args
+ * @param {NonNullable<Parameters<typeof run_harness>[1]>} options
+ */
+const dispatch_harness = (args, options) =>
+  args[0] === 'sync' && SYNC_CONTROL_COMMANDS.has(args[1])
+    ? run_sync_control(args.slice(1), {
+        root: options.root,
+        state: options.state,
+        json: args.includes('--json'),
+        stdout: options.stdout
+      })
+    : run_harness(args, options)
 
 const USAGE = `usage: realness sync [--deletes] [--dry-run] [plan ...]
+       realness sync pause|resume|status
+       realness sync bandwidth <kib-per-second|off>
+       realness sync local-only [on|off]
        realness return                 (actor: its changed files to quarantine)
        realness turn-start --session <file>
        realness turn-end --session <file> --turn <n> [--no-sync]
        realness login|logout|whoami|ls|walk|cat|cp|rm ...
        realness trash [+org]           (what sync kept from deletes, 30 days)
-       realness restore <day/time/path> [+org]
+       realness restore <day/time/path> [+org] [--replace]
        realness frontend build|deploy [--env development|production] [--dry-run]
        realness example static <destination>
        realness upload [--json]        (Mac: its files up to its own lane, one way)
@@ -442,11 +469,11 @@ export const run = async (
     }
     if (args[0] === 'upload') {
       command = 'upload'
-      return await run_upload(args.slice(1), { stdout })
+      return await run_upload(args.slice(1), { stdout, root, state })
     }
     if (args[0] === 'door') {
       command = 'door'
-      return await run_door(args.slice(1), { stdout })
+      return await run_door(args.slice(1), { stdout, root, state })
     }
     if (args[0] === 'task') {
       command = 'task'
@@ -458,7 +485,7 @@ export const run = async (
     }
     if (['sync', 'return', 'turn-start', 'turn-end'].includes(args[0])) {
       ;[command] = args
-      return await run_harness(args, options)
+      return await dispatch_harness(args, options)
     }
     ;[command] = args
     const common = { ...options, json, stdin }

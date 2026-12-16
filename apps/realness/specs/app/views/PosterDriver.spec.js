@@ -1,6 +1,13 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test'
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach as before_each,
+  afterEach as after_each
+} from 'vite-plus/test'
 import { ref } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises as flush_promises } from '@vue/test-utils'
 
 const mocks = vi.hoisted(() => ({
   vectorize: vi.fn(),
@@ -84,15 +91,15 @@ const stubs = {
 const render_driver = () => mount(PosterDriver, { global: { stubs } })
 
 describe('@/views/PosterDriver', () => {
-  beforeEach(() => vi.clearAllMocks())
-  afterEach(() => {
+  before_each(() => vi.clearAllMocks())
+  after_each(() => {
     delete window.poster_driver
     vi.unstubAllGlobals()
   })
 
   it('publishes the render api a script drives it by', async () => {
     const wrapper = render_driver()
-    await flushPromises()
+    await flush_promises()
 
     expect(typeof window.poster_driver.render).toBe('function')
     expect(window.poster_driver.ready).toBe(true)
@@ -109,14 +116,14 @@ describe('@/views/PosterDriver', () => {
   it('is busy until the api is up', async () => {
     const wrapper = render_driver()
     const article = wrapper.find('article')
-    await flushPromises()
+    await flush_promises()
     expect(article.attributes('aria-busy')).toBe('false')
     wrapper.unmount()
   })
 
   it('hands a visitor the driver prompt, not the instance one', async () => {
     const wrapper = render_driver()
-    await flushPromises()
+    await flush_promises()
 
     const prompt = wrapper.findComponent({ name: 'AsPromptAgent' })
     expect(prompt.exists()).toBe(true)
@@ -133,7 +140,7 @@ describe('@/views/PosterDriver', () => {
     })
 
     const wrapper = render_driver()
-    await flushPromises()
+    await flush_promises()
 
     const snippets = wrapper.findAll('pre')
     expect(snippets).toHaveLength(2)
@@ -141,7 +148,7 @@ describe('@/views/PosterDriver', () => {
     expect(snippets[1].text()).toContain('npm run make:animation')
 
     await snippets[0].find('button').trigger('click')
-    await flushPromises()
+    await flush_promises()
 
     expect(write_text).toHaveBeenCalledWith(
       expect.stringContaining('window.poster_driver.render')
@@ -156,11 +163,11 @@ describe('@/views/PosterDriver', () => {
       clipboard: { writeText: vi.fn().mockResolvedValue(undefined) }
     })
     const wrapper = render_driver()
-    await flushPromises()
+    await flush_promises()
 
     const buttons = wrapper.findAll('pre button')
     await buttons[1].trigger('click')
-    await flushPromises()
+    await flush_promises()
 
     expect(buttons[1].text()).toBe('Copied')
     expect(buttons[0].text()).toBe('Copy')
@@ -190,7 +197,7 @@ describe('@/views/PosterDriver', () => {
         })
       })
 
-    beforeEach(() => {
+    before_each(() => {
       document.body.innerHTML = ''
       completed_posters.value = []
       mocks.resize_to_blob.mockResolvedValue({
@@ -215,7 +222,7 @@ describe('@/views/PosterDriver', () => {
 
     const drive = async formats => {
       const wrapper = render_driver()
-      await flushPromises()
+      await flush_promises()
       const arriving = traced()
       const rendering = window.poster_driver.render(
         'data:image/png;base64,AQID',
@@ -235,6 +242,36 @@ describe('@/views/PosterDriver', () => {
       expect(poster.viewbox).toBe('0 0 800 600')
       expect(poster.png).toMatch(/^data:image\/png;base64,/)
       expect(poster.svg).toContain('<svg')
+    })
+
+    it('stamps the temporary poster under the requested author', async () => {
+      const wrapper = render_driver()
+      await flush_promises()
+      const arriving = traced()
+      const rendering = window.poster_driver.render(
+        'data:image/png;base64,AQID',
+        { author: '/+16282281824' }
+      )
+      const itemid = await arriving
+      expect(itemid).toMatch(/^\/\+16282281824\/posters\/\d+$/)
+      poster_arrives(itemid)
+      const poster = await rendering
+      expect(poster.itemid).toBe(itemid)
+      wrapper.unmount()
+    })
+
+    it('defaults the temporary poster author to driver', async () => {
+      const wrapper = render_driver()
+      await flush_promises()
+      const arriving = traced()
+      const rendering = window.poster_driver.render(
+        'data:image/png;base64,AQID'
+      )
+      const itemid = await arriving
+      expect(itemid).toMatch(/^\/\+driver\/posters\/\d+$/)
+      poster_arrives(itemid)
+      await rendering
+      wrapper.unmount()
     })
 
     it('asks only for the formats it was asked for', async () => {
@@ -270,11 +307,11 @@ describe('@/views/PosterDriver', () => {
       vi.useFakeTimers()
       try {
         const wrapper = render_driver()
-        await flushPromises()
+        await flush_promises()
         const buttons = wrapper.findAll('pre button')
         await buttons[0].trigger('click')
         vi.advanceTimersByTime(3000)
-        await flushPromises()
+        await flush_promises()
 
         expect(buttons[0].text()).toBe('Copy')
         wrapper.unmount()
@@ -285,7 +322,7 @@ describe('@/views/PosterDriver', () => {
 
     it('reports each phase so a driving script can log progress', async () => {
       const wrapper = render_driver()
-      await flushPromises()
+      await flush_promises()
       const arriving = traced()
       const rendering = window.poster_driver.render(
         'data:image/png;base64,AQID'
@@ -303,7 +340,7 @@ describe('@/views/PosterDriver', () => {
 
   it('keeps the render surface out of the page and out of the a11y tree', async () => {
     const wrapper = render_driver()
-    await flushPromises()
+    await flush_promises()
 
     const surface = wrapper.find('aside')
     expect(surface.attributes('aria-hidden')).toBe('true')

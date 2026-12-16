@@ -26,13 +26,19 @@ import { hash_index, index_scope } from './hash-index.js'
 import { entries_of, page_of } from './index-page.js'
 import { version_of as hash_of } from '#root/src/files/version.js'
 import { HTTP } from '#root/lib/http.js'
-import { MS_PER_SECOND, SECONDS_PER_MINUTE } from '#root/lib/units.js'
+import { MIB, MS_PER_SECOND, SECONDS_PER_MINUTE } from '#root/lib/units.js'
 /* eslint-disable no-await-in-loop -- list pages follow the previous page's token */
 
 const CLI_TOKEN_MINUTES = 30
 
 const API = 'https://storage.googleapis.com/storage/v1/b'
 const UPLOAD = 'https://storage.googleapis.com/upload/storage/v1/b'
+
+/** Resumable uploads take bodies over 1 MiB in 1 MiB chunks. */
+const RESUME_ABOVE = MIB
+const RESUME_CHUNK = MIB
+const RESUME_INCOMPLETE = 308
+const RESUME_TRIES = 3
 
 /** Keys worth compressing at rest; everything else is stored as given. */
 const TEXT = /\.(html|md|jsonl|json|svg|txt|css|js|xml|csv|ya?ml)$/i
@@ -78,20 +84,20 @@ const meta_of = object => {
   return meta
 }
 
+/** The object resource: its name, encoding, plain size, and version. */
+const resource_of = (name, plain, stored, version, meta = {}) => ({
+  name,
+  ...(stored.encoding && { contentEncoding: stored.encoding }),
+  metadata: {
+    ...meta,
+    [VERSION]: version,
+    ...(stored.encoding && { [SIZE]: String(Buffer.byteLength(plain)) })
+  }
+})
+
 /** The upload for one stored body, its plain size and version in metadata. */
 const upload_of = (name, plain, stored, version, meta = {}) =>
-  multipart(
-    {
-      name,
-      ...(stored.encoding && { contentEncoding: stored.encoding }),
-      metadata: {
-        ...meta,
-        [VERSION]: version,
-        ...(stored.encoding && { [SIZE]: String(Buffer.byteLength(plain)) })
-      }
-    },
-    stored.body
-  )
+  multipart(resource_of(name, plain, stored, version, meta), stored.body)
 
 /** Cache a token until a minute before it expires; `fresh` fetches a new one. */
 const cached = fetch_token => {
@@ -407,6 +413,82 @@ const precondition = (key, options, current) => {
   return `ifGenerationMatch=${encodeURIComponent(current?.generation ?? 0)}`
 }
 
+/** Bytes GCS committed, from a 308 response's Range header. */
+const committed = (response, fallback) => {
+  const range = response.headers.get('range')
+  if (!range) return fallback
+  return Number(range.split('-')[1]) + 1
+}
+
+/**
+ * Send one large body through a Cloud Storage resumable session. A dropped
+ * chunk asks the session where it stopped and carries on from there.
+ */
+const resumable_put = async ({ call, key, bucket, resource, body, match }) => {
+  const query = ['uploadType=resumable', match].filter(Boolean).join('&')
+  const started = await call(`${UPLOAD}/${bucket}/o?${query}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'x-upload-content-type': 'application/octet-stream',
+      'x-upload-content-length': String(body.byteLength)
+    },
+    body: JSON.stringify(resource)
+  })
+  if (!started.ok) return started
+  const session = started.headers.get('location')
+  if (!session)
+    throw new Error(`gcs put ${key}: resumable upload has no location`)
+  const check = async () => {
+    const response = await call(session, {
+      method: 'PUT',
+      headers: {
+        'content-range': `bytes */${body.byteLength}`,
+        'content-length': '0'
+      }
+    })
+    if (response.status === RESUME_INCOMPLETE)
+      return { done: false, response, offset: committed(response, 0) }
+    return { done: true, response, offset: body.byteLength }
+  }
+  let offset = 0
+  let failures = 0
+  /* eslint-disable no-await-in-loop -- chunks go up in order from the committed offset */
+  while (offset < body.byteLength) {
+    const end = Math.min(offset + RESUME_CHUNK, body.byteLength)
+    const chunk = body.subarray(offset, end)
+    let response
+    try {
+      response = await call(session, {
+        method: 'PUT',
+        headers: {
+          'content-range': `bytes ${offset}-${end - 1}/${body.byteLength}`,
+          'content-type': 'application/octet-stream',
+          'content-length': String(chunk.byteLength)
+        },
+        body: chunk
+      })
+    } catch (error) {
+      if (
+        !/fetch failed|ECONNRESET/.test(error.message) ||
+        failures >= RESUME_TRIES
+      )
+        throw error
+      failures += 1
+      const { done, offset: resumed, response: final_response } = await check()
+      if (done) return final_response
+      offset = resumed
+      continue
+    }
+    if (response.status !== RESUME_INCOMPLETE) return response
+    const next = committed(response, offset)
+    if (next <= offset)
+      throw new Error(`gcs put ${key}: resumable upload made no progress`)
+    offset = next
+  }
+  return (await check()).response
+}
+
 export const create_gcs = ({
   bucket,
   token,
@@ -489,22 +571,27 @@ export const create_gcs = ({
       let response
       const send = async left => {
         current = if_absent ? null : await head(key)
-        const upload = upload_of(
-          `${prefix}${key}`,
-          plain,
-          stored,
-          version,
-          merged_meta(current ? meta_of(current) : {}, options.meta)
-        )
-        const query = [
-          'uploadType=multipart',
-          await precondition(key, options, current)
-        ].filter(Boolean)
-        response = await call(`${UPLOAD}/${bucket}/o?${query.join('&')}`, {
-          method: 'POST',
-          headers: { 'content-type': upload.type },
-          body: upload.body
-        })
+        const name = `${prefix}${key}`
+        const meta = merged_meta(current ? meta_of(current) : {}, options.meta)
+        const match = await precondition(key, options, current)
+        if (stored.body.byteLength > RESUME_ABOVE)
+          response = await resumable_put({
+            call,
+            key,
+            bucket,
+            resource: resource_of(name, plain, stored, version, meta),
+            body: stored.body,
+            match
+          })
+        else {
+          const upload = upload_of(name, plain, stored, version, meta)
+          const query = ['uploadType=multipart', match].filter(Boolean)
+          response = await call(`${UPLOAD}/${bucket}/o?${query.join('&')}`, {
+            method: 'POST',
+            headers: { 'content-type': upload.type },
+            body: upload.body
+          })
+        }
         if (response.status === HTTP.PRECONDITION_FAILED && left > 1)
           await send(left - 1)
       }

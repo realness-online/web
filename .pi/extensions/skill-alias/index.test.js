@@ -57,3 +57,35 @@ test('a short command carries the skill description', () => {
   handlers.session_start()
   assert.equal(registered.planning.description, 'Plan work as a graph')
 })
+
+test('without a UI, a short command waits until the agent settles', async () => {
+  const handlers = {}
+  const registered = {}
+  register({
+    on: (event, handler) => (handlers[event] = handler),
+    getCommands: () => commands,
+    registerCommand: (name, options) => (registered[name] = options),
+    sendUserMessage: () => {}
+  })
+  handlers.session_start()
+  let finished = false
+  const running = registered.planning.handler('a garden plan', { hasUI: false }).then(() => (finished = true))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(finished, false, 'print mode keeps the command open while the turn runs')
+  handlers.agent_settled()
+  await running
+  assert.equal(finished, true)
+})
+
+test('with a UI, a short command returns at once', async () => {
+  const handlers = {}
+  const registered = {}
+  register({
+    on: (event, handler) => (handlers[event] = handler),
+    getCommands: () => commands,
+    registerCommand: (name, options) => (registered[name] = options),
+    sendUserMessage: () => {}
+  })
+  handlers.session_start()
+  await registered.planning.handler('a garden plan', { hasUI: true })
+})

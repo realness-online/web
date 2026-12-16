@@ -441,6 +441,26 @@ RETURN plan.path AS path, plan.summary AS summary, 'commons' AS source`
 const COMMONS = `MATCH (plan:Plan)-[:GRANTED_TO]->(:Commons)
 RETURN plan.path AS path, plan.summary AS summary`
 
+const ITEM = `MATCH (p:Person {id: $phone})-[:OWNS]->(:Folder)-[:HOLDS]->(plan:Plan)
+WHERE plan.id = $itemid
+RETURN plan.path AS path
+UNION
+MATCH (p:Person {id: $phone})-[:MEMBER_OF]->(:Org)-[:HOLDS]->(:Folder)-[:HOLDS]->(plan:Plan)
+WHERE plan.id = $itemid
+AND NOT EXISTS {
+  MATCH (plan)-[:NEEDS]->(need:Folder)
+  WHERE NOT EXISTS { MATCH (p)-[:IN_FOLDER]->(need) }
+}
+RETURN plan.path AS path
+UNION
+MATCH (plan:Plan)-[:GRANTED_TO]->(:Commons)
+WHERE plan.id = $itemid
+RETURN plan.path AS path`
+
+const COMMONS_ITEM = `MATCH (plan:Plan)-[:GRANTED_TO]->(:Commons)
+WHERE plan.id = $itemid
+RETURN plan.path AS path`
+
 const rows_of = json => {
   if (json.error) throw new Error(json.error)
   return json.rows ?? []
@@ -686,11 +706,11 @@ export const plan_graph = ({
     }, delay)
     timer.unref?.()
   }
-  const run = async (cypher, phone, tries = 0) => {
+  const run = async (cypher, params = {}, tries = 0) => {
     await ensure()
     try {
       if (!serve.running) await serve.start(/** @type {string} */ (file))
-      return await serve.ask({ cypher, params: phone ? { phone } : {} })
+      return await serve.ask({ cypher, params })
     } catch (error) {
       if (
         tries === QUERY_TRIES - 1 ||
@@ -698,12 +718,12 @@ export const plan_graph = ({
       )
         throw error
       await pause(QUERY_RETRY_MS * (tries + 1))
-      return run(cypher, phone, tries + 1)
+      return run(cypher, params, tries + 1)
     }
   }
   return {
     async plans_for(phone) {
-      const json = await run(OPEN, phone)
+      const json = await run(OPEN, { phone })
       return rows_of(json).map(([path, summary, source]) => ({
         ...JSON.parse(summary),
         path,
@@ -716,6 +736,13 @@ export const plan_graph = ({
         ...JSON.parse(summary),
         path
       }))
+    },
+    async item_path(phone, itemid) {
+      if (!itemid) return null
+      const json = phone
+        ? await run(ITEM, { phone, itemid })
+        : await run(COMMONS_ITEM, { itemid })
+      return rows_of(json)[0]?.[0] ?? null
     },
     touch,
     async rebuild() {

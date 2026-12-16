@@ -540,7 +540,7 @@ describe('@/views/Planning', () => {
     expect(shown()).toEqual(['Hosting', 'SEEQ leads', 'Halo', 'SEEQ models'])
     expect(areas()).toEqual(['All', 'My vault', 'SEEQ', 'hosting'])
     const include = page.get(
-      'fieldset[aria-label="View"] input[type="checkbox"]'
+      'fieldset[aria-label="View"] > label > input[type="checkbox"]'
     )
     expect(include.element.checked).toBe(false)
     await include.setValue(true)

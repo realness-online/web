@@ -681,7 +681,9 @@ export default (
     errors.clear()
     failed.clear()
     models.clear()
-    const from = event?.previousSessionFile && event.reason === 'fork'
+    const parent = ctx.sessionManager.getHeader?.()?.parentSession
+    const continues = event?.reason === 'new' && Boolean(parent)
+    const from = event?.previousSessionFile && (event.reason === 'fork' || continues)
     const file = bound_in(from ? session_id_of(event.previousSessionFile) : session_of(ctx))
     if (file) bind(file, ctx)
   })

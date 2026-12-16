@@ -154,3 +154,24 @@ it('a token that cannot be decoded refuses the same way as one without a phone',
   assert.equal(code, 1)
   assert.match(stderr, /can:\/\/~ needs a token with a phone number/)
 })
+
+it('restore --replace restores a prior version over the current one', async t => {
+  const calls = routed_fetch(t, (url, init = {}) => {
+    if (init.method === 'DELETE') return reply(null, { status: 204 })
+    if (init.method === 'PUT') return reply('', { status: 200 })
+    if (url.includes('/trash/')) return reply('first')
+    return new Response('second', {
+      status: 200,
+      headers: { etag: '"current"' }
+    })
+  })
+  const { code, stdout, stderr } = await run([
+    'restore',
+    '2026-12-16/100000000/vault/a.md',
+    '--replace'
+  ])
+  assert.equal(code, 0, stderr)
+  assert.equal(stdout, `can://people/${phone}/vault/a.md\n`)
+  const put = calls.find(call => call.init.method === 'PUT')
+  assert.equal(put.init.headers['if-match'], '"current"')
+})

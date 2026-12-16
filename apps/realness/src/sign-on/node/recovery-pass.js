@@ -11,6 +11,9 @@ const within_paths = (path, paths) =>
 
 const MAX_PATHS = 100
 
+/** Every harness pass reaches the owner's plans, live and archived. */
+const PLAN_PATHS = ['vault/Projects', 'vault/Archive/Projects']
+
 const PHONE = /^\+[1-9]\d{6,14}$/
 const ID = /^a-[a-f0-9]{12}$/
 /** hs-f2: the issuing halo, so sync can fence a failed one. Older passes omit it. */
@@ -99,7 +102,7 @@ export const harness_path = (path, phone, paths = null) => {
   const rest = path.slice(`people/${phone}/`.length)
   return (
     (rest === '' || rest === SYNC_HASH || paths !== null || is_synced(rest)) &&
-    recovery_path(path, phone, paths)
+    recovery_path(path, phone, paths && [...paths, ...PLAN_PATHS])
   )
 }
 

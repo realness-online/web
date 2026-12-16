@@ -3,6 +3,7 @@ import {
   chat_session_header,
   chat_session_rows,
   chat_session_text,
+  new_chat_session,
   save_chat_session,
   session_name,
   session_path,
@@ -60,6 +61,29 @@ describe('a GUI chat session file', () => {
     expect(rows.split('\n')).toHaveLength(2)
     expect(rows).toContain('make an animation')
     expect(rows).toContain('Four posters found.')
+  })
+
+  it('b7: keeps the time each message was said, not the session start', () => {
+    const rows = chat_session_rows(
+      [
+        {
+          role: 'user',
+          content: 'first',
+          timestamp: Date.parse('2026-12-15T22:10:00.000Z')
+        },
+        {
+          role: 'assistant',
+          content: 'second',
+          timestamp: Date.parse('2026-12-15T22:11:30.000Z')
+        },
+        { role: 'user', content: 'old' }
+      ],
+      details,
+      to_line
+    )
+    expect(rows).toContain('itemprop="timestamp">"2026-12-15T22:10:00.000Z"<')
+    expect(rows).toContain('itemprop="timestamp">"2026-12-15T22:11:30.000Z"<')
+    expect(rows).toContain(`itemprop="timestamp">"${details.at}"<`)
   })
 
   it('keeps tool calls out of the file', () => {
@@ -169,6 +193,56 @@ describe('d9: saving a chat turn', () => {
     expect(uploads[0].path).toBe(uploads[1].path)
     expect(uploads[1].data).toContain('first')
     expect(uploads[1].data).toContain('second')
+  })
+
+  it('b7: dates a chat by its messages when it has no recorded start', async () => {
+    localStorage.clear()
+    session_start('abc', '2026-12-03T14:52:43.724Z')
+    const uploads = []
+    const store = { upload: async (path, data) => uploads.push({ path, data }) }
+    const messages = [
+      {
+        role: 'user',
+        content: 'today',
+        timestamp: Date.parse('2026-12-15T22:10:00.000Z')
+      }
+    ]
+    await save_chat_session(chat(messages), { ...details, store })
+    expect(uploads[0].path).toBe('people/+16282281824/vault/Sessions/abc.html')
+    expect(uploads[0].data).toContain(
+      'itemprop="timestamp">"2026-12-15T22:10:00.000Z"<'
+    )
+    expect(uploads[0].data).not.toContain('2026-12-03T14:52:43.724Z')
+  })
+
+  it('b7: /new starts a new session file with its own time', async () => {
+    localStorage.clear()
+    const uploads = []
+    const store = { upload: async (path, data) => uploads.push({ path, data }) }
+    const message = [
+      {
+        role: 'user',
+        content: 'new chat',
+        timestamp: Date.parse('2026-12-15T23:05:00.000Z')
+      }
+    ]
+    await save_chat_session(chat(message), { ...details, store })
+    const started = new_chat_session(
+      'realness-explorer-abc',
+      '2026-12-15T23:00:00.000Z'
+    )
+    await save_chat_session(chat(message), { ...details, store })
+    await save_chat_session(chat(message), { ...details, store })
+    expect(uploads).toHaveLength(3)
+    expect(uploads[0].path).toBe('people/+16282281824/vault/Sessions/abc.html')
+    expect(uploads[1].path).toBe(
+      `people/+16282281824/vault/Sessions/${started.id}.html`
+    )
+    expect(uploads[1].path).not.toBe(uploads[0].path)
+    expect(uploads[1].data).toContain(
+      'itemprop="timestamp">"2026-12-15T23:00:00.000Z"<'
+    )
+    expect(uploads[2].path).toBe(uploads[1].path)
   })
 
   it('sends nothing with no owner or no sync', async () => {

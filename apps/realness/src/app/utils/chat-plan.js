@@ -17,6 +17,7 @@ export const PLAN_MADE = 'realness-plan-made'
 export const FILE_WAITING = 'realness-file-waiting'
 
 const PLAN_FILE = /^Projects\/(?:[^/]+\.md|(?:[^/]+\/)+index\.md)$/
+const ARCHIVED_PLAN = /^Archive\/Projects\/(?:[^/]+\.md|(?:[^/]+\/)+index\.md)$/
 const ITEMID = /^itemid:\s*["']?([^"'\n]+?)["']?\s*$/m
 const FRONT = /^---\n([\s\S]*?)\n---/
 
@@ -53,7 +54,8 @@ const size_of = content =>
 
 /**
  * Send one file chat wrote in the vault to the person's cloud vault. The sync
- * server lets markdown through and holds the rest in quarantine.
+ * server lets markdown through and holds the rest in quarantine. An archived
+ * plan is a move: the turn's return sends its new path and old delete together.
  * @param {{ path?: string, content?: string | Uint8Array }} params
  * @param {{ owner?: string, store?: { upload: Function } | null }} where
  * @returns {Promise<{ cloud: string, waiting: boolean } | null>} where it went, or null when nothing went up
@@ -64,6 +66,7 @@ export const keep_vault_file = async (
 ) => {
   const place = vault_place(path)
   if (!owner || !store || !place) return null
+  if (ARCHIVED_PLAN.test(place)) return null
   const cloud = `people/${owner}/vault/${place}`
   const straight = goes_straight({ path, bytes: size_of(content) })
   const body = straight

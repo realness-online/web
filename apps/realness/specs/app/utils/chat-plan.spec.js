@@ -90,6 +90,20 @@ describe('a4: what chat writes reaches the Vault page', () => {
     })
   })
 
+  it('b5: an archived plan write waits for the actor return, so the move stays whole', async () => {
+    const store = { upload: vi.fn(async () => ({})) }
+    expect(
+      await keep_vault_file(
+        {
+          path: '/realness/vault/Archive/Projects/a.md',
+          content: '---\nitemid: "/+1/plans/1"\narchived: 2026-12-16\n---\n'
+        },
+        { owner: '+1', store }
+      )
+    ).toBeNull()
+    expect(store.upload).not.toHaveBeenCalled()
+  })
+
   it('a script goes up marked as chat, to wait in quarantine', async () => {
     const store = { upload: vi.fn(async () => ({})) }
     const sent = await keep_vault_file(

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdirSync as mkdir, mkdtempSync, readFileSync, writeFileSync as write } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -72,4 +73,26 @@ test('the clean runs in its own process, not in pi', async () => {
   assert.equal(launched.command, process.execPath)
   assert.deepEqual(launched.args.slice(1), [file, root])
   assert.match(launched.args[0], /session-clean\/clean\.js$/)
+})
+
+test('an open session keeps its read image whole until it closes (s7)', async () => {
+  const require = createRequire(join(import.meta.dirname, '../../../apps/realness/package.json'))
+  const sharp = require('sharp')
+  const png = (
+    await sharp({ create: { width: 600, height: 20, channels: 3, background: '#336699' } })
+      .png()
+      .toBuffer()
+  ).toString('base64')
+  const { root, file } = fixture()
+  const row = `<article><span itemprop="role">toolResult</span><span itemprop="toolName">read</span><ol itemprop="content"><li><div itemscope><span itemprop="type">text</span><pre itemprop="text">Read image file [image/png]</pre></div></li><li><div itemscope><span itemprop="type">image</span><span itemprop="data">${png}</span><span itemprop="mimeType">image/png</span></div></li></ol></article>\n`
+  write(file, gzip(row))
+  const pi = fake_pi()
+  session_clean(pi, { root })
+  await pi.handlers.session_start(undefined, context(file))
+  await pi.handlers.turn_end(undefined, context(file))
+  const small = gunzip(readFileSync(file)).toString('utf8')
+  assert.match(small, /itemprop="mimeType">image\/png</)
+  assert.match(small, /itemprop="text">Read image file/)
+  await pi.handlers.turn_end(undefined, context(file))
+  assert.equal(gunzip(readFileSync(file)).toString('utf8'), small)
 })

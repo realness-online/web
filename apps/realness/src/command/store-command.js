@@ -62,7 +62,9 @@ const run_store_command = async (command, rest, { print, store, stdout }) => {
     return null
   }
   if (command === 'restore') {
-    print(await store.restore(rest[0], rest[1] ?? null))
+    const replace = rest.includes('--replace')
+    const [name, org = null] = rest.filter(arg => arg !== '--replace')
+    print(await store.restore(name, org, { replace }))
     return null
   }
   const [local, remote] = rest.filter(
@@ -135,7 +137,7 @@ export const run_store = async (
     ].includes(command)
   ) {
     stderr.write(
-      'usage: realness login|logout|whoami|ls|walk|cat|cp|rm|trash|restore|store sync ...\n'
+      'usage: realness login|logout|whoami|ls|walk|cat|cp|rm|trash|restore|store sync ...\n       realness restore <day/time/path> [+org] [--replace]\n'
     )
     return 2
   }

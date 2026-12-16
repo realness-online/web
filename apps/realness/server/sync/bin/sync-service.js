@@ -68,6 +68,14 @@ const vault_index = process.env.VAULT_INDEX ?? null
 const vault_owner = process.env.VAULT_OWNER ?? null
 const quarantine_dir = process.env.QUARANTINE_DIR ?? null
 const orgs_dir = process.env.ORGS_DIR ?? null
+const conflicts =
+  vault_dir && vault_owner
+    ? {
+        state: use_harness_state(dirname(vault_dir)),
+        root: dirname(vault_dir),
+        owner: vault_owner
+      }
+    : null
 
 /** gz1, st1, st2: every file is `name.gz`, grouped under people and server/. */
 const { storage: bytes, where, copies } = open_store()
@@ -153,6 +161,7 @@ sync_service({
   issuer,
   origins,
   halo_pass_secret: halo_pass_secret(process.env, { dev }),
+  conflicts,
   /** vlt1: on the Mac, the owner's vault folder; in the cloud, each person's storage. */
   vault:
     vault_dir && vault_owner

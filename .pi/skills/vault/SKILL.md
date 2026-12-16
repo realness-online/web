@@ -142,6 +142,20 @@ cat "$VAULT/Areas/Music/:feed.md"
 For semantic search ("what notes feel related to X"), no tool exists yet -
 fall back to `rg` with synonyms.
 
+## Filing a clipping
+
+When a saved page lands in `Clippings/`, ask Jev for its folder, kind, and
+tag, then let the note move itself:
+
+```bash
+node <skill-dir>/scripts/file-clipping.js vault/Clippings/<note>.md
+```
+
+It keeps the note's `itemid` and `clippings` tag, adds `kind:` and the Jev
+area tag, and moves it to `Resources/<folder>/` when the folder answer is at
+least 75% sure. Unsure clips stay in `Clippings/` with the new frontmatter.
+It needs `OPENROUTER_API_KEY`; `JEV_URL` points at another Jev endpoint.
+
 ## Recent activity
 
 When asked "what's been happening recently in my vault" or "what's new", run

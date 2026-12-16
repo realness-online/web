@@ -109,6 +109,7 @@ const start_pi = (
       REALNESS_PTY: join(directory, 'pty'),
       REALNESS_PTY_SOCK: join(directory, 'sock'),
       REALNESS_PI_TRIED: join(directory, 'tried'),
+      REALNESS_PI_FAILED: join(directory, 'pi-failed'),
       ...(sessions && { REALNESS_SESSIONS: sessions }),
       ...(pi_exit && { REALNESS_PI_EXIT: pi_exit }),
       ...(seconds && { REALNESS_OPENER_SECONDS: String(seconds) })
@@ -135,11 +136,18 @@ it('b1: the opener continues the newest session', t => {
   assert.equal(start_pi(t, [], { read: true }), 'realness -c\r')
 })
 
-it('h4: a failed session is logged and renamed bad', t => {
-  const directory = mkdtemp_sync(join(scratch, 'h4-'))
+it('b8: a failed session stays whole and the next opener skips it', t => {
+  const directory = mkdtemp_sync(join(scratch, 'b8-'))
   t.after(() => rm_sync(directory, { recursive: true, force: true }))
   const sessions = join(directory, 'Sessions')
   mkdir_sync(sessions, { recursive: true })
+  const good = join(sessions, '2026-12-03T22-40-00-000Z_r-good.html.gz')
+  write_file_sync(
+    good,
+    gzip_sync(
+      '<article itemscope itemtype="/sessions/session"><span itemprop="cwd">/realness</span></article>'
+    )
+  )
   const bad = join(sessions, '2026-12-03T22-45-23-770Z_r-bad.html.gz')
   write_file_sync(
     bad,
@@ -167,9 +175,20 @@ it('h4: a failed session is logged and renamed bad', t => {
   })
   assert.equal(second.typed, 'realness\r')
   assert.match(second.out, /pi-failed: TypeError: usage is undefined/)
-  assert.match(second.out, /pi-quarantine: .*r-bad\.html\.gz/)
-  assert.equal(exists_sync(bad), false)
-  assert.equal(exists_sync(`${bad}.bad`), true)
+  assert.doesNotMatch(second.out, /pi-quarantine:/)
+  assert.equal(exists_sync(bad), true)
+  assert.equal(exists_sync(`${bad}.bad`), false)
+  rm_sync(join(directory, 'tried'))
+  const third = start_pi(t, [], {
+    directory,
+    sessions,
+    stdout: true,
+    read: true,
+    pi_exit: exit_log
+  })
+  assert.equal(third.typed, 'realness -c\r')
+  assert.match(third.out, /pi-open: realness -c .*r-good\.html\.gz/)
+  assert.equal(exists_sync(bad), true)
 })
 
 it('a Pi that died on the newest session starts a fresh one', t => {

@@ -24,6 +24,17 @@
 
   const DRIVER_AUTHOR = 'driver'
 
+  /**
+   * The author segment of a poster itemid.
+   * @param {unknown} author
+   * @returns {string}
+   */
+  const author_token_of = author => {
+    const token =
+      typeof author === 'string' ? author.trim().replace(/^[/+]+/, '') : ''
+    return token || DRIVER_AUTHOR
+  }
+
   const DEFAULT_FORMATS = ['png']
   const BASE64_CHUNK = 0x8000
   const READY_TIMEOUT_MS = 120000
@@ -175,7 +186,7 @@
 
   /**
    * @param {string} data_url
-   * @param {{ formats?: string[] }} [options]
+   * @param {{ formats?: string[], author?: string }} [options]
    * @returns {Promise<{
    *   itemid: Id,
    *   svg: string,
@@ -193,7 +204,8 @@
     try {
       return await render_inner(
         data_url,
-        new Set(options.formats ?? DEFAULT_FORMATS)
+        new Set(options.formats ?? DEFAULT_FORMATS),
+        options.author
       )
     } finally {
       render_mutex.unlock()
@@ -203,11 +215,14 @@
   /**
    * @param {string} data_url
    * @param {Set<string>} formats
+   * @param {string} [author]
    */
-  const render_inner = async (data_url, formats) => {
+  const render_inner = async (data_url, formats, author) => {
     const file = data_url_to_file(data_url)
     const created = Date.now()
-    const itemid = /** @type {Id} */ (`/+${DRIVER_AUTHOR}/posters/${created}`)
+    const itemid = /** @type {Id} */ (
+      `/+${author_token_of(author)}/posters/${created}`
+    )
 
     persisted_itemid.value = null
 

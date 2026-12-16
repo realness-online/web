@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { existsSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
+import {
+  existsSync as exists_sync,
+  writeFileSync as write_file_sync,
+  mkdirSync as mkdir_sync,
+  rmSync as rm_sync
+} from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath as file_url_to_path } from 'node:url'
 import { base_url, chrome_path, data_url_of, frame_problem, sleep, trace } from '../../../bin/lib/poster-driver.js'
 
-const harness = fileURLToPath(new URL('../../../../', import.meta.url))
+const harness = file_url_to_path(new URL('../../../../', import.meta.url))
 const scratch = join(harness, 'artifacts', `poster-driver-test-${process.pid}`)
 
-test.after(() => rmSync(scratch, { recursive: true, force: true }))
+test.after(() => rm_sync(scratch, { recursive: true, force: true }))
 
 test('a traced poster needs a png when asked, an svg, and a path', () => {
   assert.equal(frame_problem({ svg: '<svg><path d="M0 0"/></svg>' }), 'produced no poster png')
@@ -20,10 +25,10 @@ test('a traced poster needs a png when asked, an svg, and a path', () => {
 })
 
 test('an image file becomes a data url with its own mime type', () => {
-  mkdirSync(scratch, { recursive: true })
+  mkdir_sync(scratch, { recursive: true })
   const file = (name, bytes = 'hi') => {
     const path = join(scratch, name)
-    writeFileSync(path, bytes)
+    write_file_sync(path, bytes)
     return path
   }
   const head = 'data:image/'
@@ -39,7 +44,7 @@ test('an image file becomes a data url with its own mime type', () => {
 test('the driver URL and browser come from the environment where it is set', () => {
   assert.equal(base_url, process.env.REALNESS_URL || 'https://realness.online')
   if (process.env.CHROME_PATH)
-    assert.equal(chrome_path, existsSync(process.env.CHROME_PATH) ? process.env.CHROME_PATH : chrome_path)
+    assert.equal(chrome_path, exists_sync(process.env.CHROME_PATH) ? process.env.CHROME_PATH : chrome_path)
   else assert.equal(typeof chrome_path, 'string')
 })
 
@@ -80,6 +85,16 @@ test('trace asks for no png formats when the still is all that is wanted', async
   const result = await trace(evaluate, 'data:image/png;base64,AA', { label: 'still', want_png: false })
   assert.equal(result.png, undefined)
   assert.match(seen[0], /, \{ formats: \[\] \}\)\.then/)
+})
+
+test('trace stamps the requested author and keeps no png', async () => {
+  const { seen, evaluate } = renderer(JSON.stringify({ svg: '<svg><path d="M0 0"/></svg>' }))
+  await trace(evaluate, 'data:image/png;base64,AA', {
+    label: 'still',
+    want_png: false,
+    author: '/+16282281824'
+  })
+  assert.match(seen[0], /, \{ formats: \[\], author: "\/\+16282281824" \}\)\.then/)
 })
 
 test('an empty poster is traced again, and the failure is reported', async () => {

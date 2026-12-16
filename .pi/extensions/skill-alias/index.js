@@ -27,16 +27,23 @@ export const as_skill_command = (text, names) => {
 }
 
 export default pi => {
+  /** @type {(() => void)[]} */
+  const settling = []
+  pi.on('agent_settled', () => {
+    for (const done of settling.splice(0)) done()
+  })
   pi.on('session_start', () => {
     const commands = pi.getCommands()
     for (const name of skill_names(commands))
       pi.registerCommand(name, {
         description: commands.find(command => command.name === `skill:${name}`)?.description ?? `Run the ${name} skill`,
-        handler: async args => {
+        handler: async (args, ctx) => {
+          const settled = ctx?.hasUI === false ? new Promise(done => settling.push(done)) : null
           pi.sendUserMessage(`/skill:${name}${args ? ` ${args}` : ''}`, {
             expandPromptTemplates: true,
             deliverAs: 'steer'
           })
+          await settled
         }
       })
   })

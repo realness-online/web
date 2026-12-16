@@ -1,76 +1,150 @@
 <template>
-  <section v-if="changes.length" aria-label="Waiting">
-    <h2>Actor work to bring in</h2>
-    <article v-for="group in groups" :key="group.key">
-      <header>
-        <h3>{{ group.name }}</h3>
-        <p>
-          Actor <code>{{ group.actor }}</code> changed
-          {{ count_files(group.files) }},
-          <time :datetime="group.latest">{{ when(group.latest) }}</time>
-        </p>
-      </header>
-      <ul>
-        <li>
-          {{ group.summary.added }} new, {{ group.summary.changed }} changed
-        </li>
-        <li>
-          Mostly
-          <template
-            v-for="([name, count], i) in group.summary.kinds.slice(0, 3)"
-            :key="name">
-            {{ i ? ', ' : '' }}<code>{{ name }}</code> ({{ count }})
-          </template>
-        </li>
-        <li v-for="[reason, count] in group.summary.reasons" :key="reason">
-          {{ count }} wait: {{ reason }}
-        </li>
-      </ul>
-      <menu>
-        <li>
-          <button
-            type="button"
-            :disabled="busy[group.key]"
-            @click="decide_all(group, 'approve')">
-            Admit {{ count_files(group.files) }}
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            :disabled="busy[group.key]"
-            @click="decide_all(group, 'reject')">
-            Keep your vault's copy
-          </button>
-        </li>
-      </menu>
-      <p v-if="failed[group.key]" role="status">{{ failed[group.key] }}</p>
-      <details>
-        <summary>See the files</summary>
-        <details
-          v-for="change in group.changes"
-          :key="change.path + change.at"
-          @toggle="look(change, $event)">
-          <summary>
-            <code>{{ change.path }}</code>
-            <time :datetime="change.at">{{ when(change.at) }}</time>
-          </summary>
-          <pre v-if="shown[change.held]">{{ shown[change.held] }}</pre>
+  <section v-if="changes.length || conflicts.length" aria-label="Waiting">
+    <template v-if="changes.length">
+      <h2>Actor work to bring in</h2>
+      <article v-for="group in groups" :key="group.key">
+        <header>
+          <h3>{{ group.name }}</h3>
+          <p>
+            Actor <code>{{ group.actor }}</code> changed
+            {{ count_files(group.files) }},
+            <time :datetime="group.latest">{{ when(group.latest) }}</time>
+          </p>
+        </header>
+        <ul>
+          <li>
+            {{ group.summary.added }} new, {{ group.summary.changed }} changed
+          </li>
+          <li>
+            Mostly
+            <template
+              v-for="([name, count], i) in group.summary.kinds.slice(0, 3)"
+              :key="name">
+              {{ i ? ', ' : '' }}<code>{{ name }}</code> ({{ count }})
+            </template>
+          </li>
+          <li v-for="[reason, count] in group.summary.reasons" :key="reason">
+            {{ count }} wait: {{ reason }}
+          </li>
+        </ul>
+        <menu>
+          <li>
+            <button
+              type="button"
+              :disabled="busy[group.key]"
+              @click="decide_all(group, 'approve')">
+              Admit {{ count_files(group.files) }}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              :disabled="busy[group.key]"
+              @click="decide_all(group, 'reject')">
+              Keep your vault's copy
+            </button>
+          </li>
+        </menu>
+        <p v-if="failed[group.key]" role="status">{{ failed[group.key] }}</p>
+        <details>
+          <summary>See the files</summary>
+          <details
+            v-for="change in group.changes"
+            :key="change.path + change.at"
+            @toggle="look(change, $event)">
+            <summary>
+              <code>{{ change.path }}</code>
+              <time :datetime="change.at">{{ when(change.at) }}</time>
+            </summary>
+            <pre v-if="shown[change.held]">{{ shown[change.held] }}</pre>
+            <menu>
+              <li>
+                <button
+                  type="button"
+                  @click="verdict(group, change, 'approve')">
+                  Admit
+                </button>
+              </li>
+              <li>
+                <button type="button" @click="verdict(group, change, 'reject')">
+                  Keep your vault's copy
+                </button>
+              </li>
+            </menu>
+          </details>
+        </details>
+      </article>
+    </template>
+    <template v-if="conflicts.length">
+      <h2>Sync conflicts to resolve</h2>
+      <article v-for="conflict in conflicts" :key="conflict_key(conflict)">
+        <header>
+          <h3>{{ name_of(conflict.file) }}</h3>
+          <p>
+            Found
+            <time :datetime="conflict.found">{{ when(conflict.found) }}</time>
+          </p>
+          <p><code>{{ conflict.file }}</code></p>
+        </header>
+        <ul>
+          <li>Last agreed <code>{{ conflict.was }}</code></li>
+          <li>Mac copy <code>{{ conflict.here }}</code></li>
+          <li>Cloud copy <code>{{ conflict.there }}</code></li>
+        </ul>
+        <menu>
+          <li>
+            <button type="button" @click="pick(conflict, 'mine')">
+              Keep mine
+            </button>
+          </li>
+          <li>
+            <button type="button" @click="pick(conflict, 'theirs')">
+              Keep theirs
+            </button>
+          </li>
+          <li>
+            <button type="button" @click="pick(conflict, 'both')">
+              Keep both
+            </button>
+          </li>
+        </menu>
+        <div v-if="picked[conflict_key(conflict)]" class="confirm">
+          <p>
+            {{ confirm_text(picked[conflict_key(conflict)]) }}
+            <code>{{ conflict.copy }}</code>
+          </p>
           <menu>
             <li>
-              <button type="button" @click="verdict(group, change, 'approve')">
-                Admit
+              <button
+                type="button"
+                :disabled="busy_conflict[conflict_key(conflict)]"
+                @click="confirm(conflict)">
+                Confirm
               </button>
             </li>
             <li>
-              <button type="button" @click="verdict(group, change, 'reject')">
-                Keep your vault's copy
-              </button>
+              <button type="button" @click="cancel(conflict)">Cancel</button>
             </li>
           </menu>
+        </div>
+        <p v-if="failed_conflict[conflict_key(conflict)]" role="status">
+          {{ failed_conflict[conflict_key(conflict)] }}
+        </p>
+        <details @toggle="look_conflict(conflict, $event)">
+          <summary>
+            Compare both copies
+            <code>{{ conflict.copy }}</code>
+          </summary>
+          <template v-if="previews[conflict_key(conflict)]">
+            <h4>Mac copy</h4>
+            <pre>{{ previews[conflict_key(conflict)].mine }}</pre>
+            <h4>Cloud copy</h4>
+            <pre>{{ previews[conflict_key(conflict)].theirs }}</pre>
+          </template>
+          <p v-else>Loading...</p>
         </details>
-      </details>
-    </article>
+      </article>
+    </template>
   </section>
 </template>
 
@@ -79,20 +153,33 @@
   import { settled_token } from '@/utils/settled-user'
   import {
     announce_count,
+    conflict_texts,
     decide,
     group_waiting,
     held_text,
-    load_waiting
+    load_conflicts,
+    load_waiting,
+    resolve_conflict
   } from '@/utils/waiting'
 
   /** @type {import('vue').Ref<Record<string, string>[]>} */
   const changes = ref([])
+  /** @type {import('vue').Ref<Record<string, string>[]>} */
+  const conflicts = ref([])
   /** @type {Record<string, string>} */
   const shown = reactive({})
   /** @type {Record<string, boolean>} */
   const busy = reactive({})
   /** @type {Record<string, string>} */
   const failed = reactive({})
+  /** @type {Record<string, { mine: string, theirs: string }>} */
+  const previews = reactive({})
+  /** @type {Record<string, string>} */
+  const picked = reactive({})
+  /** @type {Record<string, boolean>} */
+  const busy_conflict = reactive({})
+  /** @type {Record<string, string>} */
+  const failed_conflict = reactive({})
 
   const groups = computed(() => group_waiting(changes.value))
   /** @param {number} count */
@@ -106,9 +193,59 @@
       minute: '2-digit'
     })
 
+  const conflict_key = conflict => `${conflict.file}\n${conflict.copy}`
+  const name_of = path => path.split('/').at(-1) ?? path
+
+  const confirm_text = choice =>
+    ({
+      mine: 'Keep the Mac copy and delete ',
+      theirs: 'Replace the Mac copy with the cloud copy, then delete ',
+      both: 'Keep both files and dismiss this conflict; '
+    })[choice] ?? ''
+
   const load = async () => {
-    changes.value = await load_waiting(await settled_token(), localStorage.me)
-    announce_count(changes.value.length)
+    const token = await settled_token()
+    const [next_changes, next_conflicts] = await Promise.all([
+      load_waiting(token, localStorage.me),
+      load_conflicts(token)
+    ])
+    changes.value = next_changes
+    conflicts.value = next_conflicts
+    announce_count(changes.value.length + conflicts.value.length)
+  }
+
+  const look_conflict = async (conflict, event) => {
+    const key = conflict_key(conflict)
+    if (!event.target.open || previews[key]) return
+    previews[key] = await conflict_texts(await settled_token(), conflict)
+  }
+
+  const pick = (conflict, choice) => {
+    const key = conflict_key(conflict)
+    failed_conflict[key] = ''
+    picked[key] = choice
+  }
+
+  const cancel = conflict => {
+    delete picked[conflict_key(conflict)]
+  }
+
+  const confirm = async conflict => {
+    const key = conflict_key(conflict)
+    busy_conflict[key] = true
+    failed_conflict[key] = ''
+    const taken = await resolve_conflict(
+      await settled_token(),
+      picked[key],
+      conflict
+    )
+    busy_conflict[key] = false
+    if (!taken) {
+      failed_conflict[key] = 'That conflict could not be saved.'
+      return
+    }
+    delete picked[key]
+    await load()
   }
 
   const look = async (change, event) => {
@@ -190,8 +327,18 @@
       }
 
       & > p[role='status'],
+      & > .confirm,
       & > details {
         grid-column: 1 / -1;
+      }
+
+      .confirm {
+        padding-block: calc(var(--base-line) * 0.25);
+
+        p {
+          margin: 0 0 calc(var(--base-line) * 0.25);
+          font-size: smaller;
+        }
       }
     }
 
@@ -226,6 +373,13 @@
 
     details {
       font-size: smaller;
+
+      pre {
+        max-block-size: 30rem;
+        overflow: auto;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
 
       details summary {
         display: grid;

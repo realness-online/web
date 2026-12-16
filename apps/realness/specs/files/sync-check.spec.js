@@ -68,6 +68,21 @@ const pass = ({ seen = null, admitted = {} } = {}) => {
   }
 }
 
+it('b9: pulled files count as arrived with admitted ones', async () => {
+  const { store, put_page } = buckets()
+  await put_page({ vault: 'v2', quarantine: '' })
+  const one = pass({ admitted: { moved: ['vault/plan.md'], waiting: [] } })
+  const door = one.args.door
+  one.args.door = async pass => ({
+    ...(await door(pass)),
+    pulled: {
+      pulled: ['vault/Sessions/one.html.gz', 'vault/Sessions/two.html.gz']
+    }
+  })
+  const line = await turn_check({ store, ...one.args })
+  assert.equal(turn_line(line), 'Sync: 3 arrived, 0 wait')
+})
+
 it('an unseen page runs the door and saves what it saw', async () => {
   const { store, put_page } = buckets()
   await put_page({ vault: 'v1', quarantine: '' })

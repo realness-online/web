@@ -56,7 +56,7 @@ const harness = (name, session = `session-${name}`) => {
   const ctx = {
     cwd: dir,
     model: FRONTIER,
-    sessionManager: { getSessionId: () => session, getSessionFile: () => `${name}.jsonl` },
+    sessionManager: { getSessionId: () => session, getSessionFile: () => `${name}.jsonl`, getHeader: () => ({}) },
     newSession: async ({ withSession }) => withSession({ sendUserMessage: text => (ctx.kickoff = text) }),
     modelRegistry: { find: (provider, id) => [FRONTIER, CHEAP].find(m => m.provider === provider && m.id === id) },
     ui: {
@@ -680,6 +680,10 @@ test('a /new session does not carry the previous session plan; a fork does', () 
   const fresh = harness('gap', 'session-gap-new')
   fresh.start({ reason: 'new', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
   assert.equal(fresh.statuses.plan, undefined)
+  const gap = harness('gap', 'session-gap-continued')
+  gap.ctx.sessionManager.getHeader = () => ({ parentSession: '/s/old-parent.jsonl' })
+  gap.start({ reason: 'new', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
+  assert.equal(gap.statuses.plan, 'p')
   const forked = harness('gap', 'session-gap-fork')
   forked.start({ reason: 'fork', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
   assert.equal(forked.statuses.plan, 'p')

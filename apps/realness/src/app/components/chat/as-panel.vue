@@ -368,7 +368,7 @@
     }
   }
   @media (min-width: display-begins) {
-    :root[data-chat-beside] footer[data-footer-visible] {
+    :root[data-chat-beside] main#realness > footer[data-footer-visible] {
       left: 'calc(50% + %s)' % (page-width / 2);
     }
   }

@@ -9,6 +9,11 @@ metadata:
 
 # Nvim Buffers
 
+First check the project for its own editor skill or tool. When
+`skills/editor/SKILL.md` exists, read it and follow it. When `tools/editor.js`
+exists, run it. The project's own tool owns the editor. Use the paths below
+only when the project ships no editor tool.
+
 The user runs LazyVim (`~/.config/nvim`, config in `work/nvim`). An autocmd in
 `lua/config/autocmds.lua` writes the open real-file buffers to a state file on
 every buffer change. Read that file with the `read` tool (or `cat`) to see what
@@ -77,6 +82,17 @@ inefficient keys. Be the patient counterpart:
 The user's workflow: `:enew`, paste, then name a path. Read `scratch[].text`
 and write it with the `write` tool. If several scratch entries exist, confirm
 which one. If `capped`, ask the user to save the buffer with `:w <path>`.
+
+## Open a file
+
+nvim comes first; it is the editor the user runs most. `work/nvim` starts a
+server at `artifacts/nvim/server.sock` (from the harness root), the same one
+`/files` uses:
+
+`nvim --server artifacts/nvim/server.sock --remote-expr "execute(['tabedit +LINE /abs/path', 'redraw!'])"`
+
+No socket means nvim is closed; try Emacs next. With neither running, say so
+and stop. Never launch an editor, an app, or a server.
 
 ## How to use
 

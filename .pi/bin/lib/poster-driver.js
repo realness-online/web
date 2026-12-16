@@ -193,11 +193,14 @@ export const open_driver = async ({ debug_port, name }) => {
  *
  * @param {(expression: string) => Promise<any>} evaluate
  * @param {string} data_url
- * @param {{ label: string, want_png?: boolean, status?: (message: string) => void }} options
+ * @param {{ label: string, want_png?: boolean, author?: string, status?: (message: string) => void }} options
  * @returns {Promise<{ svg: string, png?: string }>}
  */
-export const trace = async (evaluate, data_url, { label, want_png = true, status = console.info }) => {
-  const options = want_png ? '' : `, { formats: [] }`
+export const trace = async (evaluate, data_url, { label, want_png = true, author, status = console.info }) => {
+  const request = []
+  if (!want_png) request.push('formats: []')
+  if (author) request.push(`author: ${JSON.stringify(author)}`)
+  const options = request.length ? `, { ${request.join(', ')} }` : ''
   for (let attempt = 1; attempt <= RENDER_RETRIES; attempt++)
     try {
       const rendered = JSON.parse(

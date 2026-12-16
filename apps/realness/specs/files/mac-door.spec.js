@@ -107,3 +107,28 @@ it('a further pass moves nothing and deletes nothing', async () => {
   assert.deepEqual(admitted.moved, [])
   assert.deepEqual(pulled.deleted, [])
 })
+it('b5: an archived plan returned by chat moves into Archive with its frontmatter', async () => {
+  const old = '---\nitemid: "/+15555550100/plans/1"\n---\n# Plan\n'
+  const archived =
+    '---\nitemid: "/+15555550100/plans/1"\narchived: 2026-12-16\n---\n# Plan\n'
+  await mkdir(join(root, 'vault/Projects'), { recursive: true })
+  await write_file(join(root, 'vault/Projects/old.md'), old)
+  await store.put(`people/${phone}/vault/Projects/old.md`, Buffer.from(old))
+  await halo().hand_back(
+    'can://~/vault/Archive/Projects/old.md',
+    Buffer.from(archived),
+    null
+  )
+  const base = await halo().version('can://~/vault/Projects/old.md')
+  await halo().hand_back('can://~/vault/Projects/old.md', null, base)
+  const { admitted } = await door()
+  assert.deepEqual([...admitted.moved].sort(), [
+    'vault/Archive/Projects/old.md',
+    'vault/Projects/old.md'
+  ])
+  assert.equal(
+    await read_file(join(root, 'vault/Archive/Projects/old.md'), 'utf8'),
+    archived
+  )
+  assert.equal(exists_sync(join(root, 'vault/Projects/old.md')), false)
+})

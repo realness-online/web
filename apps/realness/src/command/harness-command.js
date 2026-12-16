@@ -1,6 +1,15 @@
-import { existsSync as exists_sync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import { client } from '#root/src/files/client.js'
+import {
+  load_limit,
+  local_only,
+  local_only_path,
+  pacer,
+  paused_message,
+  sync_paused,
+  SYNC_LOCAL_ONLY,
+  SYNC_PAUSED
+} from '#root/src/files/controls.js'
 import { person_target, sync_target } from '#root/src/files/target.js'
 import { actor_client, actor_url } from '#root/src/harness/actor.js'
 import { return_files } from '#root/src/harness/return.js'
@@ -14,9 +23,7 @@ import { turn_end, turn_start } from '#root/src/harness/turns.js'
 import { claim_turn_sync } from '#root/src/harness/sync-lock.js'
 import { prepare_actor_state } from '#root/src/harness/state.js'
 
-export const SYNC_PAUSED = 'sync-paused'
-/** While this file exists, a harness sync goes to local sync or nowhere. */
-export const SYNC_LOCAL_ONLY = 'sync-local-only'
+export { SYNC_LOCAL_ONLY, SYNC_PAUSED }
 
 /** @typedef {Awaited<ReturnType<typeof sync_harness>> & { dry_run?: boolean }} HarnessResult */
 /** @typedef {{ local: boolean, url: string, get_token: () => Promise<string | null> }} SyncTarget */
@@ -168,14 +175,14 @@ const end_turn = async ({
  * @returns {{ message: string, result: object } | null}
  */
 const held_back = (state, where) => {
-  if (exists_sync(join(state, SYNC_PAUSED)))
+  if (sync_paused(state))
     return {
-      message: `sync paused: remove ${join(state, SYNC_PAUSED)} to resume`,
+      message: paused_message(state),
       result: { paused: true }
     }
-  if (where && !where.local && exists_sync(join(state, SYNC_LOCAL_ONLY)))
+  if (where && !where.local && local_only(state))
     return {
-      message: `local sync is down; skipped, not sent to ${where.url}. Remove ${join(state, SYNC_LOCAL_ONLY)} to allow it`,
+      message: `local sync is down; skipped, not sent to ${where.url}. Remove ${local_only_path(state)} to allow it`,
       result: { local_only: true }
     }
   return null
@@ -183,10 +190,7 @@ const held_back = (state, where) => {
 
 /** Production after an explicit sync to the local stack, unless held home. */
 const second_target = async ({ also, command, state, to }) =>
-  command === 'sync' &&
-  to.local &&
-  also &&
-  !exists_sync(join(state, SYNC_LOCAL_ONLY))
+  command === 'sync' && to.local && also && !local_only(state)
     ? await also()
     : null
 
@@ -310,11 +314,12 @@ export const run_harness = async (
     return 0
   }
   const to = /** @type {NonNullable<typeof where>} */ (where)
+  const pace = pacer({ kib: await load_limit(state) })
   const sync_to = (url, token) =>
     sync_harness({
       root,
       state,
-      store: client({ url: service_url ?? url, token, state }),
+      store: client({ url: service_url ?? url, token, state, pace }),
       plans: rest.filter(
         arg => !['--deletes', '--json', '--dry-run', '--repair'].includes(arg)
       ),

@@ -281,7 +281,11 @@
           border-block-end: 1px solid var(--muted-text);
           text-align: start;
           vertical-align: baseline;
-          overflow-wrap: anywhere;
+          overflow-wrap: break-word;
+
+          code {
+            overflow-wrap: break-word;
+          }
         }
 
         th:first-child,

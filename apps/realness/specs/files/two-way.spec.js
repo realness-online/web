@@ -153,19 +153,23 @@ it('a file the Mac moved goes up, guarded by the version it read', async t => {
   assert.equal(await run.remote('vault/note.md'), 'edited here\n')
 })
 
-it('both moving keeps the Mac copy, and no conflict file is written', async t => {
+it('both moving keeps the Mac copy and the cloud copy as a conflict file', async t => {
   const run = await mac(t)
   await run.put('vault/note.md', 'a note\n')
   await run.sync()
   await run.put('vault/note.md', 'edited here\n')
   await run.store.put(`${base}vault/note.md`, Buffer.from('edited there\n'))
   const report = await run.sync()
-  assert.deepEqual(report.pushed, ['vault/note.md'])
-  assert.deepEqual(report.kept_both, [])
+  assert.deepEqual(report.pushed, [])
+  assert.deepEqual(report.kept_both, ['vault/note.md'])
   assert.equal(await run.local('vault/note.md'), 'edited here\n')
   assert.equal(await run.remote('vault/note.md'), 'edited here\n')
-  assert.deepEqual(await readdir(join(run.root, 'vault')), ['note.md'])
-  assert.equal(await run.store.get(`${base}vault/note.conflict.md`), null)
+  assert.equal(await run.local('vault/note.conflict.md'), 'edited there\n')
+  assert.equal(await run.remote('vault/note.conflict.md'), 'edited there\n')
+  assert.deepEqual((await readdir(join(run.root, 'vault'))).sort(), [
+    'note.conflict.md',
+    'note.md'
+  ])
 })
 
 it('a conflict copy is recorded with the three versions and the run', async t => {
@@ -425,6 +429,155 @@ it('w5: a packed session goes up as plain x.html, styled, and never as x.html.gz
   const again = await run.sync()
   assert.deepEqual(again.pushed, [])
   assert.deepEqual(again.unchanged, ['vault/Sessions/s.html'])
+})
+
+it('s1: a session chat wrote in the cloud comes down packed, and stays', async t => {
+  const run = await mac(t)
+  await run.store.put(`${base}vault/Sessions/chat.html`, Buffer.from(ENTRY))
+  const report = await run.sync()
+  assert.deepEqual(report.pulled, ['vault/Sessions/chat.html'])
+  assert.deepEqual(await readdir(join(run.root, 'vault/Sessions')), [
+    'chat.html.gz'
+  ])
+  const styled = await run.sync()
+  assert.deepEqual(styled.pushed, ['vault/Sessions/chat.html'])
+  assert.equal(await run.remote('vault/Sessions/chat.html'), LINK + ENTRY)
+  const again = await run.sync()
+  assert.deepEqual([...again.pulled, ...again.pushed, ...again.deleted], [])
+  await run.store.put(
+    `${base}vault/Sessions/chat.html`,
+    Buffer.from(`${ENTRY}${ENTRY}`)
+  )
+  const newer = await run.sync()
+  assert.deepEqual(newer.pulled, ['vault/Sessions/chat.html'])
+  assert.deepEqual(newer.pushed, [])
+})
+
+it('b4: a plan the cloud changed while the Mac did not comes down', async t => {
+  const run = await mac(t)
+  const plan = 'vault/Projects/poster/index.md'
+  await run.put(plan, 'old plan\n')
+  await run.sync()
+  await run.store.put(`${base}${plan}`, Buffer.from('actor edit\n'))
+  const report = await run.sync()
+  assert.deepEqual(report.pulled, [plan])
+  assert.equal(await run.local(plan), 'actor edit\n')
+  const again = await run.sync()
+  assert.deepEqual([...again.pulled, ...again.pushed], [])
+})
+
+it('b10: a plan the Mac moved leaves no old cloud copy when the record never saw it', async t => {
+  const run = await mac(t)
+  const plan = '---\nitemid: "/+15555550100/plans/7"\n---\n# Plan\n'
+  await run.put('vault/Archive/Projects/moved/index.md', plan)
+  await run.store.put(`${base}vault/Projects/moved/index.md`, Buffer.from(plan))
+  await run.store.put(
+    `${base}vault/Projects/orphan/index.md`,
+    Buffer.from('---\nitemid: "/+15555550100/plans/8"\n---\n# Orphan\n')
+  )
+  const report = await run.sync()
+  assert.deepEqual(report.deleted, ['vault/Projects/moved/index.md'])
+  assert.equal(await run.remote('vault/Projects/moved/index.md'), undefined)
+  assert.equal(await run.local('vault/Archive/Projects/moved/index.md'), plan)
+  assert.ok(await run.remote('vault/Projects/orphan/index.md'))
+  await assert.rejects(
+    read_file(join(run.root, 'vault/Projects/orphan/index.md'))
+  )
+})
+
+it('b14: an archived plan from chat moves the Mac plan and leaves no old copy', async t => {
+  const run = await mac(t)
+  const old = '---\nitemid: "/+15555550100/plans/9"\n---\n# Plan\n'
+  const archived =
+    '---\nitemid: "/+15555550100/plans/9"\narchived: 2026-12-16\n---\n# Plan\n'
+  await run.put('vault/Projects/bug.md', old)
+  await run.sync()
+  await run.store.put(
+    `${base}vault/Archive/Projects/bug.md`,
+    Buffer.from(archived)
+  )
+  const report = await run.sync()
+  assert.equal(await run.local('vault/Archive/Projects/bug.md'), archived)
+  assert.equal(await run.remote('vault/Archive/Projects/bug.md'), archived)
+  assert.equal(await run.remote('vault/Projects/bug.md'), undefined)
+  await assert.rejects(read_file(join(run.root, 'vault/Projects/bug.md')))
+  assert.ok(report.pulled.includes('vault/Archive/Projects/bug.md'))
+})
+
+it('b12: a file renamed on the Mac does not come back under its old name', async t => {
+  const run = await mac(t)
+  await run.put('vault/Projects/x/a.js', 'new\n')
+  await run.store.put(`${base}vault/Projects/x/a.mjs`, Buffer.from('old\n'))
+  const first = await run.sync()
+  assert.deepEqual(first.deleted, ['vault/Projects/x/a.mjs'])
+  assert.equal(await run.remote('vault/Projects/x/a.mjs'), undefined)
+  await run.sync()
+  const again = await run.sync()
+  assert.deepEqual(again.pulled, [])
+  assert.deepEqual(again.pushed, [])
+  assert.equal(await run.local('vault/Projects/x/a.js'), 'new\n')
+  await assert.rejects(read_file(join(run.root, 'vault/Projects/x/a.mjs')))
+})
+
+/** An org the phone founded, so its folder moves both ways. */
+const family = run =>
+  run.store.put(
+    'orgs/+family/members.html',
+    Buffer.from(
+      members_html({
+        name: '+family',
+        founder: { phone: PHONE },
+        members: [{ phone: PHONE }]
+      })
+    )
+  )
+
+it('i1: a vault file renamed, moved, and edited leaves no old cloud copy', async t => {
+  const run = await mac(t)
+  await run.put('vault/Resources/data.csv', 'a,b\n')
+  await run.sync()
+  await mkdir(join(run.root, 'vault/Areas'), { recursive: true })
+  await rm(join(run.root, 'vault/Resources/data.csv'))
+  await run.put('vault/Areas/table.csv', 'a,b\n1,2\n')
+  const report = await run.sync()
+  assert.deepEqual(report.deleted, ['vault/Resources/data.csv'])
+  assert.equal(await run.remote('vault/Resources/data.csv'), undefined)
+  assert.equal(await run.remote('vault/Areas/table.csv'), 'a,b\n1,2\n')
+  const again = await run.sync()
+  assert.deepEqual([...again.pulled, ...again.pushed, ...again.deleted], [])
+})
+
+it('i1: an org file the Mac renamed leaves no old copy on either side', async t => {
+  const run = await mac(t)
+  await family(run)
+  await run.put('orgs/+family/Resources/data.csv', 'a,b\n')
+  await run.sync()
+  await rm(join(run.root, 'orgs/+family/Resources/data.csv'))
+  await run.put('orgs/+family/Areas/table.csv', 'a,b\n1,2\n')
+  await run.sync()
+  const again = await run.sync()
+  assert.deepEqual([...again.pulled, ...again.pushed, ...again.deleted], [])
+  assert.equal(await run.store.get('orgs/+family/Resources/data.csv'), null)
+  await assert.rejects(
+    read_file(join(run.root, 'orgs/+family/Resources/data.csv'))
+  )
+})
+
+it('i1: an org file the cloud renamed leaves no old copy on the Mac', async t => {
+  const run = await mac(t)
+  await family(run)
+  await run.put('orgs/+family/Resources/data.csv', 'a,b\n')
+  await run.sync()
+  await run.store.delete('orgs/+family/Resources/data.csv')
+  await run.store.put('orgs/+family/Areas/table.csv', Buffer.from('a,b\n1,2\n'))
+  await run.sync()
+  const again = await run.sync()
+  assert.deepEqual([...again.pulled, ...again.pushed, ...again.deleted], [])
+  assert.equal(await run.local('orgs/+family/Areas/table.csv'), 'a,b\n1,2\n')
+  await assert.rejects(
+    read_file(join(run.root, 'orgs/+family/Resources/data.csv'))
+  )
+  assert.equal(await run.store.get('orgs/+family/Resources/data.csv'), null)
 })
 
 it('w5: a session under its old cloud name moves to x.html once', async t => {

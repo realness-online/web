@@ -69,39 +69,61 @@ determine_path() {
   if has_topic "ai" "llm" "machine-learning" "deep-learning" "nlp" \
                "neural-network" "transformer" "embedding" "rag" \
                "agent" "autonomous" "reasoning" "gpt" "claude" \
-               "openai" "anthropic" "huggingface"; then echo "Resources/AI"; return; fi
+               "openai" "anthropic" "huggingface" "dataset" "nerf" \
+               "neural-radiance-fields" "segmentation" "quickdraw-dataset"; then echo "Resources/AI"; return; fi
   if desc_has "ai" "llm" "large language model" "machine learning" \
               "deep learning" "neural network" "transformer" \
-              "embedding" "rag" "agent"; then echo "Resources/AI"; return; fi
+              "embedding" "rag" "agent" "dataset" "code models" \
+              "foundation model"; then echo "Resources/AI"; return; fi
+  if lang_is "Jupyter Notebook"; then echo "Resources/AI"; return; fi
+  if lang_is "CSS" "SCSS" "CartoCSS" "Less"; then echo "Resources/Design"; return; fi
+  if lang_is "GLSL" "HLSL" "ShaderLab"; then echo "Resources/Art"; return; fi
 
   if has_topic "engineering" "programming" "web" "framework" "library" \
-               "compiler" "database" "devtools" "cli" "api" "sdk" \
+               "compiler" "database" "databases" "devtools" "cli" "api" "sdk" \
                "tooling" "language" "runtime" "wasm" "webassembly" \
                "backend" "frontend" "testing" "ci" "cd" \
-               "git" "version-control" "editor" "ide" "plugin" \
+               "git" "version-control" "editor" "ide" "plugin" "plugins" \
                "infrastructure" "cloud" "serverless" "container" \
                "kubernetes" "networking" "protocol" "http" "rest" \
-               "graphql" "grpc" "websocket" "streaming" "realtime"; then echo "Resources/Engineering"; return; fi
+               "graphql" "grpc" "websocket" "streaming" "realtime" \
+               "vim" "neovim" "qt" "qml" "laravel" "php" "symfony" \
+               "self-hosted" "self-hosting" "docker" "docker-compose" \
+               "markdown" "documentation" "linux" "macos" "unix" "shell" "bash" \
+               "pwa" "service-worker" "webcontainer" "browser" "desktop" \
+               "game" "games" "game-development" "gamedev" "game-engine" \
+               "html" "javascript" "node" "nodejs" "python" "ruby" \
+               "security" "hacking" "mobile" "android" "ios" "vscode"; then echo "Resources/Engineering"; return; fi
+  if desc_has "api" "documentation" "css" "style" "javascript" "firebase" \
+              "nginx" "ruby" "vue" "markdown" "command line" "linux" \
+              "desktop" "framework" "web app" "vscode" "developer" \
+              "programming" "zig" "plugin" "plugins" "computer science" \
+              "firebase" "friendly" "hacker news"; then echo "Resources/Engineering"; return; fi
 
   if lang_is "Rust" "TypeScript" "JavaScript" "Python" "Go" "Zig" \
               "C" "C++" "Java" "Kotlin" "Swift" "Ruby" "Elixir" \
               "Haskell" "OCaml" "Lua" "Nim" "Dart" "Solidity" \
-              "Shell" "Makefile" "Dockerfile"; then
+              "Shell" "Makefile" "Dockerfile" "Vue" "Svelte" "HTML" \
+              "PHP" "R" "Vim Script" "QML" "C#" "SQL" "MDX" \
+              "Nunjucks" "Jinja" "Nushell" "Common Lisp" "Objective-C" \
+              "Bikeshed" "Astro"; then
     if ! has_topic "music" "audio" "art" "design" "writing" "math" "health"; then
       echo "Resources/Engineering"; return
     fi
   fi
 
-  if has_topic "design" "ui" "ux" "css" "typography" "color" "layout" "responsive" "animation" "motion"; then echo "Resources/Design"; return; fi
+  if has_topic "design" "ui" "ux" "css" "typography" "color" "layout" "responsive" "animation" "motion" "tailwind" "tailwindcss" "bootstrap" "bulma" "font" "fonts" "typeface" "icon-font" "sans-serif" "theme-support" "component-library" "accessibility"; then echo "Resources/Design"; return; fi
+  if desc_has "css" "style" "font" "typeface" "icons"; then echo "Resources/Design"; return; fi
   if has_topic "art" "generative-art" "generative" "creative-coding" "processing" "three.js" "webgl" "shader" "glsl" "visual" "graphics" "rendering" "ray-tracing"; then echo "Resources/Art"; return; fi
-  if has_topic "finance" "investing" "economics" "trading" "crypto" "blockchain" "defi" "web3"; then echo "Resources/Finance"; return; fi
+  if has_topic "finance" "investing" "economics" "trading" "crypto" "blockchain" "defi" "web3" "funding" "grants"; then echo "Resources/Finance"; return; fi
+  if desc_has "funding" "grants"; then echo "Resources/Finance"; return; fi
   if has_topic "health" "fitness" "wellness" "medicine" "biology" "neuroscience" "psychology" "mental-health"; then echo "Resources/Health"; return; fi
   if has_topic "math" "mathematics" "algebra" "geometry" "calculus" "statistics" "probability" "linear-algebra"; then echo "Resources/Math"; return; fi
-  if has_topic "manufacturing" "hardware" "cnc" "3d-printing" "laser" "fabrication" "electronics" "arduino" "raspberry-pi" "embedded" "iot"; then echo "Resources/Manufacturing"; return; fi
+  if has_topic "manufacturing" "hardware" "cnc" "3d-printing" "laser" "fabrication" "electronics" "arduino" "raspberry-pi" "embedded" "iot" "usb" "usb-devices"; then echo "Resources/Manufacturing"; return; fi
   if has_topic "photography" "camera" "image-processing" "computer-vision" "exif" "photo"; then echo "Resources/Art"; return; fi
   if has_topic "history" "anthropology" "archaeology" "sociology"; then echo "Archive/History"; return; fi
 
-  echo "Resources/GitHub Stars"
+  echo "Resources/Engineering"
 }
 
 create_note() {
@@ -123,9 +145,13 @@ create_note() {
   local filename
   filename=$(echo "$full_name" | sed 's/\//-/')
   local filepath="$para_dir/$filename.md"
+  item_seq=$((item_seq + 1))
+  local item_ms
+  item_ms=$(( $(node -e 'console.log(Date.now())') + item_seq ))
 
   cat > "$filepath" <<NOTE
 ---
+itemid: "/+${REALNESS_PERSON:-16282281824}/sources/$item_ms"
 title: "$full_name"
 source: "$html_url"
 github: $full_name
@@ -164,6 +190,7 @@ echo "Existing github-starred notes in vault: $existing_count"
 echo ""
 
 page=1
+item_seq=0
 total_created=0
 total_skipped=0
 total_errors=0

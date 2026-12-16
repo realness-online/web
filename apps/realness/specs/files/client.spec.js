@@ -918,6 +918,26 @@ it('a file edited as it moved is a move when its itemid lives on', async () => {
   )
 })
 
+it('i1: a file renamed, moved, and edited keeps its identity with no itemid', async () => {
+  const a = as(A)
+  const dir = await local('moves-arbitrary', { 'old/data.csv': 'a,b\n' })
+  const state = join(root, 'moves-arbitrary-state')
+  await a.sync(dir, 'can://~/moves-arbitrary/', { state })
+  await mkdir(join(dir, 'new'), { recursive: true })
+  await rename(join(dir, 'old/data.csv'), join(dir, 'new/table.csv'))
+  await writeFile(join(dir, 'new/table.csv'), 'a,b\n1,2\n')
+  const report = await a.sync(dir, 'can://~/moves-arbitrary/', { state })
+  assert.deepEqual(report.moved, ['old/data.csv'])
+  assert.deepEqual(report.held, [])
+  assert.deepEqual(report.pushed, ['new/table.csv'])
+  assert.deepEqual(
+    await a.ls('can://~/moves-arbitrary/old/').catch(() => []),
+    []
+  )
+  const again = await a.sync(dir, 'can://~/moves-arbitrary/', { state })
+  assert.deepEqual([...again.pulled, ...again.pushed, ...again.held], [])
+})
+
 it('sync records are kept per server, so switching servers sends no deletes', async () => {
   const other_storage = disk(join(root, 'bucket-other'))
   const other = sync_service({

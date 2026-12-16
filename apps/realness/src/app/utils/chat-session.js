@@ -28,6 +28,45 @@ export const session_start = (id, now) => {
   return now
 }
 
+const identity_key = database => `realness.explorer.session.${database}`
+
+/**
+ * The active chat's id and start time. A chat without a record started with
+ * its first message, so a legacy account id no longer carries an old date.
+ * @param {string} database
+ * @param {Array<{ timestamp?: number | string }>} messages
+ * @param {string} now
+ */
+const chat_identity = (database, messages, now) => {
+  const key = identity_key(database)
+  const kept = localStorage.getItem(key)
+  if (kept) return JSON.parse(kept)
+  const id = database.replace(/^realness-explorer-/, '')
+  const first = messages.find(message => typeof message.timestamp === 'number')
+  const at =
+    typeof first?.timestamp === 'number'
+      ? new Date(first.timestamp).toISOString()
+      : session_start(id, now)
+  const identity = { id, at }
+  localStorage.setItem(key, JSON.stringify(identity))
+  return identity
+}
+
+/**
+ * Start a new chat after /new: a new id names its file and its start is now.
+ * The old chat keeps its own file.
+ * @param {string} database
+ * @param {string} [now]
+ */
+export const new_chat_session = (database, now = new Date().toISOString()) => {
+  const identity = {
+    id: globalThis.crypto?.randomUUID?.() ?? `chat-${Date.now()}`,
+    at: now
+  }
+  localStorage.setItem(identity_key(database), JSON.stringify(identity))
+  return identity
+}
+
 /**
  * The first member: the style link and the session row.
  * @param {{ id: string, at: string, owner?: string }} details
@@ -39,9 +78,15 @@ export const chat_session_header = ({ id, at, owner }, to_line) =>
     to_line({ type: 'session', id, timestamp: at, cwd: '/realness' }, id, owner)
   ].join('\n')
 
+/** The time one message was said: its own when it has one, else the session's start. */
+const time_of = (message, at) =>
+  typeof message.timestamp === 'number'
+    ? new Date(message.timestamp).toISOString()
+    : (message.timestamp ?? at)
+
 /**
  * One member's rows: each user and assistant message, and none of the tool calls.
- * @param {Array<{ role: string, content: unknown }>} messages
+ * @param {Array<{ role: string, content: unknown, timestamp?: number | string }>} messages
  * @param {{ id: string, at: string, owner?: string }} details
  * @param {Function} to_line pi's `entryToHtmlLine`
  */
@@ -56,7 +101,7 @@ export const chat_session_rows = (messages, { id, at, owner }, to_line) =>
         {
           type: 'message',
           id: `${id}-${index}`,
-          timestamp: at,
+          timestamp: time_of(message, at),
           message: { role: message.role, content: text_of(message.content) }
         },
         id,
@@ -94,13 +139,13 @@ export const save_chat_session = async (
   { owner, at = new Date().toISOString(), store = synced } = {}
 ) => {
   if (!owner || !store) return null
-  const id = session.database.replace(/^realness-explorer-/, '')
   const messages = await session.pi.readTranscript(
     session.storage,
     session.pi.BACKGROUND_CONTEXT
   )
   if (!messages.length) return null
-  const details = { id, at: session_start(id, at), owner }
+  const { id, at: start } = chat_identity(session.database, messages, at)
+  const details = { id, at: start, owner }
   const text = chat_session_text(messages, details, session.pi.entryToHtmlLine)
   const path = session_path(details)
   await store.upload(path, text, { contentType: 'text/html' })

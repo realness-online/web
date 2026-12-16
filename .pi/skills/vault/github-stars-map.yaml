@@ -3,7 +3,7 @@
 # - AI repos often have engineering topics too, so AI comes before engineering
 # - Language is the broadest fallback, checked last
 #
-# Default fallback: Resources/GitHub Stars
+# Default fallback: Resources/Engineering
 
 rules:
   # --- Projects ---

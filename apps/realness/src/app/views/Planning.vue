@@ -4,20 +4,6 @@
     itemtype="https://schema.org/CollectionPage"
     aria-label="Plans">
     <header>
-      <fieldset v-if="plans.length" aria-label="Plan view">
-        <span>Work</span>
-        <label>
-          <input
-            type="checkbox"
-            switch
-            role="switch"
-            aria-label="Story"
-            :checked="story"
-            @change="toggle_story" />
-          <span data-slider></span>
-        </label>
-        <span>Story</span>
-      </fieldset>
       <nav v-if="areas.length" aria-label="Plans by area">
         <button
           type="button"
@@ -67,6 +53,20 @@
             <option value="commons">Commons</option>
           </select>
         </label>
+        <fieldset aria-label="Plan view">
+          <span>Work</span>
+          <label>
+            <input
+              type="checkbox"
+              switch
+              role="switch"
+              aria-label="Story"
+              :checked="story"
+              @change="toggle_story" />
+            <span data-slider></span>
+          </label>
+          <span>Story</span>
+        </fieldset>
         <label v-if="plans.some(plan => plan.archived)">
           <input
             type="checkbox"
@@ -475,6 +475,7 @@
           border: 1px solid currentColor;
           border-radius: 999px;
           padding: 0.15em 0.7em;
+          min-block-size: 24px;
           cursor: pointer;
           opacity: 0.6;
 
@@ -503,8 +504,50 @@
         }
 
         select {
+          appearance: none;
+          field-sizing: content;
+          min-block-size: 24px;
           font: inherit;
           color: inherit;
+          background: none;
+          border: 1px solid currentColor;
+          border-radius: 999px;
+          padding: 0.15em 0.9em;
+          opacity: 0.8;
+          cursor: pointer;
+        }
+
+        > label:has(> input[type='checkbox']) {
+          min-block-size: 24px;
+          box-sizing: border-box;
+          border: 1px solid currentColor;
+          border-radius: 999px;
+          padding: 0.15em 0.9em;
+          opacity: 0.6;
+          cursor: pointer;
+
+          > input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+          }
+
+          &:has(:checked) {
+            opacity: 1;
+            background: var(--text);
+            color: var(--surface);
+          }
+
+          &:has(:focus-visible) {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+          }
+        }
+
+        fieldset {
+          flex-wrap: nowrap;
+          margin: 0;
+          gap: calc(var(--base-line) * 0.5);
         }
       }
     }

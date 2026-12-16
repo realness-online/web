@@ -169,6 +169,22 @@ it("a harness pass writes only its owner's own safe paths", async () => {
     403
   )
   assert.equal((await call(limited, `people/${phone}/?deep`)).status, 403)
+  assert.equal(
+    harness_path(`people/${phone}/vault/Projects/a/index.md`, phone, [
+      'vault/blog'
+    ]),
+    true
+  )
+  assert.equal(
+    harness_path(`people/${phone}/vault/Archive/Projects/a.md`, phone, [
+      'vault/blog'
+    ]),
+    true
+  )
+  assert.equal(
+    recovery_path(`people/${phone}/vault/Projects/a.md`, phone, ['vault/blog']),
+    false
+  )
   const expired = issue_harness_pass(
     { phone, id },
     secret,

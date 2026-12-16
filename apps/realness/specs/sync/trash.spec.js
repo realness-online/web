@@ -6,7 +6,7 @@ import { after, before, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomUUID as random_uuid } from 'node:crypto'
 import { disk } from '#root/src/can/disk.js'
 import { client } from '#root/src/files/client.js'
 import { dev_issuer } from '../../src/sync/dev-token.js'
@@ -18,7 +18,7 @@ import { out_path } from '#root/lib/output.js'
 
 const me = '+15555550300'
 const member = '+15555550301'
-const dir = out_path(`trash-${randomUUID()}`)
+const dir = out_path(`trash-${random_uuid()}`)
 const issuer = dev_issuer()
 const storage = disk(join(dir, 'bucket'))
 let server
@@ -146,6 +146,38 @@ it("an org's deletes go to its trash, which only the founder sees", async () => 
     (await as(member).cat('can://orgs/+trashy/notes.md')).toString(),
     'shared'
   )
+})
+
+it('an edited file keeps its prior version for restore', async () => {
+  const store = as(me)
+  await store.put('can://~/vault/edit.md', 'first')
+  await store.put('can://~/vault/edit.md', 'second')
+  const kept = Object.keys(await store.trash())
+  const older = kept.find(name => name.endsWith('/vault/edit.md'))
+  assert.ok(older)
+  await assert.rejects(store.restore(older), { status: 412 })
+  assert.equal(
+    await store.restore(older, null, { replace: true }),
+    `can://people/${me}/vault/edit.md`
+  )
+  assert.equal((await store.cat('can://~/vault/edit.md')).toString(), 'first')
+  const next = Object.keys(await store.trash())
+  assert.ok(next.some(name => name.endsWith('/vault/edit.md')))
+})
+
+it('a refused write keeps no prior version', async () => {
+  const store = as(me)
+  await store.put('can://~/vault/refused.md', 'one')
+  const before = Object.keys(await store.trash()).length
+  await assert.rejects(
+    store.put('can://~/vault/refused.md', 'two', { 'if-none-match': '*' }),
+    { status: 412 }
+  )
+  await assert.rejects(
+    store.put('can://~/vault/refused.md', 'two', { 'if-match': '"wrong"' }),
+    { status: 412 }
+  )
+  assert.equal(Object.keys(await store.trash()).length, before)
 })
 
 it('days older than 30 are emptied on a later delete', async () => {

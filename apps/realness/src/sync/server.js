@@ -54,6 +54,12 @@ import {
   verify_harness_pass,
   verify_recovery_pass
 } from '#root/src/sign-on/node/recovery-pass.js'
+import {
+  conflict_texts,
+  conflicts_html,
+  load_conflicts,
+  resolve_conflict
+} from '#root/src/files/conflicts.js'
 import { skipped } from '#root/src/files/skip.js'
 import { org_route, RouteStatus } from './org-routes.js'
 import {
@@ -63,9 +69,11 @@ import {
   org_plans,
   orgs_with_people,
   read_org,
-  read_org_along
+  read_org_along,
+  text_of
 } from './orgs.js'
 import { read_members } from '#root/src/can/members.js'
+import { read_frontmatter } from './frontmatter.js'
 import { itemid_cache } from './vault-itemids.js'
 import { public_plans } from './public-plans.js'
 import { plan_graph } from './plan-graph.js'
@@ -749,6 +757,81 @@ const owner_of = who => {
 /** The routes a person decides a waiting change by. */
 const DECIDE = /^POST v1\/quarantine\/(approve|reject)$/
 
+/** The Mac's conflict ledger, for the one person who owns this machine. */
+const conflict_owner = async (request, { who_is, conflicts }) => {
+  const who = await who_is(request)
+  if (!who?.phone || is_actor(who)) throw new Status(HTTP.UNAUTHORIZED)
+  if (!conflicts || conflicts.owner !== who.phone) return null
+  return conflicts
+}
+
+/** GET v1/conflicts: the conflicts waiting for a choice. */
+const answer_conflicts = async (request, response, context) => {
+  const conflicts = await conflict_owner(request, context)
+  const items = conflicts ? await load_conflicts(conflicts.state) : []
+  response.writeHead(HTTP.OK, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store'
+  })
+  response.end(conflicts_html(items))
+}
+
+/** GET v1/conflicts/preview: both copies of one conflict. */
+const answer_conflict_preview = async (request, response, context) => {
+  const conflicts = await conflict_owner(request, context)
+  if (!conflicts) throw new Status(HTTP.NOT_FOUND)
+  const query = new URL(request.url ?? '/', 'http://sync').searchParams
+  const file = query.get('file') ?? ''
+  const copy = query.get('copy') ?? ''
+  let texts
+  try {
+    texts = await conflict_texts({
+      root: conflicts.root,
+      file,
+      copy
+    })
+  } catch {
+    throw new Status(HTTP.BAD_REQUEST)
+  }
+  response.writeHead(HTTP.OK, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store'
+  })
+  response.end(
+    item_html('conflict-side', { side: 'mine', text: texts.mine }) +
+      item_html('conflict-side', { side: 'theirs', text: texts.theirs })
+  )
+}
+
+/** POST v1/conflicts/resolve: keep mine, keep theirs, or keep both. */
+const answer_conflict_resolve = async (request, response, context) => {
+  const conflicts = await conflict_owner(request, context)
+  if (!conflicts) throw new Status(HTTP.NOT_FOUND)
+  let body = {}
+  try {
+    const text = (await read_body(request)).toString('utf8')
+    body = text ? JSON.parse(text) : {}
+  } catch {
+    throw new Status(HTTP.BAD_REQUEST)
+  }
+  const { file, copy, choice, found = null } = body
+  let done = false
+  try {
+    done = await resolve_conflict({
+      state: conflicts.state,
+      root: conflicts.root,
+      file,
+      copy,
+      choice,
+      found
+    })
+  } catch {
+    throw new Status(HTTP.BAD_REQUEST)
+  }
+  if (!done) throw new Status(HTTP.NOT_FOUND)
+  answer_json(response, { resolved: choice, file })
+}
+
 /**
  * a5: the person approves or rejects one change waiting in their quarantine.
  * Only the person decides; an actor's pass is refused.
@@ -842,6 +925,7 @@ const change_record = async ({
       await refuse_sold(storage, path, who)
       if (owner && path.startsWith('orgs/') && path.endsWith('/members.html'))
         check_members(body, packed, who, path === members_key(owner))
+      if (!if_absent) await keep(path, if_version)
       const version = await storage.put(path, body, {
         ...(if_absent ? { if_absent } : { if_version }),
         ...(packed && { encoding: 'gzip' }),
@@ -1166,44 +1250,110 @@ const server_timing = steps =>
 
 /**
  * x9: one note, by itemid, opened only where `can` allows it.
- * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, who: Caller | null }} call
+ * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, graph?: ReturnType<typeof plan_graph>, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, who: Caller | null, log?: (...args: any[]) => void }} call
  */
 const answer_item = async ({
   door_for,
   storage,
   rights,
+  graph,
   request,
   response,
-  who
+  who,
+  log = console.info
 }) => {
+  const started = performance.now()
   const itemid = new URL(request.url ?? '/', 'http://sync').searchParams.get(
     'itemid'
   )
-  const vault = door_for(/^\/(\+\d+)\//.exec(itemid ?? '')?.[1])
-  const found = vault ? await vault.shared({ itemid }) : null
-  if (!found) {
-    const shared = await org_note(
-      storage,
-      who?.harness ?? who?.phone,
-      itemid,
-      rights
-    )
-    if (!shared) throw new Status(HTTP.NOT_FOUND)
-    response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
-    response.end(note_html(shared))
-    return
+  /** @type {string | null} */
+  let path = null
+  try {
+    path = graph
+      ? await graph.item_path(who?.harness ?? who?.phone, itemid)
+      : null
+  } catch (error) {
+    log(`vault/item graph fallback: ${error.message}`)
   }
-  const [, owner] = found.storage.split('/')
-  const { grants, member_of } = await caller_grants(
-    { rights, storage },
-    owner,
-    who,
-    found.storage
-  )
-  const org = await org_of(storage, found.storage, owner)
-  if (!can({ ...who, member_of }, 'get', found.storage, grants, org))
-    throw new Status(HTTP.NOT_FOUND)
-  response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
+  const graph_ms = performance.now() - started
+  /** @type {{ path: string, storage?: string, title: string, text: string, itemid: string | null, layout: string, created: string, related?: { title: string, href: string }[], links?: Record<string, string> } | null} */
+  let found = null
+  if (path) {
+    const page = await storage.get(path)
+    if (page) {
+      const { data, body } = read_frontmatter(text_of(page.body))
+      found = {
+        path,
+        storage: path,
+        title: String(
+          data.title ??
+            /^# (.+)$/m.exec(body)?.[1] ??
+            path.split('/').pop()?.replace(/\.md$/, '') ??
+            path
+        ),
+        text: body,
+        itemid,
+        layout: data.layout ? String(data.layout) : '',
+        created: data.created ? String(data.created) : ''
+      }
+      const [, owner] = path.split('/')
+      const { grants, member_of } = await caller_grants(
+        { rights, storage },
+        owner,
+        who,
+        path
+      )
+      const org = await org_of(storage, path, owner)
+      if (
+        !caller_allowed({
+          action: 'get',
+          grants,
+          member_of,
+          org,
+          path,
+          who
+        })
+      )
+        found = null
+    }
+  }
+  if (!found) {
+    const vault = door_for(/^\/(\+\d+)\//.exec(itemid ?? '')?.[1])
+    found = vault ? await vault.shared({ itemid }) : null
+    if (!found) {
+      const shared = await org_note(
+        storage,
+        who?.harness ?? who?.phone,
+        itemid,
+        rights
+      )
+      if (!shared) throw new Status(HTTP.NOT_FOUND)
+      found = shared
+    } else {
+      const storage_path = found.storage
+      if (!storage_path) throw new Status(HTTP.NOT_FOUND)
+      const [, owner] = storage_path.split('/')
+      const { grants, member_of } = await caller_grants(
+        { rights, storage },
+        owner,
+        who,
+        storage_path
+      )
+      const org = await org_of(storage, storage_path, owner)
+      if (!can({ ...who, member_of }, 'get', storage_path, grants, org))
+        throw new Status(HTTP.NOT_FOUND)
+    }
+  }
+  if (!found) throw new Status(HTTP.NOT_FOUND)
+  const timing = server_timing({
+    graph: graph_ms,
+    total: performance.now() - started
+  })
+  log(`vault/item ${timing}`)
+  response.writeHead(HTTP.OK, {
+    'content-type': 'text/html; charset=utf-8',
+    'server-timing': timing
+  })
   response.end(note_html(found))
 }
 
@@ -1323,14 +1473,18 @@ const answer_sessions = async ({
 }) => {
   const query = new URL(request.url ?? '/', 'http://sync').searchParams
   const limit = Number(query.get('limit') ?? LIMIT_DEFAULT)
-  const people = await network_people(storage)
+  const { folders = [] } = await storage.list('people/')
+  const people = folders
+    .map(name => name.replace(/\/$/, ''))
+    .filter(phone => /^\+[1-9]\d{6,14}$/.test(phone))
   /** One person's sessions at a time: each folder's index is dropped before the next. */
   const each = async (at = 0, out = []) => {
     if (at >= people.length) return out
-    const folder = `people/${people[at].phone}/vault/Sessions/`
+    const phone = people[at]
+    const folder = `people/${phone}/vault/Sessions/`
     const { grants, member_of } = await caller_grants(
       { rights, storage },
-      people[at].phone,
+      phone,
       who,
       folder
     )
@@ -1344,7 +1498,11 @@ const answer_sessions = async ({
     await found.forget(folder)
     return each(at + 1, out)
   }
-  const paths_found = await each()
+  const paths_found = (await each()).sort((a, b) => {
+    const name_a = a.slice(a.lastIndexOf('/') + 1)
+    const name_b = b.slice(b.lastIndexOf('/') + 1)
+    return name_b.localeCompare(name_a)
+  })
   response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
   response.end(
     paths_found
@@ -1627,78 +1785,35 @@ const answer_cors = (request, response, allowed) => {
 }
 
 /**
- * The sync service.
- * @param {object} options
- * @param {SyncStorage} options.storage
- * @param {{ grants: (owner: string) => Promise<{ grants: object[] }> }} options.rights
- * @param {string} options.project
- * @param {() => Promise<Record<string, string>>} options.certs
- * @param {string} [options.issuer] the token issuer; Firebase's by default
- * @param {string | undefined} options.halo_pass_secret enables the pass routes
- * @param {string | null} [options.alert_token]
- * @param {string | null} [options.alert_webhook]
- * @param {(() => Promise<Map<string, string>>) | null} [options.halo_statuses] provider status per halo name
- * @param {string[]} [options.origins] sites allowed to read and write
- * @param {{ app_id: string, private_key: string } | null} [options.git_app]
- * @param {typeof fetch} [options.git_fetch]
- * @param {ReturnType<typeof import('./vault.js').vault_door> | null} [options.vault] the Mac's vault door (vlt1); off by default
- * @param {number} [options.commons_ms] how long the plans others share stay held
- * @param {ReturnType<typeof vault_events>} [options.events] pushes a vault note change to open pages
- * @param {(owner: string) => void} [options.on_hold] told each time an actor's change waits in quarantine (l3)
- * @param {(...parts: unknown[]) => void} [options.log]
+ * Pick the handler for one request. Returns the caller it resolved, so the
+ * log line can name them, plus the status to log.
+ * @param {Record<string, any>} context
  */
-export const sync_service = ({
-  storage,
-  rights,
-  project,
-  certs,
-  issuer,
-  halo_pass_secret,
-  alert_token = null,
-  alert_webhook = null,
-  halo_statuses = null,
-  origins = [],
-  git_app = null,
-  git_fetch = fetch,
-  vault = null,
-  commons_ms = COMMONS_MS,
-  events = vault_events(),
-  on_hold = () => {},
-  log = console.info
-}) => {
-  const pins = storage_pins(storage, issuer ? PINS_REALNESS : undefined)
-  const allowed = new Set(origins)
-  const alert_call = alert_caller(alert_token)
-  const fenced = fence_reader(storage)
-  const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
-  const commons_plans = held_commons(storage, rights, commons_ms)
-  const graph = plan_graph({ storage, rights, log })
-  void warm_shared(storage, found, log)
-
-  /** A halo's record pass, checked against the key it registered. */
-  const who_is = async request => {
-    const header = request.headers.authorization
-    if (!header) return null
-    const token = /^Bearer (\S+)$/.exec(header)?.[1]
-    if (!token) throw new Status(HTTP.UNAUTHORIZED)
-    if (token.split('.').length === 2)
-      return pass_identity(token, { halo_pass_secret, storage, fenced })
-    try {
-      return await identify(token, { project, certs, issuer, pins })
-    } catch {
-      throw new Status(HTTP.UNAUTHORIZED)
-    }
-  }
-
-  const admins = admin_list(storage)
-  const keep = keeper(storage)
-  const deciders = { storage, keep, who_is }
-
-  /**
-   * Pick the handler for one request. Returns the caller it resolved, so the
-   * log line can name them, plus the status to log.
-   */
-  const dispatch = async (request, response, path) => {
+const make_dispatch =
+  ({
+    storage,
+    rights,
+    halo_pass_secret,
+    alert_call,
+    alert_webhook,
+    halo_statuses,
+    log,
+    who_is,
+    admins,
+    graph,
+    door_for,
+    found,
+    vault,
+    events,
+    commons_plans,
+    conflict_context,
+    deciders,
+    keep,
+    on_hold,
+    git_app,
+    git_fetch
+  }) =>
+  async (request, response, path) => {
     const { method } = request
     if (path === null) throw new Status(HTTP.BAD_REQUEST)
     const route = `${method} ${path}`
@@ -1761,7 +1876,17 @@ export const sync_service = ({
     if (Object.hasOwn(READERS, route)) {
       const who = await who_is(request)
       const read = READERS[route]
-      await read({ door_for, storage, rights, request, response, who, found })
+      await read({
+        door_for,
+        storage,
+        rights,
+        graph,
+        request,
+        response,
+        who,
+        found,
+        log
+      })
       return who
     }
     if (method === 'GET' && (await answer_vault_file(vault, path, response)))
@@ -1784,6 +1909,12 @@ export const sync_service = ({
       })
       return who
     }
+    if (route === 'GET v1/conflicts')
+      return answer_conflicts(request, response, conflict_context)
+    if (route === 'GET v1/conflicts/preview')
+      return answer_conflict_preview(request, response, conflict_context)
+    if (route === 'POST v1/conflicts/resolve')
+      return answer_conflict_resolve(request, response, conflict_context)
     if (DECIDE.test(route)) return answer_decision(request, response, deciders)
     if (route === 'POST v1/halo-pass') {
       const who = await who_is(request)
@@ -1817,6 +1948,100 @@ export const sync_service = ({
     )
     return who
   }
+
+/**
+ * The sync service.
+ * @param {object} options
+ * @param {SyncStorage} options.storage
+ * @param {{ grants: (owner: string) => Promise<{ grants: object[] }> }} options.rights
+ * @param {string} options.project
+ * @param {() => Promise<Record<string, string>>} options.certs
+ * @param {string} [options.issuer] the token issuer; Firebase's by default
+ * @param {string | undefined} options.halo_pass_secret enables the pass routes
+ * @param {string | null} [options.alert_token]
+ * @param {string | null} [options.alert_webhook]
+ * @param {(() => Promise<Map<string, string>>) | null} [options.halo_statuses] provider status per halo name
+ * @param {string[]} [options.origins] sites allowed to read and write
+ * @param {{ app_id: string, private_key: string } | null} [options.git_app]
+ * @param {typeof fetch} [options.git_fetch]
+ * @param {ReturnType<typeof import('./vault.js').vault_door> | null} [options.vault] the Mac's vault door (vlt1); off by default
+ * @param {number} [options.commons_ms] how long the plans others share stay held
+ * @param {ReturnType<typeof vault_events>} [options.events] pushes a vault note change to open pages
+ * @param {(owner: string) => void} [options.on_hold] told each time an actor's change waits in quarantine (l3)
+ * @param {{ state: string, root: string, owner: string } | null} [options.conflicts] the Mac's conflict ledger
+ * @param {(...parts: unknown[]) => void} [options.log]
+ */
+export const sync_service = ({
+  storage,
+  rights,
+  project,
+  certs,
+  issuer,
+  halo_pass_secret,
+  alert_token = null,
+  alert_webhook = null,
+  halo_statuses = null,
+  origins = [],
+  git_app = null,
+  git_fetch = fetch,
+  vault = null,
+  commons_ms = COMMONS_MS,
+  events = vault_events(),
+  on_hold = () => {},
+  conflicts = null,
+  log = console.info
+}) => {
+  const pins = storage_pins(storage, issuer ? PINS_REALNESS : undefined)
+  const allowed = new Set(origins)
+  const alert_call = alert_caller(alert_token)
+  const fenced = fence_reader(storage)
+  const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
+  const commons_plans = held_commons(storage, rights, commons_ms)
+  const graph = plan_graph({ storage, rights, log })
+  void warm_shared(storage, found, log)
+
+  /** A halo's record pass, checked against the key it registered. */
+  const who_is = async request => {
+    const header = request.headers.authorization
+    if (!header) return null
+    const token = /^Bearer (\S+)$/.exec(header)?.[1]
+    if (!token) throw new Status(HTTP.UNAUTHORIZED)
+    if (token.split('.').length === 2)
+      return pass_identity(token, { halo_pass_secret, storage, fenced })
+    try {
+      return await identify(token, { project, certs, issuer, pins })
+    } catch {
+      throw new Status(HTTP.UNAUTHORIZED)
+    }
+  }
+
+  const admins = admin_list(storage)
+  const keep = keeper(storage)
+  const deciders = { storage, keep, who_is }
+  const conflict_context = { conflicts, who_is }
+  const dispatch = make_dispatch({
+    storage,
+    rights,
+    halo_pass_secret,
+    alert_call,
+    alert_webhook,
+    halo_statuses,
+    log,
+    who_is,
+    admins,
+    graph,
+    door_for,
+    found,
+    vault,
+    events,
+    commons_plans,
+    conflict_context,
+    deciders,
+    keep,
+    on_hold,
+    git_app,
+    git_fetch
+  })
 
   const server = create_server((request, response) =>
     timing(async () => {

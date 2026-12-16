@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readdirSync as readdir_sync } from 'node:fs'
+import { existsSync as exists_sync, readdirSync as readdir_sync } from 'node:fs'
 import { extname, join, relative } from 'node:path'
 
 const root = process.cwd()
@@ -21,6 +21,7 @@ const walk = directory => {
   for (const entry of readdir_sync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name)
     const file = relative(root, path).replaceAll('\\', '/')
+    if (file.startsWith('vault/Projects/harness-optimization/tasks/')) continue
     if (entry.isDirectory()) {
       if (!skip.has(entry.name) && !entry.name.startsWith('node_modules') && file !== '.pi/agent') walk(path)
     } else if (extname(file) === '.mjs' || (file.startsWith('.pi/') && typescript.has(extname(file))))
@@ -29,6 +30,7 @@ const walk = directory => {
   }
 }
 walk(root)
+if (exists_sync(join(root, 'vault/Projects'))) walk(join(root, 'vault/Projects'))
 if (commonjs.length)
   process.stdout.write(
     `${commonjs.length} .cjs file(s), correct where CommonJS is required:\n${commonjs.sort().join('\n')}\n`

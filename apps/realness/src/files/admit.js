@@ -4,11 +4,7 @@
  * cloud runs the same code over its own copy, so a change lands while the Mac
  * sleeps. The rest wait, listed with their reasons on `vault/Waiting.html`.
  */
-import {
-  mkdir,
-  readFile as read_file,
-  writeFile as write_file
-} from 'node:fs/promises'
+import { mkdir, readFile as read_file } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { HTTP } from '#root/lib/http.js'
 import { item_html, read_items } from '#root/lib/items.js'
@@ -17,6 +13,7 @@ import { WAITING_PAGE } from '#root/src/sync/quarantine.js'
 import { REFUSALS_PAGE } from '#root/src/sync/refusals.js'
 import { version_sync } from '#root/src/files/version-node.js'
 import { newer_starter, reasons_to_wait } from './admit-checks.js'
+import { write_whole } from './whole.js'
 /* eslint-disable no-await-in-loop -- changes apply in order, and a lost race reads again */
 
 /** The person's page of changes that wait. */
@@ -60,7 +57,7 @@ const disk_tree = (root, trash) => ({
   write: async (path, bytes) => {
     const target = join(root, path)
     await mkdir(dirname(target), { recursive: true })
-    await write_file(target, bytes)
+    await write_whole(target, bytes)
   },
   trash: path => to_trash(join(root, path), trash)
 })

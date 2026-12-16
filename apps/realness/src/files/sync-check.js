@@ -17,6 +17,11 @@ import { create_gcs, gcloud_token } from '#root/src/can/gcs.js'
 import { read_sync_hash, SYNC_HASH } from '#root/src/can/marks.js'
 import { store_of } from '#root/src/can/store.js'
 import { state_dir, trash_dir } from '#root/src/files/client.js'
+import {
+  load_limit,
+  paced_store,
+  sync_paused
+} from '#root/src/files/controls.js'
 import { mac_door } from '#root/src/files/mac-door.js'
 import { local_owner } from '#root/src/files/target.js'
 import { find_root, use_harness_state } from '#root/src/harness/harness.js'
@@ -142,6 +147,8 @@ const org_folder = (name, is_dir) => {
 }
 
 /** The sync folder one saved path belongs to. */
+const MTIME_SLACK_MS = 2000
+
 const folder_for = (top, name, is_dir) => {
   if (top === 'quarantine') return top
   if (top === 'orgs') return org_folder(name, is_dir)
@@ -154,8 +161,10 @@ const folder_for = (top, name, is_dir) => {
  * @param {string} root
  * @param {string} since
  */
-export const edited_folders = async (root, since) => {
-  const after = since ? Date.parse(since) : -Infinity
+export const edited_folders = async (root, since, now = Date.now()) => {
+  const at = since ? Date.parse(since) : NaN
+  const after =
+    Number.isFinite(at) && at <= now ? at - MTIME_SLACK_MS : -Infinity
   const found = new Set()
   const tops = await Promise.all(
     ['vault', 'quarantine', 'orgs'].map(async top => ({
@@ -179,7 +188,7 @@ export const edited_folders = async (root, since) => {
  *   root: string, store: any, phone: string, record: string, trash: string,
  *   read_seen_page?: () => Promise<string | null>,
  *   save_seen?: (html: string) => Promise<unknown>,
- *   door?: (pass: any) => Promise<{ admitted?: { moved?: string[], waiting?: string[] } }>,
+ *   door?: (pass: any) => Promise<{ pulled?: { pulled?: string[] }, admitted?: { moved?: string[], waiting?: string[] } }>,
  *   on_start?: (folders: string[]) => unknown,
  *   edited?: (since: string) => string[] | Promise<string[]>,
  *   now?: () => Date
@@ -213,11 +222,12 @@ export const turn_check = async ({
     : [...new Set([...remote, ...(await edited(seen.at))])].sort()
   if (folders && !folders.length) return null
   on_start?.(folders ?? ['everything'])
-  const { admitted = {} } =
+  const { pulled, admitted = {} } =
     (await door?.({ root, store, phone, record, trash, folders })) ?? {}
   const waiting = admitted.waiting?.length ?? 0
   await save_seen?.(seen_html(page, started))
-  return { page, folders, waiting, moved: admitted.moved?.length ?? 0 }
+  const moved = (pulled?.pulled?.length ?? 0) + (admitted.moved?.length ?? 0)
+  return { page, folders, waiting, moved }
 }
 
 /** The one line a turn starts with, or null when nothing arrived or waits. */
@@ -232,7 +242,7 @@ export const turn_line = ({ page, waiting, moved }) =>
  * the Mac's door. Returns the line the turn starts with, or null.
  * @param {{
  *   root?: string, phone?: string, store?: any,
- *   door?: (pass: any) => Promise<{ admitted?: { moved?: string[], waiting?: string[] } }>,
+ *   door?: (pass: any) => Promise<{ pulled?: { pulled?: string[] }, admitted?: { moved?: string[], waiting?: string[] } }>,
  *   read?: (file: string) => Promise<string>,
  *   write?: (file: string, html: string) => Promise<unknown>,
  *   on_start?: (folders: string[]) => unknown
@@ -241,13 +251,7 @@ export const turn_line = ({ page, waiting, moved }) =>
 export const turn_at = async ({
   root = find_root(),
   phone = local_owner(root),
-  store = store_of(
-    create_gcs({
-      bucket: person_settings.services.bucket,
-      token: gcloud_token()
-    }),
-    { marks: true }
-  ),
+  store,
   door = mac_door,
   read = file => read_file(file, 'utf8'),
   write = write_file,
@@ -255,10 +259,23 @@ export const turn_at = async ({
 } = {}) => {
   if (!phone) return null
   const state = state_dir(root)
+  if (sync_paused(state)) return null
+  const active_store =
+    store ??
+    paced_store(
+      store_of(
+        create_gcs({
+          bucket: person_settings.services.bucket,
+          token: gcloud_token()
+        }),
+        { marks: true }
+      ),
+      { kib: await load_limit(state) }
+    )
   const seen_file = join(state, SEEN)
   const result = await turn_check({
     root,
-    store,
+    store: active_store,
     phone,
     record: join(state, 'two-way.json'),
     trash: trash_dir(use_harness_state(root)),

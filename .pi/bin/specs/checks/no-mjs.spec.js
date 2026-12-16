@@ -66,3 +66,15 @@ it('--all includes artifacts but still skips installed packages', context => {
   assert.match(result.stderr, /artifacts\/trial\/index\.mjs/)
   assert.doesNotMatch(result.stderr, /library/)
 })
+
+it('checks plan scripts in vault/Projects, and skips the rest of the vault', context => {
+  const result = check(context, [
+    'vault/Projects/plan/build.mjs',
+    'vault/Projects/harness-optimization/tasks/convert/folder/build.mjs',
+    'vault/Resources/clip/page.mjs'
+  ])
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /vault\/Projects\/plan\/build\.mjs/)
+  assert.doesNotMatch(result.stderr, /harness-optimization\/tasks/)
+  assert.doesNotMatch(result.stderr, /Resources/)
+})

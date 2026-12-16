@@ -39,6 +39,11 @@
       &:not(:has(section#thoughts)):has(~ aside#chat-panel[data-open]:not([data-alone])) {
         padding-inline-start: page-width;
       }
+      :root[data-chat-beside] & {
+        &:has(section#thoughts) > nav {
+          padding-inline-start: page-width + base-line;
+        }
+      }
     }
   }
   :root[data-thoughts-hidden] {

@@ -7,9 +7,9 @@ import path from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { mkdtempSync as mkdtemp_sync, rmSync as rm_sync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { gzipSync as gzip_sync } from 'node:zlib'
+import { person } from '../lib/harness-settings.js'
 import { chrome_path, data_url_of, open_driver, trace } from '../lib/poster-driver.js'
-import { list_sources, poster_paths_for, slices_of } from '../lib/sources.js'
+import { list_sources, poster_paths_for, read_posters, slices_of, with_source } from '../lib/sources.js'
 
 const __dirname = path.dirname(file_url_to_path(import.meta.url))
 const __filename = file_url_to_path(import.meta.url)
@@ -110,7 +110,7 @@ const traceable_image = (source, scratch) => {
   return out
 }
 
-const run_worker = async ({ out_root, sources, debug_port, worker_id }) => {
+const run_worker = async ({ out_root, sources, debug_port, worker_id, author }) => {
   const scratch = mkdtemp_sync(path.join(tmpdir(), 'make-posters-'))
   let driver = null
   const cleanup = () => {
@@ -126,61 +126,36 @@ const run_worker = async ({ out_root, sources, debug_port, worker_id }) => {
   try {
     for (const [index, source] of sources.entries()) {
       const where = poster_paths_for(out_root, source.rel)
-      if (is_done(where.record)) continue
+      if (fs.existsSync(where.svg)) continue
+      if (source.kind === 'other') continue
       const label = `${index + 1}/${sources.length} (worker ${worker_id}) ${source.rel}`
-      const started = Date.now()
       const was_evicted = is_evicted(source.abs)
-      const record = {
-        source: source.rel,
-        kind: source.kind,
-        bytes: fs.statSync(source.abs).size,
-        evicted: was_evicted,
-        sha256: null,
-        poster: null,
-        svg_bytes: null,
-        gzip_bytes: null,
-        viewbox: null,
-        seconds: null,
-        problem: null
-      }
       try {
         if (was_evicted) await make_local(source.abs)
-        record.sha256 = await sha256_of(source.abs)
-        if (source.kind !== 'other') {
-          driver ??= await open_driver({ debug_port, name: 'make-posters' })
-          status(`tracing ${label}`)
-          const image = traceable_image(source, scratch)
-          const { svg } = await trace(driver.evaluate, data_url_of(image), {
-            label: source.rel,
-            want_png: false,
-            status
-          })
-          fs.mkdirSync(path.dirname(where.svg), { recursive: true })
-          fs.writeFileSync(where.svg, svg)
-          record.poster = path.relative(out_root, where.svg)
-          record.svg_bytes = Buffer.byteLength(svg)
-          record.gzip_bytes = gzip_sync(svg, { level: 9 }).length
-          record.viewbox = /viewBox="([^"]+)"/.exec(svg)?.[1] ?? null
-        }
+        const sha256 = await sha256_of(source.abs)
+        driver ??= await open_driver({ debug_port, name: 'make-posters' })
+        status(`tracing ${label}`)
+        const image = traceable_image(source, scratch)
+        const { svg } = await trace(driver.evaluate, data_url_of(image), {
+          label: source.rel,
+          want_png: false,
+          author,
+          status
+        })
+        fs.mkdirSync(path.dirname(where.svg), { recursive: true })
+        fs.writeFileSync(
+          where.svg,
+          with_source(svg, { source: source.rel, sha256, bytes: fs.statSync(source.abs).size })
+        )
       } catch (error) {
-        record.problem = error.message
         status(`skipped ${label}: ${error.message}`)
       } finally {
         if (was_evicted && !is_evicted(source.abs)) evict(source.abs)
       }
-      record.seconds = Math.round((Date.now() - started) / 100) / 10
-      fs.mkdirSync(path.dirname(where.record), { recursive: true })
-      fs.writeFileSync(where.record, `${JSON.stringify(record, null, 2)}\n`)
     }
   } finally {
     cleanup()
   }
-}
-
-/** A source is done once its record exists without a problem to retry. */
-const is_done = record_file => {
-  if (!fs.existsSync(record_file)) return false
-  return !JSON.parse(fs.readFileSync(record_file, 'utf8')).problem
 }
 
 const summarize = sources => {
@@ -200,16 +175,20 @@ const run_master = async (folder, { workers, dry_run }) => {
   const out_root = path.join(realness_root, 'artifacts', 'posters', path.basename(root))
   const sources = list_sources(root)
   if (!sources.length) fail(`no files under ${root}`)
+  const author = person(realness_root)
+  if (!author) fail('no person: add .pi/person.local.html')
   status(`${sources.length} files under ${root}`)
   status(JSON.stringify(summarize(sources)))
+  status(`author ${author}`)
   if (dry_run) return
 
-  const todo = sources.filter(source => !is_done(poster_paths_for(out_root, source.rel).record))
+  const todo = sources.filter(
+    source => source.kind !== 'other' && !fs.existsSync(poster_paths_for(out_root, source.rel).svg)
+  )
   if (todo.length < sources.length) status(`resuming - ${sources.length - todo.length} already done`)
   fs.mkdirSync(out_root, { recursive: true })
 
-  const traceable = todo.filter(source => source.kind !== 'other')
-  const slices = slices_of(todo, traceable.length ? workers : 1)
+  const slices = slices_of(todo, workers)
   const children = (todo.length ? slices : []).map((slice, worker_id) =>
     fork(
       __filename,
@@ -219,7 +198,8 @@ const run_master = async (folder, { workers, dry_run }) => {
           out_root,
           sources: slice,
           debug_port: DEBUG_PORT + worker_id,
-          worker_id
+          worker_id,
+          author
         })
       ],
       { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] }
@@ -232,18 +212,14 @@ const run_master = async (folder, { workers, dry_run }) => {
     })
   const codes = await Promise.all(children.map(child => new Promise(resolve => child.on('exit', resolve))))
 
-  const records = sources
-    .map(source => poster_paths_for(out_root, source.rel).record)
-    .filter(file => fs.existsSync(file))
-    .map(file => JSON.parse(fs.readFileSync(file, 'utf8')))
-  fs.writeFileSync(path.join(out_root, 'posters.json'), `${JSON.stringify(records, null, 2)}\n`)
-  const traced = records.filter(record => record.poster)
-  const problems = records.filter(record => record.problem)
-  const sum = key => traced.reduce((total, record) => total + record[key], 0)
+  const posters = read_posters(out_root)
+  const made = new Set(posters.map(poster => poster.source))
+  const missing = sources.filter(source => !made.has(source.rel))
+  const sum = key => posters.reduce((total, poster) => total + poster[key], 0)
   status(
-    `${traced.length} posters, ${problems.length} problems, sources ${Math.round(records.reduce((t, r) => t + r.bytes, 0) / 1024)} KB, svg ${Math.round(sum('svg_bytes') / 1024)} KB, gzip ${Math.round(sum('gzip_bytes') / 1024)} KB`
+    `${posters.length} posters, ${missing.length} without, sources ${Math.round(sum('bytes') / 1024)} KB, svg ${Math.round(sum('svg_bytes') / 1024)} KB, gzip ${Math.round(sum('gzip_bytes') / 1024)} KB`
   )
-  status(`wrote ${path.join(out_root, 'posters.json')}`)
+  for (const source of missing) status(`no poster: ${source.rel}`)
   if (codes.some(code => code !== 0)) fail(`a worker failed (codes ${codes.join(',')})`)
 }
 

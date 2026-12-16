@@ -24,7 +24,7 @@ const poster = await window.poster_driver.render(data_url, {
 | `viewbox`, `width`, `height` | Poster dimensions                                     |
 | `itemid`                     | The temporary id it was traced under                  |
 
-`formats` defaults to `['png']`. Ask only for what you need — PSD and GLB cost real time per frame.
+`formats` defaults to `['png']`. Ask only for what you need — PSD and GLB cost real time per frame. Set `author` to a person itemid segment such as `/+14155551234` to stamp the temporary poster under that author; it defaults to `/+driver`.
 
 ## Rules that matter
 

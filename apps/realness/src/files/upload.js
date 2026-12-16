@@ -4,7 +4,7 @@
  * machine writes its lane, with its own Google account, so no sync pass is
  * needed and no delete ever travels. A file the Mac never wrote stays as it is.
  */
-import { readFile as read_file, readdir, stat } from 'node:fs/promises'
+import { lstat, readFile as read_file, readdir } from 'node:fs/promises'
 import { dirname, isAbsolute as is_absolute, join, normalize } from 'node:path'
 import { MAX_BYTES } from '#root/src/files/client.js'
 import { MEMORY_FOLDER, MEMORY_LOCAL } from '#root/src/files/own.js'
@@ -134,7 +134,7 @@ const put_file = async ({ base, path, from = path, report, root, store }) => {
  */
 export const local_paths = async (root, path) => {
   const target = join(root, path)
-  const entry = await stat(target).catch(() => null)
+  const entry = await lstat(target).catch(() => null)
   if (!entry) return []
   if (entry.isFile()) return [path]
   const found = []

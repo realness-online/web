@@ -4,7 +4,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
 
-import { kind_of, list_sources, poster_paths_for, slices_of } from '../../lib/sources.js'
+import {
+  kind_of,
+  list_sources,
+  poster_paths_for,
+  read_posters,
+  slices_of,
+  source_of,
+  with_source
+} from '../../lib/sources.js'
 
 it('kind_of sorts images, videos, and the rest', () => {
   assert.equal(kind_of('a/b/Photo.JPG'), 'image')
@@ -40,7 +48,6 @@ it('poster_paths_for keeps the source extension in the name', () => {
   const jpg = poster_paths_for('/out', 'dir/a.jpg')
   const png = poster_paths_for('/out', 'dir/a.png')
   assert.equal(jpg.svg, '/out/dir/a.jpg.svg')
-  assert.equal(jpg.record, '/out/dir/a.jpg.json')
   assert.notEqual(jpg.svg, png.svg)
 })
 
@@ -51,4 +58,24 @@ it('slices_of splits evenly and never makes empty slices', () => {
   ])
   assert.deepEqual(slices_of([1, 2], 6), [[1], [2]])
   assert.deepEqual(slices_of([], 3), [[]])
+})
+
+it('a poster carries its source facts as microdata and reads them back', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'posters-'))
+  try {
+    const facts = { source: 'dir/a "b" & c.jpg', sha256: 'abc123', bytes: 42 }
+    const svg = with_source('<svg itemscope itemid="/+1/posters/2"><g/></svg>', facts)
+    assert.match(svg, /^<svg itemscope itemid="\/\+1\/posters\/2"><meta itemprop="source"/)
+    assert.deepEqual(source_of(svg), facts)
+    fs.mkdirSync(path.join(root, 'dir'))
+    fs.writeFileSync(path.join(root, 'dir/a.jpg.svg'), svg)
+    fs.writeFileSync(path.join(root, 'notes.txt'), 'x')
+    const [poster, ...rest] = read_posters(root)
+    assert.equal(rest.length, 0)
+    assert.equal(poster.poster, path.join('dir', 'a.jpg.svg'))
+    assert.equal(poster.sha256, 'abc123')
+    assert.equal(poster.svg_bytes, Buffer.byteLength(svg))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
 })

@@ -1,10 +1,8 @@
 /**
  * Synced HTML opens styled from disk: each file links the Realness `style.css`.
  */
-import {
-  readFile as read_file,
-  writeFile as write_file
-} from 'node:fs/promises'
+import { readFile as read_file } from 'node:fs/promises'
+import { write_whole } from './whole.js'
 
 const SITE = 'https://realness.online'
 
@@ -80,6 +78,6 @@ export const style_local = async (name, path) => {
   if (text.includes(SESSION)) return false
   const styled = with_preview_styles(text)
   if (styled === text) return false
-  await write_file(path, styled)
+  await write_whole(path, styled)
   return true
 }

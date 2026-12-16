@@ -75,6 +75,56 @@ export const decide = async (token, verdict, { path, at }) => {
 }
 
 /**
+ * The unresolved sync conflicts on this Mac, newest first.
+ * @param {string | null} token
+ * @returns {Promise<Record<string, string>[]>}
+ */
+export const load_conflicts = async token => {
+  const response = await fetch('/v1/conflicts', { headers: headers(token) })
+  if (!response.ok) return []
+  return read_items(await response.text(), 'sync-conflict')
+}
+
+/**
+ * Both texts of a conflict, so the person can compare before deciding.
+ * @param {string | null} token
+ * @param {{ file: string, copy: string }} conflict
+ * @returns {Promise<{ mine: string, theirs: string }>}
+ */
+export const conflict_texts = async (token, { file, copy }) => {
+  const query = new URLSearchParams({ file, copy })
+  const response = await fetch(`/v1/conflicts/preview?${query}`, {
+    headers: headers(token)
+  })
+  if (!response.ok) return { mine: '', theirs: '' }
+  const sides = read_items(await response.text(), 'conflict-side')
+  return {
+    mine: sides.find(side => side.side === 'mine')?.text ?? '',
+    theirs: sides.find(side => side.side === 'theirs')?.text ?? ''
+  }
+}
+
+/**
+ * Resolve one conflict: keep mine, keep theirs, or keep both.
+ * @param {string | null} token
+ * @param {'mine' | 'theirs' | 'both'} choice
+ * @param {{ file: string, copy: string, found: string }} conflict
+ * @returns {Promise<boolean>} whether the server took it
+ */
+export const resolve_conflict = async (
+  token,
+  choice,
+  { file, copy, found }
+) => {
+  const response = await fetch('/v1/conflicts/resolve', {
+    method: 'POST',
+    headers: { ...headers(token), 'content-type': 'application/json' },
+    body: JSON.stringify({ file, copy, found, choice })
+  })
+  return response.ok
+}
+
+/**
  * The folder a waiting path belongs to: a plan folder, else its top folder.
  * @param {string} path
  */

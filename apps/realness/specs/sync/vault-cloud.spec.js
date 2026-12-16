@@ -240,6 +240,52 @@ it('x5: a member opens an org dashboard by its itemid; others do not', async () 
   assert.equal(outside.status, 404)
 })
 
+it('use case 7: an itemid under a phone opens a plan that moved to an org archive', async () => {
+  await storage.put(
+    'orgs/+team/Archive/Projects/moved/index.md',
+    plan(A, 'Moved').replace('plans/1', 'plans/13')
+  )
+  const id = encodeURIComponent(`/${A}/plans/13`)
+  const opened = await call('GET', `v1/vault/item?itemid=${id}`, {
+    headers: as(B)
+  })
+  assert.equal(opened.status, 200)
+  assert.match(await opened.text(), /Moved/)
+  assert.match(opened.headers.get('server-timing') ?? '', /graph;dur=/)
+  const outside = await call('GET', `v1/vault/item?itemid=${id}`, {
+    headers: as('+15555550102')
+  })
+  assert.equal(outside.status, 404)
+})
+
+it('r7: a second person shares a session, and another person finds it by a plan word', async () => {
+  const D = '+15555550103'
+  const E = '+15555550104'
+  const session = (phone, stamp, body) =>
+    storage.put(
+      `people/${phone}/vault/Sessions/${stamp}.html`,
+      `<h1>${body}</h1>`
+    )
+  await session(D, '2026-12-16T10-00-00-000Z_shared', 'Graph memory plan')
+  await session(E, '2026-12-17T10-00-00-000Z_hidden', 'Graph memory plan')
+  for (let i = 0; i < 12; i++)
+    await session(
+      B,
+      `2026-12-01T10-00-${String(i).padStart(2, '0')}-000Z_own`,
+      'Graph memory plan'
+    )
+  const find = () =>
+    call('GET', 'v1/sessions?q=graph%20memory&limit=5', { headers: as(B) })
+  assert.doesNotMatch(await (await find()).text(), /shared/)
+  await storage.put(
+    `people/${D}/rights.html`,
+    `<ul><li itemscope itemtype="https://schema.org/DigitalDocumentPermission"><data itemprop="grantee" value="commons"></data><a itemprop="permissionType" href="https://schema.org/ReadPermission">read</a><a itemprop="about" href="/${D}/vault/Sessions/">sessions</a></li></ul>`
+  )
+  const found = await (await find()).text()
+  assert.match(found, /shared/)
+  assert.doesNotMatch(found, /hidden/)
+})
+
 it('an org note search lists only the note folders, never a data folder', async () => {
   await storage.put(
     'orgs/+team/data/stray.md',

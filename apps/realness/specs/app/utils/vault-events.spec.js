@@ -58,6 +58,42 @@ it('opens one stream with the reader token, and stops on request', async () => {
   expect(signals[0].aborted).toBe(true)
 })
 
+it('opens a new stream after a failed response', async () => {
+  vi.useFakeTimers()
+  try {
+    let calls = 0
+    const fetch = vi.fn(async () => {
+      calls++
+      if (calls <= 2) return { ok: false, status: 503, body: null }
+      return {
+        ok: true,
+        status: 200,
+        body: stream_of([`data: ${change('b.md')}\n\n`])
+      }
+    })
+    vi.stubGlobal('fetch', fetch)
+    const seen = []
+    const stop = await watch_vault(
+      path => seen.push(path),
+      async () => 'token'
+    )
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fetch).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(seen).toEqual(['b.md'])
+    stop()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(fetch).toHaveBeenCalledTimes(3)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('watches nothing when no one is signed in', async () => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)

@@ -33,26 +33,76 @@ export const read_events = async (stream, on_path) => {
   }
 }
 
+const RETRY_MIN_MS = 1000
+const RETRY_MAX_MS = 30_000
+
 /**
  * Watch the vault for writes. Resolves to a stop function; calling it closes
- * the stream. A signed-out reader gets a stop function that does nothing.
+ * the stream. A failed or ended stream opens a new one after a backoff. A
+ * signed-out reader gets a stop function that does nothing.
  * @param {(path: string) => void} on_path
  * @param {() => Promise<string | null>} token_for the reader's token
  * @param {typeof fetch} [fetcher]
  * @returns {Promise<() => void>}
  */
 export const watch_vault = async (on_path, token_for, fetcher = fetch) => {
-  const token = await token_for()
+  let token = await token_for()
   if (!token) return () => {}
-  const control = new AbortController()
-  fetcher('/v1/vault/events', {
-    headers: { authorization: `Bearer ${token}` },
-    signal: control.signal
-  })
-    .then(async response => {
-      if (!response.ok || !response.body) return
-      await read_events(response.body, on_path)
+  let stopped = false
+  /** @type {AbortController | null} */
+  let control = null
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let timer = null
+  /** @type {(() => void) | null} */
+  let wake = null
+  const stop = () => {
+    stopped = true
+    if (timer) clearTimeout(timer)
+    wake?.()
+    control?.abort()
+  }
+  const wait = ms =>
+    new Promise(resolve => {
+      wake = () => resolve(undefined)
+      timer = setTimeout(resolve, ms)
     })
-    .catch(() => {})
-  return () => control.abort()
+  const connect = async () => {
+    let failures = 0
+    while (!stopped) {
+      const current = new AbortController()
+      control = current
+      let opened = false
+      try {
+        const response = await fetcher('/v1/vault/events', {
+          headers: { authorization: `Bearer ${token}` },
+          signal: current.signal
+        })
+        if (response.ok && response.body) {
+          opened = true
+          failures = 0
+          await read_events(response.body, on_path)
+        }
+      } catch {}
+      if (stopped) return
+      if (!opened) failures++
+      const delay =
+        failures > 0
+          ? Math.min(RETRY_MIN_MS * (1 + Math.log2(failures)), RETRY_MAX_MS)
+          : RETRY_MIN_MS
+      await wait(delay)
+      if (stopped) return
+      /** @type {string | null} */
+      let next = null
+      try {
+        next = await token_for()
+      } catch {}
+      if (!next) {
+        stopped = true
+        return
+      }
+      token = next
+    }
+  }
+  void connect()
+  return stop
 }

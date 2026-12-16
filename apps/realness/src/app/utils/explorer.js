@@ -10,7 +10,7 @@ import { actor_tool } from './chat-actor.js'
 import { pi_tools } from './chat-pi-tools.js'
 import { shared_tool } from './chat-shared.js'
 import { page_once } from './chat-context.js'
-import { save_chat_session } from './chat-session.js'
+import { new_chat_session, save_chat_session } from './chat-session.js'
 import {
   on_plan_written,
   on_vault_write,
@@ -596,7 +596,7 @@ export const command = async input => {
 
 /** @param {{ name: string, args: string, token: () => Promise<string>, user_id: string }} input */
 const run_command = async ({ name, args, token, user_id }) => {
-  const { pi, root, harness } = await explorer(token, user_id)
+  const { pi, root, harness, database } = await explorer(token, user_id)
   const context = pi.BACKGROUND_CONTEXT
   if (name === 'stop') {
     await root.abort(context)
@@ -606,6 +606,7 @@ const run_command = async ({ name, args, token, user_id }) => {
     await root.abort(context)
     await root.reset(undefined, context)
     await root.waitForIdle(context)
+    new_chat_session(database)
     return { text: 'New session' }
   }
   if (name === 'compact') {

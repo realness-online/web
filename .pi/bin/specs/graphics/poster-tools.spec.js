@@ -8,6 +8,7 @@ import {
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { it } from 'node:test'
+import { person } from '../../lib/harness-settings.js'
 import { kind_of, list_sources, poster_paths_for, slices_of } from '../../lib/sources.js'
 import { chrome_path, data_url_of, frame_problem } from '../../lib/poster-driver.js'
 
@@ -36,7 +37,7 @@ it('sources sort by path, skip dotfiles, and name what each file is', t => {
     ]
   )
   assert.equal(kind_of('photo.webp'), 'image')
-  assert.deepEqual(poster_paths_for('/out', 'a/b.jpg'), { svg: '/out/a/b.jpg.svg', record: '/out/a/b.jpg.json' })
+  assert.deepEqual(poster_paths_for('/out', 'a/b.jpg'), { svg: '/out/a/b.jpg.svg' })
 })
 
 it('slices split work into near-equal runs and never more slices than items', () => {
@@ -80,10 +81,11 @@ it('make-posters --dry-run counts files without tracing', { skip: !chrome_path &
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /2 files under/)
   assert.match(result.stdout, /"image":\{"files":1/)
+  assert.ok(result.stdout.includes(`author ${person(root)}`))
 })
 
-it('gallery names a missing folder or posters.json before building anything', t => {
+it('gallery names a missing folder or missing posters before building anything', t => {
   assert.match(run('graphics/gallery.js', []).stderr, /usage: npm run gallery/)
   assert.match(run('graphics/gallery.js', [join(scratch(t), 'none')]).stderr, /not found/)
-  assert.match(run('graphics/gallery.js', [scratch(t)]).stderr, /no posters\.json/)
+  assert.match(run('graphics/gallery.js', [scratch(t)]).stderr, /no posters in/)
 })

@@ -12,6 +12,7 @@ import {
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { product_import } from '../lib/product.js'
+import { read_posters } from '../lib/sources.js'
 
 const { export_static } = await product_import('publish/view')
 
@@ -94,9 +95,9 @@ const setup = async () => {
 }
 
 const load = posters_dir => {
-  const records_file = join(posters_dir, 'posters.json')
-  if (!exists_sync(records_file)) fail(`no posters.json in ${posters_dir} - run npm run make:posters first`)
-  return JSON.parse(read_file_sync(records_file, 'utf8')).filter(record => record.poster)
+  const posters = read_posters(posters_dir).filter(poster => poster.source)
+  if (!posters.length) fail(`no posters in ${posters_dir} - run npm run make:posters first`)
+  return posters
 }
 
 const write_content = (posters_dir, records) => {
