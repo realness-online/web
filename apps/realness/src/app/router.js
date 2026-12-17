@@ -65,9 +65,10 @@ const routes = [
     beforeEnter: signed_in_first
   },
 
+  { path: '/vault/tools', redirect: '/vault/dashboard' },
   {
-    path: '/vault/tools',
-    component: () => import('@/views/Tools'),
+    path: '/vault/dashboard',
+    component: () => import('@/views/Dashboard'),
     meta: { note: true },
     beforeEnter: signed_in_first
   },

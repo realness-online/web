@@ -194,7 +194,7 @@ export const build_graph = (db, root, { after_rowid = 0 } = {}) => {
   db.exec("DELETE FROM graph_node WHERE kind != 'session'; DELETE FROM graph_link WHERE kind != 'touched';")
   const add_node = db.prepare('INSERT OR IGNORE INTO graph_node VALUES (?, ?, ?, ?)')
   const add_link = db.prepare('INSERT INTO graph_link VALUES (?, ?, ?, ?, ?)')
-  const drop_links = db.prepare("DELETE FROM graph_link WHERE kind = 'touched' AND from_id = ?")
+  const drop_links = db.prepare("DELETE FROM graph_link WHERE kind = 'touched' AND from_id = ? AND to_id = ?")
   for (const n of nodes) add_node.run(n.id, n.kind, n.label, n.file ?? null)
   for (const e of edges) add_link.run(e.from, e.to, e.kind, e.label ?? null, null)
   const has_turn = db.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = 'turn_fts'`).get()?.n
@@ -210,7 +210,7 @@ export const build_graph = (db, root, { after_rowid = 0 } = {}) => {
       for (const r of rows) {
         const from = `session:${r.session_id}`
         add_node.run(from, 'session', String(r.session_file), null)
-        drop_links.run(from)
+        drop_links.run(from, plan.id)
         add_link.run(from, plan.id, 'touched', `${r.turns} turns`, String(r.last))
         links++
       }

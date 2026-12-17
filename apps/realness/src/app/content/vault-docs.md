@@ -30,7 +30,7 @@ Write notes in markdown. Write machine state as HTML pages, one article per item
 ### Reference
 
 - [Commands](/vault/page#Areas/Realness/pages/commands.html) lists every command you can run, grouped by task.
-- [Tools](/vault/tools) lists the tool pages in the vault.
+- [Dashboard](/vault/dashboard) shows each open plan, its next step, and the notes that match it.
 - [Modules](/vault/page#Areas/Realness/pages/maps/modules.html) and [Ways in](/vault/page#Areas/Realness/pages/maps/ways-in.html) show how the system fits together.
 - [Keys](/vault/page#Areas/Realness/pages/key-layouts.html) shows the key layouts for this machine.
 

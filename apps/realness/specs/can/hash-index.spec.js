@@ -75,3 +75,31 @@ it('a lookup stays under 1 ms on disk and flat from 1k to 100k files', async () 
     `1k ${small.toFixed(3)} ms, 100k ${large.toFixed(3)} ms`
   )
 })
+
+it('a burst of changes to one piece pools into few writes, each further apart', async () => {
+  const { hash_index } = await import('#root/src/can/hash-index.js')
+  let stored = {}
+  const writes = []
+  const index = hash_index({
+    read: async () => ({ entries: structuredClone(stored), generation: 0 }),
+    write: async (_, entries) => {
+      writes.push(Date.now())
+      stored = entries
+    },
+    cool_ms: 40
+  })
+  const keys = Array.from({ length: 20 }, (_, i) => `people/+1/n${i}.md`)
+  await Promise.all(keys.map(key => index.moved(key, null, 'aa')))
+  assert.deepEqual(await index.find('people/+1/', 'aa'), keys.toSorted())
+  assert.equal(writes.length, 1)
+  await Promise.all(
+    ['x', 'y'].map(name => index.moved(`people/+1/${name}.md`, null, 'aa'))
+  )
+  await index.moved('people/+1/z.md', null, 'aa')
+  const gaps = writes.slice(1).map((at, i) => at - writes[i])
+  assert.ok(
+    gaps.every(gap => gap >= 35),
+    `gaps ${gaps}`
+  )
+  assert.ok(gaps.at(-1) > gaps[0], `gaps ${gaps}`)
+})

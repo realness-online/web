@@ -18,6 +18,7 @@ const RETRIES = 12
 const BACKOFF_MS = 20
 const MAX_DOUBLINGS = 6
 const HEX = 16
+const MAX_COOL_MS = 10_000
 
 const pause = attempt =>
   new Promise(done => {
@@ -52,21 +53,24 @@ export const piece_of = (scope, version) =>
  * @param {{
  *   read: (piece: string) => Promise<{ entries: Record<string, string[]>, generation: unknown }>,
  *   write: (piece: string, entries: Record<string, string[]>, generation: unknown) => Promise<void>,
- *   exclusive?: <T>(piece: string, work: () => Promise<T>) => Promise<T>
+ *   exclusive?: <T>(piece: string, work: () => Promise<T>) => Promise<T>,
+ *   cool_ms?: number
  * }} pieces
  */
 export const hash_index = ({
   read,
   write,
-  exclusive = (piece, work) => work()
+  exclusive = (piece, work) => work(),
+  cool_ms = 0
 }) => {
-  /** Read, change, write; a piece that moved underneath is read again. */
-  const change = (piece, edit) =>
+  /** Read, apply every edit, write once; a piece that moved underneath is read again. */
+  const apply = (piece, edits) =>
     exclusive(piece, async () => {
       /* eslint-disable no-await-in-loop -- each retry follows a lost race */
       for (let attempt = 0; attempt < RETRIES; attempt++) {
         const { entries, generation } = await read(piece)
-        if (!edit(entries)) return
+        const changed = edits.map(edit => edit(entries)).some(Boolean)
+        if (!changed) return
         try {
           return await write(piece, entries, generation)
         } catch (error) {
@@ -77,6 +81,53 @@ export const hash_index = ({
       /* eslint-enable no-await-in-loop */
       throw new Error(`index ${piece} kept moving`)
     })
+
+  /** @type {Map<string, { edits: Function[], waiters: { done: Function, fail: Function }[] }>} */
+  const pools = new Map()
+  /** @type {Map<string, { at: number, streak: number }>} */
+  const last_write = new Map()
+
+  /** The cool-off grows with the log of writes in a row, capped. */
+  const cool_of = streak =>
+    Math.min(MAX_COOL_MS, cool_ms * Math.log2(2 + streak))
+
+  const flush = async piece => {
+    const pool = pools.get(piece)
+    pools.delete(piece)
+    try {
+      await apply(piece, pool.edits)
+      for (const waiter of pool.waiters) waiter.done()
+    } catch (error) {
+      for (const waiter of pool.waiters) waiter.fail(error)
+    } finally {
+      const now = Date.now()
+      const before = last_write.get(piece)
+      const hot = before && now - before.at < 2 * cool_of(before.streak)
+      last_write.set(piece, { at: now, streak: hot ? before.streak + 1 : 0 })
+    }
+  }
+
+  /**
+   * The first change to a piece goes at once; changes in its cool-off pool
+   * into the next single write. A long burst waits longer between writes.
+   */
+  const change = (piece, edit) => {
+    if (!cool_ms) return apply(piece, [edit])
+    return new Promise((done, fail) => {
+      const pool = pools.get(piece)
+      if (pool) {
+        pool.edits.push(edit)
+        pool.waiters.push({ done, fail })
+        return
+      }
+      pools.set(piece, { edits: [edit], waiters: [{ done, fail }] })
+      const before = last_write.get(piece)
+      const wait = before
+        ? Math.max(0, before.at + cool_of(before.streak) - Date.now())
+        : 0
+      setTimeout(() => flush(piece), wait)
+    })
+  }
 
   const add = (key, version) => {
     const scope = index_scope(key)

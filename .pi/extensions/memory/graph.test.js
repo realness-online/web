@@ -188,6 +188,26 @@ test('a related link written as a vault address points at that plan', () => {
   rmSync(root, { recursive: true, force: true })
 })
 
+test('a session that touched two plans links to both, once each', () => {
+  const root = fixture()
+  const db = openIndex(join(root, 'memory.db'))
+  const add = (id, text) =>
+    db.prepare('INSERT INTO turn VALUES (?, ?, ?, ?, ?, ?)').run(id, 's1', 's1.jsonl', 'realness', '2026-12-02', text)
+  add('t1', 'edit vault/Projects/a-plan.md')
+  add('t2', 'edit vault/Projects/other.md')
+  build_graph(db, root)
+  build_graph(db, root)
+  const touched = db.prepare(
+    "SELECT to_id FROM graph_link WHERE kind = 'touched' AND from_id = 'session:s1' ORDER BY to_id"
+  )
+  assert.deepEqual(
+    touched.all().map(r => r.to_id),
+    ['/+1/plans/1', '/+1/plans/2']
+  )
+  db.close()
+  rmSync(root, { recursive: true, force: true })
+})
+
 test('a later build links only the turns that landed since the last one', () => {
   const root = fixture()
   const path = join(root, 'memory.db')

@@ -174,6 +174,9 @@ const hidden = name => name.startsWith(INDEX)
 /** Reads and writes an unguarded put makes before a lost race is an error. */
 const UNGUARDED_TRIES = 3
 
+/** GCS takes about one write a second to one object; index pieces cool off longer. */
+const INDEX_COOL_MS = 1500
+
 /**
  * The hash index, kept as pages in the bucket. One change per piece runs at a
  * time here, so files that share a version's piece wait instead of racing it
@@ -217,7 +220,8 @@ const gcs_index = ({ bucket, call, fail, object }) => {
       if (!response.ok && response.status !== HTTP.NOT_FOUND)
         await fail(`index ${piece}`, response)
     },
-    exclusive: (piece, work) => serial(piece, work)
+    exclusive: (piece, work) => serial(piece, work),
+    cool_ms: INDEX_COOL_MS
   })
 }
 
