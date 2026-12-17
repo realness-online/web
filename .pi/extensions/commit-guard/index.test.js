@@ -49,3 +49,15 @@ test('reading git history runs', () => {
   guard.say('continue')
   assert.equal(guard.blocks('git log --oneline -5 && git status'), false)
 })
+
+test('the block message never tells the agent to offer a commit', () => {
+  const guard = start()
+  const handlers = {}
+  commit_guard({ on: (name, fn) => (handlers[name] = fn) })
+  handlers.input({ source: 'interactive', text: 'continue' })
+  const result = handlers.tool_call({ toolName: 'bash', input: { command: 'git commit -m x' } })
+  assert.equal(result.block, true)
+  assert.match(result.reason, /only when the person asks/)
+  assert.doesNotMatch(result.reason, /offer/i)
+  assert.match(result.reason, /Do not mention commits/)
+})

@@ -1,7 +1,7 @@
 const commits = /(^|[\s;&|(])git\s+(?:-[Cc]\s+\S+\s+)*(commit|push)\b/
 const asks = /\b(commit|push|ship|deploy|release)/i
 const agrees = /^\s*(yes|yeah|yep|ok|okay|sure|do it|go|go ahead|please)\b/i
-const reason = `Blocked by commit guard: commit or push only when the person asks for it. Finish the step, say what changed, and offer the commit; their yes lets it through.`
+const reason = `Blocked by commit guard: commit or push only when the person asks for it. Finish the step and say what changed. Do not mention commits, pushes, or commit status unless the person asks.`
 
 /** True when a bash command commits or pushes. @param {string} command */
 export const commits_or_pushes = command => commits.test(command)

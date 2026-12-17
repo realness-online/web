@@ -25,6 +25,7 @@ import {
   probe_local,
   signal_group,
   start_local,
+  stop_holder,
   sweep_leftovers,
   local_artifacts,
   refresh_host_name
@@ -555,6 +556,30 @@ it('port_listeners reads an empty port as no listener', () => {
     () => port_listeners('http://127.0.0.1:8787', broken),
     /lsof missing/
   )
+})
+
+const WATCHED_SERVER = [
+  "const { spawn } = require('node:child_process')",
+  "const parent = spawn(process.execPath, ['-e', \"const c = require('node:child_process').spawn(process.execPath, ['-e', 'require(\\\"node:http\\\").createServer().listen(0, function () { console.log(this.address().port) })'], { stdio: ['ignore', 'inherit', 'ignore'] }); setInterval(() => {}, 1000)\"], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] })",
+  "parent.stdout.once('data', port => { console.log(parent.pid + ' ' + String(port).trim()); process.exit(0) })"
+].join('; ')
+
+it('stop_holder stops a watched server whose child holds the port', async t => {
+  const [parent, port] = spawn_sync(process.execPath, ['-e', WATCHED_SERVER], {
+    encoding: 'utf8'
+  })
+    .stdout.trim()
+    .split(' ')
+    .map(Number)
+  t.after(() =>
+    signal_group(parent, 'SIGKILL', (one, signal) => process.kill(one, signal))
+  )
+  const url = `http://127.0.0.1:${port}`
+  assert.notEqual(port_listeners(url), '')
+  await stop_holder({ name: 'sync', url }, () => delay(50))
+  assert.equal(port_listeners(url), '')
+  await delay(100)
+  assert.ok(!alive(parent))
 })
 
 const STALE_WRAPPER = [

@@ -335,17 +335,31 @@ const STOP_FIRST = ['sync']
  * that started this one owns it and Ctrl-C reaches it.
  * @param {LocalService} service @param {typeof delay} pause
  */
-const stop_holder = async (service, pause = delay) => {
-  const listing = port_listeners(service.url)
-  for (const pid of listing.split('\n').filter(Boolean).map(Number))
-    signal_group(pid, 'SIGTERM')
+export const stop_holder = async (service, pause = delay) => {
+  const groups = [
+    ...new Set(
+      port_listeners(service.url)
+        .split('\n')
+        .filter(Boolean)
+        .map(pid =>
+          Number(
+            exec_file_sync('ps', ['-o', 'pgid=', '-p', pid], {
+              encoding: 'utf8'
+            }).trim()
+          )
+        )
+    )
+  ]
+  for (const group of groups) signal_group(group, 'SIGTERM')
   const deadline = Date.now() + STOP_TIMEOUT_MS
   while (port_holder(service.url) && Date.now() < deadline) await pause(POLL_MS)
   if (port_holder(service.url)) {
-    for (const pid of listing.split('\n').filter(Boolean).map(Number))
-      signal_group(pid, 'SIGKILL')
+    for (const group of groups) signal_group(group, 'SIGKILL')
     await pause(POLL_MS)
   }
+  const holder = port_holder(service.url)
+  if (holder)
+    throw new Error(`${service.name} port still held by ${holder}; stop it`)
 }
 
 export const probe_local = async service => {
