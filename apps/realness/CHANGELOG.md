@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.1.5 - 2026-12-17
+
 - **Plans can be marked ongoing** - A plan carries `ongoing: true` and appears
   under an Ongoing filter, with an Ongoing label on its card.
 - **Plan views move into the header** - Work, Story, and Dashboard are one
