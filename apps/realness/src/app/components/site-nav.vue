@@ -43,6 +43,15 @@
       current:
         route?.path === '/vault' || Boolean(route?.path?.startsWith('/vault/+'))
     },
+    ...(current_user.value
+      ? [
+          {
+            name: 'Dashboard',
+            to: '/vault/dashboard',
+            current: starts('/vault/dashboard')
+          }
+        ]
+      : []),
     ...(advanced.value
       ? [
           {
