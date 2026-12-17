@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.1.6 - 2026-12-17
+
 - **The local stack stops the real sync group** - `npm run local` stops the watch parent that owns the old sync server, and fails with the holder named if the port stays taken.
 - **The commit guard stops asking for commits** - Its block message no longer tells the agent to offer a commit, and says to leave commits unmentioned unless asked.
 - **Vault docs wording** - The Account extras explanation reads more simply.
