@@ -134,60 +134,107 @@ describe('a5: the Waiting list on the Vault page', () => {
     expect(wrapper.find('section').exists()).toBe(false)
   })
 
-  it('shows a sync conflict with both paths and the three versions', async () => {
+  it('groups conflicts by burst and says what happened to each file', async () => {
     pages['Waiting.html'] = ''
-    pages.conflicts = item_html('sync-conflict', conflict)
+    pages.conflicts =
+      item_html('sync-conflict', {
+        ...conflict,
+        mine_size: '20',
+        theirs_size: '10',
+        mine_only: '3',
+        theirs_only: '0'
+      }) +
+      item_html('sync-conflict', {
+        ...conflict,
+        file: 'vault/Projects/seeq-hub/index.md',
+        copy: 'vault/Projects/seeq-hub/index.conflict.md',
+        found: '2026-12-16T10:10:00.000Z',
+        mine_size: '20',
+        theirs_size: '20',
+        mine_only: '2',
+        theirs_only: '1'
+      }) +
+      item_html('sync-conflict', {
+        ...conflict,
+        file: 'vault/old.md',
+        copy: 'vault/old.conflict.md',
+        found: '2026-12-10T10:00:00.000Z',
+        mine_size: '',
+        theirs_size: '5',
+        mine_only: '0',
+        theirs_only: '1'
+      })
     const wrapper = mount(Waiting)
     await flush_promises()
-    expect(wrapper.find('h2').text()).toBe('Sync conflicts to resolve')
-    expect(wrapper.find('h3').text()).toBe('note.md')
-    expect(wrapper.text()).toContain('vault/note.md')
-    expect(wrapper.text()).toContain('base-version')
-    expect(wrapper.text()).toContain('mac-version')
-    expect(wrapper.text()).toContain('cloud-version')
-    const labels = wrapper.findAll('button').map(button => button.text())
-    expect(labels).toEqual(['Keep mine', 'Keep theirs', 'Keep both'])
-  })
-
-  it('opening Compare both copies loads the Mac and cloud text', async () => {
-    pages['Waiting.html'] = ''
-    pages.conflicts = item_html('sync-conflict', conflict)
-    pages.preview =
-      item_html('conflict-side', { side: 'mine', text: 'mine\n' }) +
-      item_html('conflict-side', { side: 'theirs', text: 'theirs\n' })
-    const wrapper = mount(Waiting)
-    await flush_promises()
-    const details = wrapper.find('details')
-    details.element.open = true
-    await details.trigger('toggle')
-    await flush_promises()
-    expect(wrapper.findAll('pre').map(pre => pre.text())).toEqual([
-      'mine',
-      'theirs'
+    expect(wrapper.findAll('h3').map(h3 => h3.text())).toEqual([
+      'Note, seeq hub',
+      'Old'
     ])
-    const call = fetch.mock.calls.find(([url]) =>
-      url.startsWith('/v1/conflicts/preview')
+    expect(wrapper.text()).not.toContain('mac-version')
+    expect(wrapper.text()).toContain(
+      'The Mac copy has everything, plus 3 lines more.'
     )
-    expect(call[0]).toContain('file=vault%2Fnote.md')
-    expect(call[0]).toContain('copy=vault%2Fnote.conflict.md')
+    expect(wrapper.text()).toContain(
+      '2 lines only on the Mac, 1 line only in the cloud'
+    )
+    expect(wrapper.text()).toContain('You deleted this on the Mac.')
+    const labels = wrapper.findAll('li li button').map(button => button.text())
+    expect(labels).toEqual([
+      'Keep the Mac copy',
+      'Keep both as two files',
+      'Keep the Mac copy',
+      'Use the cloud copy',
+      'Leave it deleted',
+      'Bring it back'
+    ])
   })
 
-  it('Keep theirs asks to confirm, then resolves and clears the card', async () => {
+  it('a safe choice runs at once and says what it did', async () => {
     pages['Waiting.html'] = ''
-    pages.conflicts = item_html('sync-conflict', conflict)
+    pages.conflicts = item_html('sync-conflict', {
+      ...conflict,
+      mine_size: '20',
+      theirs_size: '10',
+      mine_only: '3',
+      theirs_only: '0'
+    })
+    const wrapper = mount(Waiting)
+    await flush_promises()
+    await wrapper.find('li li button').trigger('click')
+    await flush_promises()
+    const sent = fetch.mock.calls.find(
+      ([url]) => url === '/v1/conflicts/resolve'
+    )
+    expect(JSON.parse(sent[1].body).choice).toBe('mine')
+    expect(wrapper.find('[role=status]').text()).toBe(
+      'Kept the Mac copy. The cloud now matches it.'
+    )
+  })
+
+  it('a choice that loses lines names the loss before it runs', async () => {
+    pages['Waiting.html'] = ''
+    pages.conflicts = item_html('sync-conflict', {
+      ...conflict,
+      mine_size: '20',
+      theirs_size: '20',
+      mine_only: '2',
+      theirs_only: '1'
+    })
     const wrapper = mount(Waiting)
     await flush_promises()
     await wrapper
       .findAll('button')
-      .find(button => button.text() === 'Keep theirs')
+      .find(button => button.text() === 'Use the cloud copy')
       .trigger('click')
     expect(
       fetch.mock.calls.some(([url]) => url === '/v1/conflicts/resolve')
     ).toBe(false)
-    expect(wrapper.text()).toContain('Replace the Mac copy')
     await wrapper
       .findAll('button')
-      .find(button => button.text() === 'Confirm')
+      .find(
+        button =>
+          button.text() === 'Use the cloud copy, lose 2 lines from the Mac'
+      )
       .trigger('click')
     await flush_promises()
     const sent = fetch.mock.calls.find(
@@ -199,6 +246,29 @@ describe('a5: the Waiting list on the Vault page', () => {
       found: conflict.found,
       choice: 'theirs'
     })
-    expect(wrapper.find('section').exists()).toBe(false)
+    expect(wrapper.text()).toContain('The Mac now has the cloud copy.')
+  })
+
+  it('opening the differing lines shows them as words', async () => {
+    pages['Waiting.html'] = ''
+    pages.conflicts = item_html('sync-conflict', {
+      ...conflict,
+      mine_only: '1',
+      theirs_only: '0',
+      mine_size: '9',
+      theirs_size: '5'
+    })
+    pages.preview =
+      item_html('conflict-side', {
+        side: 'mine',
+        text: 'same\n<b>mine</b>\n'
+      }) + item_html('conflict-side', { side: 'theirs', text: 'same\n' })
+    const wrapper = mount(Waiting)
+    await flush_promises()
+    const details = wrapper.find('details')
+    details.element.open = true
+    await details.trigger('toggle')
+    await flush_promises()
+    expect(wrapper.findAll('details li').map(li => li.text())).toEqual(['mine'])
   })
 })

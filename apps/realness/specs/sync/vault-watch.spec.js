@@ -3,10 +3,14 @@
  */
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { vault_path, watch_vault_disk } from '#root/src/sync/vault-watch.js'
+import {
+  vault_path,
+  watch_orgs_disk,
+  watch_vault_disk
+} from '#root/src/sync/vault-watch.js'
 import { out_path } from '#root/lib/output.js'
 
 const OWNER = '+15555550100'
@@ -40,16 +44,21 @@ const heard = (events, ms = 2000) =>
 it('a note saved on disk is indexed and announced within two seconds', async () => {
   const { root, vault, index } = await make()
   const events = []
+  const notes = []
   const watcher = watch_vault_disk({
     dir: vault,
     index,
     owner: OWNER,
-    events: { send: path => events.push(path) }
+    events: { send: path => events.push(path) },
+    on_note: key => notes.push(key)
   })
   try {
     await writeFile(join(vault, 'Projects/realness-hosting.md'), '# Hosting\n')
     const paths = await heard(events)
     assert.deepEqual(paths, [vault_path(OWNER, 'Projects/realness-hosting.md')])
+    assert.deepEqual(notes, [
+      `people/${OWNER}/vault/Projects/realness-hosting.md`
+    ])
     const db = new DatabaseSync(index)
     try {
       const row = db
@@ -95,6 +104,37 @@ it('a folder plan takes its folder for a title, and a deleted note leaves the in
     await rm(file)
     await heard(events, 15000)
     assert.equal(title_of(path), undefined)
+  } finally {
+    watcher.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('an org plan moved to archive asks the graph to rebuild', async () => {
+  const { root } = await make()
+  const orgs = join(root, 'orgs', '+realness')
+  const projects = join(orgs, 'Projects')
+  const archive = join(orgs, 'Archive', 'Projects')
+  await mkdir(projects, { recursive: true })
+  await mkdir(archive, { recursive: true })
+  const notes = []
+  let watcher = watch_orgs_disk({
+    dir: join(root, 'orgs'),
+    on_note: key => notes.push(key)
+  })
+  try {
+    const plan_path = join(projects, 'sync-service.md')
+    await writeFile(plan_path, '# Sync Service\n')
+    await heard(notes, 3000)
+    notes.length = 0
+    watcher.close()
+    watcher = watch_orgs_disk({
+      dir: join(root, 'orgs'),
+      on_note: key => notes.push(key)
+    })
+    await rename(plan_path, join(archive, 'sync-service.md'))
+    await heard(notes, 3000)
+    assert.ok(notes.includes('orgs/+realness/Archive/Projects/sync-service.md'))
   } finally {
     watcher.close()
     await rm(root, { recursive: true, force: true })

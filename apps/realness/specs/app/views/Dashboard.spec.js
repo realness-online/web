@@ -40,7 +40,14 @@ const PAGE = `<!doctype html><html itemtype="https://schema.org/WebPage"><body><
 after_each(() => vi.unstubAllGlobals())
 
 const at_page = () =>
-  mount(Dashboard, { global: { stubs: { 'router-link': true } } })
+  mount(Dashboard, {
+    global: {
+      stubs: {
+        'router-link': true,
+        Transition: { template: '<slot />' }
+      }
+    }
+  })
 
 describe('@/views/Dashboard', () => {
   it('shows each open plan with its next step and matching notes', async () => {
@@ -65,6 +72,100 @@ describe('@/views/Dashboard', () => {
     expect(plan.get('[itemprop="citation"] a').attributes('href')).toBe(
       '/vault/+1/sources/1'
     )
+  })
+
+  it('files a clipping inside the waiting card and shows the next', async () => {
+    const waiting_page = PAGE.replace(
+      '<article itemscope itemtype="https://schema.org/Plan"',
+      `<article itemscope itemtype="https://schema.org/ItemList" data-kind="waiting">
+        <header><h2>Waiting for you</h2><small>2 clippings need a folder</small></header>
+        <ul><li><a href="/vault/+1/sources/1">Clip A</a></li></ul>
+        <p><a href="/vault?dashboard&clippings=1" data-action="file-clippings">File clippings</a></p>
+      </article>
+      <article itemscope itemtype="https://schema.org/Plan"`
+    )
+    const list = `<section id="clippings-work">
+      <p data-count="2">2 clippings need a folder</p>
+      <ul data-folders><li>Resources/AI/News<small data-sample>Ollama</small></li><li>Resources/Art<small data-sample>Posters</small></li></ul>
+      <article itemscope itemtype="/Clipping" itemid="/+1/sources/1">
+        <dl>
+          <dt>title</dt><dd><span itemprop="name">Clip A</span></dd>
+          <dt>source</dt><dd><span itemprop="url">https://example.com/a</span></dd>
+          <dt>description</dt><dd><span itemprop="description">First clip</span></dd>
+          <dt>file</dt><dd><span itemprop="file">Clippings/A.md</span></dd>
+          <dt>folder</dt><dd><span itemprop="folder">Resources/AI/News</span></dd>
+          <dt>confidence</dt><dd><span itemprop="confidence">0.72</span></dd>
+          <dt>kind</dt><dd><span itemprop="kind">article</span></dd>
+        </dl>
+      </article>
+      <article itemscope itemtype="/Clipping" itemid="/+1/sources/2">
+        <dl>
+          <dt>title</dt><dd><span itemprop="name">Clip B</span></dd>
+          <dt>source</dt><dd><span itemprop="url">https://example.com/b</span></dd>
+          <dt>description</dt><dd><span itemprop="description">Second clip</span></dd>
+          <dt>file</dt><dd><span itemprop="file">Clippings/B.md</span></dd>
+          <dt>folder</dt><dd><span itemprop="folder">Resources/Art</span></dd>
+          <dt>confidence</dt><dd><span itemprop="confidence">0.6</span></dd>
+          <dt>kind</dt><dd><span itemprop="kind">article</span></dd>
+        </dl>
+      </article>
+    </section>`
+    const fetch = vi.fn(async (url, options = {}) => {
+      if (url === '/v1/vault/clippings') {
+        return { ok: true, status: 200, text: async () => list }
+      }
+      if (url === '/v1/vault/clippings/file') {
+        return { ok: true, status: 204, text: async () => '' }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          note_html({
+            path: 'Areas/Realness/pages/dashboard.html',
+            text: waiting_page
+          })
+      }
+    })
+    vi.stubGlobal('fetch', fetch)
+    const page = at_page()
+    await flush_promises()
+    const card = () => page.get('article[aria-label="Waiting for you"]')
+    expect(page.findAll('article[data-kind="waiting"]')).toHaveLength(1)
+    expect(card().get('header small').text()).toBe('2 clippings need a folder')
+    expect(card().text()).toContain('Clip A')
+    expect(card().text()).toContain('example.com')
+    const guess = card().get('button[data-guess]')
+    expect(guess.text()).toContain('AI/News')
+    expect(guess.text()).toContain("Jev's pick 72%")
+    expect(guess.text()).toContain('with Ollama')
+    expect(card().find('select').exists()).toBe(false)
+    await card().get('nav[aria-label="Another folder"] button').trigger('click')
+    const area = card()
+      .findAll('nav[aria-label="Areas"] button')
+      .find(button => button.text() === 'Art')
+    await area.trigger('click')
+    expect(card().get('menu[aria-label="Folders in area"]').text()).toContain(
+      'with Posters'
+    )
+    await guess.trigger('click')
+    await flush_promises()
+    expect(fetch).toHaveBeenCalledWith(
+      '/v1/vault/clippings/file',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          path: 'Clippings/A.md',
+          folder: 'Resources/AI/News',
+          kind: 'article'
+        })
+      })
+    )
+    expect(card().get('header small').text()).toBe('1 clipping needs a folder')
+    expect(card().text()).toContain('Filed in AI/News')
+    expect(card().text()).toContain('Clip B')
+    expect(card().find('button[data-guess]').text()).toContain('Art')
+    expect(card().text()).toContain('AI/News')
   })
 
   it('says when the dashboard will not load', async () => {

@@ -23,6 +23,7 @@
       <pre v-else-if="plan.diagram" class="mermaid">{{ plan.diagram }}</pre>
     </figure>
     <span v-if="plan.area" itemprop="genre">{{ plan.area }}</span>
+    <data v-if="plan.ongoing" value="ongoing">Ongoing</data>
     <span
       v-if="running"
       role="img"
@@ -46,6 +47,14 @@
       <a :href="`/?actor=${plan.actor}&chat`">Chat</a>
       <a :href="`/terminal?actor=${plan.actor}`">Terminal</a>
     </nav>
+    <nav v-if="nested?.length" aria-label="Nested plans">
+      <a
+        v-for="inner in nested"
+        :key="inner.path"
+        :href="`/vault${inner.itemid}${story ? '?view=story' : ''}`"
+        >{{ inner.title }}</a
+      >
+    </nav>
   </article>
 </template>
 
@@ -65,7 +74,8 @@
   const props = defineProps({
     plan: { type: Object, required: true },
     running: { type: Boolean, default: false },
-    story: { type: Boolean, default: false }
+    story: { type: Boolean, default: false },
+    nested: { type: Array, default: () => [] }
   })
 
   const article = ref(null)
@@ -103,6 +113,23 @@
 </script>
 
 <style lang="stylus">
+  nav[aria-label='Nested plans'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--base-line) * 0.35) var(--base-line);
+    margin-block-start: calc(var(--base-line) * 0.5);
+    font-size: 0.75rem;
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+
+      &:hover {
+        color: var(--emphasis);
+      }
+    }
+  }
+
   section[itemprop='abstract'] img {
     display: block;
     max-inline-size: 12rem;

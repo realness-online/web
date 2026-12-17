@@ -6,7 +6,7 @@
         <header>
           <h3>{{ group.name }}</h3>
           <p>
-            Actor <code>{{ group.actor }}</code> changed
+            An actor changed
             {{ count_files(group.files) }},
             <time :datetime="group.latest">{{ when(group.latest) }}</time>
           </p>
@@ -77,72 +77,95 @@
     </template>
     <template v-if="conflicts.length">
       <h2>Sync conflicts to resolve</h2>
-      <article v-for="conflict in conflicts" :key="conflict_key(conflict)">
+      <article v-for="group in conflict_groups" :key="group.key">
         <header>
-          <h3>{{ name_of(conflict.file) }}</h3>
-          <p>
-            Found
-            <time :datetime="conflict.found">{{ when(conflict.found) }}</time>
-          </p>
-          <p><code>{{ conflict.file }}</code></p>
+          <h3>{{ group.name }}</h3>
+          <time :datetime="group.found">{{ when(group.found) }}</time>
         </header>
-        <ul>
-          <li>Last agreed <code>{{ conflict.was }}</code></li>
-          <li>Mac copy <code>{{ conflict.here }}</code></li>
-          <li>Cloud copy <code>{{ conflict.there }}</code></li>
-        </ul>
-        <menu>
+        <menu v-if="safe_left(group).length > 1">
           <li>
-            <button type="button" @click="pick(conflict, 'mine')">
-              Keep mine
-            </button>
-          </li>
-          <li>
-            <button type="button" @click="pick(conflict, 'theirs')">
-              Keep theirs
-            </button>
-          </li>
-          <li>
-            <button type="button" @click="pick(conflict, 'both')">
-              Keep both
+            <button type="button" @click="settle_all(group)">
+              Do the best thing for all {{ safe_left(group).length }}
             </button>
           </li>
         </menu>
-        <div v-if="picked[conflict_key(conflict)]" class="confirm">
-          <p>
-            {{ confirm_text(picked[conflict_key(conflict)]) }}
-            <code>{{ conflict.copy }}</code>
-          </p>
-          <menu>
-            <li>
-              <button
-                type="button"
-                :disabled="busy_conflict[conflict_key(conflict)]"
-                @click="confirm(conflict)">
-                Confirm
-              </button>
-            </li>
-            <li>
-              <button type="button" @click="cancel(conflict)">Cancel</button>
-            </li>
-          </menu>
-        </div>
-        <p v-if="failed_conflict[conflict_key(conflict)]" role="status">
-          {{ failed_conflict[conflict_key(conflict)] }}
-        </p>
-        <details @toggle="look_conflict(conflict, $event)">
-          <summary>
-            Compare both copies
-            <code>{{ conflict.copy }}</code>
-          </summary>
-          <template v-if="previews[conflict_key(conflict)]">
-            <h4>Mac copy</h4>
-            <pre>{{ previews[conflict_key(conflict)].mine }}</pre>
-            <h4>Cloud copy</h4>
-            <pre>{{ previews[conflict_key(conflict)].theirs }}</pre>
-          </template>
-          <p v-else>Loading...</p>
-        </details>
+        <ol>
+          <li v-for="conflict in group.conflicts" :key="conflict_key(conflict)">
+            <h4 :title="conflict.file">
+              {{ describe_file(conflict.file).name }}
+            </h4>
+            <p v-if="done[conflict_key(conflict)]" role="status">
+              {{ done_text(done[conflict_key(conflict)]) }}
+            </p>
+            <template v-else>
+              <p>{{ advise(conflict).situation }}</p>
+              <menu v-if="asking[conflict_key(conflict)]">
+                <li>
+                  <button
+                    type="button"
+                    :disabled="working[conflict_key(conflict)]"
+                    @click="
+                      settle(conflict, asking[conflict_key(conflict)].choice)
+                    ">
+                    {{ asking[conflict_key(conflict)].label }}, lose
+                    {{ asking[conflict_key(conflict)].loses }}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    @click="delete asking[conflict_key(conflict)]">
+                    Cancel
+                  </button>
+                </li>
+              </menu>
+              <menu v-else>
+                <li
+                  v-for="option in advise(conflict).choices"
+                  :key="option.choice">
+                  <button
+                    type="button"
+                    :disabled="working[conflict_key(conflict)]"
+                    @click="choose(conflict, option)">
+                    {{ option.label }}
+                  </button>
+                </li>
+              </menu>
+              <p v-if="failed_conflict[conflict_key(conflict)]" role="status">
+                {{ failed_conflict[conflict_key(conflict)] }}
+              </p>
+              <details
+                v-if="
+                  Number(conflict.mine_only) || Number(conflict.theirs_only)
+                "
+                @toggle="look_conflict(conflict, $event)">
+                <summary>See the lines that differ</summary>
+                <template v-if="previews[conflict_key(conflict)]">
+                  <template
+                    v-for="[side, label] in [
+                      ['mine', 'Only on the Mac'],
+                      ['theirs', 'Only in the cloud']
+                    ]"
+                    :key="side">
+                    <h5 v-if="previews[conflict_key(conflict)][side].length">
+                      {{ label }}
+                    </h5>
+                    <ul>
+                      <li
+                        v-for="(line, i) in previews[conflict_key(conflict)][
+                          side
+                        ].slice(0, 20)"
+                        :key="i">
+                        {{ line }}
+                      </li>
+                    </ul>
+                  </template>
+                </template>
+                <p v-else>Loading...</p>
+              </details>
+            </template>
+          </li>
+        </ol>
       </article>
     </template>
   </section>
@@ -150,11 +173,16 @@
 
 <script setup>
   import { computed, onMounted as mounted, reactive, ref } from 'vue'
+  import { only_lines } from '#root/lib/only-lines.js'
   import { settled_token } from '@/utils/settled-user'
   import {
     announce_count,
     conflict_texts,
     decide,
+    advise,
+    describe_file,
+    done_text,
+    group_conflicts,
     group_waiting,
     held_text,
     load_conflicts,
@@ -175,13 +203,10 @@
   /** @type {Record<string, { mine: string, theirs: string }>} */
   const previews = reactive({})
   /** @type {Record<string, string>} */
-  const picked = reactive({})
-  /** @type {Record<string, boolean>} */
-  const busy_conflict = reactive({})
-  /** @type {Record<string, string>} */
   const failed_conflict = reactive({})
 
   const groups = computed(() => group_waiting(changes.value))
+  const conflict_groups = computed(() => group_conflicts(conflicts.value))
   /** @param {number} count */
   const count_files = count => `${count} ${count === 1 ? 'file' : 'files'}`
 
@@ -194,15 +219,6 @@
     })
 
   const conflict_key = conflict => `${conflict.file}\n${conflict.copy}`
-  const name_of = path => path.split('/').at(-1) ?? path
-
-  const confirm_text = choice =>
-    ({
-      mine: 'Keep the Mac copy and delete ',
-      theirs: 'Replace the Mac copy with the cloud copy, then delete ',
-      both: 'Keep both files and dismiss this conflict; '
-    })[choice] ?? ''
-
   const load = async () => {
     const token = await settled_token()
     const [next_changes, next_conflicts] = await Promise.all([
@@ -217,35 +233,54 @@
   const look_conflict = async (conflict, event) => {
     const key = conflict_key(conflict)
     if (!event.target.open || previews[key]) return
-    previews[key] = await conflict_texts(await settled_token(), conflict)
+    const texts = await conflict_texts(await settled_token(), conflict)
+    previews[key] = only_lines(texts.mine, texts.theirs)
   }
 
-  const pick = (conflict, choice) => {
+  /** @type {Record<string, string>} */
+  const done = reactive({})
+  /** @type {Record<string, { choice: string, label: string, loses: string }>} */
+  const asking = reactive({})
+  /** @type {Record<string, boolean>} */
+  const working = reactive({})
+
+  const safe_left = group =>
+    group.conflicts.filter(
+      conflict =>
+        !done[conflict_key(conflict)] && !advise(conflict).choices[0].loses
+    )
+
+  const settle = async (conflict, choice) => {
     const key = conflict_key(conflict)
-    failed_conflict[key] = ''
-    picked[key] = choice
-  }
-
-  const cancel = conflict => {
-    delete picked[conflict_key(conflict)]
-  }
-
-  const confirm = async conflict => {
-    const key = conflict_key(conflict)
-    busy_conflict[key] = true
+    working[key] = true
     failed_conflict[key] = ''
     const taken = await resolve_conflict(
       await settled_token(),
-      picked[key],
+      choice,
       conflict
     )
-    busy_conflict[key] = false
+    working[key] = false
+    delete asking[key]
     if (!taken) {
-      failed_conflict[key] = 'That conflict could not be saved.'
+      failed_conflict[key] = 'That could not be saved. Try again.'
       return
     }
-    delete picked[key]
-    await load()
+    done[key] = choice
+    announce_count(
+      changes.value.length +
+        conflicts.value.filter(item => !done[conflict_key(item)]).length
+    )
+  }
+
+  const choose = (conflict, option) => {
+    if (option.loses) asking[conflict_key(conflict)] = option
+    else settle(conflict, option.choice)
+  }
+
+  const settle_all = async group => {
+    for (const conflict of [...safe_left(group)].reverse())
+      // eslint-disable-next-line no-await-in-loop -- a leftover copy resolves before the file it copies
+      await settle(conflict, advise(conflict).choices[0].choice)
   }
 
   const look = async (change, event) => {
@@ -283,22 +318,27 @@
     margin: 0 auto calc(var(--base-line) * 2);
     padding-inline: var(--base-line);
     color: var(--contrast);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: var(--base-line);
+    align-items: start;
 
     h2 {
-      margin-block-end: var(--base-line);
+      grid-column: 1 / -1;
+      margin-block: var(--base-line) 0;
     }
 
     & > article {
-      display: grid;
-      grid-template-columns: minmax(12rem, 1fr) 2fr auto;
-      grid-template-areas: 'head facts act' 'files files files';
-      gap: calc(var(--base-line) * 0.25) var(--base-line);
-      align-items: start;
-      padding-block: calc(var(--base-line) * 0.75);
-      border-block-start: 1px solid var(--muted-text);
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--base-line) * 0.5);
+      min-inline-size: 0;
+      padding: calc(var(--base-line) * 0.75);
+      border: 1px solid var(--muted-text);
+      border-radius: calc(var(--base-line) * 0.5);
+      overflow-wrap: anywhere;
 
       & > header {
-        grid-area: head;
         display: block;
 
         h3 {
@@ -315,21 +355,58 @@
       }
 
       & > ul {
-        grid-area: facts;
+        display: grid;
+        gap: calc(var(--base-line) * 0.25);
         margin: 0;
         padding: 0;
         list-style: none;
         font-size: smaller;
       }
 
-      & > menu {
-        grid-area: act;
+      & > ol {
+        display: grid;
+        gap: calc(var(--base-line) * 0.75);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        & > li {
+          display: grid;
+          gap: calc(var(--base-line) * 0.25);
+        }
+
+        h4,
+        p {
+          margin: 0;
+        }
+
+        h4 {
+          font-size: inherit;
+          font-weight: 600;
+        }
+
+        p {
+          font-size: smaller;
+          color: var(--muted-text);
+        }
+
+        p[role='status'] {
+          color: var(--contrast);
+        }
+
+        h5 {
+          margin: calc(var(--base-line) * 0.25) 0 0;
+          font-size: inherit;
+        }
+
+        details ul {
+          margin: 0;
+          padding-inline-start: var(--base-line);
+        }
       }
 
-      & > p[role='status'],
-      & > .confirm,
-      & > details {
-        grid-column: 1 / -1;
+      & > menu {
+        flex-wrap: wrap;
       }
 
       .confirm {
@@ -365,6 +442,17 @@
       border-color: var(--accent);
     }
 
+    small {
+      display: flex;
+      gap: calc(var(--base-line) * 0.5);
+      color: var(--muted-text);
+
+      [data-more] {
+        color: var(--contrast);
+        font-weight: 600;
+      }
+    }
+
     time,
     code {
       color: inherit;
@@ -398,11 +486,5 @@
       }
     }
 
-    @media (max-width: 40rem) {
-      & > article {
-        grid-template-columns: 1fr;
-        grid-template-areas: 'head' 'facts' 'act' 'files';
-      }
-    }
   }
 </style>

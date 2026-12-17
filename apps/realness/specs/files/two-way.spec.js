@@ -172,6 +172,20 @@ it('both moving keeps the Mac copy and the cloud copy as a conflict file', async
   ])
 })
 
+it('a conflict copy both sides moved never gets a copy of its own', async t => {
+  const run = await mac(t)
+  await run.put('vault/note.conflict.md', 'a copy\n')
+  await run.sync()
+  await run.put('vault/note.conflict.md', 'edited here\n')
+  await run.store.put(
+    `${base}vault/note.conflict.md`,
+    Buffer.from('edited there\n')
+  )
+  await run.sync()
+  assert.equal(await run.local('vault/note.conflict.md'), 'edited here\n')
+  assert.deepEqual(await readdir(join(run.root, 'vault')), ['note.conflict.md'])
+})
+
 it('a conflict copy is recorded with the three versions and the run', async t => {
   const run = await mac(t)
   await run.put('quarantine/x.md', 'first\n')

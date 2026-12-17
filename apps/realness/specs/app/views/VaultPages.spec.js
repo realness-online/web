@@ -10,7 +10,7 @@ describe('vault docs', () => {
     expect(links).toEqual([
       '/vault',
       '/vault/page#Areas/Realness/pages/commands.html',
-      '/vault/tools',
+      '/vault/dashboard',
       '/vault/page#Areas/Realness/pages/maps/modules.html',
       '/vault/page#Areas/Realness/pages/maps/ways-in.html',
       '/vault/page#Areas/Realness/pages/key-layouts.html'

@@ -286,7 +286,8 @@ nav[aria-label='Plans by area'] {
 }
 
 article {
-  > [itemprop='genre'] {
+  > [itemprop='genre'],
+  > data[value='ongoing'] {
     display: block;
     max-width: var(--max-width);
     margin: calc(var(--base-line) * 0.5) auto 0;

@@ -45,6 +45,19 @@ it('a .gz key is gzip on disk yet serves plain bytes and the plain version', asy
   assert.equal(stored.subarray(0, 2).toString('hex'), '1f8b')
 })
 
+it('png and pdf stay raw under a .gz key and read back plain', async () => {
+  const dir = `${base}${randomUUID()}`
+  const store = disk(dir)
+  for (const key of ['people/+1/a.png.gz', 'people/+1/b.pdf.gz']) {
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+    const version = await store.put(key, bytes)
+    assert.deepEqual((await store.get(key)).body, bytes)
+    assert.equal(await store.stat(key), version)
+    const stored = await readFile(join(dir, key))
+    assert.deepEqual(stored, bytes)
+  }
+})
+
 it('other keys keep their bytes as given', async () => {
   const store = disk(`${base}${randomUUID()}`)
   const binary = Buffer.from([0x1f, 0x8b, 1, 2, 3])

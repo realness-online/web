@@ -174,3 +174,21 @@ it('restart rebuilds the image only when its actor label differs from the Mac', 
   assert.equal(image_stale({ seed: {} }, 'abc'), true)
   assert.equal(image_stale(null, 'abc'), true)
 })
+
+it('a running halo is kept only on the asked runtime with the Mac actor code', async () => {
+  const { halo_current } = await import('../../src/control/local-runtime.js')
+  const env = { RUNTIME: 'box' }
+  assert.equal(
+    halo_current({ runtime: 'box', seed: { code: 'abc' } }, 'abc', env),
+    true
+  )
+  assert.equal(
+    halo_current({ runtime: 'box', seed: { code: 'old' } }, 'abc', env),
+    false
+  )
+  assert.equal(halo_current({ runtime: 'box', seed: {} }, 'abc', env), false)
+  assert.equal(
+    halo_current({ runtime: 'firecracker', seed: { code: 'abc' } }, 'abc', env),
+    false
+  )
+})

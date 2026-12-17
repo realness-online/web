@@ -203,7 +203,7 @@ const plan_list = async source => {
     ...(await Promise.all(PLAN_FOLDERS.map(folder => source.list(folder))))
   )
   return Object.entries(listed)
-    .filter(([path]) => PLAN_PATH.test(path))
+    .filter(([path]) => PLAN_PATH.test(path) && !path.includes('/vault/'))
     .sort(([, a], [, b]) => b.updated.localeCompare(a.updated))
     .map(([path, { updated }]) =>
       plan_listed(

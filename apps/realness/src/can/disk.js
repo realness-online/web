@@ -12,7 +12,8 @@
  *
  * The bytes are the truth: a version is their hash, never stored. A body
  * sent with `encoding: 'gzip'` is unpacked before it lands. A `.gz` key is
- * gzip at rest: a gzip body is kept as sent, a plain one is zipped, reads
+ * gzip at rest, except already-compressed media (PNG, PDF, and the like):
+ * a gzip body is kept as sent, a plain one is zipped, reads
  * unpack it, its version is the plain bytes' hash, and
  * `get(key, { raw: true })` hands back the stored bytes.
  * Conflict checks hash the bytes at write time; listings reuse a hash while
@@ -59,6 +60,8 @@ const missing = error => ['ENOENT', 'ENOTDIR', 'EISDIR'].includes(error.code)
 
 const GZIP_MAGIC = Buffer.from('1f8b', 'hex')
 const GZ = /\.gz$/
+const COMPRESSED =
+  /\.(png|jpe?g|gif|webp|avif|pdf|zip|mp3|mp4|mov|webm|woff2?)$/i
 
 /** Unpack a `.gz` body; others pass through. */
 const to_plain = (key, body) =>
@@ -233,13 +236,17 @@ export const disk = root_path => {
 
   /**
    * `sent` is the gzip a client sent for a `.gz` key, kept as it came.
+   * Already-compressed media stay raw even under a `.gz` key.
    * @param {string} key
    * @param {Buffer | string} body
    * @param {Record<string, string>} [meta]
    * @param {Buffer | null} [sent]
    */
   const write = async (key, body, meta, sent = null) => {
-    const stored = GZ.test(key) ? (sent ?? gzip_sync(Buffer.from(body))) : body
+    const stored =
+      GZ.test(key) && !COMPRESSED.test(key.replace(GZ, ''))
+        ? (sent ?? gzip_sync(Buffer.from(body)))
+        : body
     await atomic_write(at(key), stored)
     if (meta !== undefined) await write_meta(key, meta)
     return version_of(Buffer.from(body))

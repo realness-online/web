@@ -116,6 +116,7 @@ const COUNTS = [
     title: 'Halfway',
     area: 'SEEQ',
     source: 'org',
+    ongoing: true,
     diagram: null,
     nodes: { open: 5, done: 3, active: [], blocked: [] }
   },
@@ -267,6 +268,34 @@ describe('@/views/Planning', () => {
     expect(covers[1].find('pre.mermaid').exists()).toBe(false)
   })
 
+  it('keeps nested plans on their root project card', async () => {
+    at('')
+    respond([
+      PLANS[0],
+      {
+        ...PLANS[1],
+        path: 'people/+1555/vault/Projects/seeq-leads/index.md'
+      },
+      {
+        itemid: '/+1555/plans/10',
+        path: 'people/+1555/vault/Projects/seeq-leads/poster-1/index.md',
+        title: 'Poster one',
+        area: 'SEEQ',
+        diagram: null,
+        nodes: { open: 0, done: 1, active: [], blocked: [] }
+      }
+    ])
+    const page = at_page()
+    await flush_promises()
+    const covers = page.findAll('section > article')
+    expect(covers.length).toBe(2)
+    const nested = page
+      .get('nav[aria-label="Nested plans"]')
+      .findAll('a')
+      .map(link => [link.text(), link.attributes('href')])
+    expect(nested).toEqual([['Poster one', '/vault/+1555/plans/10']])
+  })
+
   it('tiles the covers on the thoughts grid', () => {
     const view = read_file_sync(
       join(import.meta.dirname, '../../../src/app/views/Planning.vue'),
@@ -402,6 +431,7 @@ describe('@/views/Planning', () => {
       'Blocked',
       'Cooling off',
       'Many nodes',
+      'Ongoing',
       'Scouts',
       'On actors'
     ])
@@ -419,6 +449,8 @@ describe('@/views/Planning', () => {
     expect(titles()).toEqual(['Stuck plan'])
     await show.setValue('many')
     expect(titles()).toEqual(['Big plan'])
+    await show.setValue('ongoing')
+    expect(titles()).toEqual(['Halfway'])
     await show.setValue('')
     expect(titles().length).toBe(6)
   })
@@ -498,13 +530,14 @@ describe('@/views/Planning', () => {
     respond(PLACED)
     const page = at_page()
     await flush_promises()
-    const toggle = page.get(
-      'fieldset[aria-label="Plan view"] input[role="switch"]'
-    )
-    await toggle.setValue(true)
+    await page
+      .get('fieldset[aria-label="Plan view"] [data-view="story"]')
+      .trigger('click')
     await flush_promises()
     draw_diagrams.mockClear()
-    await toggle.setValue(false)
+    await page
+      .get('fieldset[aria-label="Plan view"] [data-view="work"]')
+      .trigger('click')
     await flush_promises()
     expect(draw_diagrams).toHaveBeenCalled()
   })

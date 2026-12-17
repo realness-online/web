@@ -6,20 +6,6 @@
   <iframe v-else-if="framed" :srcdoc="framed" title="Note" />
   <template v-else>
     <header aria-label="Vault"></header>
-    <fieldset v-if="has_story && html" aria-label="Plan view">
-      <span>Work</span>
-      <label>
-        <input
-          type="checkbox"
-          switch
-          role="switch"
-          aria-label="Story"
-          :checked="on_story"
-          @change="pick_view" />
-        <span data-slider></span>
-      </label>
-      <span>Story</span>
-    </fieldset>
     <p v-if="error" role="status">{{ error }}</p>
     <p v-else-if="loading" role="status" aria-label="Loading">
       <icon name="working" />
@@ -45,7 +31,7 @@
     ref,
     watch
   } from 'vue'
-  import { useRoute as use_route, useRouter as use_router } from 'vue-router'
+  import { useRoute as use_route } from 'vue-router'
   import NoteArticle from '@/components/note/as-article.vue'
   import Planning from '@/views/Planning.vue'
   import Waiting from '@/components/plan/as-waiting.vue'
@@ -68,23 +54,10 @@
   const archived = ref(false)
   const error = ref('')
   const loading = ref(false)
-  const has_story = ref(false)
-  const on_story = ref(false)
   /** @type {string[]} */
   let image_urls = []
 
   const route = use_route()
-  const router = use_router()
-  /** @param {Event} event */
-  const pick_view = event =>
-    router.replace({
-      path: route.path,
-      query: {
-        view: /** @type {HTMLInputElement} */ (event.target).checked
-          ? 'story'
-          : 'work'
-      }
-    })
   const itemid = computed(() =>
     route.params.itemid ? `/${route.params.itemid}` : ''
   )
@@ -131,10 +104,9 @@
       }
       framed.value = ''
       const story = plan_story(note.text)
-      has_story.value = story !== null
-      on_story.value = story !== null && opens_on_story(route.query.view)
+      const on_story = story !== null && opens_on_story(route.query.view)
       const shown = await with_attachments(
-        await highlight_code(markdown_html(on_story.value ? story : note.text)),
+        await highlight_code(markdown_html(on_story ? story : note.text)),
         value,
         token,
         vault_file_path(`/${String(value).split('/')[1] ?? ''}`, note.path)
@@ -201,35 +173,6 @@
         max-inline-size: none;
         place-items: center;
         min-block-size: 60vh;
-      }
-    }
-  }
-
-  fieldset[aria-label='Plan view'] {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: calc(var(--base-line) * 0.5);
-    max-inline-size: 72rem;
-    margin: 0 auto;
-    padding: 0 var(--base-line);
-    border: 0;
-    font-size: smaller;
-    color: var(--muted-text);
-
-    > label:has(input[role='switch']) {
-      width: calc(var(--base-line) * 2.25);
-      height: calc(var(--base-line) * 1.25);
-
-      > input:checked + [data-slider]:before {
-        transform: translateX(calc(var(--base-line) * 1.05));
-      }
-
-      [data-slider]:before {
-        height: var(--base-line);
-        width: var(--base-line);
-        left: calc(var(--base-line) * 0.125);
-        bottom: calc(var(--base-line) * 0.125);
       }
     }
   }
@@ -334,6 +277,10 @@
       tr:has(td:first-child strong):has(td:nth-child(4)) td {
         background: var(--accent);
         color: var(--contrast);
+
+        strong {
+          color: inherit;
+        }
       }
     }
 

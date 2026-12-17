@@ -93,6 +93,7 @@ export const hash_index = ({
 
   const flush = async piece => {
     const pool = pools.get(piece)
+    if (!pool) return
     pools.delete(piece)
     try {
       await apply(piece, pool.edits)

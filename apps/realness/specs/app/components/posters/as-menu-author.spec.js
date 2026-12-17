@@ -3,6 +3,10 @@ import { vi } from 'vite-plus/test'
 import { ref } from 'vue'
 import as_author_menu from '@/components/posters/as-menu-author'
 
+vi.mock('@/components/download-vector.vue', () => ({
+  default: { name: 'download-vector' }
+}))
+
 vi.mock('@/utils/serverless', () => ({
   me: ref(undefined)
 }))

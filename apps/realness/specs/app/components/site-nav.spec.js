@@ -42,16 +42,6 @@ describe('@/components/site-nav', () => {
     advanced.value = false
   })
 
-  it('shows the Dashboard link to a signed-in person', () => {
-    expect(mount().find('nav menu a[href="/vault/dashboard"]').exists()).toBe(
-      false
-    )
-    mock_current_user.value = { id: '+1' }
-    expect(mount().find('nav menu a[href="/vault/dashboard"]').exists()).toBe(
-      true
-    )
-  })
-
   it('hides the Terminal link until Advanced is on', async () => {
     const wrapper = mount()
     expect(wrapper.find('nav menu a[href="/terminal"]').exists()).toBe(false)

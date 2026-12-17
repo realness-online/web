@@ -22,15 +22,19 @@ import {
   host_names,
   keep_host_name
 } from '#root/src/control/host-name.js'
-import { runtime_matches } from '#root/src/control/local-runtime.js'
+import { halo_current } from '#root/src/control/local-runtime.js'
+import { actor_code } from '#root/lib/code-stamp.js'
 
 const { root, frontend } = product_paths()
 const project = `${root}/`
 export const local_artifacts = out_path('local')
 const secret_file = secret_path('halo-pass-secret')
 const model_secret_file = secret_path('model-pass-secret')
+/** @type {string | undefined} */
+let mac_code
 const REQUEST_TIMEOUT_MS = 3000
 const START_TIMEOUT_MS = 300_000
+const HALO_START_TIMEOUT_MS = 1_800_000
 const POLL_MS = 500
 const STOP_TIMEOUT_MS = 5000
 const HTTP_OK = 200
@@ -245,7 +249,11 @@ export const local_request = url =>
       response.on('error', reject)
     })
     request.on('timeout', () =>
-      request.destroy(new Error(`No response from ${url}`))
+      request.destroy(
+        Object.assign(new Error(`No response from ${url}`), {
+          code: 'ETIMEDOUT'
+        })
+      )
     )
     request.on('error', error => {
       if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ECONNREFUSED')
@@ -349,7 +357,14 @@ export const probe_local = async service => {
     const alive = Boolean(service.pid) && !service.exited
     return { running: alive, ready: alive }
   }
-  const reply = await local_request(service.url)
+  let reply
+  try {
+    reply = await local_request(service.url)
+  } catch (error) {
+    if (service.name === 'halo' && error.code === 'ETIMEDOUT')
+      return { running: true, ready: false }
+    throw error
+  }
   if (!reply) return { running: false, ready: false }
   if (reply.status !== HTTP_OK) {
     const holder = port_holder(service.url)
@@ -362,8 +377,9 @@ export const probe_local = async service => {
   }
   if (service.name === 'halo') {
     const health = JSON.parse(reply.body)
-    /** A halo on the other runtime is not reused: `halo up` replaces it. */
-    const reusable = runtime_matches(health)
+    /** A halo on the other runtime or with old actor code is not reused: `halo up` replaces it. */
+    mac_code ??= actor_code()
+    const reusable = halo_current(health, mac_code)
     if (!reusable) return { running: false, ready: false }
     return { running: true, ready: Boolean(health.seed?.built) }
   }
@@ -571,7 +587,9 @@ export const start_local = async (
       await stop(child, service)
   }
   const wait_ready = async service => {
-    const deadline = now() + START_TIMEOUT_MS
+    const deadline =
+      now() +
+      (service.name === 'halo' ? HALO_START_TIMEOUT_MS : START_TIMEOUT_MS)
     while (!(await probe(service)).ready) {
       signal?.throwIfAborted()
       if (service.error) throw new Error(service.error)

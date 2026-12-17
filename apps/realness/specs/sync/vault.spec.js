@@ -30,6 +30,11 @@ const NOTES = [
   ],
   ['Projects/d.md', 2, '---\nitemid: "/+1555/plans/4"\n---\n\n# D\n'],
   [
+    'Projects/a/tasks/fresh/plan/folder/vault/Projects/garden/index.md',
+    5,
+    '---\nitemid: "/+1555/plans/10"\n---\n\n# Garden\n'
+  ],
+  [
     'Projects/broken.md',
     3,
     '---\nitemid:\n  - not-an-itemid\n---\n\n# Broken\n'

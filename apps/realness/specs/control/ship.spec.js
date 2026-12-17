@@ -5,8 +5,19 @@ import {
   choose,
   next_version,
   release_plan,
-  touches
+  touches,
+  version_run
 } from '../../tools/control/scripts/ship.js'
+
+it('npm version commits the release and postversion only pushes', async () => {
+  const { readFileSync } = await import('node:fs')
+  const pkg = JSON.parse(
+    readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+  )
+  assert.deepEqual(version_run('3.0.4'), ['version', '3.0.4', '-m', 'v%s'])
+  assert.doesNotMatch(pkg.scripts.postversion, /git commit|git tag/)
+  assert.match(pkg.scripts.postversion, /git push/)
+})
 
 it('a release steps the last number', () => {
   assert.equal(next_version('3.0.3'), '3.0.4')

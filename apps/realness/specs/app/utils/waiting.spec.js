@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vite-plus/test'
-import { group_waiting, summarize } from '@/utils/waiting'
+import { group_conflicts, group_waiting, summarize } from '@/utils/waiting'
 
 const change = (path, at, actor = 'a-1') => ({
   path,
@@ -56,5 +56,26 @@ describe('summarize', () => {
     expect(summary.changed).toBe(1)
     expect(summary.kinds[0]).toEqual(['session.html', 2])
     expect(summary.reasons).toEqual([['the page has a script', 2]])
+  })
+})
+
+describe('group_conflicts', () => {
+  const at = (file, found) => ({ file, copy: `${file}.conflict`, found })
+  it('keeps one burst together and splits bursts apart', () => {
+    const groups = group_conflicts([
+      at(
+        'vault/Sessions/2026-12-16T16-19-57-675Z_x.html',
+        '2026-12-16T17:47:00Z'
+      ),
+      at(
+        'vault/Projects/harness-optimization/runs.html',
+        '2026-12-16T17:50:00Z'
+      ),
+      at('quarantine/Waiting.conflict.html', '2026-12-13T22:12:00Z')
+    ])
+    expect(groups.map(group => group.name)).toEqual([
+      'A chat, harness optimization',
+      'Leftover copies'
+    ])
   })
 })

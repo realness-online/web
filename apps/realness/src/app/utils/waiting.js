@@ -214,3 +214,170 @@ export const group_waiting = changes => {
   }
   return [...groups.values()].sort((a, b) => b.latest.localeCompare(a.latest))
 }
+
+/** Conflicts found further apart than this start a new group. */
+const BURST = 1_800_000
+
+const SESSION_NAME = /(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})/
+
+/**
+ * What one conflicted file is, in words a person knows: a chat, a plan, a
+ * page, or a copy left by an earlier conflict.
+ * @param {string} path
+ * @returns {{ topic: string, name: string }}
+ */
+export const describe_file = path => {
+  const parts = path.split('/')
+  const file = parts.at(-1) ?? path
+  const bare = file.replace(/(\.conflict)+/, '').replace(/\.[^.]+$/, '')
+  if (/\.conflict\./.test(file))
+    return { topic: 'leftover copies', name: `Leftover copy of ${bare}` }
+  const session = SESSION_NAME.exec(file)
+  if (parts.includes('Sessions') && session) {
+    const [, day, hour, minute, second] = session
+    const started = new Date(`${day}T${hour}:${minute}:${second}Z`)
+    return {
+      topic: 'chats',
+      name: `Chat from ${started.toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+      })}`
+    }
+  }
+  const projects = parts.indexOf('Projects')
+  if (projects >= 0 && parts.length > projects + 2) {
+    const plan = parts[projects + 1].replaceAll('-', ' ')
+    return {
+      topic: plan,
+      name: bare === 'index' ? `${plan} plan` : `${plan} ${bare}`
+    }
+  }
+  return { topic: bare, name: bare }
+}
+
+/**
+ * Conflicts grouped by the burst of syncing that made them, newest first.
+ * Each group is named for the work it touched.
+ * @param {Record<string, string>[]} conflicts
+ */
+export const group_conflicts = conflicts => {
+  const sorted = [...conflicts].sort((a, b) =>
+    String(a.found).localeCompare(String(b.found))
+  )
+  /** @type {{ key: string, found: string, name: string, conflicts: Record<string, string>[] }[]} */
+  const groups = []
+  for (const conflict of sorted) {
+    const last = groups.at(-1)
+    const gap = last ? Date.parse(conflict.found) - Date.parse(last.found) : 0
+    if (last && gap <= BURST) {
+      last.conflicts.push(conflict)
+      last.found = conflict.found
+    } else
+      groups.push({
+        key: conflict.found,
+        found: conflict.found,
+        name: '',
+        conflicts: [conflict]
+      })
+  }
+  for (const group of groups) {
+    /** @type {Map<string, number>} */
+    const topics = new Map()
+    for (const { file } of group.conflicts) {
+      const { topic } = describe_file(file)
+      topics.set(topic, (topics.get(topic) ?? 0) + 1)
+    }
+    const words = [...topics].map(([topic, count]) => {
+      if (topic !== 'chats') return topic
+      return count === 1 ? 'a chat' : `${count} chats`
+    })
+    const name = words.join(', ')
+    group.name = name.charAt(0).toUpperCase() + name.slice(1)
+  }
+  return groups.reverse()
+}
+
+/** @param {number} count @param {string} word */
+const lines_word = (count, word = 'line') =>
+  `${count} ${word}${count === 1 ? '' : 's'}`
+
+/**
+ * What happened to one conflicted file, in plain words, and the choices that
+ * fit it. The first choice is the best one; `loses` names what it throws away,
+ * empty when nothing is lost.
+ * @param {Record<string, string>} conflict
+ * @returns {{ situation: string, choices: { choice: string, label: string, loses: string }[] }}
+ */
+export const advise = conflict => {
+  const mine = Number(conflict.mine_only)
+  const theirs = Number(conflict.theirs_only)
+  if (/\.conflict\./.test(conflict.file.split('/').at(-1) ?? ''))
+    return {
+      situation: 'An extra copy left by an earlier conflict.',
+      choices: [
+        { choice: 'delete', label: 'Delete the extra copies', loses: '' }
+      ]
+    }
+  if (conflict.mine_size === '')
+    return {
+      situation: 'You deleted this on the Mac. The cloud still has it.',
+      choices: [
+        { choice: 'delete', label: 'Leave it deleted', loses: '' },
+        { choice: 'theirs', label: 'Bring it back', loses: '' }
+      ]
+    }
+  if (conflict.mine_only === undefined || conflict.mine_only === '')
+    return {
+      situation: 'Both copies changed.',
+      choices: [
+        { choice: 'both', label: 'Keep both as two files', loses: '' },
+        { choice: 'mine', label: 'Keep the Mac copy', loses: 'the cloud copy' },
+        { choice: 'theirs', label: 'Use the cloud copy', loses: 'the Mac copy' }
+      ]
+    }
+  if (!mine && !theirs)
+    return {
+      situation: 'Both copies hold the same lines.',
+      choices: [{ choice: 'mine', label: 'Remove the duplicate', loses: '' }]
+    }
+  if (!theirs)
+    return {
+      situation: `The Mac copy has everything, plus ${lines_word(mine)} more.`,
+      choices: [{ choice: 'mine', label: 'Keep the Mac copy', loses: '' }]
+    }
+  if (!mine)
+    return {
+      situation: `The cloud copy has everything, plus ${lines_word(theirs)} more.`,
+      choices: [{ choice: 'theirs', label: 'Use the cloud copy', loses: '' }]
+    }
+  return {
+    situation: `Both changed: ${lines_word(mine)} only on the Mac, ${lines_word(theirs)} only in the cloud.`,
+    choices: [
+      { choice: 'both', label: 'Keep both as two files', loses: '' },
+      {
+        choice: 'mine',
+        label: 'Keep the Mac copy',
+        loses: `${lines_word(theirs)} from the cloud`
+      },
+      {
+        choice: 'theirs',
+        label: 'Use the cloud copy',
+        loses: `${lines_word(mine)} from the Mac`
+      }
+    ]
+  }
+}
+
+/**
+ * What a choice did, to show once it is done.
+ * @param {string} choice
+ */
+export const done_text = choice =>
+  ({
+    mine: 'Kept the Mac copy. The cloud now matches it.',
+    theirs: 'The Mac now has the cloud copy.',
+    both: 'Kept both. The cloud copy sits beside it as its own file.',
+    delete: 'Deleted from the Mac and the cloud.'
+  })[choice] ?? ''

@@ -39,6 +39,7 @@ it('reads a plan: title, area, diagram, and node states', () => {
     title: 'Hosting',
     area: 'Realness',
     topic: '',
+    ongoing: false,
     scout: false,
     archived: false,
     actor: '',
@@ -96,6 +97,14 @@ it('c1: names the actor a plan runs on, from its front matter', () => {
   assert.equal(
     plan_summary('Projects/realness-hosting.md', on_actor).actor,
     'a-12ab'
+  )
+})
+
+it('reads the ongoing label from a plan front matter', () => {
+  const marked = PLAN.replace('---\n\n', 'ongoing: true\n---\n\n')
+  assert.equal(
+    plan_summary('Projects/realness-harness/index.md', marked)?.ongoing,
+    true
   )
 })
 

@@ -52,8 +52,8 @@ Work accumulates under `## Unreleased` in `CHANGELOG.md` (stripped from
 `/docs#changelog` until release). Then:
 
 ```bash
-npm version patch -m "chore(release): v%s"   # promote Unreleased, commit, tag
-npm run ship                                 # deploy → release:gh → verify
+git add -A && git commit
+npm run ship   # version, deploy, release:gh, verify
 ```
 
 `ship` keeps one `dist/`: deploy verifies against the local manifesto, then

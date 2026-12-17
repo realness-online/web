@@ -80,6 +80,10 @@ const conflict_path = name => {
     : `${name}.conflict`
 }
 
+/** A copy an earlier conflict left; it never gets a copy of its own. */
+const is_conflict_copy = name =>
+  /\.conflict(\.[^./]*)?$/.test(name.split('/').at(-1) ?? name)
+
 /** What the last run agreed on, per folder path. A lost or broken record is empty. */
 const read_record = async path => {
   try {
@@ -477,6 +481,10 @@ const save_mac_conflict = async ({
   next,
   report
 }) => {
+  if (is_conflict_copy(name)) {
+    await push_file({ store, prefix, key, name, file, there, next, report })
+    return
+  }
   const theirs = await store.get(`${prefix}${name}`)
   if (!theirs) return
   const aside = conflict_path(name)
@@ -760,6 +768,10 @@ const both_way_name = async ({
     return
   }
   if (was !== undefined && was === there) {
+    await push_file({ store, prefix, key, name, file, there, next, report })
+    return
+  }
+  if (is_conflict_copy(name)) {
     await push_file({ store, prefix, key, name, file, there, next, report })
     return
   }

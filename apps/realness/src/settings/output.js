@@ -29,11 +29,9 @@ export const icloud_sync = (home = process.env.HOME ?? '') =>
   )
 
 /**
- * Where local sync keeps its files: `SYNC_DIR`, else the configured iCloud
- * store when it exists, else `<out>/sync-data`.
+ * Where local sync keeps its files: `SYNC_DIR`, else `<out>/sync-data`.
  */
 export const sync_dir = (env = process.env) => {
   if (env.SYNC_DIR) return resolve(env.SYNC_DIR)
-  const icloud = icloud_sync(env.HOME)
-  return env.HOME && exists_sync(icloud) ? icloud : out_path('sync-data')
+  return out_path('sync-data')
 }

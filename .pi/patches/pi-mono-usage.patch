@@ -1,0 +1,215 @@
+--- a/.pi/agent/npm/node_modules/pi-mono-usage/index.ts
++++ b/.pi/agent/npm/node_modules/pi-mono-usage/index.ts
+@@ -27,8 +27,10 @@
+ 	wrapTextWithAnsi,
+ } from "@earendil-works/pi-tui";
+ import { readdir, readFile } from "node:fs/promises";
++import { realpathSync } from "node:fs";
+ import { homedir } from "node:os";
+-import { join } from "node:path";
++import { dirname, join } from "node:path";
++import { pathToFileURL } from "node:url";
+ import { estimateAiImpact, type AiEstimateResult } from "impact-equivalences";
+ 
+ // ---------------------------------------------------------------------------
+@@ -229,15 +231,98 @@
+ 
+ const sessionRoots = (): string[] => {
+ 	const root = agentRoot();
++	const configured = process.env.PI_CODING_AGENT_SESSION_DIR;
+ 	return [
+-		join(root, "sessions"),
+-		// Team-mode runs durable subprocess workers with explicit --session files
+-		// under its own storage tree, not under pi's default sessions directory.
+-		// Include them so /usage reflects delegate/agent spend the same way tools
+-		// like ccusage do when they scan pi session history recursively.
++		configured || join(root, "sessions"),
+ 		join(root, "extensions", "team-mode", "teammates"),
+ 	];
+ };
++
++interface SessionCodec {
++	sessionHtmlToEntries: (html: string) => any[];
++	read_session_gzip: (bytes: Uint8Array) => { text: string };
++}
++
++let sessionCodec: Promise<SessionCodec | null> | null = null;
++
++const loadSessionCodec = (): Promise<SessionCodec | null> => {
++	if (!sessionCodec) {
++		sessionCodec = (async () => {
++			const reader = process.env.PI_SESSION_READER;
++			if (!reader) return null;
++			try {
++				const dist = dirname(realpathSync(reader));
++				const [rows, node] = await Promise.all([
++					import(pathToFileURL(join(dist, "core/session-rows/index.js")).href),
++					import(pathToFileURL(join(dist, "core/session-rows/node.js")).href),
++				]);
++				return {
++					sessionHtmlToEntries: rows.sessionHtmlToEntries,
++					read_session_gzip: node.read_session_gzip,
++				};
++			} catch {
++				return null;
++			}
++		})();
++	}
++	return sessionCodec;
++};
++
++interface ActivityRow {
++	date: string;
++	model: string;
++	usage: number;
++}
++
++const fetchOpenRouterActivity = async (signal?: AbortSignal): Promise<ActivityRow[]> => {
++	let key: string;
++	try {
++		key = (await readFile(join(agentRoot(), "secrets", "openrouter-management-key"), "utf8")).trim();
++	} catch {
++		return [];
++	}
++	try {
++		const res = await fetch("https://openrouter.ai/api/v1/activity", {
++			headers: { authorization: `Bearer ${key}` },
++			signal,
++		});
++		if (!res.ok) return [];
++		const body = (await res.json()) as { data?: ActivityRow[] };
++		return body.data ?? [];
++	} catch {
++		return [];
++	}
++};
++
++function unloggedTurns(rows: ActivityRow[], logged: RawTurn[]): RawTurn[] {
++	const utcDay = (ts: number) => new Date(ts).toISOString().slice(0, 10);
++	const gaps = new Map<string, number>();
++	for (const row of rows) {
++		const key = `${row.date.slice(0, 10)}|${row.model}`;
++		gaps.set(key, (gaps.get(key) ?? 0) + numeric(row.usage));
++	}
++	for (const turn of logged) {
++		const key = `${utcDay(turn.ts)}|${turn.model}`;
++		if (gaps.has(key)) gaps.set(key, gaps.get(key)! - turn.cost);
++	}
++	const turns: RawTurn[] = [];
++	for (const [key, cost] of gaps) {
++		if (cost < 0.005) continue;
++		const [day, model] = key.split("|") as [string, string];
++		turns.push({
++			sessionId: `openrouter-unlogged-${day}`,
++			provider: "openrouter",
++			model: `${model} (no session)`,
++			cost,
++			input: 0,
++			output: 0,
++			cacheRead: 0,
++			cacheWrite: 0,
++			ts: Date.parse(`${day}T12:00:00Z`),
++		});
++	}
++	return turns;
++}
+ 
+ async function listSessionFiles(root: string, signal?: AbortSignal): Promise<string[]> {
+ 	const queue: string[] = [root];
+@@ -256,7 +341,11 @@
+ 			const name = entry.name;
+ 			const full = join(dir, name);
+ 			if (entry.isDirectory()) queue.push(full);
+-			else if (entry.isFile() && name.endsWith(".jsonl")) out.push(full);
++			else if (
++				entry.isFile() &&
++				(name.endsWith(".jsonl") || name.endsWith(".html") || name.endsWith(".html.gz"))
++			)
++				out.push(full);
+ 		}
+ 	}
+ 
+@@ -290,7 +379,7 @@
+ 
+ async function buildToolRegistry(signal?: AbortSignal): Promise<ToolRegistry> {
+ 	const registry: ToolRegistry = new Map();
+-	const extensionsDir = join(process.cwd(), "extensions");
++	const extensionsDir = join(process.cwd(), ".pi", "extensions");
+ 	let entries: import("node:fs").Dirent[];
+ 	try {
+ 		entries = (await readdir(extensionsDir, { withFileTypes: true })) as unknown as import("node:fs").Dirent[];
+@@ -303,7 +392,11 @@
+ 		if (!entry.isDirectory()) continue;
+ 		const extensionDir = join(extensionsDir, entry.name);
+ 		const group = await extensionGroupName(extensionDir, entry.name);
+-		const files = await listFiles(extensionDir, (name) => name.endsWith(".ts"), signal);
++		const files = await listFiles(
++			extensionDir,
++			(name) => name.endsWith(".ts") || name.endsWith(".js"),
++			signal,
++		);
+ 		for (const file of files) {
+ 			if (signal?.aborted) return registry;
+ 			let source = "";
+@@ -354,9 +447,9 @@
+ 	seen: Set<string>,
+ 	signal?: AbortSignal,
+ ): Promise<SessionRecord | null> {
+-	let raw: string;
++	let bytes: Buffer;
+ 	try {
+-		raw = await readFile(path, "utf8");
++		bytes = await readFile(path);
+ 	} catch {
+ 		return null;
+ 	}
+@@ -366,7 +459,21 @@
+ 	const turns: RawTurn[] = [];
+ 	const tools: RawToolUse[] = [];
+ 	let sessionId = "";
+-	const lines = raw.trim().split("\n");
++	let lines: string[];
++	if (path.endsWith(".html") || path.endsWith(".html.gz")) {
++		const codec = await loadSessionCodec();
++		if (!codec) return null;
++		try {
++			const text = path.endsWith(".gz")
++				? codec.read_session_gzip(bytes).text
++				: bytes.toString("utf8");
++			lines = codec.sessionHtmlToEntries(text).map((entry) => JSON.stringify(entry));
++		} catch {
++			return null;
++		}
++	} else {
++		lines = bytes.toString("utf8").trim().split("\n");
++	}
+ 
+ 	for (let i = 0; i < lines.length; i++) {
+ 		if (signal?.aborted) return null;
+@@ -647,6 +754,8 @@
+ 		days: new Map(),
+ 	};
+ 
++	const activity = fetchOpenRouterActivity(signal);
++	const openrouterTurns: RawTurn[] = [];
+ 	const roots = sessionRoots();
+ 	const files = (
+ 		await Promise.all(roots.map((root) => listSessionFiles(root, signal)))
+@@ -658,11 +767,16 @@
+ 		if (signal?.aborted) return null;
+ 		const session = await parseSessionFile(file, seen, signal);
+ 		if (!session) continue;
+-		for (const turn of session.turns) placeTurn(report, turn, boundaries);
++		for (const turn of session.turns) {
++			placeTurn(report, turn, boundaries);
++			if (turn.provider === "openrouter") openrouterTurns.push(turn);
++		}
+ 		for (const tool of session.tools) placeTool(report, tool, boundaries, toolRegistry);
+ 		await new Promise<void>((resolve) => setImmediate(resolve));
+ 	}
+ 
++	for (const turn of unloggedTurns(await activity, openrouterTurns)) placeTurn(report, turn, boundaries);
++
+ 	const longSessions = new Set<string>();
+ 	for (const [sessionId, span] of report.lifespans) {
+ 		if (span.last - span.first >= LONG_SESSION_MS) longSessions.add(sessionId);

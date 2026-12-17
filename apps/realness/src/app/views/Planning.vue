@@ -3,8 +3,11 @@
     itemscope
     itemtype="https://schema.org/CollectionPage"
     aria-label="Plans">
-    <header>
-      <nav v-if="areas.length" aria-label="Plans by area">
+    <header aria-label="Plan navigation">
+      <plan-view :view="view" @choose="set_view" />
+      <nav
+        v-if="areas.length && view !== 'dashboard'"
+        aria-label="Plans by area">
         <button
           type="button"
           data-area=""
@@ -22,7 +25,7 @@
           {{ area }}
         </button>
       </nav>
-      <fieldset v-if="plans.length" aria-label="View">
+      <fieldset v-if="plans.length && view !== 'dashboard'" aria-label="View">
         <label>
           Show
           <select
@@ -53,20 +56,6 @@
             <option value="commons">Commons</option>
           </select>
         </label>
-        <fieldset aria-label="Plan view">
-          <span>Work</span>
-          <label>
-            <input
-              type="checkbox"
-              switch
-              role="switch"
-              aria-label="Story"
-              :checked="story"
-              @change="toggle_story" />
-            <span data-slider></span>
-          </label>
-          <span>Story</span>
-        </fieldset>
         <label v-if="plans.some(plan => plan.archived)">
           <input
             type="checkbox"
@@ -76,20 +65,26 @@
         </label>
       </fieldset>
     </header>
-    <p v-if="error" role="status">{{ error }}</p>
-    <p v-else-if="loading" role="status" aria-label="Loading">
-      <icon name="working" />
-    </p>
-    <section v-else-if="plans.length" itemprop="hasPart">
-      <PlanCover
-        v-for="plan in ordered"
-        :key="plan.path"
-        :plan="plan"
-        :running="running.has(plan.actor)"
-        :story="story"
-        :hidden="!keeps(plan)" />
-    </section>
-    <p v-else role="status">No plans yet.</p>
+    <template v-if="view === 'dashboard'">
+      <Dashboard />
+    </template>
+    <template v-else>
+      <p v-if="error" role="status">{{ error }}</p>
+      <p v-else-if="loading" role="status" aria-label="Loading">
+        <icon name="working" />
+      </p>
+      <section v-else-if="plans.length" itemprop="hasPart">
+        <PlanCover
+          v-for="group in groups"
+          :key="group.plan.path"
+          :plan="group.plan"
+          :nested="group.nested.filter(keeps)"
+          :running="running.has(group.plan.actor)"
+          :story="story"
+          :hidden="!keeps(group.plan) && !group.nested.some(keeps)" />
+      </section>
+      <p v-else role="status">No plans yet.</p>
+    </template>
   </article>
 </template>
 
@@ -104,6 +99,8 @@
     provide,
     ref
   } from 'vue'
+  import PlanView from '@/components/plan/plan-view.vue'
+  import Dashboard from '@/views/Dashboard.vue'
   import PlanCover from '@/components/plan/as-cover.vue'
   import {
     draw_diagrams,
@@ -132,7 +129,12 @@
   const show_archived = ref(params.has('archived'))
   const by_created = ref(params.has('created'))
   const whose = ref(params.get('whose') ?? '')
-  const story = ref(params.has('story'))
+  const initial_view = () => {
+    if (params.has('dashboard')) return 'dashboard'
+    return params.has('story') ? 'story' : 'work'
+  }
+  const view = ref(initial_view())
+  const story = computed(() => view.value === 'story')
 
   /** Last edited first, as sync sends them, or newest first. */
   const ordered = computed(() =>
@@ -140,6 +142,30 @@
       ? plans.value.toSorted((a, b) => b.created.localeCompare(a.created))
       : plans.value
   )
+
+  /** Plans inside a project folder stay on the project's root card. */
+  const groups = computed(() => {
+    const by_path = new Map(ordered.value.map(plan => [plan.path, plan]))
+    const root_of = path => {
+      const match = /^(.*?)(Archive\/)?Projects\/([^/]+)\//.exec(path)
+      if (!match) return ''
+      const root = `${match[1]}${match[2] ?? ''}Projects/${match[3]}/index.md`
+      return root !== path && by_path.has(root) ? root : ''
+    }
+    const nested = new Map()
+    const roots = []
+    for (const plan of ordered.value) {
+      const root = root_of(plan.path)
+      if (!root) roots.push(plan)
+      else nested.set(root, [...(nested.get(root) ?? []), plan])
+    }
+    return roots.map(plan => ({
+      plan,
+      nested: (nested.get(plan.path) ?? []).toSorted((a, b) =>
+        a.title.localeCompare(b.title)
+      )
+    }))
+  })
 
   const areas = computed(() =>
     plan_filters(
@@ -165,6 +191,7 @@
     { value: 'blocked', label: 'Blocked' },
     { value: 'cooling', label: 'Cooling off' },
     { value: 'many', label: 'Many nodes' },
+    { value: 'ongoing', label: 'Ongoing' },
     { value: 'scouts', label: 'Scouts' },
     { value: 'actors', label: 'On actors' }
   ]
@@ -181,6 +208,7 @@
         Boolean(plan.updated) &&
         Date.now() - Date.parse(plan.updated) >= COOLING_DAYS * DAY_MS
       )
+    if (state === 'ongoing') return plan.ongoing === true
     if (state === 'scouts') return plan.scout === true
     if (state === 'actors') return Boolean(plan.actor)
     return total_of(plan) >= MANY_NODES
@@ -207,7 +235,8 @@
     if (show_archived.value) params.set('archived', '')
     if (by_created.value) params.set('created', '')
     if (whose.value) params.set('whose', whose.value)
-    if (story.value) params.set('story', '')
+    if (view.value === 'story') params.set('story', '')
+    if (view.value === 'dashboard') params.set('dashboard', '')
     const query = params.toString()
     history.replaceState(
       history.state,
@@ -238,10 +267,11 @@
     write_filters()
   }
 
-  const toggle_story = async () => {
-    story.value = !story.value
+  const set_view = async value => {
+    if (view.value === value) return
+    view.value = value
     write_filters()
-    if (story.value) return
+    if (story.value || value === 'dashboard') return
     await next_tick()
     await Promise.all([...covers.values()].map(draw_diagrams))
   }
@@ -445,16 +475,33 @@
 
     > header {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      padding-block: calc(var(--base-line) * 0.5);
+      flex-wrap: wrap;
+      align-items: center;
+      gap: calc(var(--base-line) * 0.35);
+      margin-inline: calc(50% - 50vw);
+      padding: calc(var(--base-line) * 0.35) var(--base-line);
+      border-block-end: 1px solid unquote('color-mix(in oklab, var(--muted-text) 35%, transparent)');
+      background: var(--surface);
+
+      > fieldset[aria-label='Plan view'] {
+        order: 0;
+      }
+
+      > nav {
+        order: 1;
+      }
+
+      > fieldset[aria-label='View'] {
+        order: 2;
+        margin-inline-start: auto;
+      }
 
       nav {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: calc(var(--base-line) * 0.5);
-        margin: calc(var(--base-line) * 0.5) 0 0;
+        gap: calc(var(--base-line) * 0.35);
+        margin: 0;
         max-inline-size: none;
         padding: 0;
         font-size: 0.75rem;
@@ -487,12 +534,12 @@
         }
       }
 
-      fieldset {
+      fieldset[aria-label='View'] {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--base-line);
-        margin: calc(var(--base-line) * 0.5) 0 0;
+        gap: calc(var(--base-line) * 0.5);
+        margin: 0;
         padding: 0;
         border: none;
         font-size: 0.75rem;
@@ -544,11 +591,6 @@
           }
         }
 
-        fieldset {
-          flex-wrap: nowrap;
-          margin: 0;
-          gap: calc(var(--base-line) * 0.5);
-        }
       }
     }
 

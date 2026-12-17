@@ -1,6 +1,7 @@
 import { readFile as read_file, rm } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { item_html, read_item, read_items } from '#root/lib/items.js'
+import { only_lines } from '#root/lib/only-lines.js'
 import { write_whole } from './whole.js'
 
 const LEDGER = 'conflicts.html'
@@ -48,6 +49,37 @@ export const read_conflicts = html => {
 export const load_conflicts = async state =>
   read_conflicts(await read_file(conflicts_path(state), 'utf8').catch(() => ''))
 
+/**
+ * Each conflict with the size of its Mac and cloud copies and how many lines
+ * each holds that the other does not, so a person sees what differs. A
+ * conflict whose cloud copy is gone has nothing left to decide.
+ * @param {string} root
+ * @param {Record<string, string>[]} conflicts
+ * @returns {Promise<Record<string, string>[]>}
+ */
+export const with_sizes = async (root, conflicts) => {
+  const read = path =>
+    read_file(local_path(root, path), 'utf8').catch(() => null)
+  const sides = await Promise.all(
+    conflicts.map(async conflict => {
+      const [mine, theirs] = await Promise.all([
+        read(conflict.file),
+        read(conflict.copy)
+      ])
+      if (theirs === null) return null
+      const only = only_lines(mine ?? '', theirs)
+      return {
+        ...conflict,
+        mine_size: mine === null ? '' : String(Buffer.byteLength(mine)),
+        theirs_size: String(Buffer.byteLength(theirs)),
+        mine_only: String(only.mine.length),
+        theirs_only: String(only.theirs.length)
+      }
+    })
+  )
+  return sides.flatMap(side => (side ? [side] : []))
+}
+
 /** @param {Record<string, string>[]} conflicts */
 export const conflicts_html = conflicts =>
   `${HEAD}${conflicts
@@ -89,8 +121,8 @@ const local_path = (root, path) => {
 }
 
 /**
- * Resolve one conflict: keep the Mac copy, replace it with the cloud copy, or
- * keep both. The ledger marks the choice so the page stops showing it.
+ * Resolve one conflict: keep the Mac copy, replace it with the cloud copy,
+ * keep both, or delete both. The ledger marks the choice so the page stops showing it.
  * @param {{ state: string, root: string, file: string, copy: string, choice: string, found?: string | null }} options
  * @returns {Promise<boolean>} false when that conflict is no longer listed
  */
@@ -102,7 +134,7 @@ export const resolve_conflict = async ({
   choice,
   found = null
 }) => {
-  if (!['mine', 'theirs', 'both'].includes(choice)) return false
+  if (!['mine', 'theirs', 'both', 'delete'].includes(choice)) return false
   const ledger = conflicts_path(state)
   const page = await read_file(ledger, 'utf8').catch(() => '')
   const keep_copy = local_path(root, copy)
@@ -120,6 +152,7 @@ export const resolve_conflict = async ({
     await write_whole(keep_file, theirs)
   }
   if (choice !== 'both') await rm(keep_copy, { force: true })
+  if (choice === 'delete') await rm(keep_file, { force: true })
   const at = new Date().toISOString()
   let marked = false
   const next = page.replace(CONFLICT_ITEM, match => {

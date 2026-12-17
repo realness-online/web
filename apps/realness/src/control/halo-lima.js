@@ -25,7 +25,11 @@ import { disk } from '#root/src/can/disk.js'
 import { store_of } from '#root/src/can/store.js'
 import { local_person } from '#root/src/harness/settings.js'
 import { out_path } from '#root/src/settings/output.js'
-import { local_runtime, runtime_matches } from './local-runtime.js'
+import {
+  halo_current,
+  local_runtime,
+  runtime_matches
+} from './local-runtime.js'
 import {
   SHIPPED_ACTOR_FILE,
   actor_code,
@@ -120,7 +124,14 @@ const up_steps = async (lima, config, name, { fresh }) => {
   note(started.alreadyUp ? 'already up' : 'started')
 
   write_halo_status('starting', 'waiting for the agent server to answer')
-  const health = await wait_for_health(config.api, { tries: 90, delayMs: 2000 })
+  let health = await wait_for_health(config.api, { tries: 90, delayMs: 2000 })
+  if (image_stale(health, actor_code())) {
+    doing('rebuild the image', 'the image holds old actor code; rebuilding it')
+    await build(lima)
+    await down(lima, config, name)
+    await startStack(lima, config, { fresh: true })
+    health = await wait_for_health(config.api, { tries: 90, delayMs: 2000 })
+  }
   write_halo_status('up', 'answering')
   return {
     halo: config.vm,
@@ -193,14 +204,17 @@ export const restart = async (
  * must not wait for a process that never exits.
  */
 const startStack = async (lima, config, { fresh = false } = {}) => {
-  write_file_sync(join(ROOT, SHIPPED_ACTOR_FILE), `${actor_code()}\n`)
+  const mac = actor_code()
+  write_file_sync(join(ROOT, SHIPPED_ACTOR_FILE), `${mac}\n`)
   const health = await probeHealth(config.api)
-  if (health && !fresh && runtime_matches(health))
+  if (health && !fresh && halo_current(health, mac))
     return { alreadyUp: true, health }
   const runtime = local_runtime()
   if (health && !fresh) {
     note(
-      `halo runs ${health.runtime ?? 'an older build'}; restarting on ${runtime}`
+      runtime_matches(health)
+        ? 'halo image holds old actor code; restarting'
+        : `halo runs ${health.runtime ?? 'an older build'}; restarting on ${runtime}`
     )
     await down(lima, config, config.vm)
   }

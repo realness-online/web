@@ -21,7 +21,10 @@ import { dev_issuer } from '#root/src/sync/dev-token.js'
 import { rights } from '#root/src/sync/rights.js'
 import { sync_service } from '#root/src/sync/server.js'
 import { vault_events } from '#root/src/sync/vault-events.js'
-import { watch_vault_disk } from '#root/src/sync/vault-watch.js'
+import {
+  watch_orgs_disk,
+  watch_vault_disk
+} from '#root/src/sync/vault-watch.js'
 import { store_of } from '#root/src/can/store.js'
 import { flush_marks, rebuild_all } from '#root/src/can/marks.js'
 import { MS_PER_DAY } from '#root/lib/units.js'
@@ -128,6 +131,8 @@ const git_app =
 
 const artifacts_dir = process.env.ARTIFACTS_DIR ?? null
 const events = vault_events()
+/** @type {ReturnType<typeof import('#root/src/sync/plan-graph.js').plan_graph> | null} */
+let graph_ref = null
 
 if (vault_dir && vault_index && vault_owner)
   watch_vault_disk({
@@ -135,7 +140,15 @@ if (vault_dir && vault_index && vault_owner)
     index: vault_index,
     owner: vault_owner,
     events,
+    on_note: key => graph_ref?.touch(key),
     log: line => console.info(`# vault ${line}`)
+  })
+
+if (orgs_dir)
+  watch_orgs_disk({
+    dir: orgs_dir,
+    on_note: key => graph_ref?.touch(key),
+    log: line => console.info(`# orgs ${line}`)
   })
 
 /** c1: in the cloud, the sync server admits each person's quarantine itself. */
@@ -152,6 +165,9 @@ const admitter =
 admitter?.start()
 
 sync_service({
+  on_graph: graph => {
+    graph_ref = graph
+  },
   events,
   on_hold: owner => admitter?.poke(owner),
   storage,

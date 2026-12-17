@@ -6,6 +6,7 @@
 import { mkdir, readdir, readFile as read_file, rename, writeFile as write_file } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath as file_url_to_path, pathToFileURL as path_to_file_url } from 'node:url'
+import { with_filing } from 'realness/sync/clipping'
 
 const VAULT_ROOT = resolve(dirname(file_url_to_path(import.meta.url)), '../../..', 'vault')
 const JEV_ENDPOINT = 'https://openrouter.ai/api/v1/systemone'
@@ -53,37 +54,6 @@ const front_value = (front, key) => {
     .slice(key.length + 1)
     .trim()
     .replace(/^"|"$/g, '')
-}
-
-const tags_of = front => {
-  const at = front.findIndex(line => /^tags:/.test(line))
-  if (at === -1) return []
-  const inline = front[at].slice(5).trim()
-  if (inline.startsWith('[')) {
-    return inline
-      .slice(1, -1)
-      .split(',')
-      .map(item => item.trim().replace(/^["']|["']$/g, ''))
-      .filter(Boolean)
-  }
-  const tags = []
-  for (let i = at + 1; i < front.length && /^\s+-\s*/.test(front[i]); i++)
-    tags.push(front[i].replace(/^\s+-\s*/, '').replace(/^["']|["']$/g, ''))
-  return tags
-}
-
-const with_filing = (text, kind, tag) => {
-  const { front, body } = split_note(text)
-  const tags = [...new Set(['clippings', tag, ...tags_of(front)])]
-  const tags_at = front.findIndex(line => /^tags:/.test(line))
-  const without_tags = front.filter((line, at) => {
-    if (tags_at === -1) return true
-    if (at === tags_at) return false
-    return !(at > tags_at && /^\s+-\s*/.test(line))
-  })
-  const without_kind = without_tags.filter(line => !line.startsWith('kind:'))
-  without_kind.push('tags:', ...tags.map(name => `  - "${name}"`), `kind: ${kind}`)
-  return `---\n${without_kind.join('\n')}\n---\n${body}`
 }
 
 const walk_folders = async vault => {

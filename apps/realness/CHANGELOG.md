@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Plans can be marked ongoing** - A plan carries `ongoing: true` and appears
+  under an Ongoing filter, with an Ongoing label on its card.
+- **Plan views move into the header** - Work, Story, and Dashboard are one
+  switch; nested plans stay on their project card.
+- **The dashboard files waiting clippings** - A waiting card shows each
+  clipping with its pick and lets you file it, pick another folder, or skip
+  for later.
+- **Conflicts show what differs** - Each sync conflict lists both sizes and
+  the lines only one side holds, with keep mine, keep theirs, keep both, or
+  delete both.
+- **Waiting changes are decided in place** - Quarantined writes show why they
+  wait and can be approved or rejected from the page.
+- **A stale halo restarts itself** - Local stack sees an old agent build or
+  runtime and rebuilds it; halo start waits longer before timing out.
+- **Media syncs without extra gzip** - Already-compressed media stays raw,
+  while text still syncs compressed.
+- **Chat guards catch repeated habits** - Deterministic checks stop Python in
+  Node projects, timers, skipped hooks, unasked commits, `.mjs` files, JSON
+  data, and plan loads that skip planning.
+
 ## v3.1.4 - 2026-12-15
 
 - **Animations call models from a smaller actor** - Actors carry no models

@@ -33,12 +33,26 @@ const twin = /^(.*)-(\d{4})(\.[^.]*)?$/
 const leftover_file = /^pi-bash-.*\.log$|\.tar\.gz$/
 const leftover_dir = /^node-compile-cache$/
 
+const sizes = new Map()
 const size_of = path => {
+  if (sizes.has(path)) return sizes.get(path)
   const stat = lstat_sync(path)
-  if (!stat.isDirectory()) return stat.size
-  let bytes = 0
-  for (const entry of readdir_sync(path, { withFileTypes: true })) bytes += size_of(join(path, entry.name))
+  let bytes = stat.size
+  if (stat.isDirectory()) {
+    bytes = 0
+    for (const entry of readdir_sync(path, { withFileTypes: true })) bytes += size_of(join(path, entry.name))
+  }
+  sizes.set(path, bytes)
   return bytes
+}
+
+/** Take pruned bytes off every cached folder above `path`, so later sizes need no second walk. */
+const forget = (path, bytes) => {
+  sizes.delete(path)
+  for (let dir = dirname(path); dir.startsWith(ROOT); dir = dirname(dir)) {
+    if (sizes.has(dir)) sizes.set(dir, sizes.get(dir) - bytes)
+    if (dir === ROOT) break
+  }
 }
 
 /** A `.live` file names the pid of the tool using its folder. */
@@ -63,12 +77,14 @@ const contains_live = dir =>
   kept(dir) ||
   readdir_sync(dir, { withFileTypes: true }).some(entry => entry.isDirectory() && contains_live(join(dir, entry.name)))
 
-const newest = path => {
+const newest = (path, after = 0) => {
   const stat = lstat_sync(path)
-  if (!stat.isDirectory()) return stat.mtimeMs
+  if (stat.mtimeMs >= after || !stat.isDirectory()) return stat.mtimeMs
   let latest = stat.mtimeMs
-  for (const entry of readdir_sync(path, { withFileTypes: true }))
-    latest = Math.max(latest, newest(join(path, entry.name)))
+  for (const entry of readdir_sync(path, { withFileTypes: true })) {
+    latest = Math.max(latest, newest(join(path, entry.name), after))
+    if (latest >= after) break
+  }
   return latest
 }
 
@@ -79,7 +95,8 @@ const collect = (dir, dirs, files, stale) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) {
       if (live(path) || kept(path) || exists_sync(join(path, '.git'))) continue
-      if (dir === ROOT && Date.now() - newest(path) >= stale_ms && !contains_live(path)) stale.push(path)
+      if (dir === ROOT && Date.now() - newest(path, Date.now() - stale_ms) >= stale_ms && !contains_live(path))
+        stale.push(path)
       else if (leftover_dir.test(entry.name) && !contains_live(path)) dirs.push(path)
       else if (entry.name === 'node_modules' && !contains_live(path)) dirs.push(path)
       else if (entry.name === 'dist' && exists_sync(join(dir, 'package.json')) && !contains_live(path)) dirs.push(path)
@@ -145,7 +162,11 @@ if (!quiet) {
     console.log(`${apply ? 'prune' : 'would prune'} ${relative(ROOT, item.path)} (${item.why}, ${item.bytes} bytes)`)
   }
 }
-if (apply) for (const item of items) rm_sync(item.path, { recursive: true, force: true })
+if (apply)
+  for (const item of items) {
+    rm_sync(item.path, { recursive: true, force: true })
+    forget(item.path, item.bytes)
+  }
 console.log(`${apply ? 'pruned' : 'would prune'} ${items.length} item(s), freed ${total} bytes`)
 const remaining = exists_sync(ROOT) ? size_of(ROOT) : 0
 console.log(`artifacts size: ${remaining} bytes`)

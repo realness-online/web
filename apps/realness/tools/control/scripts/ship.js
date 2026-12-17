@@ -161,6 +161,8 @@ const SETTLE_SECONDS = '180'
  * Verify covers the site against the release and the services against their
  * staged bytes. `resume` skips the version step: the tag already exists.
  */
+export const version_run = next => ['version', next, '-m', 'v%s']
+
 export const release_plan = (targets, { resume = false } = {}) => [
   ...(resume ? [] : ['version']),
   ...targets.map(target => `deploy:${target}`),
@@ -236,7 +238,7 @@ export const main = () => {
 
   const before = revisions(settings)
   for (const step of release_plan(targets, { resume }))
-    if (step === 'version') run('npm', ['version', next])
+    if (step === 'version') run('npm', version_run(next))
     else if (step === 'release') {
       if (!(resume && released(next))) run('npm', ['run', 'release:gh'])
     } else if (step === 'verify')

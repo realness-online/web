@@ -57,6 +57,7 @@ import {
 import {
   conflict_texts,
   conflicts_html,
+  with_sizes,
   load_conflicts,
   resolve_conflict
 } from '#root/src/files/conflicts.js'
@@ -87,6 +88,11 @@ import { MIB } from '#root/lib/units.js'
 import { folder_index, folder_of } from '#root/src/sync/folder-index.js'
 import { LIMIT_DEFAULT, vault_door } from '#root/src/sync/vault.js'
 import { storage_source } from '#root/src/sync/vault-source.js'
+import {
+  clippings_html,
+  file_clipping,
+  waiting_clippings
+} from '#root/src/sync/clipping.js'
 import { timed_steps, timing } from '#root/src/sync/timing.js'
 import {
   articles_html,
@@ -768,7 +774,9 @@ const conflict_owner = async (request, { who_is, conflicts }) => {
 /** GET v1/conflicts: the conflicts waiting for a choice. */
 const answer_conflicts = async (request, response, context) => {
   const conflicts = await conflict_owner(request, context)
-  const items = conflicts ? await load_conflicts(conflicts.state) : []
+  const items = conflicts
+    ? await with_sizes(conflicts.root, await load_conflicts(conflicts.state))
+    : []
   response.writeHead(HTTP.OK, {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store'
@@ -860,6 +868,45 @@ const answer_decision = async (
   if (!found) throw new Status(HTTP.NOT_FOUND)
   answer_json(response, { decided: verdict, path })
   return who
+}
+
+/** GET v1/vault/clippings: the caller's own waiting clippings and folders. */
+const answer_clippings = async ({ storage, who, response }) => {
+  const data = await waiting_clippings(storage, who.phone)
+  response.writeHead(HTTP.OK, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store'
+  })
+  response.end(clippings_html(data))
+}
+
+/** POST v1/vault/clippings/file: move one clipping into a resource folder. */
+const answer_file_clipping = async ({ storage, who, request, response }) => {
+  let body = {}
+  try {
+    const text = (await read_body(request)).toString('utf8')
+    body = text ? JSON.parse(text) : {}
+  } catch {
+    throw new Status(HTTP.BAD_REQUEST)
+  }
+  try {
+    await file_clipping({
+      storage,
+      owner: who.phone,
+      path: body.path,
+      folder: body.folder,
+      kind: body.kind
+    })
+  } catch (error) {
+    if (!error.status) throw error
+    response.writeHead(error.status, {
+      'content-type': 'text/plain; charset=utf-8'
+    })
+    response.end(error.message)
+    return
+  }
+  response.writeHead(HTTP.NO_CONTENT)
+  response.end()
 }
 
 const answer_json = (response, value) => {
@@ -1148,28 +1195,19 @@ const answer_own_vault = async ({
   }
   if (path === 'v1/vault/events')
     events.listen(response, `people/${owner}/vault/`)
-  else if (path === 'v1/vault/projects' && door_own) {
-    const rights_ms = performance.now() - started
-    const { plans, steps } = await legacy_plans()
-    const timing = server_timing({
-      rights: rights_ms,
-      ...steps,
-      total: performance.now() - started
-    })
-    log(`vault/projects ${timing}`)
-    response.writeHead(HTTP.OK, {
-      'content-type': 'text/html; charset=utf-8',
-      'server-timing': timing
-    })
-    response.end(plans_html(plans))
-  } else if (path === 'v1/vault/projects') {
+  else if (path === 'v1/vault/projects') {
     const rights_ms = performance.now() - started
     const graph_started = performance.now()
     let rows
+    let fallback = false
     try {
       rows = graph ? await graph.plans_for(owner) : []
+      fallback = door_own && rows.length === 0
     } catch (error) {
       log(`vault/projects graph fallback: ${error.message}`)
+      fallback = true
+    }
+    if (fallback) {
       const { plans, steps } = await legacy_plans()
       const timing = server_timing({
         rights: rights_ms,
@@ -1513,6 +1551,12 @@ const answer_sessions = async ({
 }
 
 /** GET routes that read with the caller's rights. */
+const CONFLICT_ROUTES = {
+  'GET v1/conflicts': answer_conflicts,
+  'GET v1/conflicts/preview': answer_conflict_preview,
+  'POST v1/conflicts/resolve': answer_conflict_resolve
+}
+
 const READERS = {
   'GET v1/vault/item': answer_item,
   'GET v1/vault/attachment': answer_attachment,
@@ -1891,6 +1935,16 @@ const make_dispatch =
     }
     if (method === 'GET' && (await answer_vault_file(vault, path, response)))
       return null
+    if (route === 'GET v1/vault/clippings') {
+      const who = person_only(await who_is(request))
+      await answer_clippings({ storage, response, who })
+      return who
+    }
+    if (route === 'POST v1/vault/clippings/file') {
+      const who = person_only(await who_is(request))
+      await answer_file_clipping({ request, response, storage, who })
+      return who
+    }
     if (path.startsWith('v1/vault/') && method === 'GET') {
       const who = await who_is(request)
       await answer_own_vault({
@@ -1909,12 +1963,9 @@ const make_dispatch =
       })
       return who
     }
-    if (route === 'GET v1/conflicts')
-      return answer_conflicts(request, response, conflict_context)
-    if (route === 'GET v1/conflicts/preview')
-      return answer_conflict_preview(request, response, conflict_context)
-    if (route === 'POST v1/conflicts/resolve')
-      return answer_conflict_resolve(request, response, conflict_context)
+    const conflict_reader = CONFLICT_ROUTES[route]
+    if (conflict_reader)
+      return conflict_reader(request, response, conflict_context)
     if (DECIDE.test(route)) return answer_decision(request, response, deciders)
     if (route === 'POST v1/halo-pass') {
       const who = await who_is(request)
@@ -1969,6 +2020,7 @@ const make_dispatch =
  * @param {ReturnType<typeof vault_events>} [options.events] pushes a vault note change to open pages
  * @param {(owner: string) => void} [options.on_hold] told each time an actor's change waits in quarantine (l3)
  * @param {{ state: string, root: string, owner: string } | null} [options.conflicts] the Mac's conflict ledger
+ * @param {(graph: ReturnType<typeof plan_graph>) => void} [options.on_graph]
  * @param {(...parts: unknown[]) => void} [options.log]
  */
 export const sync_service = ({
@@ -1989,6 +2041,7 @@ export const sync_service = ({
   events = vault_events(),
   on_hold = () => {},
   conflicts = null,
+  on_graph = () => {},
   log = console.info
 }) => {
   const pins = storage_pins(storage, issuer ? PINS_REALNESS : undefined)
@@ -1998,6 +2051,7 @@ export const sync_service = ({
   const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
   const commons_plans = held_commons(storage, rights, commons_ms)
   const graph = plan_graph({ storage, rights, log })
+  on_graph(graph)
   void warm_shared(storage, found, log)
 
   /** A halo's record pass, checked against the key it registered. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, rmSync, writeFileSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import extension, { read_report, start_prune } from './index.js'
+import extension, { check_cap, read_report, start_prune } from './index.js'
 
 const harness = fileURLToPath(new URL('../../..', import.meta.url))
 const root = join(harness, 'artifacts', `prune-gate-test-${process.pid}`)
@@ -65,16 +65,38 @@ test('without a UI nothing is said and nothing is removed', async () => {
   assert.ok(existsSync(stale))
 })
 
+test('the settled handler returns at once, so pi never waits on the dry run', () => {
+  seed()
+  const { run } = settle()
+  assert.equal(run(), undefined)
+})
+
 test('over the cap it says next session prunes, once, and removes nothing', async () => {
   seed()
   const { asked, notes, run } = settle()
-  await run()
-  await run()
+  run()
+  run()
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  run()
+  await new Promise(resolve => setTimeout(resolve, 2000))
   assert.equal(asked.length, 0)
   assert.equal(notes.length, 1)
   assert.match(notes[0].text, /next session prunes 1 file\(s\)/)
   assert.ok(existsSync(stale))
   rmSync(root, { recursive: true, force: true })
+})
+
+test('a dry run that fails says nothing', async () => {
+  const notes = []
+  const said = await check_cap(
+    harness,
+    text => notes.push(text),
+    async () => {
+      throw new Error('timed out')
+    }
+  )
+  assert.equal(said, false)
+  assert.equal(notes.length, 0)
 })
 
 test('session start returns at once, and the prune it starts removes what a settled run only reported', async () => {

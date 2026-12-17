@@ -879,6 +879,28 @@ it('p1: a plan is private to its owner until it is granted', async () => {
   assert.equal(listed.status, 403)
 })
 
+it('the graph lists a plan on the Mac vault before the old list', async () => {
+  assert.equal(
+    (
+      await call('PUT', `people/${A}/vault/Projects/graph.md`, {
+        headers: as(A),
+        body: `---\nitemid: \"/${A}/plans/9\"\n---\n\n# From Graph\n`
+      })
+    ).status,
+    200
+  )
+  const listed = await call('GET', 'v1/vault/projects', { headers: as(A) })
+  const steps = (listed.headers.get('server-timing') ?? '')
+    .split(', ')
+    .map(step => step.split(';')[0])
+  assert.deepEqual(steps, ['rights', 'graph', 'total'])
+  assert.ok(
+    read_items(await listed.text(), 'plan').some(
+      item => item.path === 'Projects/graph.md'
+    )
+  )
+})
+
 it('x9: a stored key opens nothing at all', async () => {
   const by_key = await call('GET', 'v1/vault/find?key=abc_def', {
     headers: as(A)

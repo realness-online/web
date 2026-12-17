@@ -17,6 +17,7 @@ export const plans_html = plans =>
         title: plan.title,
         area: plan.area,
         topic: plan.topic ?? '',
+        ongoing: plan.ongoing ?? false,
         scout: plan.scout,
         archived: plan.archived,
         actor: plan.actor ?? '',

@@ -14,7 +14,8 @@ import {
   conflicts_path,
   load_conflicts,
   read_conflicts,
-  resolve_conflict
+  resolve_conflict,
+  with_sizes
 } from '#root/src/files/conflicts.js'
 import { out_path } from '#root/lib/output.js'
 
@@ -93,6 +94,25 @@ it('keep theirs replaces the file with the cloud copy and removes the copy', asy
   assert.deepEqual(await load_conflicts(run.state), [])
 })
 
+it('delete removes the file and the copy', async t => {
+  const run = await mac(t)
+  await run.put(conflict.file, 'mine\n')
+  await run.put(conflict.copy, 'theirs\n')
+  await run.ledger([conflict])
+  assert.equal(
+    await resolve_conflict({
+      state: run.state,
+      root: run.root,
+      ...conflict,
+      choice: 'delete'
+    }),
+    true
+  )
+  await assert.rejects(run.read(conflict.file))
+  await assert.rejects(run.read(conflict.copy))
+  assert.deepEqual(await load_conflicts(run.state), [])
+})
+
 it('keep mine keeps the file and removes the copy', async t => {
   const run = await mac(t)
   await run.put(conflict.file, 'mine\n')
@@ -156,4 +176,17 @@ it('refuses a path outside the harness and an unknown conflict', async t => {
     false
   )
   assert.equal(await run.read(conflict.file), 'mine\n')
+})
+
+it('counts the lines only each side holds, and drops a conflict whose copy is gone', async t => {
+  const run = await mac(t)
+  await run.put(conflict.file, 'same\nmine\n')
+  await run.put(conflict.copy, 'same\n')
+  const [sized, ...rest] = await with_sizes(run.root, [
+    conflict,
+    { ...conflict, copy: 'vault/gone.conflict.md' }
+  ])
+  assert.deepEqual(rest, [])
+  assert.equal(sized.mine_only, '1')
+  assert.equal(sized.theirs_only, '0')
 })

@@ -41,6 +41,10 @@
     "./publish/sources": "./src/publish/sources.js",
     "./items": "./lib/items.js",
     "./can": "./src/can/index.js",
+    "./sync/clipping": {
+      "browser": null,
+      "node": "./src/sync/clipping.js"
+    },
     "./publish/view": "./src/publish/view.js",
     "./files/target": {
       "browser": null,
@@ -141,7 +145,7 @@
     "serve:frontend": "vp preview",
     "preversion": "node scripts/check-release.js --unreleased",
     "version": "node scripts/promote-changelog.js && git add CHANGELOG.md package.json",
-    "postversion": "git commit -m v$npm_package_version && git tag v$npm_package_version && git push -u origin HEAD && git push origin v$npm_package_version",
+    "postversion": "git push -u origin HEAD && git push origin v$npm_package_version",
     "release:gh": "node scripts/check-release.js && node scripts/changelog-notes.js && gh release create v$npm_package_version --repo \"$(git remote get-url origin | sed -E 's#.*github.com[:/]##; s#[.]git$##')\" $(case $npm_package_version in (*-*) echo --prerelease;; esac) \"$(node src/settings/cli.js output frontend)/build-manifest.json\" --title v$npm_package_version --target \"$(git rev-parse HEAD)\" --notes-file \"$(node src/settings/cli.js output frontend-notes)\"",
     "ship": "node tools/control/scripts/ship.js",
     "actor-price": "node tools/control/scripts/actor-price.js",

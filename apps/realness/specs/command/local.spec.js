@@ -17,6 +17,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createServer as create_server } from 'node:http'
 import { fileURLToPath as file_url_to_path } from 'node:url'
+import { actor_code } from '#root/lib/code-stamp.js'
 import {
   local_plan,
   local_request,
@@ -190,6 +191,22 @@ it('a slow halo does not hold the other services back', async () => {
     'sync',
     'sign-in'
   ])
+})
+
+it('a halo building its template may take longer than the other services', async () => {
+  const { services, options } = fixture()
+  let clock = 0
+  let halo_reads = 0
+  const probe = options.probe
+  options.probe = async service =>
+    service.name === 'halo'
+      ? { running: true, ready: ++halo_reads > 12 }
+      : probe(service)
+  options.pause = async () => {}
+  options.now = () => (clock += 60_000)
+  const cleanup = await start_local(services, options)
+  await cleanup()
+  assert.equal(services.find(one => one.name === 'halo').state, 'running')
 })
 
 it('never restarts or stops an already running service, and takes over the sync alone', async () => {
@@ -396,7 +413,7 @@ it('a process group already gone is not an error, on Linux or macOS', () => {
   assert.throws(() => signal_group(42, 'SIGTERM', fails('EINVAL')), /EINVAL/)
 })
 
-it('a halo on another runtime is not reused', async context => {
+it('a halo on another runtime or with old actor code is not reused', async context => {
   let health = { runtime: 'firecracker', seed: { built: true } }
   const server = create_server((request, response) =>
     response.end(JSON.stringify(health))
@@ -418,7 +435,9 @@ it('a halo on another runtime is not reused', async context => {
   assert.deepEqual(await probe_local(service), { running: false, ready: false })
   health = { seed: { built: true } }
   assert.deepEqual(await probe_local(service), { running: false, ready: false })
-  health = { runtime: 'box', seed: { built: true } }
+  health = { runtime: 'box', seed: { built: true, code: 'old' } }
+  assert.deepEqual(await probe_local(service), { running: false, ready: false })
+  health = { runtime: 'box', seed: { built: true, code: actor_code() } }
   assert.deepEqual(await probe_local(service), { running: true, ready: true })
 })
 

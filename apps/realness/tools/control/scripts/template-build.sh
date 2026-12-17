@@ -26,7 +26,6 @@ NODE_VERSION="v24.21.0"
 NODE="node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
 NVIM_VERSION="v0.12.6"
 NVIM_ARCH="$([ "$UBUNTU_ARCH" = amd64 ] && echo x86_64 || echo arm64)"
-DOOM_COMMIT="59cdaa32ae933469bb6a1fb3cadee8a988c15968"
 EDITORS=/opt/editors
 
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
@@ -125,7 +124,7 @@ BASE_PACKAGES=(
   iproute2 socat
   ca-certificates curl git ripgrep fd-find jq unzip patch
   less
-  neovim emacs-nox
+  neovim
 )
 
 log "apt: ${BASE_PACKAGES[*]}"
@@ -164,7 +163,7 @@ log "dbus reads the actor's machine-id through /etc"
 mkdir -p "$TREE/var/lib/dbus"
 ln -sfn /etc/machine-id "$TREE/var/lib/dbus/machine-id"
 
-chroot "$TREE" dpkg-query -W systemd git socat fd-find neovim emacs-nox > /dev/null \
+chroot "$TREE" dpkg-query -W systemd git socat fd-find neovim > /dev/null \
   || { echo "dpkg does not agree the base packages installed" >&2; exit 1; }
 
 log "n1: no scripting interpreter beyond Node and bash (git's own perl aside)"
@@ -304,15 +303,11 @@ exit "$status"
 WRAPPER
 chmod 0755 "$TREE/usr/local/bin/realness"
 
-log "editors: Neovim $NVIM_VERSION with LazyVim, Doom Emacs, the owner's configs"
+log "editors: Neovim $NVIM_VERSION with LazyVim, the owner's config"
 curl -fsSL "https://github.com/neovim/neovim/releases/download/$NVIM_VERSION/nvim-linux-$NVIM_ARCH.tar.gz" \
   | tar xz -C "$TREE/opt"
 rm -rf "$TREE/opt/nvim" && mv "$TREE/opt/nvim-linux-$NVIM_ARCH" "$TREE/opt/nvim"
 mkdir -p "$TREE$EDITORS"
-rm -rf "$TREE$EDITORS/emacs"
-git clone -q https://github.com/doomemacs/doomemacs "$TREE$EDITORS/emacs"
-git -C "$TREE$EDITORS/emacs" checkout -q "$DOOM_COMMIT"
-git -C "$TREE$EDITORS/emacs" submodule update -q --init
 cat > "$TREE/usr/local/bin/nvim" <<WRAPPER
 #!/bin/sh
 # The shipped LazyVim unless the person keeps their own ~/.config/nvim.
@@ -324,25 +319,9 @@ fi
 export REALNESS_EDITORS=1
 exec /opt/nvim/bin/nvim "\$@"
 WRAPPER
-cat > "$TREE/usr/local/bin/emacs" <<WRAPPER
-#!/bin/sh
-# The shipped Doom unless the person keeps their own Emacs config.
-if [ -e "\$HOME/.config/emacs/init.el" ] || [ -e "\$HOME/.emacs.d/init.el" ] || [ -e "\$HOME/.emacs" ]; then
-  exec /usr/bin/emacs "\$@"
-fi
-shipped=/realness/.pi/editors/doom
-[ -e "\$shipped/init.el" ] || shipped=/usr/local/share/realness-starter/.pi/editors/doom
-mkdir -p /realness/artifacts/editors/cache/doom /realness/artifacts/editors/state/doom
-export DOOMDIR="\${DOOMDIR:-\$shipped}" DOOMLOCALDIR=$EDITORS/doom-local
-exec /usr/bin/emacs --init-directory $EDITORS/emacs "\$@"
-WRAPPER
-chmod 0755 "$TREE/usr/local/bin/nvim" "$TREE/usr/local/bin/emacs"
+chmod 0755 "$TREE/usr/local/bin/nvim"
 mkdir -p "$TREE/var/tmp/editor-home"
 editor_env="HOME=/var/tmp/editor-home PATH=/usr/bin:/bin:/usr/local/bin TERM=xterm-256color"
-log "editors: Doom packages"
-chroot "$TREE" env $editor_env DOOMDIR=/realness/.pi/editors/doom DOOMLOCALDIR=$EDITORS/doom-local \
-  EMACSDIR=$EDITORS/emacs $EDITORS/emacs/bin/doom install --force --no-config --no-env < /dev/null \
-  > "$RUN/doom-install.log" 2>&1 || { tail -40 "$RUN/doom-install.log"; exit 1; }
 log "editors: LazyVim plugins, and Treesitter parsers built with a compiler that leaves after"
 chroot "$TREE" env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gcc libc6-dev > "$RUN/gcc.log" 2>&1
 curl -fsSL "https://github.com/tree-sitter/tree-sitter/releases/download/$TREE_SITTER/tree-sitter-linux-$NODE_ARCH.gz" \
@@ -364,10 +343,6 @@ rm -f "$TREE/usr/local/bin/tree-sitter"
 chroot "$TREE" env DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq --autoremove gcc libc6-dev > /dev/null 2>&1
 chroot "$TREE" /usr/local/bin/nvim --version | head -1
 rm -rf "$TREE/var/tmp/editor-home" "$TREE$EDITORS/cache" "$TREE$EDITORS/state"
-for dir in cache state; do
-  rm -rf "$TREE$EDITORS/doom-local/$dir"
-  ln -s "/realness/artifacts/editors/$dir/doom" "$TREE$EDITORS/doom-local/$dir"
-done
 du -sh "$TREE/opt/nvim" "$TREE$EDITORS" | sed 's/^/  /'
 
 chroot "$TREE" git config --system credential.https://github.com.helper '!/usr/local/bin/realness git-credential'
