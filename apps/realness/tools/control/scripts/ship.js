@@ -163,6 +163,14 @@ const SETTLE_SECONDS = '180'
  */
 export const version_run = next => ['version', next, '-m', 'v%s']
 
+/** npm tags only beside `.git`; the app sits below it, so ship commits, tags, and pushes. */
+export const tag_runs = next => [
+  ['commit', '-m', `v${next}`],
+  ['tag', '-a', `v${next}`, '-m', `v${next}`],
+  ['push', '-u', 'origin', 'HEAD'],
+  ['push', 'origin', `v${next}`]
+]
+
 export const release_plan = (targets, { resume = false } = {}) => [
   ...(resume ? [] : ['version']),
   ...targets.map(target => `deploy:${target}`),
@@ -238,8 +246,10 @@ export const main = () => {
 
   const before = revisions(settings)
   for (const step of release_plan(targets, { resume }))
-    if (step === 'version') run('npm', version_run(next))
-    else if (step === 'release') {
+    if (step === 'version') {
+      run('npm', version_run(next))
+      for (const args of tag_runs(next)) run('git', args)
+    } else if (step === 'release') {
       if (!(resume && released(next))) run('npm', ['run', 'release:gh'])
     } else if (step === 'verify')
       run('npm', [
