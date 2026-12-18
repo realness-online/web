@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.1.7 - 2026-12-18
+
 - **Terminals open in seconds** - Folders load on demand when a terminal starts.
 - **Terminal chat answers before the VM is ready** - Chat replies in the browser while the VM warms, keeps replying if warm-up fails, and follows the VM once it is up.
 - **Trusted sync carries org plans** - Org plan folders sync from the Mac, and an upload deletes only files sync knew or plans moved to archive.
