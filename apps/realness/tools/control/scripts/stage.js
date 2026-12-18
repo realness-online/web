@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import { execFileSync as exec_file_sync } from 'node:child_process'
+import { createHash as create_hash } from 'node:crypto'
 import {
   copyFileSync as copy_file_sync,
   existsSync as exists_sync,
   cpSync as cp_sync,
   mkdirSync as mkdir_sync,
+  readFileSync as read_file_sync,
   readdirSync as readdir_sync,
   rmSync as rm_sync,
   writeFileSync as write_file_sync
@@ -25,6 +27,10 @@ import {
 
 const SERVICES = ['sync', 'proxy', 'gate']
 const LISTING_MIB = 64
+const GRAPH = 'server/sync/graph-helper'
+const HASH_CHARS = 16
+const GRAPH_TARGET = 'x86_64-unknown-linux-musl'
+const GRAPH_BIN = `${GRAPH}/target/release/sync-graph-helper`
 
 /**
  * The files git would keep under `folders`: tracked, or new and not ignored.
@@ -85,24 +91,14 @@ export const stage_service = (service, output = '', environment = '') => {
     skip_dirs: ['test', 'browser'],
     skip_files: ['.DS_Store']
   })
-  if (service === 'sync')
-    copy_folders(stage, ['server/sync/graph-helper'], {
-      skip_dirs: [],
-      skip_files: ['.DS_Store']
-    })
   const args = environment ? `, "--environment", "${environment}"` : ''
   write_file_sync(
     join(stage, 'Dockerfile'),
     service === 'sync'
-      ? `FROM rust:1.100.1-bookworm AS graph
-WORKDIR /graph
-COPY server/sync/graph-helper ./
-RUN cargo build --release --locked
-
-FROM node:22-slim
+      ? `FROM node:22-slim
 WORKDIR /app
 COPY . .
-COPY --from=graph /graph/target/release/sync-graph-helper /app/server/sync/graph-helper/target/release/sync-graph-helper
+RUN /app/${GRAPH_BIN} < /dev/null
 ENV NODE_ENV=production
 CMD ["node", "server/${service}/bin/${service}-service.js"${args}]
 `
@@ -118,6 +114,57 @@ CMD ["node", "server/${service}/bin/${service}-service.js"${args}]
     `${JSON.stringify(stamp_of(stage))}\n`
   )
   return stage
+}
+
+/** A hash of the graph helper's source: its Linux build is reused until it changes. */
+export const graph_hash = () => {
+  const hash = create_hash('sha256')
+  for (const file of kept_files([GRAPH]).sort()) {
+    hash.update(`${file}\0`)
+    hash.update(read_file_sync(join(root, file)))
+  }
+  return hash.digest('hex').slice(0, HASH_CHARS)
+}
+
+/**
+ * Put the static Linux graph helper into a staged sync service, building it
+ * on this machine only when its source hash is new.
+ * @param {string} stage
+ * @param {string} [output] parent of the build cache; the output root by default
+ */
+export const stage_graph = (stage, output = '') => {
+  const cache = join(output || out_root(), 'graph-linux')
+  const built = join(cache, graph_hash(), 'sync-graph-helper')
+  if (!exists_sync(built)) {
+    const target_dir = join(cache, 'target')
+    exec_file_sync(
+      'cargo',
+      [
+        'build',
+        '--release',
+        '--locked',
+        '--target',
+        GRAPH_TARGET,
+        '--target-dir',
+        target_dir
+      ],
+      {
+        cwd: join(root, GRAPH),
+        stdio: ['ignore', 'inherit', 'inherit'],
+        env: {
+          ...process.env,
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: 'rust-lld'
+        }
+      }
+    )
+    mkdir_sync(dirname(built), { recursive: true })
+    copy_file_sync(
+      join(target_dir, GRAPH_TARGET, 'release', 'sync-graph-helper'),
+      built
+    )
+  }
+  mkdir_sync(join(stage, dirname(GRAPH_BIN)), { recursive: true })
+  copy_file_sync(built, join(stage, GRAPH_BIN))
 }
 
 /**
@@ -167,10 +214,11 @@ if (process.argv[1] === file_url_to_path(import.meta.url)) {
   const [target, first, output, environment] = process.argv.slice(2)
   if (target === 'service')
     process.stdout.write(`${stage_service(first, output, environment)}\n`)
+  else if (target === 'graph' && first) stage_graph(first)
   else if (target === 'halo' && first) stage_halo(first)
   else if (target === 'runtime' && first) stage_runtime(first)
   else
     throw new Error(
-      'usage: stage.js service sync|proxy|gate [output] [environment] | halo <destination> | runtime <destination>'
+      'usage: stage.js service sync|proxy|gate [output] [environment] | graph <stage> | halo <destination> | runtime <destination>'
     )
 }

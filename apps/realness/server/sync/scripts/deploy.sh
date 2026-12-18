@@ -9,6 +9,7 @@ root="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$root/server/scripts/service-env.sh"
 account="realness-sync@$project.iam.gserviceaccount.com"
 stage="$(node "$root/tools/control/scripts/stage.js" service sync)"
+node "$root/tools/control/scripts/stage.js" graph "$stage"
 
 bucket_json="$(curl -sf -H "authorization: Bearer $(gcloud auth print-access-token)" \
   "https://storage.googleapis.com/storage/v1/b/$bucket?fields=versioning,lifecycle")"
