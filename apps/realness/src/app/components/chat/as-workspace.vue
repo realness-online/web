@@ -23,17 +23,17 @@
   const route = use_route()
   const requested_actor =
     typeof route?.query?.actor === 'string' ? route.query.actor : undefined
-  /** A plan's chat link and the terminal page follow their actor's Pi. */
-  const follows_actor = computed(
-    () =>
-      (Boolean(requested_actor) && route?.query?.chat !== undefined) ||
-      route?.path === '/terminal'
-  )
   const startup = use_actor_startup(current_user, {
     set_working: inject('set_working', () => {}),
     on_event: event => page_start.stage(event)
   })
   const { actor, problem, finding, progress, startup_id } = startup
+  /** A plan's chat link follows its actor's Pi; the terminal page once its actor is ready. */
+  const follows_actor = computed(
+    () =>
+      (Boolean(requested_actor) && route?.query?.chat !== undefined) ||
+      (route?.path === '/terminal' && Boolean(actor.value))
+  )
   let previous_focus = null
 
   watch(

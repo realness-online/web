@@ -41,6 +41,16 @@ const heard = (events, ms = 2000) =>
     }, 20)
   })
 
+/** The watcher hears a probe note, so it is listening; then the list clears. */
+const armed = async (probe, heard_list) => {
+  while (!heard_list.length) {
+    await writeFile(probe, '# Armed\n')
+    await heard(heard_list, 1000)
+  }
+  await new Promise(done => setTimeout(done, 500))
+  heard_list.length = 0
+}
+
 it('a note saved on disk is indexed and announced within two seconds', async () => {
   const { root, vault, index } = await make()
   const events = []
@@ -53,6 +63,8 @@ it('a note saved on disk is indexed and announced within two seconds', async () 
     on_note: key => notes.push(key)
   })
   try {
+    await armed(join(vault, 'armed.md'), events)
+    notes.length = 0
     await writeFile(join(vault, 'Projects/realness-hosting.md'), '# Hosting\n')
     const paths = await heard(events)
     assert.deepEqual(paths, [vault_path(OWNER, 'Projects/realness-hosting.md')])
@@ -97,6 +109,7 @@ it('a folder plan takes its folder for a title, and a deleted note leaves the in
   try {
     const path = 'Projects/realness-scouts/index.md'
     const file = join(vault, path)
+    await armed(join(vault, 'armed.md'), events)
     await writeFile(file, '# Scouts\n')
     await heard(events, 15000)
     assert.equal(title_of(path), 'realness-scouts')
@@ -124,6 +137,7 @@ it('an org plan moved to archive asks the graph to rebuild', async () => {
   })
   try {
     const plan_path = join(projects, 'sync-service.md')
+    await armed(join(projects, 'armed.md'), notes)
     await writeFile(plan_path, '# Sync Service\n')
     await heard(notes, 3000)
     notes.length = 0
@@ -132,6 +146,7 @@ it('an org plan moved to archive asks the graph to rebuild', async () => {
       dir: join(root, 'orgs'),
       on_note: key => notes.push(key)
     })
+    await armed(join(projects, 'armed.md'), notes)
     await rename(plan_path, join(archive, 'sync-service.md'))
     await heard(notes, 3000)
     assert.ok(notes.includes('orgs/+realness/Archive/Projects/sync-service.md'))
