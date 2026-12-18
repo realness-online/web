@@ -25,7 +25,7 @@ its current baked textures.
 ## API surface
 
 - WebGL texture upload: `gl.texElementImage2D(TEXTURE_2D, 0, RGBA, RGBA,
-UNSIGNED_BYTE, element)` - analog of `texImage2D`, guarded by
+  UNSIGNED_BYTE, element)` - analog of `texImage2D`, guarded by
   `if (gl.texElementImage2D)`.
 - 2D: `ctx.drawElementImage(element, x, y)`.
 - WebGPU: `device.queue.copyElementImageToTexture(...)`.

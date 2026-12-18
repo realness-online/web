@@ -19,7 +19,12 @@ import { it } from 'node:test'
 import { disk } from '#root/src/can/disk.js'
 import { members_html } from '#root/src/can/members.js'
 import { store_of } from '#root/src/can/store.js'
-import { trusted_sync, two_way } from '#root/src/files/two-way.js'
+import {
+  gone_plan,
+  trusted_sync,
+  trusted_target,
+  two_way
+} from '#root/src/files/two-way.js'
 import { zip } from '#root/src/files/zip.js'
 import { PREVIEW_LINK } from '#root/src/files/preview-styles.js'
 import { out_path } from '#root/lib/output.js'
@@ -120,6 +125,111 @@ it('trusted sync makes the cloud vault match the Mac', async t => {
   assert.equal(await run.remote('vault/.memory/turns/m.html'), 'cloud\n')
   const again = await trusted_sync({ ...run, phone: PHONE })
   assert.deepEqual([...again.pushed, ...again.deleted], [])
+})
+
+it('f2: trusted sync sends an org plan the Mac changed', async t => {
+  const run = await mac(t)
+  await run.store.put(
+    'orgs/+family/members.html',
+    Buffer.from(
+      members_html({
+        name: '+family',
+        founder: { phone: PHONE },
+        members: [{ phone: PHONE }]
+      })
+    )
+  )
+  await run.put('orgs/+family/Projects/plan.md', 'new plan\n')
+  await run.put('orgs/+family/Archive/Projects/old.md', 'old plan\n')
+  await run.put('orgs/+strangers/Projects/x.md', 'not mine\n')
+  await run.store.put(
+    'orgs/+strangers/Projects/x.md',
+    Buffer.from('from them\n')
+  )
+  const report = await trusted_sync({ ...run, phone: PHONE })
+  assert.equal(
+    await run.store
+      .get('orgs/+family/Projects/plan.md')
+      .then(b => b.body.toString()),
+    'new plan\n'
+  )
+  assert.equal(
+    await run.store
+      .get('orgs/+family/Archive/Projects/old.md')
+      .then(b => b.body.toString()),
+    'old plan\n'
+  )
+  assert.equal(
+    await run.store
+      .get('orgs/+strangers/Projects/x.md')
+      .then(b => b.body.toString()),
+    'from them\n'
+  )
+  assert.ok(report.pushed.includes('orgs/+family/Projects/plan.md'))
+  assert.ok(report.pushed.includes('orgs/+family/Archive/Projects/old.md'))
+})
+
+it('f3: an archive move deletes the old cloud plan in the upload', async t => {
+  const run = await mac(t)
+  const plan = '---\nitemid: "/+15555550100/plans/11"\n---\n# Plan\n'
+  const archived =
+    '---\nitemid: "/+15555550100/plans/11"\narchived: 2026-12-18\n---\n# Plan\n'
+  await run.put('vault/Projects/plan.md', plan)
+  await run.put('vault/notes.md', 'note\n')
+  await run.sync()
+  await rm(join(run.root, 'vault/Projects/plan.md'))
+  await run.put('vault/Archive/Projects/plan.md', archived)
+  await rm(join(run.root, 'vault/notes.md'))
+  const store = new Proxy(run.store, {
+    get: (inner, name) =>
+      name === 'delete'
+        ? async (key, ...rest) => {
+            if (await gone_plan(run.root, key))
+              return inner.delete(key, ...rest)
+          }
+        : Reflect.get(inner, name)
+  })
+  await trusted_sync({
+    root: run.root,
+    store,
+    phone: PHONE,
+    record: run.record
+  })
+  assert.equal(await run.remote('vault/Projects/plan.md'), undefined)
+  assert.equal(await run.remote('vault/Archive/Projects/plan.md'), archived)
+  assert.equal(await run.remote('vault/notes.md'), 'note\n')
+})
+
+it('f6: edits, deletes, and moves outside chat reach the cloud', async t => {
+  const run = await mac(t)
+  await run.put('vault/edit.md', 'one\n')
+  await run.put('vault/gone.md', 'gone\n')
+  await run.put('vault/old/name.md', 'moved\n')
+  await run.sync()
+  await run.put('vault/edit.md', 'two\n')
+  await rm(join(run.root, 'vault/gone.md'))
+  await rm(join(run.root, 'vault/old/name.md'))
+  await run.put('vault/new/name.md', 'moved\n')
+  await run.store.put(`${base}vault/never.md`, Buffer.from('keep\n'))
+  const store = await trusted_target({
+    store: run.store,
+    root: run.root,
+    phone: PHONE,
+    record: run.record,
+    write: true,
+    keep_deletes: true
+  })
+  await trusted_sync({
+    root: run.root,
+    store,
+    phone: PHONE,
+    record: run.record
+  })
+  assert.equal(await run.remote('vault/edit.md'), 'two\n')
+  assert.equal(await run.remote('vault/gone.md'), undefined)
+  assert.equal(await run.remote('vault/old/name.md'), undefined)
+  assert.equal(await run.remote('vault/new/name.md'), 'moved\n')
+  assert.equal(await run.remote('vault/never.md'), 'keep\n')
 })
 
 it('named folders move alone; vault alone is its top files', async t => {
@@ -516,6 +626,63 @@ it('b14: an archived plan from chat moves the Mac plan and leaves no old copy', 
   assert.equal(await run.remote('vault/Projects/bug.md'), undefined)
   await assert.rejects(read_file(join(run.root, 'vault/Projects/bug.md')))
   assert.ok(report.pulled.includes('vault/Archive/Projects/bug.md'))
+})
+
+it('f5: the archive step reads no page it cannot use', async t => {
+  const run = await mac(t)
+  const gone = 'vault/Archive/Projects/gone/index.md'
+  await run.put(gone, '---\nitemid: "/+15555550100/plans/10"\n---\n# Gone\n')
+  await run.sync()
+  await rm(join(run.root, gone))
+  await run.sync()
+  for (const path of [
+    'vault/Archive/Projects/gone/Runs/r.html',
+    'vault/Archive/Projects/gone/Leads/l.md'
+  ])
+    await run.store.put(`${base}${path}`, Buffer.from('run\n'))
+  const read = []
+  const store = new Proxy(run.store, {
+    get: (inner, name) =>
+      name === 'get'
+        ? key => {
+            read.push(key)
+            return inner.get(key)
+          }
+        : Reflect.get(inner, name)
+  })
+  await two_way({ root: run.root, store, phone: PHONE, record: run.record })
+  assert.deepEqual(
+    read.filter(key => key.includes('Archive/Projects/gone/')),
+    []
+  )
+})
+
+it('f4: a sync stopped partway keeps the folders it finished', async t => {
+  const run = await mac(t)
+  await run.put('vault/A/a.md', 'a\n')
+  await run.put('vault/B/b.md', 'b\n')
+  const store = new Proxy(run.store, {
+    get: (inner, name) =>
+      name === 'put'
+        ? (key, ...rest) => {
+            if (key.endsWith('vault/B/b.md'))
+              return Promise.reject(new Error('stopped'))
+            return inner.put(key, ...rest)
+          }
+        : Reflect.get(inner, name)
+  })
+  await assert.rejects(
+    two_way({
+      root: run.root,
+      store,
+      phone: PHONE,
+      record: run.record,
+      folders: ['vault', 'vault/A', 'vault/B']
+    })
+  )
+  const saved = JSON.parse(await read_file(run.record, 'utf8'))
+  assert.ok(saved['vault/A/a.md'])
+  assert.equal(saved['vault/B/b.md'], undefined)
 })
 
 it('b12: a file renamed on the Mac does not come back under its old name', async t => {

@@ -31,20 +31,13 @@
   "framework": [
     {
       "name": "realness-tests",
-      "enablers": [
-        "vite-plus"
-      ],
-      "entryPoints": [
-        "**/*.check.js",
-        "specs/**/*.spec.js"
-      ],
+      "enablers": ["vite-plus"],
+      "entryPoints": ["**/*.check.js", "specs/**/*.spec.js"],
       "entryPointRole": "test"
     },
     {
       "name": "realness-build",
-      "enablers": [
-        "vite-plus"
-      ],
+      "enablers": ["vite-plus"],
       "entryPoints": [
         "scripts/*.js",
         "vite.config.js",
@@ -111,30 +104,20 @@
   },
   "overrides": [
     {
-      "files": [
-        "**/specs/**",
-        "**/test/**",
-        "**/*.spec.js",
-        "**/*.test.js"
-      ],
+      "files": ["**/specs/**", "**/test/**", "**/*.spec.js", "**/*.test.js"],
       "rules": {
         "unused-exports": "off",
         "unused-files": "off"
       }
     },
     {
-      "files": [
-        "src/app/components/icon.vue",
-        "specs/app/mocks/html/**"
-      ],
+      "files": ["src/app/components/icon.vue", "specs/app/mocks/html/**"],
       "rules": {
         "unresolved-imports": "off"
       }
     },
     {
-      "files": [
-        "src/app/potrace/types/**"
-      ],
+      "files": ["src/app/potrace/types/**"],
       "rules": {
         "unused-class-members": "off"
       }
@@ -159,152 +142,99 @@
   "ignoreExports": [
     {
       "file": "src/app/utils/opacity.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/utils/color-converters.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/utils/colors.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/use/path.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/use/pattern.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/use/people.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/use/poster.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/use/statements.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/use/sync-folder.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/use/sync.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/app/use/vectorize.js",
-      "exports": [
-        "*"
-      ]
+      "exports": ["*"]
     },
     {
       "file": "src/halo/vsock.js",
-      "exports": [
-        "Lines"
-      ]
+      "exports": ["Lines"]
     },
     {
       "file": "src/halo/pty.js",
-      "exports": [
-        "make_server"
-      ]
+      "exports": ["make_server"]
     },
     {
       "file": "src/control/halo-gcp.js",
-      "exports": [
-        "up",
-        "down",
-        "restart"
-      ]
+      "exports": ["up", "down", "restart"]
     },
     {
       "file": "src/control/halo-lima.js",
-      "exports": [
-        "up",
-        "down",
-        "restart"
-      ]
+      "exports": ["up", "down", "restart"]
     },
     {
       "file": "src/scouts/probe.js",
-      "exports": [
-        "PROBE_SITE",
-        "PROBE_URL"
-      ]
+      "exports": ["PROBE_SITE", "PROBE_URL"]
     },
     {
       "file": "src/halo/loops.js",
-      "exports": [
-        "stop_argv"
-      ]
+      "exports": ["stop_argv"]
     },
     {
       "file": "src/scouts/mail.js",
-      "exports": [
-        "run_section"
-      ]
+      "exports": ["run_section"]
     },
     {
       "file": "src/scouts/nodes.js",
-      "exports": [
-        "plan_file"
-      ]
+      "exports": ["plan_file"]
     },
     {
       "file": "src/scouts/runs.js",
-      "exports": [
-        "runs_page"
-      ]
+      "exports": ["runs_page"]
     },
     {
       "file": "src/scouts/scout.js",
-      "exports": [
-        "scout_item"
-      ]
+      "exports": ["scout_item"]
     },
     {
       "file": "src/scouts/seen.js",
-      "exports": [
-        "finds_page"
-      ]
+      "exports": ["finds_page"]
     },
     {
       "file": "src/halo/render.js",
-      "exports": [
-        "render_page"
-      ]
+      "exports": ["render_page"]
     },
     {
       "file": "src/scouts/preflight.js",
-      "exports": [
-        "FREE_BYTES"
-      ]
+      "exports": ["FREE_BYTES"]
     }
   ],
   "ignoreBinaries": [

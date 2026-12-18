@@ -5,7 +5,7 @@ import { create_gcs, gcloud_token } from '#root/src/can/gcs.js'
 import { store_of } from '#root/src/can/store.js'
 import { state_dir } from '#root/src/files/client.js'
 import { local_owner } from '#root/src/files/target.js'
-import { trusted_sync } from '#root/src/files/two-way.js'
+import { trusted_sync, trusted_target } from '#root/src/files/two-way.js'
 import { find_root } from '#root/src/harness/harness.js'
 import { deployment_settings } from '#root/src/settings/environments.js'
 import { out_path } from '#root/lib/output.js'
@@ -21,18 +21,18 @@ const phone = local_owner(root)
 const { bucket } = deployment_settings('production')
 const raw = create_gcs({ bucket, token: gcloud_token() })
 const store = store_of(raw, { marks: true })
-const muted = [
-  ...(write ? [] : ['put']),
-  ...(write && !keep_deletes ? [] : ['delete'])
-]
-const target = new Proxy(store, {
-  get: (inner, name) =>
-    muted.includes(String(name)) ? async () => {} : Reflect.get(inner, name)
-})
 const record = write
   ? join(state_dir(root), 'two-way.json')
   : out_path('trusted-sync/record.json')
 if (record.startsWith(out_path(''))) await rm(record, { force: true })
+const target = await trusted_target({
+  store,
+  root,
+  phone,
+  record,
+  write,
+  keep_deletes
+})
 
 const report = await trusted_sync({
   root,

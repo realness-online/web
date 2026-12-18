@@ -19,12 +19,22 @@ const SHOWN_DIGITS = 2
 const mask = phone =>
   phone ? `${phone.slice(0, 2)}...${phone.slice(-SHOWN_DIGITS)}` : 'nobody'
 
+/** Which sync server a store command reads. */
+const source_of = (actor, where) => {
+  if (actor) return 'actor'
+  return where?.local ? 'local' : 'production'
+}
+
 /**
  * Run one signed-in store command. Returns the exit code, or null when the
  * command needs neither.
  * @returns {Promise<number | null>}
  */
-const run_store_command = async (command, rest, { print, store, stdout }) => {
+const run_store_command = async (
+  command,
+  rest,
+  { print, store, stdout, source, note }
+) => {
   if (command === 'whoami') {
     print(
       store.me
@@ -35,15 +45,18 @@ const run_store_command = async (command, rest, { print, store, stdout }) => {
   }
   if (command === 'ls') {
     for (const name of await store.ls(rest[0] ?? 'can://~/')) print(name)
+    if (source) note(`reading ${source}`)
     return null
   }
   if (command === 'walk') {
     const found = await store.walk(rest[0] ?? 'can://~/')
     for (const name of Object.keys(found).sort()) print(name)
+    if (source) note(`reading ${source}`)
     return null
   }
   if (command === 'cat') {
     stdout.write(await store.cat(rest[0]))
+    if (source) note(`reading ${source}`)
     return null
   }
   if (command === 'cp') {
@@ -190,7 +203,13 @@ export const run_store = async (
       })
     }
     return (
-      (await run_store_command(command, rest, { print, store, stdout })) ?? 0
+      (await run_store_command(command, rest, {
+        print,
+        store,
+        stdout,
+        source: source_of(actor, where),
+        note: text => stderr.write(`${text}\n`)
+      })) ?? 0
     )
   } catch (error) {
     const hints = {

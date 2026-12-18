@@ -90,6 +90,22 @@ it('ls lists folders before files, and defaults to the home folder', async t => 
   )
 })
 
+it('c1: ls and cat name the server they read', async t => {
+  routed_fetch(t, () => reply(JSON.stringify({ files: ['a.md'], folders: [] })))
+  const prod = await run(['ls'])
+  assert.equal(prod.stderr, 'reading production\n')
+  const local = await run(['ls'], {
+    get_token: undefined,
+    target: async () => ({
+      local: true,
+      url: 'http://127.0.0.1:1',
+      get_token: signed_in()
+    })
+  })
+  assert.equal(local.stderr, 'reading local\n')
+  assert.equal(local.stdout, 'a.md\n')
+})
+
 it('ls takes the folder it is given', async t => {
   const calls = routed_fetch(t, () =>
     reply(JSON.stringify({ files: [], folders: [] }))

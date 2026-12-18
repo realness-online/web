@@ -32,6 +32,7 @@ import {
 import { version_sync } from '#root/src/files/version-node.js'
 import { ORG_OWN } from '#root/src/can/marks.js'
 import { orgs_of } from '#root/src/sync/orgs.js'
+import { PLAN_PATH } from '#root/src/sync/vault-plans.js'
 import {
   affects_graph,
   bump_revision,
@@ -257,7 +258,7 @@ const active_plans = async (root, saved) => {
  * An actor archives a plan in the cloud. Pull the archived copy, remove the
  * Mac's active copy, and drop the old cloud copy, even when its delete never
  * returned. Only an active plan unchanged since the record moves.
- * @param {{ root: string, store: any, base: string, saved: Record<string, string>, next: Record<string, string>, report: { pulled: string[], deleted: string[], postponed: string[] } }} run
+ * @param {{ root: string, store: any, base: string, saved: Record<string, string>, next: Record<string, string>, tombstones: Map<string, { side: 'mac' | 'cloud' }>, report: { pulled: string[], deleted: string[], postponed: string[] } }} run
  */
 const pull_archived_plans = async ({
   root,
@@ -265,12 +266,16 @@ const pull_archived_plans = async ({
   base,
   saved,
   next,
+  tombstones,
   report
 }) => {
   const prefix = 'vault/Archive/Projects/'
   const listed = await store.walk_meta(`${base}${prefix}`).catch(() => ({}))
   const pending = Object.entries(listed).filter(
-    ([name]) => saved[`${prefix}${name}`] === undefined
+    ([name]) =>
+      saved[`${prefix}${name}`] === undefined &&
+      PLAN_PATH.test(`Archive/Projects/${name}`) &&
+      tombstones.get(`${prefix}${name}`)?.side !== 'mac'
   )
   if (!pending.length) return
   const active = await active_plans(root, saved)
@@ -404,7 +409,13 @@ const renamed_or_moved = async ({
     )
   )
     return true
-  if (was !== undefined || there === null || !PLAN.test(key)) return false
+  if (
+    was !== undefined ||
+    there === null ||
+    !PLAN.test(key) ||
+    !PLAN_PATH.test(key.slice('vault/'.length))
+  )
+    return false
   const found = await store.get(`${prefix}${name}`).catch(() => null)
   return Boolean(found) && plan_elsewhere(root, found.body)
 }
@@ -901,6 +912,51 @@ const one_folder = async ({
 }
 
 /**
+ * An active plan page missing on the Mac: an archive move or plan delete.
+ * @param {string} root @param {string} key the store key
+ */
+export const gone_plan = async (root, key) => {
+  const rel = key.replace(/^people\/[^/]+\//, '')
+  if (!/^(?:vault|orgs\/[^/]+)\/Projects\//.test(rel)) return false
+  if (!rel.endsWith('.md') || rel.includes('/Archive/')) return false
+  return (await read_file(join(root, rel)).catch(() => null)) === null
+}
+
+/**
+ * Which deletes an upload may make: a plan page missing on the Mac, or a file
+ * the record knew before. A file the record never saw stays.
+ * @param {{ store: any, root: string, phone: string, record: string, write?: boolean, keep_deletes?: boolean }} run
+ */
+export const trusted_target = async ({
+  store,
+  root,
+  phone,
+  record,
+  write = false,
+  keep_deletes = false
+}) => {
+  const saved = write ? await read_record(record) : {}
+  const prefix = `people/${phone}/`
+  const muted = write ? ['delete'] : ['put', 'delete']
+  return new Proxy(store, {
+    get: (inner, name) => {
+      if (!muted.includes(String(name))) return Reflect.get(inner, name)
+      if (name === 'delete')
+        return async key => {
+          if (!write) return
+          if (await gone_plan(root, key)) return inner.delete(key)
+          if (!keep_deletes) return inner.delete(key)
+          const record_key = key.startsWith(prefix)
+            ? key.slice(prefix.length)
+            : key
+          if (saved[record_key] !== undefined) return inner.delete(key)
+        }
+      return async () => {}
+    }
+  })
+}
+
+/**
  * z6: the Mac's whole `vault/` overwrites the store's: every change goes up
  * and every file the Mac lacks is deleted, record or not.
  * @param {{ root: string, store: any, phone: string, record: string }} run
@@ -934,6 +990,34 @@ export const trusted_sync = ({ root, store, phone, record }) =>
       tombstones,
       report
     })
+    const on_mac = await readdir(join(root, 'orgs'), { withFileTypes: true })
+      .then(entries =>
+        entries.filter(entry => entry.isDirectory()).map(entry => entry.name)
+      )
+      .catch(() => /** @type {string[]} */ ([]))
+    const member = await orgs_of(store, phone)
+    const org_folders = on_mac
+      .filter(name => member.includes(name))
+      .flatMap(name => [
+        `orgs/${name}/Projects`,
+        `orgs/${name}/Archive/Projects`
+      ])
+    for (const folder of org_folders) {
+      await one_folder({
+        root,
+        store,
+        base: '',
+        folder,
+        wins: 'mac',
+        trusted: true,
+        saved,
+        next,
+        tombstones,
+        report
+      })
+      await save_record(record, next)
+      await save_tombstones(tombstone_path(record), tombstones)
+    }
     await save_record(record, next)
     await save_tombstones(tombstone_path(record), tombstones)
     return report
@@ -1005,9 +1089,14 @@ export const two_way = ({ root, store, phone, record, folders }) =>
         base,
         saved,
         next,
+        tombstones,
         report
       })
-    for (const folder of own)
+    const checkpoint = async () => {
+      await save_record(record, next)
+      await save_tombstones(tombstone_path(record), tombstones)
+    }
+    for (const folder of own) {
       await one_folder({
         root,
         store,
@@ -1021,6 +1110,8 @@ export const two_way = ({ root, store, phone, record, folders }) =>
         tombstones,
         report
       })
+      await checkpoint()
+    }
     for (const name of OWN_FILES) {
       const file = join(root, name)
       const on_mac = (await local_paths(root, name)).length > 0
@@ -1047,7 +1138,7 @@ export const two_way = ({ root, store, phone, record, folders }) =>
             folder.startsWith('orgs/') && member.includes(folder.split('/')[1])
         )
       : member.map(name => `orgs/${name}`)
-    for (const folder of org_folders)
+    for (const folder of org_folders) {
       await one_folder({
         root,
         store,
@@ -1059,6 +1150,8 @@ export const two_way = ({ root, store, phone, record, folders }) =>
         tombstones,
         report
       })
+      await checkpoint()
+    }
     await save_record(record, next)
     await save_tombstones(tombstone_path(record), tombstones)
     await save_ledger(record, { record_read, ...report }, next)

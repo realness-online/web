@@ -100,7 +100,10 @@ export const sync_check = (/** @type {ExtensionAPI} */ pi, { turn = turn_child, 
   }
 
   const start = () => {
-    state.running = turn({ on_start: folders => state.ui?.setStatus(KEY, start_line(folders)) })
+    state.running = (async () => {
+      await state.uploading?.catch(() => {})
+      return turn({ on_start: folders => state.ui?.setStatus(KEY, start_line(folders)) })
+    })()
       .then(finish)
       .catch(error => finish(`Sync failed: ${error.message}`))
       .finally(() => (state.running = null))
@@ -119,9 +122,18 @@ export const sync_check = (/** @type {ExtensionAPI} */ pi, { turn = turn_child, 
 
   pi.on('agent_settled', async () => {
     if (state.uploading) return
-    state.uploading = upload()
-      .catch(error => state.ui?.notify(`Upload failed: ${error.message}`, 'error'))
-      .finally(() => (state.uploading = null))
+    const checked = state.running
+    const start_upload = () => {
+      state.uploading = upload()
+        .catch(error => state.ui?.notify(`Upload failed: ${error.message}`, 'error'))
+        .finally(() => (state.uploading = null))
+      return state.uploading
+    }
+    state.uploading = checked
+      ? Promise.resolve(checked)
+          .catch(() => {})
+          .then(start_upload)
+      : start_upload()
   })
 
   pi.on('session_shutdown', async () => {

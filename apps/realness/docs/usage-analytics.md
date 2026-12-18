@@ -151,7 +151,7 @@ Against current numbers:
   person. That is the honest answer: at this scale you do not need a dashboard,
   you need a handful of sponsors to interview.
 - **Decision deferred, not dead.** Watch `/pricing` traffic via `npm run
-traffic`, and watch the sponsor stream. The moment sponsors become a real
+  traffic`, and watch the sponsor stream. The moment sponsors become a real
   trickle, instrumenting to understand the `pricing -> paid` gap becomes worth
   it - because then there is a conversion to study. Until then the gate is
   simply not met, and the fight can rest.

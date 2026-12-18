@@ -131,3 +131,47 @@ test('a settled turn uploads once, and a second waits for the first', async () =
   await handlers.agent_settled()
   assert.equal(calls, 2)
 })
+
+test('f1: a check never shares the lock with an upload', async () => {
+  const events = []
+  let end_check
+  let end_upload
+  const handlers = {}
+  wire(
+    { on: (name, handler) => (handlers[name] = handler) },
+    {
+      turn: () => {
+        events.push('check start')
+        return new Promise(resolve => {
+          end_check = () => {
+            events.push('check end')
+            resolve(null)
+          }
+        })
+      },
+      upload: () => {
+        events.push('upload start')
+        return new Promise(resolve => {
+          end_upload = () => {
+            events.push('upload end')
+            resolve(null)
+          }
+        })
+      }
+    }
+  )
+  await handlers.before_agent_start({ messageType: 'user' })
+  await handlers.agent_settled()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.deepEqual(events, ['check start'])
+  end_check()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.deepEqual(events, ['check start', 'check end', 'upload start'])
+  await handlers.before_agent_start({ messageType: 'user' })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.deepEqual(events, ['check start', 'check end', 'upload start'])
+  end_upload()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.deepEqual(events, ['check start', 'check end', 'upload start', 'upload end', 'check start'])
+  end_check()
+})
