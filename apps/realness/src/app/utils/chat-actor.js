@@ -38,13 +38,24 @@ const shell_text = async (shell, script, ...args) => {
  * @param {{ exec: Function }} shell
  * @param {string} plan
  */
+const FIND_PLAN = `plan="$1"; shift
+for path in "$@"; do
+  [ -f "$path" ] || realness fetch "$path" > /dev/null 2>&1
+  if [ -f "$path" ]; then echo "$path"; exit 0; fi
+done
+for found in $(realness walk can://orgs/ 2>/dev/null); do
+  path="orgs/$found"
+  case "$path" in
+    orgs/+*/Projects/"$plan".md|orgs/+*/Projects/"$plan"/index.md|orgs/+*/Archive/Projects/"$plan".md|orgs/+*/Archive/Projects/"$plan"/index.md)
+      realness fetch "$path" > /dev/null 2>&1
+      if [ -f "$path" ]; then echo "$path"; exit 0; fi
+      ;;
+  esac
+done`
+
 const read_plan = async (shell, plan) => {
   const path = (
-    await shell_text(
-      shell,
-      'for path in "$@"; do if [ -f "$path" ]; then echo "$path"; break; fi; done',
-      ...plan_paths(plan)
-    )
+    await shell_text(shell, FIND_PLAN, plan, ...plan_paths(plan))
   ).trim()
   if (!path) throw new Error(`No plan named ${plan}`)
   return { path, text: await shell_text(shell, 'cat "$1"', path) }
@@ -117,12 +128,12 @@ const running_plans = async shell =>
   (
     await shell_text(
       shell,
-      'grep -H -m1 "^actor: a-" vault/Projects/*.md vault/Projects/*/index.md 2>/dev/null || true'
+      'grep -H -m1 "^actor: a-" vault/Projects/*.md vault/Projects/*/index.md orgs/+*/Projects/*.md orgs/+*/Projects/*/index.md orgs/+*/Archive/Projects/*.md orgs/+*/Archive/Projects/*/index.md 2>/dev/null || true'
     )
   )
     .split('\n')
     .map(line =>
-      /^vault\/Projects\/([^/:]+?)(?:\.md|\/index\.md):actor: (a-[0-9a-f]+)/.exec(
+      /^(?:vault\/Projects\/|.*\/Projects\/)([^/:]+?)(?:\.md|\/index\.md):actor: (a-[0-9a-f]+)/.exec(
         line
       )
     )

@@ -4,8 +4,8 @@ import { has_escape, unsafe_part } from '#root/lib/path-parts.js'
  *
  * who     null for a stranger, `{ phone: "+A" }` for a person,
  *         `{ instance: "/+A/harnesses/<id>" }` for a harness instance,
- *         `{ halo_name: "realness-1" }` for a halo holding a record pass,
- *         `{ gate: "realness-1" }` for the gate that may wake that halo.
+ *         `{ halo_name: "realness-halo" }` for a halo holding a record pass,
+ *         `{ gate: "realness-halo" }` for the gate that may wake that halo.
  *         `member_of` on who lists the orgs the caller is in, for grants
  *         naming an org.
  * action  "get", "list", "write", or "delete".

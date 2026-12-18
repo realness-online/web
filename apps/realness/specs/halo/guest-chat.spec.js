@@ -50,6 +50,36 @@ const run = (path, line) =>
     child.stdin.end(line + '\n')
   })
 
+it('a message gets its reply while the socket stays open', async () => {
+  const pi = await bridge([{ type: 'delta', text: 'Hi' }, { type: 'done' }])
+  try {
+    const replies = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [program, pi.path])
+      let out = ''
+      const fail = setTimeout(() => {
+        child.kill()
+        reject(new Error('guest waited for stdin to close'))
+      }, 2000)
+      child.stdout.on('data', chunk => (out += chunk))
+      child.on('error', reject)
+      child.on('close', () => {
+        clearTimeout(fail)
+        resolve(
+          out
+            .trim()
+            .split('\n')
+            .filter(Boolean)
+            .map(text => JSON.parse(text))
+        )
+      })
+      child.stdin.write(JSON.stringify({ message: 'hello' }) + '\n')
+    })
+    assert.deepEqual(replies, [{ type: 'delta', text: 'Hi' }, { type: 'done' }])
+  } finally {
+    pi.close()
+  }
+})
+
 it('a chat command reaches the bridge and its reply comes back', async () => {
   const pi = await bridge([
     { type: 'done', text: 'Thinking: high', level: 'high' }
@@ -92,6 +122,18 @@ it('messages still relay, and bad lines never reach the bridge', async () => {
       { type: 'error', text: 'invalid message' }
     ])
     assert.deepEqual(pi.seen, [{ message: 'hello' }])
+    await run(
+      pi.path,
+      JSON.stringify({ message: 'archive it', load: 'vault/Projects/foo' })
+    )
+    assert.deepEqual(pi.seen.at(-1), {
+      message: 'archive it',
+      load: 'vault/Projects/foo'
+    })
+    assert.deepEqual(
+      await run(pi.path, JSON.stringify({ message: 'archive it', load: 4 })),
+      [{ type: 'error', text: 'invalid load' }]
+    )
   } finally {
     pi.close()
   }

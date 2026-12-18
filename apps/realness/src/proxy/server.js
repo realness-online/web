@@ -2,7 +2,7 @@ import { answer_release } from '#root/lib/release.js'
 import { createServer as create_server } from 'node:http'
 import { timingSafeEqual as timing_safe_equal } from 'node:crypto'
 import { ISO_DATE } from '#root/lib/units.js'
-import { MODEL, HOUSE_MODEL, call_upstream, read_body } from './agent.js'
+import { HOUSE_MODEL, call_upstream, read_body } from './agent.js'
 import { call_span } from '#root/src/telemetry/otlp.js'
 import { verify_model_pass } from './model-pass.js'
 import { over_limit, usage_meter } from './usage.js'
@@ -26,14 +26,9 @@ const MAX_REPORT_DAYS = 31
 const quota_messages = (pay_url = PAY_URL) => ({
   day: `Today's free model use is spent: quota exceeded. It resets at midnight UTC. Buy credit at ${pay_url}`,
   month: `This month's free model use is spent: quota exceeded. It resets on the 1st, UTC. Buy credit at ${pay_url}`,
-  plan: `The house model needs credit: quota exceeded. Buy credit at ${pay_url}`,
   credit: `Your model credit is spent: quota exceeded. Buy credit at ${pay_url}`
 })
 export const QUOTA_MESSAGES = quota_messages()
-
-/** The house model is asked for by name; anything else is the free model. */
-export const wants_house = body =>
-  /^(house|deepseek)/.test(String(body?.model ?? '').replace(/^realness\//, ''))
 
 /** Bearer: a model pass (actor or app) or a phone ID token. */
 export const bearer_identity = ({ identify_phone, secret }) => {
@@ -101,13 +96,11 @@ export const agent_handler = ({
    * once they are spent, a paid plan's credit carries the call.
    * @returns {Promise<{ lane?: 'free' | 'paid', limit?: string }>}
    */
-  const lane_for = async (phone, house) => {
+  const lane_for = async phone => {
     const plan = await plan_for(phone)
-    if (!house) {
-      const free_limit = over_limit(await ledger.spent(phone), plan.free)
-      if (!free_limit) return { lane: 'free' }
-      if (!plan.paid) return { limit: free_limit }
-    }
+    const free_limit = over_limit(await ledger.spent(phone), plan.free)
+    if (!free_limit) return { lane: 'free' }
+    if (!plan.paid) return { limit: free_limit }
     const limit = await credit_for(phone, plan.paid)
     return limit ? { limit } : { lane: 'paid' }
   }
@@ -129,13 +122,11 @@ export const agent_handler = ({
       0,
       MAX_CLIENT_CHARS
     )
-    const house = wants_house(body)
-    if (house && !(ledger && plan_for)) return refuse(response, 'plan')
-    let lane = house ? 'paid' : 'free'
+    let lane = 'free'
     if (ledger && plan_for) {
       let found
       try {
-        found = await lane_for(who.phone, house)
+        found = await lane_for(who.phone)
       } catch (error) {
         warn(`usage unreadable: ${error.message}`)
         return response.writeHead(HTTP.UNAVAILABLE).end()
@@ -144,9 +135,8 @@ export const agent_handler = ({
       ;({ lane } = found)
     }
     try {
-      const model = house ? HOUSE_MODEL : MODEL
       const started = Date.now()
-      const upstream = await call_upstream(body, { key, fetcher, model })
+      const upstream = await call_upstream(body, { key, fetcher })
       let latency_ms = 0
       response.writeHead(upstream.status, {
         'content-type':
@@ -164,7 +154,7 @@ export const agent_handler = ({
       }
       if (!latency_ms) latency_ms = Date.now() - started
       const row = {
-        model,
+        model: HOUSE_MODEL,
         actor: who.id ?? 'phone',
         payer: who.phone,
         plan: lane,
@@ -181,7 +171,7 @@ export const agent_handler = ({
       recorder?.(who.phone, {
         at: new Date(started).toISOString(),
         actor: row.actor,
-        model,
+        model: HOUSE_MODEL,
         status: upstream.status,
         client,
         request: body,

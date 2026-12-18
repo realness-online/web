@@ -63,6 +63,24 @@ const NAMED_LIMIT = 20
 /** The vault note the page shows: its itemid from the address, its file from the page's own footer. */
 const PLAN_FILE = /(^|\/)Projects\/.+\.md$/
 
+/** A plan's file as an actor path; an index plan loads its folder. */
+export const note_load = context => {
+  const file = context?.note?.file
+  if (
+    typeof file !== 'string' ||
+    !file.endsWith('.md') ||
+    !/(^|\/)Projects\//.test(file)
+  )
+    return null
+  const target =
+    file.startsWith('orgs/') || file.startsWith('vault/')
+      ? file
+      : `vault/${file}`
+  return target.endsWith('/index.md')
+    ? target.slice(0, -'/index.md'.length)
+    : target
+}
+
 const page_note = (route, page) => {
   const itemid = /^\/vault(\/\+.+)$/.exec(route.path)?.[1]
   if (!itemid) return null

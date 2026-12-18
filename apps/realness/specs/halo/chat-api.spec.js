@@ -160,6 +160,32 @@ it('an owner sends a message and reads the streamed turn', async () => {
   }
 })
 
+it('a chat message names what to load, and the bridge receives it', async () => {
+  const { server, seen, at } = await start()
+  try {
+    const post = body =>
+      fetch(`${at}/a-alice0000000/chat/message`, {
+        method: 'POST',
+        headers: { ...auth(alice), 'content-type': 'application/json' },
+        body
+      })
+    const reply = await post(
+      JSON.stringify({ message: 'archive it', load: 'vault/Projects/foo' })
+    )
+    assert.equal(reply.status, 200)
+    await reply.text()
+    assert.deepEqual(seen.hellos.at(-1), {
+      message: 'archive it',
+      load: 'vault/Projects/foo'
+    })
+    assert.equal((await post('{"message":"hi","load":""}')).status, 400)
+    assert.equal((await post('{"message":"hi","load":4}')).status, 400)
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
 it('events stream until the reader leaves; limit answers JSON', async () => {
   const { server, seen, at } = await start()
   try {

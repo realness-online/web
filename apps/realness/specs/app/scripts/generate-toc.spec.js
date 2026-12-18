@@ -61,7 +61,7 @@ describe('generate-toc', () => {
       title: 'Start',
       level: 2
     })
-    expect(toc.documentation_toc.at(-1).id).toBe('changelog')
+    expect(toc.documentation_toc.at(-1).id).toBe('preferences-chrome')
     expect(toc.vault_docs_toc).toEqual([
       { id: 'chat', title: 'Chat', level: 2 }
     ])

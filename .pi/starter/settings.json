@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "1.2.0",
   "defaultProvider": "realness",
-  "defaultModel": "standard",
+  "defaultModel": "house",
   "defaultThinkingLevel": "off",
   "packages": ["npm:pi-mono-btw", "npm:pi-rewind-hook", "npm:pi-autoresearch", "npm:pi-claude-oauth-adapter"],
   "extensions": ["../extensions", "-builtin:llama.cpp"],

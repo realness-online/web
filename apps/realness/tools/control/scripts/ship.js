@@ -263,7 +263,7 @@ export const main = () => {
     else {
       const target = step.slice('deploy:'.length)
       out(`\n==> ${target}`)
-      deploy(target, settings, halo ?? 'realness-1')
+      deploy(target, settings, halo ?? 'realness-halo')
     }
 
   const after = revisions(settings)

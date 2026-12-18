@@ -70,7 +70,7 @@ const MEMORY_REMOTE = `${HARNESS}${MEMORY_FOLDER}/`
 /** m0: a session from a month already over, by the month in its name. */
 const SESSION_MONTH = /(?:^|\/)(\d{4}-\d{2})-\d{2}T[^/]*$/
 const MONTH_CHARS = 7
-export const is_past_session = (name, now = new Date()) => {
+const is_past_session = (name, now = new Date()) => {
   const month = SESSION_MONTH.exec(name)?.[1]
   return month !== undefined && month < now.toISOString().slice(0, MONTH_CHARS)
 }

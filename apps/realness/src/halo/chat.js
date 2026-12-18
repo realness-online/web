@@ -118,8 +118,16 @@ export const chat_handlers = ({
       const message = body?.message
       if (typeof message !== 'string' || !message.trim())
         return text(response, HTTP.BAD_REQUEST, 'invalid message\n')
+      const load = body?.load === undefined ? null : body.load
+      if (
+        load !== null &&
+        (typeof load !== 'string' ||
+          !load.trim() ||
+          load.length > MESSAGE_LIMIT)
+      )
+        return text(response, HTTP.BAD_REQUEST, 'invalid load\n')
       store.first_turn?.(id)
-      return relay(id, response, { message })
+      return relay(id, response, load ? { message, load } : { message })
     },
 
     async command(id, request, response) {

@@ -7,7 +7,7 @@ export const startup_stages = Object.freeze({
   restoring_files: 'Bringing back your files',
   starting_pi: 'Starting Pi',
   connecting_chat: 'Connecting',
-  connecting_terminal: 'Connecting',
+  connecting_terminal: 'Starting',
   starting_halo: 'Waking up'
 })
 

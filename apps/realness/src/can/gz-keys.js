@@ -36,7 +36,8 @@ export const gz_keys = storage => ({
     return { ...listing, files: listing.files.filter(zipped).map(shown) }
   },
   walk: async prefix => plain_entries(await storage.walk(prefix)),
-  walk_meta: async prefix => plain_entries(await storage.walk_meta(prefix)),
+  walk_meta: async (prefix, ...args) =>
+    plain_entries(await storage.walk_meta(prefix, ...args)),
   find: async (scope, version) =>
     (await storage.find(scope, version)).filter(zipped).map(shown)
 })

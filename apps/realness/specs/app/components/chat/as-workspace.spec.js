@@ -170,8 +170,8 @@ describe('@/components/chat/as-workspace', () => {
   })
 
   it('keeps terminal failure and retry separate from a working browser conversation', async () => {
-    mock_route.path = '/terminal'
-    home_view.value = 'chat-tui'
+    mock_route.path = '/'
+    home_view.value = 'chat-thoughts'
     let finish
     fetch.mockImplementationOnce(
       () =>
@@ -181,6 +181,8 @@ describe('@/components/chat/as-workspace', () => {
     )
     const page = await open()
     const terminal = page.findComponent({ name: 'AsTui' })
+    terminal.vm.$emit('retry')
+    await flush_promises()
     expect(terminal.props('finding')).toBe(true)
     expect(set_working).toHaveBeenLastCalledWith(true)
     // box6: 502 is start-in-progress now, so use a genuine gateway failure.
@@ -206,6 +208,15 @@ describe('@/components/chat/as-workspace', () => {
     expect(page.get('#chat-panel ol').text()).toContain(
       'Batman lives in Gotham'
     )
+  })
+
+  it('chat follows the terminal actor once it is ready', async () => {
+    mock_route.path = '/terminal'
+    home_view.value = 'chat-tui'
+    await open()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush_promises()
+    expect(calls.some(url => url.endsWith('/chat/events'))).toBe(true)
   })
 
   it('chat alone leaves the halo asleep; the terminal wakes it once', async () => {

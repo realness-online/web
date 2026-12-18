@@ -72,10 +72,14 @@ import { HTTP } from '#root/lib/http.js'
 import { MIB } from '#root/lib/units.js'
 /* eslint-disable no-await-in-loop -- a fixed pool of workers each takes the next file; tree walks bound open files */
 
-const CONCURRENCY = 32
+const CONCURRENCY = 8
 const KEY_LENGTH = 16
 const MODE_BITS = 0o777
 const MAX_MIB = 10
+const RETRY_ATTEMPTS = 5
+const RETRY_BASE_MS = 100
+const RETRY_MAX_MS = 4000
+const MS_PER_SECOND = 1000
 
 /** The person's own sync service. */
 export const SYNC_URL = person_settings.services.sync_url
@@ -1319,7 +1323,7 @@ const read_api = ({ call, expect, key, pace }) => {
           headers: { ...guard, ...upload?.headers }
         }),
         `return ${path}`,
-        [HTTP.ACCEPTED]
+        bytes ? [HTTP.ACCEPTED, HTTP.OK] : [HTTP.ACCEPTED, HTTP.NO_CONTENT]
       )
     },
 
@@ -1396,6 +1400,17 @@ const read_api = ({ call, expect, key, pace }) => {
           `walk ${path}`
         )
       ).json()
+    },
+
+    /** Every remote file below a folder, name to { size, updated }, reading no bytes. */
+    async walk_stats(path) {
+      const folder = path.endsWith('/') ? path : `${path}/`
+      return (
+        await expect(
+          await call('GET', folder, { query: 'deep=stats' }),
+          `walk stats ${path}`
+        )
+      ).json()
     }
   }
   return api
@@ -1411,14 +1426,19 @@ const key_for = phone => path => {
   return rest
 }
 
+const pause = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms)
+  })
+
 /**
- * One request. A 401 asks `token({ refresh: true })`; when that gives a new token,
- * sends the same request once more, so a write made as a token expires
- * still lands.
+ * One request. A GET or HEAD that hits a busy server waits and retries. A 401
+ * asks `token({ refresh: true })`; when that gives a new token, sends the same
+ * request once more, so a write made as a token expires still lands.
  * @returns {(method: string, path: string, options?: { body?: BodyInit, headers?: Record<string, string>, query?: string }) => Promise<Response>}
  */
 const caller =
-  ({ url, token, fetcher, key }) =>
+  ({ url, token, fetcher, key, wait = pause }) =>
   async (method, path, { body, headers = {}, query = '' } = {}) => {
     const encoded = key(path).split('/').map(encodeURIComponent).join('/')
     const send = current =>
@@ -1430,14 +1450,32 @@ const caller =
           ...headers
         }
       })
+    const retry_get = async current => {
+      for (let attempt = 0; ; attempt++) {
+        const response = await send(current)
+        if (
+          response.status !== HTTP.TOO_MANY_REQUESTS ||
+          (method !== 'GET' && method !== 'HEAD') ||
+          attempt >= RETRY_ATTEMPTS
+        )
+          return response
+        const asked = Number(response.headers.get('retry-after'))
+        const delay =
+          Number.isFinite(asked) && asked > 0
+            ? asked * MS_PER_SECOND
+            : Math.min(RETRY_BASE_MS * 2 ** attempt, RETRY_MAX_MS)
+        await response.arrayBuffer().catch(() => {})
+        await wait(delay)
+      }
+    }
     const first = typeof token === 'function' ? await token() : token
-    const response = await send(first)
+    const response = await retry_get(first)
     if (response.status !== HTTP.UNAUTHORIZED || typeof token !== 'function')
       return response
     const fresh = await token({ refresh: true })
     if (!fresh || fresh === first) return response
     await response.arrayBuffer().catch(() => {})
-    return send(fresh)
+    return retry_get(fresh)
   }
 
 /** Runs `work` on each item, at most `concurrency` at a time. */
@@ -1559,6 +1597,7 @@ const settle_result = async ({
  * @param {string} [options.state]
  * @param {string} [options.trash]
  * @param {(bytes: number) => Promise<void>} [options.pace]
+ * @param {(ms: number) => Promise<void>} [options.wait]
  */
 export const client = ({
   url,
@@ -1567,10 +1606,11 @@ export const client = ({
   phone = phone_of(token),
   state: default_state,
   trash: default_trash,
-  pace
+  pace,
+  wait
 }) => {
   const key = key_for(phone)
-  const call = caller({ url, token, fetcher, key })
+  const call = caller({ url, token, fetcher, key, wait })
   const server = String(url).replace(/\/+$/, '')
 
   const expect = (response, what, ok = [HTTP.OK]) => {

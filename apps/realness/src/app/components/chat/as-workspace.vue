@@ -1,6 +1,7 @@
 <script setup>
   import { current_user } from '@/utils/serverless'
   import { use_actor_startup } from '@/use/actor-startup'
+  import { page_start } from '@/terminal/cold-start.js'
   import { HOME_VIEWS, use_home_view } from '@/use/home-view'
   import AsPanel from '@/components/chat/as-panel.vue'
   /** sp2: the pane used last, else the first. */
@@ -9,6 +10,7 @@
   import AsChatToggle from '@/components/chat/as-chat-toggle.vue'
   import SiteNav from '@/components/site-nav.vue'
   import {
+    computed,
     inject,
     onBeforeUnmount as on_before_unmount,
     onMounted as on_mounted,
@@ -21,11 +23,15 @@
   const route = use_route()
   const requested_actor =
     typeof route?.query?.actor === 'string' ? route.query.actor : undefined
-  /** A plan's chat link, `/?actor=<id>&chat`, follows that actor's Pi. */
-  const follows_actor =
-    Boolean(requested_actor) && route?.query?.chat !== undefined
+  /** A plan's chat link and the terminal page follow their actor's Pi. */
+  const follows_actor = computed(
+    () =>
+      (Boolean(requested_actor) && route?.query?.chat !== undefined) ||
+      route?.path === '/terminal'
+  )
   const startup = use_actor_startup(current_user, {
-    set_working: inject('set_working', () => {})
+    set_working: inject('set_working', () => {}),
+    on_event: event => page_start.stage(event)
   })
   const { actor, problem, finding, progress, startup_id } = startup
   let previous_focus = null
@@ -54,7 +60,7 @@
       if (path === '/terminal') set_view(shows.value.chat ? 'chat-tui' : 'tui')
       else if (path === '/')
         set_view(
-          shows.value.chat || follows_actor ? 'chat-thoughts' : 'thoughts'
+          shows.value.chat || follows_actor.value ? 'chat-thoughts' : 'thoughts'
         )
       else if (view.value === 'chat') set_view('chat-thoughts')
       else if (shows.value.tui)
@@ -69,14 +75,14 @@
   }
 
   /**
-   * Only the terminal, or a plan's link to its actor, wakes the halo. Chat
-   * answers in the browser, and its bash tool starts the actor itself on the
-   * first command.
+   * The terminal, or a plan's link to its actor, wakes the halo. Chat on the
+   * thoughts page answers in the browser; its bash tool starts the actor itself
+   * on the first command.
    */
   watch(
     () => [shows.value.tui, current_user.value?.uid],
     ([needed]) => {
-      if (needed || follows_actor) find_actor()
+      if (needed || follows_actor.value) find_actor()
     },
     { immediate: true }
   )

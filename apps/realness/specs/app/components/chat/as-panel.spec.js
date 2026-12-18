@@ -234,6 +234,17 @@ describe('@/components/chat/as-panel', () => {
     expect(panel.find('textarea').exists()).toBe(true)
   })
 
+  it('connects to the terminal actor Pi when chat follows the actor', async () => {
+    home_view.value = 'chat'
+    const panel = open_panel({ actor: null, follows_actor: true })
+    await flush_promises()
+    expect(calls.some(url => url.endsWith('/chat/events'))).toBe(false)
+    await panel.setProps({ actor: 'a-mine00000000' })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush_promises()
+    expect(calls.some(url => url.endsWith('/chat/events'))).toBe(true)
+  })
+
   it('does not show terminal errors or a terminal retry inside chat', async () => {
     home_view.value = 'chat'
     const panel = open_panel({ actor: null, problem: 'Realness answered 502' })

@@ -1072,3 +1072,91 @@ it('a session pulled into a sessions folder that lacks it lands packed, and stay
   })
   assert.deepEqual(again.pulled, [])
 })
+
+it('pull downloads eight files at a time', async () => {
+  const a = as(A)
+  const names = Array.from(
+    { length: 16 },
+    (_, index) => `file-${String(index).padStart(2, '0')}.md`
+  )
+  for (const name of names) await a.put(`can://~/eight/${name}`, name)
+  const dir = await local('eight', {})
+  let active = 0
+  let most = 0
+  let release
+  const gate = new Promise(resolve => {
+    release = resolve
+  })
+  const reader = client({
+    state: join(root, 'eight-state'),
+    trash: join(root, 'trash'),
+    url,
+    token: issuer.token(A),
+    fetcher: async (target, options) => {
+      if (options.method !== 'GET' || !target.includes('/eight/file-'))
+        return fetch(target, options)
+      active++
+      most = Math.max(most, active)
+      if (active === 8) release()
+      await gate
+      try {
+        return await fetch(target, options)
+      } finally {
+        active--
+      }
+    }
+  })
+  const report = await reader.sync(dir, 'can://~/eight/', {
+    state: join(root, 'eight-state'),
+    trash: join(root, 'trash'),
+    pull_only: true
+  })
+  assert.deepEqual(report.pulled.sort(), names)
+  assert.equal(most, 8)
+})
+
+it('a 429 download waits and retries', async () => {
+  const a = as(A)
+  await a.put('can://~/busy/note.md', 'kept')
+  let tries = 0
+  const waits = []
+  const reader = client({
+    state: join(root, 'busy-state'),
+    trash: join(root, 'trash'),
+    url,
+    token: issuer.token(A),
+    wait: async ms => {
+      waits.push(ms)
+    },
+    fetcher: async (target, options) => {
+      if (options.method === 'GET' && target.includes('/busy/note.md')) {
+        tries++
+        if (tries === 1)
+          return new Response('busy', {
+            status: 429,
+            headers: { 'retry-after': '2' }
+          })
+      }
+      return fetch(target, options)
+    }
+  })
+  assert.equal((await reader.cat('can://~/busy/note.md')).toString(), 'kept')
+  assert.equal(tries, 2)
+  assert.deepEqual(waits, [2000])
+})
+
+it('a 429 that never clears gives up with its status', async () => {
+  const waits = []
+  const reader = client({
+    state: join(root, 'busy-state'),
+    trash: join(root, 'trash'),
+    url,
+    token: issuer.token(A),
+    wait: async ms => {
+      waits.push(ms)
+    },
+    fetcher: async () => new Response('busy', { status: 429 })
+  })
+  await assert.rejects(reader.cat('can://~/busy/note.md'), { status: 429 })
+  assert.deepEqual(waits, [100, 200, 400, 800, 1600])
+})

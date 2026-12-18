@@ -1,5 +1,5 @@
 import { afterEach as after_each, describe, expect, it } from 'vite-plus/test'
-import { page_context } from '@/utils/chat-context'
+import { note_load, page_context } from '@/utils/chat-context'
 
 after_each(() => {
   document.body.innerHTML = ''
@@ -131,6 +131,32 @@ describe('page context', () => {
     })
     expect(room.names).toEqual(['/+1/thoughts/1795991898382', ...posters])
     expect(room.named).toBe(5)
+  })
+
+  it('c2: a plan note names the actor path to load before the turn', () => {
+    expect(
+      note_load({
+        note: {
+          itemid: '/+1/plans/1',
+          file: 'Projects/terminal-start.md'
+        }
+      })
+    ).toBe('vault/Projects/terminal-start.md')
+    expect(
+      note_load({
+        note: { itemid: '/+1/plans/2', file: 'Projects/foo/index.md' }
+      })
+    ).toBe('vault/Projects/foo')
+    expect(
+      note_load({
+        note: {
+          itemid: '/+1/plans/3',
+          file: 'orgs/+realness/Projects/youtube.md'
+        }
+      })
+    ).toBe('orgs/+realness/Projects/youtube.md')
+    expect(note_load({ note: { file: 'Notes/todo.md' } })).toBe(null)
+    expect(note_load({})).toBe(null)
   })
 
   it('r2: a page that is no note and names nothing adds neither', () => {

@@ -34,7 +34,8 @@ const mac_folder = dir => {
       return { ...listing, files: listing.files.map(shown) }
     },
     walk: async prefix => plain_entries(await files.walk(prefix)),
-    walk_meta: async prefix => plain_entries(await files.walk_meta(prefix)),
+    walk_meta: async (prefix, ...args) =>
+      plain_entries(await files.walk_meta(prefix, ...args)),
     find: async (scope, version) =>
       (await files.find(scope, version)).map(shown)
   }
@@ -51,7 +52,7 @@ const under = (store, prefix) => ({
   stat: key => store.stat(prefix + key),
   list: at => store.list(prefix + at),
   walk: at => store.walk(prefix + at),
-  walk_meta: at => store.walk_meta(prefix + at),
+  walk_meta: (at, ...args) => store.walk_meta(prefix + at, ...args),
   find: async (scope, version) =>
     (await store.find(prefix + scope, version)).map(key =>
       key.slice(prefix.length)
@@ -95,7 +96,10 @@ const org_layer = (mac, copy) => {
       }
     },
     walk: both('walk'),
-    walk_meta: both('walk_meta'),
+    walk_meta: async (at, ...args) => ({
+      ...(await mac.walk_meta(at, ...args)),
+      ...server_only(await copy.walk_meta(at, ...args))
+    }),
     find: async (scope, version) => [
       ...new Set([
         ...(await mac.find(scope, version)),

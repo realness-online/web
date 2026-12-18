@@ -22,7 +22,7 @@ import { run_sync_control } from './sync-control.js'
 import { run_upload } from './upload-command.js'
 import { actor_client, actor_url } from '#root/src/harness/actor.js'
 import { prepare_actor_state } from '#root/src/harness/state.js'
-import { fetch_skipped } from '#root/src/harness/light.js'
+import { fetch_skipped, load_folder } from '#root/src/harness/light.js'
 import { fold_conflicts } from '#root/src/harness/fold.js'
 import { find_root, use_harness_state } from '#root/src/harness/harness.js'
 import { answer as git_answer } from '#root/src/harness/git-credential.js'
@@ -73,6 +73,7 @@ const USAGE = `usage: realness sync [--deletes] [--dry-run] [plan ...]
        realness job <scout>            (put one waiting scout job in the vault)
        realness fold [--dry-run]       (merge .conflict session copies into their originals)
        realness fetch <harness-path>   (light VM: pull a file left in storage)
+       realness load <folder>          (light VM: pull every file in a folder)
        realness git-credential get     (VM: git's helper for GitHub repos)
        realness task <plan> [--start]  (what a task on a plan may touch; start its VM)
        realness watch [--interval <seconds>] [--person +1...]...
@@ -80,7 +81,9 @@ const USAGE = `usage: realness sync [--deletes] [--dry-run] [plan ...]
        realness <local|development|production> --help
        realness store sync <local-folder> <can://~/folder/> [--deletes] [--dry-run] [--repair]
        realness files sync <local-folder> <can://~/folder/> [--json]
+       realness files sync <local-folder> <can://orgs/+name/folder/> [--json]
        realness files cat <can://~/file> [--json]
+       realness files cat <can://orgs/+name/file> [--json]
 
 Desktop uses sign-in; actors use their halo-issued, path-limited passes.
 File sync is two-way. realness-store remains a compatibility alias.
@@ -251,25 +254,31 @@ const run_fold = async (
   return 0
 }
 
-/** Pull a file the light VM left in storage. */
-const run_fetch = async (
-  args,
-  { actor, issue, json, root, service_url, state, stdout }
+const open_light_store = async (
+  command,
+  { actor, issue, root, service_url, state }
 ) => {
-  const path = args.slice(1).find(arg => arg !== '--json')
   if (!actor)
     throw new CapabilityError(
       'usage',
-      'realness fetch runs on a light VM; this harness holds every file'
+      `realness ${command} runs on a light VM; this harness holds every file`
     )
-  if (!path)
-    throw new CapabilityError('usage', 'usage: realness fetch <harness-path>')
   const home = root ?? '/realness'
   const actor_state = await prepare_actor_state(home, { state })
   const { store } = await actor_client({
     url: service_url ?? (await actor_url(home, actor_state)),
     issue
   })
+  return { home, actor_state, store }
+}
+
+/** Pull a file the light VM left in storage. */
+const run_fetch = async (args, options) => {
+  const { json, stdout } = options
+  const path = args.slice(1).find(arg => arg !== '--json')
+  if (!path)
+    throw new CapabilityError('usage', 'usage: realness fetch <harness-path>')
+  const { home, actor_state, store } = await open_light_store('fetch', options)
   const result = await fetch_skipped({
     root: home,
     state: actor_state,
@@ -280,6 +289,30 @@ const run_fetch = async (
     json
       ? `${JSON.stringify({ ok: true, command: 'fetch', result })}\n`
       : `${result.fetched ? 'fetched' : 'already here'}: ${result.path}\n`
+  )
+  return 0
+}
+
+/** Pull every skipped file under one folder the light VM left in storage. */
+const run_load = async (args, options) => {
+  const { json, stdout } = options
+  const folder = args.slice(1).find(arg => arg !== '--json')
+  if (!folder)
+    throw new CapabilityError('usage', 'usage: realness load <folder>')
+  const { home, actor_state, store } = await open_light_store('load', options)
+  const result = await load_folder({
+    root: home,
+    state: actor_state,
+    store,
+    folder
+  })
+  const line = result.fetched
+    ? `loaded ${result.folder}: ${result.fetched} ${result.fetched === 1 ? 'file' : 'files'}`
+    : `already loaded: ${result.folder}`
+  stdout.write(
+    json
+      ? `${JSON.stringify({ ok: true, command: 'load', result })}\n`
+      : `${line}\n`
   )
   return 0
 }
@@ -303,6 +336,10 @@ const run_git_credential = async (
   stdout.write(await git_answer(operation, text, store))
   return 0
 }
+
+const PULL_COMMANDS = new Set(['fetch', 'load'])
+const run_pull_command = (args, options) =>
+  args[0] === 'load' ? run_load(args, options) : run_fetch(args, options)
 
 /** Watch halo health on the desktop harness until interrupted. */
 /**
@@ -490,7 +527,7 @@ export const run = async (
     ;[command] = args
     const common = { ...options, json, stdin }
     if (args[0] === 'fold') return await run_fold(args, common)
-    if (args[0] === 'fetch') return await run_fetch(args, common)
+    if (PULL_COMMANDS.has(args[0])) return await run_pull_command(args, common)
     if (args[0] === 'git-credential')
       return await run_git_credential(args, common)
     if (args[0] === 'watch') return await run_watch_command(args, common)
@@ -501,6 +538,7 @@ export const run = async (
         'logout',
         'whoami',
         'ls',
+        'walk',
         'cat',
         'cp',
         'rm',

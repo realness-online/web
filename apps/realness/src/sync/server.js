@@ -4,6 +4,7 @@
  *
  *   GET    /people/+A/posters/     list a folder (trailing slash)
  *   GET    /people/+A/vault/?deep  every file below, name to version
+ *   GET    /people/+A/vault/?deep=stats  every file below, name to size and update
  *   GET    /people/+A/?version=V   every file holding that version
  *   GET    /people/+A/index.html.gz
  *   PUT    /people/+A/vault/note.md   If-Match: "<version>" or If-None-Match: *
@@ -78,7 +79,7 @@ import { read_frontmatter } from './frontmatter.js'
 import { itemid_cache } from './vault-itemids.js'
 import { public_plans } from './public-plans.js'
 import { plan_graph } from './plan-graph.js'
-import { plan_listed } from './vault-plans.js'
+import { PLAN_PATH, plan_listed, plan_summary } from './vault-plans.js'
 import { admins as admin_list, network_people } from './admins.js'
 import { keeper } from './trash.js'
 import { git_token, GitRefused } from './git.js'
@@ -469,6 +470,8 @@ const answer_list = async (storage, request, response, path, who) => {
     listing = storage.find(path, version).then(keys => ({
       files: keys.map(key => key.slice(path.length))
     }))
+  else if (query.get('deep') === 'stats')
+    listing = storage.walk_meta(path, { versions: false })
   else if (query.get('deep') === 'meta') listing = storage.walk_meta(path)
   else if (query.has('deep')) listing = storage.walk(path)
   const visible = await org_visible(storage, path, who, await listing)
@@ -1193,6 +1196,10 @@ const answer_own_vault = async ({
       steps: { mine: mine_ms, orgs: orgs_ms, commons: commons_ms }
     }
   }
+  const org_wanted =
+    path === 'v1/vault/plan'
+      ? org_plan_path(new URL(request.url ?? '/', 'http://sync').searchParams)
+      : null
   if (path === 'v1/vault/events')
     events.listen(response, `people/${owner}/vault/`)
   else if (path === 'v1/vault/projects') {
@@ -1262,7 +1269,51 @@ const answer_own_vault = async ({
       'server-timing': timing
     })
     response.end(plans_html(newest))
+  } else if (org_wanted) {
+    const plan = await org_plan(storage, rights, who, org_wanted)
+    if (!plan) throw new Status(HTTP.NOT_FOUND)
+    response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(plans_html([plan]))
   } else await answer_vault(door, path, request, response)
+}
+
+/**
+ * The org plan path a `v1/vault/plan` query names, or null.
+ * @param {URLSearchParams} query
+ */
+const org_plan_path = query => {
+  const wanted = query.get('path') ?? ''
+  const [top, name, ...rest] = wanted.split('/')
+  return top === 'orgs' &&
+    name?.startsWith('+') &&
+    PLAN_PATH.test(rest.join('/'))
+    ? wanted
+    : null
+}
+
+/**
+ * One org plan's whole summary, when `can` lets the caller read it.
+ * @param {SyncStorage} storage
+ * @param {{ grants: (owner: string) => Promise<{ grants: object[] }> }} rights
+ * @param {Caller} who
+ * @param {string} key
+ */
+const org_plan = async (storage, rights, who, key) => {
+  const [, owner, ...rest] = key.split('/')
+  const { grants, member_of } = await caller_grants(
+    { rights, storage },
+    owner,
+    who,
+    key
+  )
+  const org = await org_of(storage, key, owner)
+  if (
+    !caller_allowed({ action: 'get', grants, member_of, org, path: key, who })
+  )
+    return null
+  const page = await storage.get(key)
+  const plan = page ? plan_summary(rest.join('/'), text_of(page.body)) : null
+  return plan && { ...plan, path: key }
 }
 
 /**
@@ -1713,7 +1764,7 @@ const vault_doors = (storage, vault) => {
  * @property {(key: string, options?: object) => Promise<void>} delete
  * @property {(path: string) => Promise<{ files: string[], folders: string[] }>} list
  * @property {(path: string) => Promise<Record<string, string>>} walk
- * @property {(path: string) => Promise<Record<string, { version: string, size: number, updated: string }>>} walk_meta
+ * @property {(path: string, options?: { versions?: boolean }) => Promise<Record<string, { version?: string, size: number, updated: string }>>} walk_meta
  * @property {(scope: string, version: string) => Promise<string[]>} find
  * @property {(key: string) => Promise<string | null>} stat
  */

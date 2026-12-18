@@ -57,6 +57,12 @@ const routes = [
     component: () => import('@/views/Documentation'),
     meta: { support: true }
   },
+  {
+    path: '/docs/changelog',
+    component: () => import('@/views/Documentation'),
+    props: { tab: 'changelog' },
+    meta: { support: true }
+  },
 
   {
     path: '/artifacts',
@@ -152,7 +158,7 @@ const routes = [
     meta: { support: true }
   },
   { path: '/privacy', redirect: '/terms#privacy-policy' },
-  { path: '/changelog', redirect: '/docs#changelog' },
+  { path: '/changelog', redirect: '/docs/changelog' },
   {
     path: '/account',
     component: () => import('@/views/Account'),

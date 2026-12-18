@@ -14,7 +14,7 @@ const [box, firecracker] = script
   .split('\nelse\n')
 
 it('the box runtime makes no XFS actors volume', () => {
-  assert.doesNotMatch(box, /mkfs\.xfs|truncate|mount/)
+  assert.doesNotMatch(box, /\bmkfs\.xfs\b|\btruncate\b|\bmount\b/)
   assert.match(firecracker, /mkfs\.xfs/)
 })
 

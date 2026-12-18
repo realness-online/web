@@ -19,6 +19,10 @@ import {
  * @typedef {{ hand_back: (path: string, bytes: Buffer | null, base: string | null) => Promise<void>, version: (path: string) => Promise<string | null> }} ReturnStore
  */
 
+/** @param {string} path */
+const remote_path = path =>
+  path.startsWith('orgs/') ? `can://${path}` : `can://~/${path}`
+
 /**
  * One change, or the refusal the server already recorded for it.
  * @param {ReturnStore} store
@@ -29,7 +33,7 @@ import {
  */
 const hand_back = async (store, path, bytes, base) => {
   try {
-    await store.hand_back(`can://~/${path}`, bytes, base)
+    await store.hand_back(remote_path(path), bytes, base)
     return true
   } catch (error) {
     if (error.status === HTTP.FORBIDDEN) return false
@@ -46,7 +50,7 @@ const hand_back = async (store, path, bytes, base) => {
  */
 const held_already = async (store, path) => {
   try {
-    return Boolean(await store.version(`can://~/${path}`))
+    return Boolean(await store.version(remote_path(path)))
   } catch (error) {
     if (error.status === HTTP.FORBIDDEN) return false
     throw error

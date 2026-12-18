@@ -7,10 +7,10 @@
  * `--json` prints the index result for a reader: `{ scanned, indexed, turns }`.
  * `--sessions-only` leaves the vault notes out.
  */
-import { existsSync } from 'node:fs'
 import { DB_PATH, indexSessions, indexVault } from './index-db.js'
+import { is_actor } from '../../bin/lib/harness-settings.js'
 
 const args = process.argv.slice(2)
 const result = await indexSessions({ path: DB_PATH, full: args.includes('--full') })
-if (!args.includes('--sessions-only') && !existsSync('/etc/realness/started')) await indexVault({ path: DB_PATH })
+if (!args.includes('--sessions-only') && !is_actor()) await indexVault({ path: DB_PATH })
 if (args.includes('--json')) process.stdout.write(JSON.stringify(result))

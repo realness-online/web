@@ -95,8 +95,8 @@ export const layout = storage => ({
     return { ...listing, folders: listing.folders.filter(visible) }
   },
   walk: async prefix => keep(await storage.walk(placed(prefix)), prefix),
-  walk_meta: async prefix =>
-    keep(await storage.walk_meta(placed(prefix)), prefix),
+  walk_meta: async (prefix, ...args) =>
+    keep(await storage.walk_meta(placed(prefix), ...args), prefix),
   find: async (scope, version) =>
     (await storage.find(placed(scope), version))
       .map(named)

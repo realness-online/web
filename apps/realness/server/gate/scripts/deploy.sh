@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$root/server/scripts/service-env.sh"
 account="${SERVICE_ACCOUNT:-realness-gate@$project.iam.gserviceaccount.com}"
-halo_name="${GATE_HALO_NAME:-realness-1}"
+halo_name="${GATE_HALO_NAME:-realness-halo}"
 halo_zone="${GATE_HALO_ZONE:-us-west2-a}"
 halo_address="${GATE_HALO:-$(gcloud compute instances describe "$halo_name" --zone "$halo_zone" --project "$project" --format='value(networkInterfaces[0].networkIP)'):8081}"
 stage="$(node "$root/tools/control/scripts/stage.js" service gate "" "${1:-}")"

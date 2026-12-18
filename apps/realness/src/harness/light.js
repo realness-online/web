@@ -10,13 +10,14 @@ import {
   readFileSync as read_file_sync
 } from 'node:fs'
 import { mkdir, writeFile as write_file } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { MIB, MS_PER_DAY } from '#root/lib/units.js'
 import { add_to_start_copy } from './start-copy.js'
 
 const SESSIONS = '.pi/agent/sessions'
 const LIGHT_DEFAULTS = { days: 14, bytes: 2 * MIB }
 const FILE = 'light.json'
+const ORG = /^orgs\/\+[a-z][a-z0-9-]{0,62}(\/|$)/
 
 /** `realness.light` from package.json text: null when unset, defaults filled in. */
 export const light_policy = package_text => {
@@ -53,19 +54,45 @@ export const light_skips = (
   return skips.sort()
 }
 
-/** The harness paths this VM left in storage; empty on a full VM or desktop. */
-export const read_skipped = state => {
+const read_state = state => {
   const file = join(state, FILE)
-  if (!exists_sync(file)) return new Set()
-  return new Set(JSON.parse(read_file_sync(file, 'utf8')).skipped ?? [])
+  if (!exists_sync(file)) return {}
+  return JSON.parse(read_file_sync(file, 'utf8'))
 }
 
-export const write_skipped = async (state, skipped) => {
+/** The harness paths this VM left in storage; empty on a full VM or desktop. */
+export const read_skipped = state => new Set(read_state(state).skipped ?? [])
+
+/** Folders this VM pulled whole with `realness load`. */
+export const read_loaded = state => new Set(read_state(state).loaded ?? [])
+
+const write_state = async (state, skipped, loaded) => {
   await mkdir(state, { recursive: true })
   await write_file(
     join(state, FILE),
-    `${JSON.stringify({ skipped: [...skipped].sort() }, null, 2)}\n`
+    `${JSON.stringify(
+      {
+        skipped: [...skipped].sort(),
+        loaded: [...(loaded ?? [])].sort()
+      },
+      null,
+      2
+    )}\n`
   )
+}
+
+export const write_skipped = async (state, skipped) => {
+  await write_state(state, skipped, [])
+}
+
+const pull = async ({ root, state, store, folder, names, label, remote }) => {
+  const report = await store.sync(
+    join(root, folder),
+    `${remote}${folder === '.' ? '' : `${folder}/`}`,
+    { state, only: names, max_bytes: Infinity }
+  )
+  if (report.conflicts.length)
+    throw new Error(`${label}: ${report.conflicts.join(', ')}`)
 }
 
 /**
@@ -79,22 +106,68 @@ export const fetch_skipped = async ({
   path,
   remote = 'can://~/'
 }) => {
+  const org = ORG.test(path)
   const skipped = read_skipped(state)
-  if (!skipped.has(path)) return { path, fetched: false }
+  if (!org && !skipped.has(path)) return { path, fetched: false }
   const folder = dirname(path)
-  const report = await store.sync(
-    join(root, folder),
-    `${remote}${folder === '.' ? '' : `${folder}/`}`,
-    {
-      state,
-      only: [path.slice(folder === '.' ? 0 : folder.length + 1)],
-      max_bytes: Infinity
-    }
-  )
-  if (report.conflicts.length)
-    throw new Error(`fetch ${path}: ${report.conflicts.join(', ')}`)
+  await pull({
+    root,
+    state,
+    store,
+    folder,
+    names: [basename(path)],
+    label: `fetch ${path}`,
+    remote: org ? 'can://' : remote
+  })
   await add_to_start_copy(root, state, path)
-  skipped.delete(path)
-  await write_skipped(state, skipped)
+  if (!org) {
+    skipped.delete(path)
+    await write_state(state, skipped, read_loaded(state))
+  }
   return { path, fetched: true }
+}
+
+/** Normalize `realness load` input to a harness-relative folder path. */
+export const folder_name = folder =>
+  String(folder ?? '')
+    .replace(/^\/realness\//, '')
+    .replace(/^\.\//, '')
+    .replace(/^\/+|\/+$/g, '')
+
+/**
+ * Pull every skipped file under one folder, then mark the folder loaded.
+ * Files in other folders stay in storage.
+ */
+export const load_folder = async ({
+  root,
+  state,
+  store,
+  folder,
+  remote = 'can://~/'
+}) => {
+  const name = folder_name(folder)
+  if (!name || name === '.') throw new Error('usage: realness load <folder>')
+  const org = ORG.test(name)
+  const skipped = read_skipped(state)
+  const inside = org
+    ? Object.keys(await store.walk(`can://${name}/`))
+        .map(file => `${name}/${file}`)
+        .sort()
+    : [...skipped].filter(path => path.startsWith(`${name}/`)).sort()
+  if (!inside.length) return { folder: name, files: [], fetched: 0 }
+  await pull({
+    root,
+    state,
+    store,
+    folder: name,
+    names: inside.map(path => path.slice(name.length + 1)),
+    label: `load ${name}`,
+    remote: org ? 'can://' : remote
+  })
+  await add_to_start_copy(root, state, inside)
+  for (const path of inside) skipped.delete(path)
+  const loaded = read_loaded(state)
+  loaded.add(name)
+  await write_state(state, skipped, loaded)
+  return { folder: name, files: inside, fetched: inside.length }
 }

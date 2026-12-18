@@ -259,7 +259,6 @@ import {
   limit_handler,
   proxy_handler,
   usage_handler,
-  wants_house,
   webhook_handler
 } from '../../src/proxy/server.js'
 import { HOUSE_MODEL, MODEL } from '../../src/proxy/agent.js'
@@ -350,28 +349,14 @@ it('health answers without a token, for readiness', async () => {
   }
 })
 
-it('b1d: the house model is asked for by name', () => {
-  assert.equal(wants_house({ model: 'house' }), true)
-  assert.equal(wants_house({ model: 'realness/deepseek' }), true)
-  assert.equal(wants_house({ model: 'standard' }), false)
-  assert.equal(wants_house({}), false)
-})
-
-it('b1d: free people get the free model; the house model needs a plan', async () => {
+it('b1d: the house model is the free model, so free people reach it', async () => {
   const s = await routed({})
   const free = await fetch(`${s.at}/chat/completions`, {
     method: 'POST',
     headers: s.auth,
-    body: JSON.stringify({ model: 'standard' })
-  })
-  assert.equal(free.status, 200)
-  const house = await fetch(`${s.at}/chat/completions`, {
-    method: 'POST',
-    headers: s.auth,
     body: JSON.stringify({ model: 'house' })
   })
-  assert.equal(house.status, 429)
-  assert.equal((await house.json()).error.limit, 'plan')
+  assert.equal(free.status, 200)
   await settle()
   assert.deepEqual(
     [s.sent.length, s.sent[0].model, s.recorded[0].plan],
@@ -381,7 +366,7 @@ it('b1d: free people get the free model; the house model needs a plan', async ()
 })
 
 it('b2: paid people reach the house model until cost plus margin spends the credit', async () => {
-  const s = await routed({ paid: paid_plan, cost: 4.16 })
+  const s = await routed({ used: 100, paid: paid_plan, cost: 4.16 })
   const ok = await fetch(`${s.at}/v1/chat/completions`, {
     method: 'POST',
     headers: s.auth,
@@ -391,7 +376,7 @@ it('b2: paid people reach the house model until cost plus margin spends the cred
   await settle()
   assert.deepEqual([s.sent[0].model, s.recorded[0].plan], [HOUSE_MODEL, 'paid'])
   await s.close()
-  const spent = await routed({ paid: paid_plan, cost: 4.17 })
+  const spent = await routed({ used: 100, paid: paid_plan, cost: 4.17 })
   const refused = await fetch(`${spent.at}/chat/completions`, {
     method: 'POST',
     headers: spent.auth,
@@ -406,7 +391,7 @@ it('chat goes on paid credit once the free tokens are spent', async () => {
     fetch(`${app.at}/chat/completions`, {
       method: 'POST',
       headers: app.auth,
-      body: JSON.stringify({ model: 'standard' })
+      body: JSON.stringify({ model: 'house' })
     })
   const free_spent = await routed({ used: 100 })
   const blocked = await ask(free_spent)

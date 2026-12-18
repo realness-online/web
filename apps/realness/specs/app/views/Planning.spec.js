@@ -426,7 +426,7 @@ describe('@/views/Planning', () => {
     const show = page.get('fieldset[aria-label="View"] select')
     expect(show.findAll('option').map(option => option.text())).toEqual([
       'All',
-      'No nodes',
+      'Unplanned',
       'Close to done',
       'Blocked',
       'Cooling off',

@@ -91,6 +91,8 @@
     get_context: () => (route ? page_context(route) : null)
   })
   let started = false
+  /** What chat last watched: the browser Explorer, or one actor's Pi. */
+  let watched = ''
 
   const after_slide = async () => {
     await new Promise(resolve => {
@@ -103,13 +105,28 @@
     await Promise.allSettled(moving.map(animation => animation.finished))
   }
 
+  const watch_mode = () =>
+    props.follows_actor ? `actor:${props.actor ?? ''}` : 'browser'
   watch(
-    () => [shows.value.chat, props.actor, chat.starting.value],
+    () => [
+      shows.value.chat,
+      props.actor,
+      props.follows_actor,
+      chat.starting.value
+    ],
     async ([open]) => {
       if (!open) return
-      if (!started) {
+      const mode = watch_mode()
+      const ready = !props.follows_actor || Boolean(props.actor)
+      if (!started || (ready && mode !== watched)) {
+        const leaving_browser =
+          started && watched === 'browser' && mode !== 'browser'
         started = true
-        after_slide().then(() => chat.watch())
+        watched = mode
+        after_slide().then(async () => {
+          if (leaving_browser) await chat.stop_browser()
+          await chat.watch()
+        })
       }
       await next_tick()
       talk.value?.focus()

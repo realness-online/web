@@ -45,7 +45,7 @@ const here =
 const vault_dir = resolve(here, 'vault')
 
 /** The model a run asks for: the house model, through the proxy. */
-const PROXY_MODEL = 'realness/standard'
+const PROXY_MODEL = 'realness/house'
 
 /** The value after a flag, or empty. */
 const value_of = (args, flag) => {

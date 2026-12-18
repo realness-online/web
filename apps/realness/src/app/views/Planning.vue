@@ -186,7 +186,7 @@
 
   const states = [
     { value: '', label: 'All' },
-    { value: 'none', label: 'No nodes' },
+    { value: 'none', label: 'Unplanned' },
     { value: 'close', label: 'Close to done' },
     { value: 'blocked', label: 'Blocked' },
     { value: 'cooling', label: 'Cooling off' },
@@ -494,6 +494,15 @@
       > fieldset[aria-label='View'] {
         order: 2;
         margin-inline-start: auto;
+      }
+
+      @media (min-width: 72rem) {
+        justify-content: center;
+        gap: var(--base-line);
+
+        > fieldset[aria-label='View'] {
+          margin-inline-start: 0;
+        }
       }
 
       nav {

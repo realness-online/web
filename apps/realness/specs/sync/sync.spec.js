@@ -128,6 +128,24 @@ it('a deep list maps every file below to its etag', async () => {
   )
 })
 
+it('a stats list gives size and update without file versions', async () => {
+  await call('PUT', `people/${A}/deep/x/y.md`, {
+    headers: as(A),
+    body: 'y'
+  })
+  const listed = await (
+    await call('GET', `people/${A}/deep/?deep=stats`, { headers: as(A) })
+  ).json()
+  assert.deepEqual(Object.keys(listed), ['x/y.md'])
+  assert.equal(typeof listed['x/y.md'].size, 'number')
+  assert.ok(Date.parse(listed['x/y.md'].updated) > 0)
+  assert.equal(listed['x/y.md'].version, undefined)
+  assert.equal(
+    await status('GET', `people/${A}/deep/?deep=stats`, { headers: as(B) }),
+    403
+  )
+})
+
 it('x7: a deep list reads rights a few at a time, and keeps their order', async () => {
   const items = Array.from({ length: 100 }, (_, at) => at)
   let in_flight = 0

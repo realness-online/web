@@ -153,12 +153,32 @@ const replace = async (from, to) => {
 }
 
 /**
- * A box's harness is seeded once, but its program code is the image's: every
- * start replaces it, and replaces packages whose lock file changed.
+ * The actor's harness is an overlay: the image holds the program, and its
+ * upper folder holds only the files the actor adds or changes.
+ * @param {string} dir the actor's folder
+ * @param {string} base the mounted image
+ */
+export const realness_overlay = (dir, base) => {
+  const upper = join(dir, 'realness')
+  const work = join(dir, 'realness-work')
+  const view = join(dir, 'realness-view')
+  return {
+    upper,
+    work,
+    view,
+    options: `lowerdir=${join(base, 'realness')},upperdir=${upper},workdir=${work}`
+  }
+}
+
+/**
+ * Replace an upper harness whose code stamp is old, and packages whose lock
+ * file changed.
  * @param {string} seed the template's harness folder
  * @param {string} realness the box's harness folder
  */
 export const refresh_program = async (seed, realness) => {
+  const stamp = read_code_stamp(join(seed, '.code-stamp'))
+  if (same_code(stamp, read_code_stamp(join(realness, '.code-stamp')))) return
   for (const [folder, lock] of halo_packages) {
     const from = join(seed, folder)
     if (!exists_sync(from)) continue
@@ -172,6 +192,8 @@ export const refresh_program = async (seed, realness) => {
   for (const path of PROGRAM)
     if (exists_sync(join(seed, path)))
       await replace(join(seed, path), join(realness, path))
+  if (stamp)
+    await replace(join(seed, '.code-stamp'), join(realness, '.code-stamp'))
 }
 
 /** Scratch older than this leaves a parked box. */
@@ -731,13 +753,16 @@ export class BoxStore extends Store {
     const dir = join(this.volume, record.id)
     const base = join(dir, 'base')
     const box = this.box_dir(record.id)
-    const realness = join(dir, 'realness')
+    const overlay = realness_overlay(dir, base)
+    const realness = overlay.upper
     const etc = join(dir, 'etc')
     for (const d of [
       base,
       join(dir, 'root'),
       box,
       realness,
+      overlay.work,
+      overlay.view,
       etc,
       join(dir, 'upper'),
       join(dir, 'work')
@@ -759,22 +784,31 @@ export class BoxStore extends Store {
       await run('chown', [
         `${USERNS_BASE}:${USERNS_BASE}`,
         join(dir, 'upper'),
-        join(dir, 'work')
+        join(dir, 'work'),
+        overlay.work
       ])
+      const owners = stat_sync(join(base, 'realness'))
+      await run('chown', [`${owners.uid}:${owners.gid}`, realness])
     }
     const seed = join(loop, 'realness')
-    if (!exists_sync(join(realness, 'AGENTS.md')) && exists_sync(seed))
-      await run('cp', ['-a', `${seed}/.`, realness])
-    await refresh_program(seed, realness)
+    if (exists_sync(join(realness, '.code-stamp')))
+      await refresh_program(seed, realness)
     record.code = {
       halo: halo_code(),
       image: read_code_stamp(join(loop, 'etc', 'realness-code'))
     }
     if (!exists_sync(join(etc, 'hostname')))
       await run('cp', ['-a', `${loop}/etc/.`, etc])
-    await this.#owner_uid(record, etc, realness)
     write_resolver(etc)
+    const pi_dir = join(realness, '.pi')
+    const fresh_pi =
+      exists_sync(join(base, 'realness', '.pi')) && !exists_sync(pi_dir)
     if (record.owner) write_owner_person(realness, record.owner)
+    if (fresh_pi && exists_sync(pi_dir)) {
+      const owner = stat_sync(join(base, 'realness', '.pi'))
+      await run('chown', ['-R', `${owner.uid}:${owner.gid}`, pi_dir])
+    }
+    await this.#owner_uid(record, etc, realness)
 
     await run('mount', [
       '-t',
@@ -783,6 +817,14 @@ export class BoxStore extends Store {
       '-o',
       `lowerdir=${base},upperdir=${join(dir, 'upper')},workdir=${join(dir, 'work')}`,
       join(dir, 'root')
+    ])
+    await run('mount', [
+      '-t',
+      'overlay',
+      'overlay',
+      '-o',
+      overlay.options,
+      overlay.view
     ])
     record.dir = dir
     record.root = join(dir, 'root')
@@ -954,8 +996,8 @@ export class BoxStore extends Store {
         {
           destination: '/realness',
           type: 'none',
-          source: record.realness,
-          ...this.#bind_rw(record)
+          source: join(record.dir, 'realness-view'),
+          options: ['bind', 'rw']
         },
         ...this.#vault_mounts(record),
         ...this.#org_mounts(record),
@@ -1541,6 +1583,9 @@ export class BoxStore extends Store {
     await this.runc(record.id, ['kill', 'KILL']).catch(() => {})
     await this.runc(record.id, ['delete', '--force']).catch(() => {})
     this.#network_down(record)
+    await run('umount', ['-l', join(record.dir, 'realness-view')]).catch(
+      () => {}
+    )
     await run('umount', ['-l', join(record.dir, 'root')]).catch(() => {})
     await run('umount', ['-l', join(record.dir, 'base')]).catch(() => {})
     await run('umount', ['-l', join(record.dir, 'base-raw')]).catch(() => {})

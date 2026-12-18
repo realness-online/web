@@ -209,16 +209,8 @@ const realness_provider = proxy_url => ({
   compat: { supportsDeveloperRole: false, supportsReasoningEffort: false },
   models: [
     {
-      id: 'standard',
-      name: 'DeepSeek (realness proxy)',
-      input: ['text'],
-      contextWindow: 1048576,
-      maxTokens: 32768,
-      cost: { input: 0.042, output: 0.084, cacheRead: 0.0084, cacheWrite: 0 }
-    },
-    {
       id: 'house',
-      name: 'DeepSeek (house model, paid plan)',
+      name: 'DeepSeek (house model)',
       input: ['text'],
       contextWindow: 1048576,
       maxTokens: 32768,
@@ -324,7 +316,7 @@ export const ship_stage = ({ root = ROOT, stage = STAGE, proxy_url } = {}) => {
 
   edit_json(join(stage, '.pi/agent/settings.json'), settings => {
     settings.defaultProvider = 'realness'
-    settings.defaultModel = 'standard'
+    settings.defaultModel = 'house'
     delete settings.enabledModels
     settings.packages = settings.packages.filter(
       p => !UNSHIPPED_PACKAGES.includes(p.replace(/^npm:/, ''))

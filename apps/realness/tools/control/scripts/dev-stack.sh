@@ -19,6 +19,7 @@ BOX_VOL="${BOX_VOL:-/opt/fc/boxes}"
 if [ "$RUNTIME" = box ]; then
   if [ "${FRESH:-0}" = 1 ]; then
     echo "FRESH=1: wiping $BOX_VOL"
+    findmnt -rn -o TARGET | { grep "^$BOX_VOL/" || true; } | sort -r | xargs -r -n1 umount -l
     rm -rf "$BOX_VOL"
   fi
 else

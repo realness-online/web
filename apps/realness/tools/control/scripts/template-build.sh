@@ -273,7 +273,7 @@ cat > "$TREE/usr/local/bin/realness" <<'WRAPPER'
 #!/bin/sh
 if [ "${1:-}" = publish ]; then shift; exec /usr/local/bin/realness-publish "$@"; fi
 if [ "${1:-}" = chrome ]; then shift; exec /usr/local/bin/realness-chrome "$@"; fi
-case "${1:-}" in sync|return|turn-start|turn-end|fetch|git-credential|files|store|login|logout|whoami|ls|cat|cp|rm|example|vault)
+case "${1:-}" in sync|return|turn-start|turn-end|fetch|load|git-credential|files|store|login|logout|whoami|ls|cat|cp|rm|example|vault)
   exec /usr/local/bin/node /usr/local/lib/realness/tools/cli/bin/actor.js "$@" ;;
 esac
 if [ "${1:-}" = loop ]; then shift; exec /usr/local/bin/realness-loop "$@"; fi
@@ -283,22 +283,24 @@ case "${1:-}" in -h|--help)
   echo "realness loop \"<goal>\"  start a loop in its own actor; prints its id"
   echo "realness loop report <id>  a loop's status, runs, and log tail"
   echo "realness fetch <path>  pull a file this light actor left in storage"
+  echo "realness load <folder>  pull every file in a folder this light actor left in storage"
   echo ;;
 esac
 export PI_OFFLINE=1
-export TMPDIR=/var/tmp
+export TMPDIR=/realness/artifacts/pi
 export PI_SESSION_FORMAT=html.gz
 export PI_SESSION_READER=/usr/local/bin/pi-session-read
 export PI_HARDWARE_CURSOR=1
-/realness/.pi/bin/pi --approve "$@" 2> /var/tmp/realness-pi-stderr
+mkdir -p /realness/artifacts/pi
+/realness/.pi/bin/pi --approve "$@" 2> /realness/artifacts/pi/pi-stderr
 status=$?
-if [ -s /var/tmp/realness-pi-stderr ]; then
-  tail -n 3 /var/tmp/realness-pi-stderr > /var/tmp/realness-pi-exit
-  cat /var/tmp/realness-pi-stderr >&2
+if [ -s /realness/artifacts/pi/pi-stderr ]; then
+  tail -n 3 /realness/artifacts/pi/pi-stderr > /realness/artifacts/pi/pi-exit
+  cat /realness/artifacts/pi/pi-stderr >&2
 else
-  echo "Pi exited with status $status" > /var/tmp/realness-pi-exit
+  echo "Pi exited with status $status" > /realness/artifacts/pi/pi-exit
 fi
-rm -f /var/tmp/realness-pi-stderr
+rm -f /realness/artifacts/pi/pi-stderr
 exit "$status"
 WRAPPER
 chmod 0755 "$TREE/usr/local/bin/realness"

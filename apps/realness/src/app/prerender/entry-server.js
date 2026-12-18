@@ -23,6 +23,12 @@ const routes = [
   { path: '/', component: stub },
   { path: '/about', component: About, meta: { support: true } },
   { path: '/docs', component: Documentation, meta: { support: true } },
+  {
+    path: '/docs/changelog',
+    component: Documentation,
+    props: { tab: 'changelog' },
+    meta: { support: true }
+  },
   { path: '/prints', component: Prints, meta: { support: true } },
   { path: '/prints/:id', component: Print, meta: { support: true } },
   { path: '/pricing', component: Pricing, meta: { support: true } },
@@ -30,7 +36,7 @@ const routes = [
   { path: '/license', component: License, meta: { support: true } },
   { path: '/terms', component: Terms, meta: { support: true } },
   { path: '/privacy', redirect: '/terms#privacy-policy' },
-  { path: '/changelog', redirect: '/docs#changelog' },
+  { path: '/changelog', redirect: '/docs/changelog' },
   { path: '/sign-on', component: stub },
   { path: '/account', component: stub }
 ]

@@ -10,11 +10,11 @@
 /** @typedef {import("@earendil-works/pi-coding-agent").ExtensionAPI} ExtensionAPI */
 /** @typedef {{ setStatus: (key: string, text: string | undefined) => void, notify: (text: string, kind: string) => void }} Ui */
 import { execFile, spawn } from 'node:child_process'
-import { existsSync as exists_sync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { is_actor } from '../../bin/lib/harness-settings.js'
 
 /** A box runs pi without the product; the vault sync runs on the Mac. */
-const IN_ACTOR = exists_sync('/etc/realness/started')
+const IN_ACTOR = is_actor()
 
 const KEY = 'sync'
 const APP = fileURLToPath(new URL('../../../apps/realness/', import.meta.url))

@@ -1,10 +1,15 @@
 <script setup>
   import AsConnectionFeedback from '@/components/chat/as-connection-feedback.vue'
   import { current_user } from '@/utils/serverless'
+  import { synced } from '@/utils/storage-mode'
+  import { page_start, save_start } from '@/terminal/cold-start.js'
   import { open_terminal, load_layout, save_layout } from '@/utils/gate'
   import { use_home_view } from '@/use/home-view'
   import { use_actor_startup } from '@/use/actor-startup'
-  import { create_startup_trace } from '#root/src/harness/startup.js'
+  import {
+    create_startup_trace,
+    startup_stages
+  } from '#root/src/harness/startup.js'
   import {
     computed,
     inject,
@@ -69,7 +74,25 @@
   const mounted = ref(false)
   const mount_problem = ref('')
   const loading = ref(false)
-  const startup = use_actor_startup(current_user)
+  const stage_lines = ref([])
+  const record_stage = event => {
+    if (event?.state !== 'complete' || !Number.isFinite(event.ms)) return
+    if (
+      typeof event.stage !== 'string' ||
+      !Object.hasOwn(startup_stages, event.stage)
+    )
+      return
+    stage_lines.value = [
+      ...stage_lines.value,
+      { stage: event.stage, ms: event.ms }
+    ]
+  }
+  const startup = use_actor_startup(current_user, {
+    on_event: event => {
+      page_start.stage(event)
+      record_stage(event)
+    }
+  })
   const connection_progress = ref(
     /** @type {import('#root/src/harness/startup.js').StartupEvent | null} */ (
       null
@@ -97,6 +120,7 @@
     const attempt = ++attempt_id
     latest.set(session, attempt)
     opening_socket = true
+    stage_lines.value = []
     connection_progress.value = null
     mount_problem.value = ''
     set_loading(true)
@@ -109,6 +133,8 @@
       const trace = create_startup_trace({
         id: ready.startup_id,
         report: event => {
+          page_start.stage({ ...event, source: 'terminal' })
+          record_stage(event)
           if (!left && attempt === latest.get(session))
             connection_progress.value = { ...event, source: 'terminal' }
         }
@@ -120,6 +146,18 @@
         throw new DOMException('Terminal cancelled', 'AbortError')
       }
       let opened = false
+      const first_output = event => {
+        if (JSON.parse(event.data).op !== 'data') return
+        socket.removeEventListener('message', first_output)
+        page_start.output()
+        const row = page_start.take()
+        if (row)
+          save_start(row, {
+            owner: user?.phoneNumber,
+            store: synced
+          }).catch(error => console.warn('terminal start not saved', error))
+      }
+      socket.addEventListener('message', first_output)
       socket.addEventListener('open', () => {
         if (left || attempt !== latest.get(session)) return
         opened = true
@@ -331,6 +369,7 @@
       v-if="problem || mount_problem || finding || loading"
       :problem="problem || mount_problem"
       :progress="feedback_progress"
+      :stages="stage_lines"
       @retry="retry" />
     <section v-if="mounted" data-panes>
       <section

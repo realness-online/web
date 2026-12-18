@@ -275,8 +275,16 @@
       }
 
       tr:has(td:first-child strong):has(td:nth-child(4)) td {
-        background: var(--accent);
-        color: var(--contrast);
+        background: unquote(
+          'color-mix(in srgb, var(--accent) 14%, var(--surface))'
+        );
+        color: unquote(
+          'color-mix(in srgb, var(--accent) 55%, var(--text))'
+        );
+
+        &:first-child {
+          box-shadow: inset 2px 0 var(--accent);
+        }
 
         strong {
           color: inherit;

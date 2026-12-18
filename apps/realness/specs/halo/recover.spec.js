@@ -26,6 +26,7 @@ import { return_files } from '#root/src/harness/return.js'
 import { turn_end, turn_start } from '#root/src/harness/turns.js'
 import { sync_service } from '#root/src/sync/server.js'
 import { recover } from '#root/src/harness/recover.js'
+import { fetch_skipped } from '#root/src/harness/light.js'
 
 const secret = 'recover-test-secret-at-least-thirty-two-bytes'
 const phone = '+14155550123'
@@ -166,12 +167,11 @@ it('vault session settings survive whole and listed recovery', async () => {
   }
 })
 
-it('a fresh actor pulls saved files and replays pending edits', async () => {
+it('a fresh actor pulls the files with pending edits and replays them', async () => {
   const root = join(dir, 'full')
-  const [count, applied] = await run(root, [
+  const [, applied] = await run(root, [
     issue_recovery_pass({ phone, id }, secret)
   ])
-  assert.equal(count, 3)
   assert.deepEqual(applied, ['work/notes/doc.md'])
   assert.equal(
     await readFile(join(root, 'work/notes/doc.md'), 'utf8'),
@@ -193,54 +193,47 @@ it('a fresh actor pulls saved files and replays pending edits', async () => {
     })
     await assert.rejects(
       readFile(join(root, 'work/notes/nested', folder, 'index.bin')),
-      { code: 'ENOENT' }
+      {
+        code: 'ENOENT'
+      }
     )
   }
 })
 
-it('v5: recovery uses the plans folder from package.json', async () => {
-  const root = join(dir, 'configured')
-  await mkdir(root, { recursive: true })
-  await writeFile(
-    join(root, 'package.json'),
-    JSON.stringify({ realness: { plans: 'custom/plans' } })
-  )
-  const [count, applied] = await run(root, [
-    issue_recovery_pass({ phone, id }, secret)
-  ])
-  assert.equal(count, 3)
-  assert.deepEqual(applied, [])
-  assert.equal(
-    await readFile(join(root, 'work/configured/note.md'), 'utf8'),
-    'configured plans'
-  )
-  await assert.rejects(readFile(join(root, 'vault/plans/p.md')), {
-    code: 'ENOENT'
-  })
-})
-
-it('v7: whole-harness recovery restores vault paths and plain percentages', async () => {
+it('whole-harness recovery starts with the start set; notes wait in storage', async () => {
   const root = join(dir, 'whole')
-  const [count, applied] = await run(root, [
+  const [, applied] = await run(root, [
     issue_recovery_pass({ phone: whole_phone, id }, secret)
   ])
-  assert.equal(count, 3)
   assert.deepEqual(applied, [])
-  assert.equal(
-    await readFile(join(root, 'vault/95% Of Your Problems.md'), 'utf8'),
-    'actual note'
-  )
-  assert.equal(
-    await readFile(join(root, 'vault/plans/p.md'), 'utf8'),
-    '# Whole\n'
-  )
+  assert.ok(await readFile(join(root, 'package.json'), 'utf8'))
   for (const path of [
+    'vault/95% Of Your Problems.md',
+    'vault/plans/p.md',
     'vault/.obsidian/config.json',
     'vault/.smart-env/index.bin',
     'artifacts/preview.txt',
     'posters/a.svg'
   ])
     await assert.rejects(readFile(join(root, path)), { code: 'ENOENT' })
+})
+
+it('whole recovery reads file stats without the full metadata walk', async () => {
+  const root = join(dir, 'stats-vm')
+  const urls = []
+  await recover(
+    url,
+    () => issue_recovery_pass({ phone: whole_phone, id }, secret),
+    root,
+    {
+      fetcher: (address, options) => {
+        urls.push(String(address))
+        return fetch(address, options)
+      }
+    }
+  )
+  assert.ok(urls.some(address => address.includes('deep=stats')))
+  assert.ok(!urls.some(address => address.includes('deep=meta')))
 })
 
 it('v7: a limited actor restores a percentage filename', async () => {
@@ -308,7 +301,9 @@ it("starter updates preserve a managed file's pending session edits", async () =
     url,
     () => issue_recovery_pass({ phone, id }, secret),
     root,
-    { starter: directory }
+    {
+      starter: directory
+    }
   )
   assert.deepEqual(applied, ['skill.md'])
   assert.equal(await readFile(join(root, 'skill.md'), 'utf8'), target)
@@ -324,7 +319,7 @@ it('an expired pass renews once', async () => {
     expired,
     issue_recovery_pass({ phone, id }, secret)
   ])
-  assert.equal(count, 3)
+  assert.ok(count > 0)
 })
 
 it('a limited actor pulls only its paths', async () => {
@@ -374,7 +369,9 @@ it('recovery lays shipped code back when the saved harness never carried it', as
     url,
     () => issue_recovery_pass({ phone, id }, secret),
     root,
-    { starter: directory }
+    {
+      starter: directory
+    }
   )
   assert.equal(await readFile(join(root, '.pi/bin/pi'), 'utf8'), stock)
   assert.equal((await stat(join(root, '.pi/bin/pi'))).mode & 0o777, 0o755)
@@ -413,14 +410,16 @@ for (const [name, gone] of [['a personal file', 'vault/notes/gone.md']])
       state,
       starter
     })
-    await turn_start({ root, state, session: 's.jsonl' })
-    await rm(join(root, gone))
-    await turn_end({ root, state, session: 's.jsonl', turn: 0 })
     const { store } = await actor_client({
       url,
       state,
       issue: async () => issue_harness_pass({ phone, id }, secret)
     })
+    for (const path of [gone, 'vault/notes/kept.md'])
+      await fetch_skipped({ root, state, store, path })
+    await turn_start({ root, state, session: 's.jsonl' })
+    await rm(join(root, gone))
+    await turn_end({ root, state, session: 's.jsonl', turn: 0 })
     const report = await return_files({ root, state, store })
     assert.deepEqual(report.deleted, [gone])
     assert.deepEqual(report.written, [])
@@ -431,7 +430,7 @@ for (const [name, gone] of [['a personal file', 'vault/notes/gone.md']])
     )
   })
 
-it('a fresh actor skips past-month sessions and pulls the sealed and current months', async () => {
+it('a fresh actor pulls sealed months and only the newest session', async () => {
   const owner = '+14155550132'
   const prefix = `people/${owner}/`
   // Month names come from the clock, so derive them instead of pinning a date.
@@ -445,7 +444,10 @@ it('a fresh actor skips past-month sessions and pulls the sealed and current mon
   const past_session = `${past_month}-06T02-00-00-000Z_abcdef.html`
   const current_session = `${current_month}-20T02-00-00-000Z_abcdef.html`
   await storage.put(`${prefix}.ignore`, '')
-  await storage.put(`${prefix}package.json`, JSON.stringify({}))
+  await storage.put(
+    `${prefix}package.json`,
+    JSON.stringify({ realness: { sessions: 'vault/Sessions' } })
+  )
   await storage.put(`${prefix}vault/.memory/turns/${sealed}`, 'sealed earlier')
   await storage.put(`${prefix}vault/Sessions/${past_session}`, 'old session')
   await storage.put(
@@ -459,38 +461,17 @@ it('a fresh actor skips past-month sessions and pulls the sealed and current mon
     'sealed earlier'
   )
   assert.equal(
-    await readFile(join(root, 'vault/Sessions', current_session), 'utf8'),
+    gunzipSync(
+      await readFile(join(root, 'vault/Sessions', `${current_session}.gz`))
+    ).toString(),
     'current session'
   )
   await assert.rejects(
-    readFile(join(root, 'vault/Sessions', past_session), 'utf8'),
-    { code: 'ENOENT' }
+    readFile(join(root, 'vault/Sessions', `${past_session}.gz`)),
+    {
+      code: 'ENOENT'
+    }
   )
-})
-
-it('a plan that syncs the vault but not its sessions pulls notes only', async () => {
-  const vault_phone = '+14155550140'
-  const put = (path, body) => storage.put(`people/${vault_phone}/${path}`, body)
-  await put(
-    'vault/plans/p.md',
-    '# P\n\n## Syncs\n\n- vault\n- !vault/Sessions\n- vault/Areas\n'
-  )
-  await put('vault/Areas/garden.md', 'tomatoes')
-  await put('vault/Journal/today.md', 'rain')
-  await put('vault/Sessions/2026-10-27.html', 'a long session')
-  const root = join(dir, 'vault-only')
-  await run(root, [issue_recovery_pass({ phone: vault_phone, id }, secret)])
-  assert.equal(
-    await readFile(join(root, 'vault/Areas/garden.md'), 'utf8'),
-    'tomatoes'
-  )
-  assert.equal(
-    await readFile(join(root, 'vault/Journal/today.md'), 'utf8'),
-    'rain'
-  )
-  await assert.rejects(readFile(join(root, 'vault/Sessions/2026-10-27.html')), {
-    code: 'ENOENT'
-  })
 })
 
 it('recovery never writes a path this machine keeps as the main copy', async () => {
@@ -498,7 +479,6 @@ it('recovery never writes a path this machine keeps as the main copy', async () 
   const put = (path, body) => storage.put(`people/${keep_phone}/${path}`, body)
   await put('vault/plans/p.md', '# P\n\n## Syncs\n\n- vault\n- work/notes\n')
   await put('vault/Areas/garden.md', 'from the store')
-  await put('work/notes/a.md', 'note')
   const root = join(dir, 'keep-local')
   await mkdir(join(root, 'vault/Areas'), { recursive: true })
   await writeFile(join(root, 'vault/Areas/garden.md'), 'the main copy')
@@ -520,7 +500,6 @@ it('recovery never writes a path this machine keeps as the main copy', async () 
     await readFile(join(root, 'vault/Areas/garden.md'), 'utf8'),
     'the main copy'
   )
-  assert.equal(await readFile(join(root, 'work/notes/a.md'), 'utf8'), 'note')
 })
 
 it("a fresh actor reads the starter's settings: sessions land packed where package.json says", async () => {
@@ -557,4 +536,70 @@ it("a fresh actor reads the starter's settings: sessions land packed where packa
     ).toString(),
     html
   )
+})
+
+it('recovery pulls no artifacts path, even below a named folder', async () => {
+  const owner = '+14155550148'
+  const prefix = `people/${owner}/`
+  await storage.put(`${prefix}.ignore`, '')
+  await storage.put(`${prefix}package.json`, JSON.stringify({ realness: {} }))
+  await storage.put(`${prefix}artifacts/preview.txt`, 'old artifact')
+  await storage.put(`${prefix}work/notes/doc.md`, 'note')
+  await storage.put(
+    `${prefix}work/notes/artifacts/result.svg`,
+    'nested artifact'
+  )
+  assert.throws(
+    () =>
+      issue_recovery_pass(
+        { phone: owner, id, paths: ['artifacts/preview.txt'] },
+        secret
+      ),
+    /bad path limit/
+  )
+  const cases = [
+    ['artifacts-whole', undefined, null],
+    ['artifacts-limited', ['work/notes'], 'doc']
+  ]
+  for (const [name, paths, kept] of cases) {
+    const root = join(dir, name)
+    const urls = []
+    const [count] = await recover(
+      url,
+      () =>
+        issue_recovery_pass(
+          { phone: owner, id, ...(paths && { paths }) },
+          secret
+        ),
+      root,
+      {
+        fetcher: (address, options) => {
+          urls.push(String(address))
+          return fetch(address, options)
+        }
+      }
+    )
+    assert.ok(urls.length > 0)
+    assert.ok(
+      urls.every(
+        address => !decodeURIComponent(address).split('/').includes('artifacts')
+      )
+    )
+    if (kept) {
+      assert.equal(count, 1)
+      assert.equal(
+        await readFile(join(root, `work/notes/${kept}.md`), 'utf8'),
+        'note'
+      )
+    } else assert.ok(count > 0)
+    await assert.rejects(readFile(join(root, 'artifacts/preview.txt')), {
+      code: 'ENOENT'
+    })
+    await assert.rejects(
+      readFile(join(root, 'work/notes/artifacts/result.svg')),
+      {
+        code: 'ENOENT'
+      }
+    )
+  }
 })

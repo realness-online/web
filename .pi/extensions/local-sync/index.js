@@ -7,7 +7,6 @@
 /** @typedef {import("@earendil-works/pi-coding-agent").ExtensionAPI} ExtensionAPI */
 import { spawn } from 'node:child_process'
 import {
-  existsSync as exists_sync,
   mkdirSync as mkdir_sync,
   readdirSync as readdir_sync,
   readFileSync as read_file_sync,
@@ -17,9 +16,10 @@ import {
 import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { is_actor } from '../../bin/lib/harness-settings.js'
 
 /** A box runs pi without the product; the Mac's local stack is not there. */
-const IN_ACTOR = exists_sync('/etc/realness/started')
+const IN_ACTOR = is_actor()
 const local_up = async () => (await import('realness/files/target')).local_up()
 
 const harness = fileURLToPath(new URL('../../..', import.meta.url))

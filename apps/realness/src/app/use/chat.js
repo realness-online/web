@@ -23,6 +23,7 @@ import { commands } from '@/utils/explorer-brief'
 import { computed, ref } from 'vue'
 import {
   contextual_message,
+  note_load,
   read_contextual_message
 } from '@/utils/chat-context'
 
@@ -119,11 +120,11 @@ const make_waiting = ({
     held = null
     waiting.value = false
     try {
-      const outcome = await send_chat(
-        current_user.value,
-        actor.value,
-        contextual_message(message.text, message.context)
-      )
+      const load = note_load(message.context)
+      const text = contextual_message(message.text, message.context)
+      const outcome = load
+        ? await send_chat(current_user.value, actor.value, text, { load })
+        : await send_chat(current_user.value, actor.value, text)
       status.value = outcome === 'queued' ? 'Queued for after this turn' : ''
     } catch (thrown) {
       forget_shown()
@@ -301,7 +302,8 @@ const explorer_turn = async ({
   status,
   working,
   on_change,
-  context = null
+  context = null,
+  load = /** @type {string | null} */ (null)
 }) => {
   const user = current_user.value
   if (!user) return null
@@ -318,6 +320,7 @@ const explorer_turn = async ({
   try {
     const outcome = await ask({
       text: contextual_message(message, context),
+      load,
       user_id: user.uid,
       token: () => user.getIdToken(),
       on_delta: text => {
@@ -444,21 +447,22 @@ const create_message_preparer =
       return null
     }
     const page = get_context()
-    const context = in_browser()
-      ? await with_actors(page, current_user.value)
-      : page
+    const browser = in_browser()
+    const load = note_load(page)
+    const context = browser ? await with_actors(page, current_user.value) : page
     const sent_message = contextual_message(message, context)
-    if (in_browser())
+    if (browser)
       return explorer_turn({
         message,
         context,
+        load,
         messages,
         draft,
         status,
         working,
         on_change
       })
-    if (actor.value && startup.ready_now()) return sent_message
+    if (actor.value && startup.ready_now()) return { text: sent_message, load }
     waiting_state.hold(message, context)
     return null
   }
@@ -681,16 +685,17 @@ export const use_chat = (
     const message = draft.value.trim()
     if (!message) return
     const previous_messages = new Set(messages.value)
-    const sent_message = await prepare(message)
-    if (!sent_message) return
+    const prepared = await prepare(message)
+    if (!prepared) return
+    const { text: sent_message, load } = prepared
     draft.value = ''
     status.value = ''
     try {
-      const outcome = await send_chat(
-        current_user.value,
-        actor.value,
-        sent_message
-      )
+      const outcome = load
+        ? await send_chat(current_user.value, actor.value, sent_message, {
+            load
+          })
+        : await send_chat(current_user.value, actor.value, sent_message)
       if (outcome === 'queued') status.value = 'Queued for after this turn'
     } catch (thrown) {
       status.value = readable_error(thrown.message)
@@ -715,17 +720,18 @@ export const use_chat = (
     return watch()
   }
 
+  const stop_browser = () =>
+    stop_explorer().catch(error => {
+      status.value = readable_error(error.message)
+    })
+
   const stop = () => {
     stop_owner()
     stop_following()
     watcher?.stop()
     waiting_state.clear()
     startup.stop()
-    if (in_browser())
-      return stop_explorer().catch(error => {
-        status.value = readable_error(error.message)
-      })
-    return Promise.resolve()
+    return stop_browser()
   }
 
   return {
@@ -752,6 +758,7 @@ export const use_chat = (
     clear() {
       messages.value = []
     },
-    stop
+    stop,
+    stop_browser
   }
 }

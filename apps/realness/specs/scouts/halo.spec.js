@@ -94,7 +94,7 @@ it('a box runs the model its caller recommends', async () => {
     actor: 'a-1',
     scout: 'Scouts/SMS',
     source: 'news',
-    model: 'realness/standard'
+    model: 'realness/house'
   })
   assert.deepEqual(commands[0].argv, [
     '/usr/local/bin/realness-scouts',
@@ -102,7 +102,7 @@ it('a box runs the model its caller recommends', async () => {
     '--source',
     'news',
     '--model',
-    'realness/standard'
+    'realness/house'
   ])
 })
 
@@ -113,7 +113,7 @@ it('a model that is not one word is refused before the box runs', async () => {
       store,
       actor: 'a-1',
       scout: 'Scouts/SMS',
-      model: 'realness/standard --source other'
+      model: 'realness/house --source other'
     }),
     /not a model name/
   )

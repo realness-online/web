@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { it } from 'node:test'
-import { refresh_program } from '../../src/halo/box.js'
+import { realness_overlay, refresh_program } from '../../src/halo/box.js'
 
 /** A seed harness holding `files`, and a box harness holding `held`. */
 const harnesses = (t, files, held = {}) => {
@@ -106,4 +106,57 @@ it('refresh_program leaves a box alone when the template has no program code', a
   await refresh_program(seed, realness)
 
   assert.equal(existsSync(realness), false)
+})
+
+it('the actor harness walks the image program below its own upper files', () => {
+  assert.deepEqual(realness_overlay('/boxes/a-1', '/boxes/a-1/base'), {
+    upper: '/boxes/a-1/realness',
+    work: '/boxes/a-1/realness-work',
+    view: '/boxes/a-1/realness-view',
+    options:
+      'lowerdir=/boxes/a-1/base/realness,upperdir=/boxes/a-1/realness,workdir=/boxes/a-1/realness-work'
+  })
+})
+
+it('refresh_program skips a box carrying the image code stamp', async t => {
+  const { seed, realness } = harnesses(
+    t,
+    {
+      '.code-stamp': 'same',
+      '.pi/skills/scout/SKILL.md': 'new skill'
+    },
+    {
+      '.code-stamp': 'same',
+      '.pi/skills/scout/SKILL.md': 'old skill'
+    }
+  )
+
+  await refresh_program(seed, realness)
+
+  assert.equal(
+    readFileSync(join(realness, '.pi/skills/scout/SKILL.md'), 'utf8'),
+    'old skill'
+  )
+})
+
+it('refresh_program updates the program and stamp when the image code changed', async t => {
+  const { seed, realness } = harnesses(
+    t,
+    {
+      '.code-stamp': 'new stamp',
+      '.pi/skills/scout/SKILL.md': 'new skill'
+    },
+    {
+      '.code-stamp': 'old stamp',
+      '.pi/skills/scout/SKILL.md': 'old skill'
+    }
+  )
+
+  await refresh_program(seed, realness)
+
+  assert.equal(
+    readFileSync(join(realness, '.pi/skills/scout/SKILL.md'), 'utf8'),
+    'new skill'
+  )
+  assert.equal(readFileSync(join(realness, '.code-stamp'), 'utf8'), 'new stamp')
 })

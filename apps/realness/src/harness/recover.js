@@ -13,21 +13,14 @@ import {
 import { dirname, basename, join, relative } from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { client } from '#root/src/files/client.js'
-import {
-  apply_deferred,
-  is_own,
-  is_past_session,
-  outermost,
-  sync_exclusions_of,
-  syncs_of,
-  within
-} from './harness.js'
-import { plans_path, state_path, runtime_sessions_path } from './settings.js'
+import { apply_deferred, is_own, within } from './harness.js'
+import { state_path, runtime_sessions_path } from './settings.js'
 import { prepare_actor_state } from './state.js'
 import { write_start_copy } from './start-copy.js'
 import { limit_path } from '#root/src/files/paths.js'
+import { skipped as never_synced } from '#root/src/files/skip.js'
 import { STARTER_DIRECTORY, STARTER_FILE } from '#root/src/files/starter.js'
-import { light_policy, light_skips, write_skipped } from './light.js'
+import { write_skipped } from './light.js'
 import { HTTP } from '#root/lib/http.js'
 import {
   MEMORY_FOLDER,
@@ -149,7 +142,7 @@ const relayout_code = async (starter, root) => {
   if (!starter) return []
   const relaid = []
   for (const path of await starter_files(starter)) {
-    if (is_own(path) || !limit_path(path)) continue
+    if (is_own(path) || !limit_path(path) || never_synced(path)) continue
     const target = join(root, path)
     if (exists_sync(target)) continue
     const mode = (await stat(join(starter, path))).mode & MODE_BITS
@@ -164,14 +157,16 @@ const relayout_code = async (starter, root) => {
 /**
  * Session files keep the times sync recorded, so the newest session is still
  * the newest after a recovery writes them all at once.
- * @param {{ walk_meta: (path: string) => Promise<Record<string, { updated: string }>> }} store
+ * @param {{ walk_stats: (path: string) => Promise<Record<string, { updated: string }>> }} store
  * @param {string} saved where the harness lives in the store
  * @param {string} root
+ * @param {Record<string, { updated: string }> | null} [times] already read from the saved folder
  */
-const restore_session_times = async (store, saved, root) => {
+const restore_session_times = async (store, saved, root, times = null) => {
   const folder = runtime_sessions_path(root)
-  const times = await store.walk_meta(`${saved}${folder}/`).catch(() => ({}))
-  for (const [name, { updated }] of Object.entries(times)) {
+  const listed =
+    times ?? (await store.walk_stats(`${saved}${folder}/`).catch(() => ({})))
+  for (const [name, { updated }] of Object.entries(listed)) {
     const at = new Date(updated)
     if (Number.isNaN(at.getTime())) continue
     await utimes(join(root, folder, name), at, at).catch(error => {
@@ -224,7 +219,7 @@ export const recover = async (
    */
   const pull = async (remote, local, options = {}) => {
     const prefix = relative(root, local)
-    if (prefix && within(keep_local, prefix)) return
+    if (prefix && (never_synced(prefix) || within(keep_local, prefix))) return
     const inner = options.exclude ?? exclude
     const report = await store.sync(local, remote, {
       state,
@@ -232,6 +227,7 @@ export const recover = async (
       pull_only: true,
       ...options,
       exclude: (path, is_dir) =>
+        never_synced(path) ||
         within(keep_local, prefix ? `${prefix}/${path}` : path) ||
         inner(path, is_dir)
     })
@@ -251,6 +247,7 @@ export const recover = async (
   const pull_path = async (path, base_url = base) => {
     const base = base_url
     if (!limit_path(path)) throw new Error(`unsafe path limit: ${path}`)
+    if (never_synced(path)) return
     let names
     try {
       names = await store.walk(`${base}${path}/`)
@@ -260,13 +257,16 @@ export const recover = async (
     if (names && Object.keys(names).length) {
       const kept = Object.fromEntries(
         Object.entries(names).filter(
-          ([name]) => !within(excluded, `${path}/${name}`)
+          ([name]) =>
+            !never_synced(`${path}/${name}`) &&
+            !within(excluded, `${path}/${name}`)
         )
       )
       return pull(`${base}${path}/`, join(root, path), {
         remote_files: kept,
         baseline: true,
-        exclude: name => within(excluded, `${path}/${name}`)
+        exclude: name =>
+          never_synced(`${path}/${name}`) || within(excluded, `${path}/${name}`)
       })
     }
     let version
@@ -288,92 +288,79 @@ export const recover = async (
     )
   }
   const saved = base
+  const pending = await optional(`${saved}.pi/agent/deferred.json`)
   /** @type {{ skipped: number } | null} */
   let light = null
+  /** @type {Record<string, { updated: string }> | null} */
+  let session_times = null
   if (claims.paths !== undefined)
     for (const path of claims.paths) await pull_path(path, base)
-  else if ((await optional(`${base}.ignore`)) !== null) {
+  else {
     const outside = outside_of(await starter_files(starter))
-    const before_package = count
     await pull_path('package.json', saved)
-    count = before_package
-    const policy = light_policy(
-      await read_file(join(settings_root(), 'package.json'), 'utf8').catch(
-        error => {
-          if (error.code === 'ENOENT') return null
-          throw error
-        }
-      )
+    const listing = await store.walk_stats(saved)
+    const names = Object.keys(listing)
+    const sessions = `${runtime_sessions_path(settings_root())}/`
+    const session_entries = Object.entries(listing).filter(([name]) =>
+      name.startsWith(sessions)
     )
-    let skips = []
-    if (policy) {
-      const listing = await store.walk_meta(saved)
-      skips = light_skips(
-        listing,
-        policy,
-        Date.now(),
-        runtime_sessions_path(settings_root())
+    const newest = session_entries.sort(
+      ([a_name, a], [b_name, b]) =>
+        Date.parse(b.updated) - Date.parse(a.updated) ||
+        b_name.localeCompare(a_name)
+    )[0]?.[0]
+    session_times = Object.fromEntries(
+      session_entries.map(([name, meta]) => [name.slice(sessions.length), meta])
+    )
+    const loaded = new Set([
+      'package.json',
+      newest,
+      ...Object.keys(pending ? JSON.parse(pending.toString()) : {})
+    ])
+    const skips = names
+      .filter(
+        name =>
+          !outside(name) &&
+          is_synced(name) &&
+          !loaded.has(name) &&
+          name.includes('/') &&
+          (!name.startsWith('.pi/') || name.startsWith(sessions))
       )
-      const keep = new Set(skips)
-      await write_skipped(state, skips)
-      const remote_files = Object.fromEntries(
-        Object.entries(listing)
-          .filter(([name]) => !outside(name) && !keep.has(name))
-          .map(([name, { version }]) => [name, version])
-      )
-      await pull(saved, root, {
-        starter,
-        baseline: true,
-        remote_files,
-        exclude: (path, is_dir) =>
-          !limit_path(path) ||
-          outside(path, is_dir) ||
-          keep.has(path) ||
-          is_past_session(path)
-      })
-    } else {
-      await write_skipped(state, [])
-      await pull(saved, root, {
-        starter,
-        baseline: true,
-        exclude: (path, is_dir) =>
-          !limit_path(path) || outside(path, is_dir) || is_past_session(path)
-      })
-    }
+      .sort()
+    const skipped = new Set(skips)
+    await write_skipped(state, skips)
+    const included = names.filter(name => !outside(name) && !skipped.has(name))
+    const remote_files = Object.fromEntries(
+      (
+        await Promise.all(
+          included.map(async name => [
+            name,
+            await store.version(`${saved}${name}`)
+          ])
+        )
+      ).filter(([, version]) => version)
+    )
+    await pull(saved, root, {
+      starter,
+      baseline: true,
+      remote_files,
+      exclude: (path, is_dir) =>
+        !limit_path(path) ||
+        never_synced(path) ||
+        outside(path, is_dir) ||
+        skipped.has(path)
+    })
     await pull(`${saved}${MEMORY_FOLDER}/`, join(root, MEMORY_LOCAL))
     light = { skipped: skips.length }
-  } else {
-    await pull_path('package.json')
-    const sessions = runtime_sessions_path(settings_root())
-    await pull(`${base}${sessions}/`, join(root, sessions))
-    const folder = plans_path(root)
-    await pull(`${base}${folder}/`, join(root, folder))
-    const names = await store.walk(`${base}${folder}/`)
-    const paths = new Set()
-    for (const name of Object.keys(names).filter(
-      name => name.endsWith('.md') && !name.includes('/')
-    )) {
-      const text = await read_file(join(root, folder, name), 'utf8').catch(
-        error => {
-          if (error.code === 'ENOENT') return ''
-          throw error
-        }
-      )
-      for (const path of syncs_of(text)) if (limit_path(path)) paths.add(path)
-      for (const path of sync_exclusions_of(text)) excluded.add(path)
-    }
-    for (const path of outermost([...paths]))
-      if (!within(excluded, path)) await pull_path(path)
   }
-  await restore_session_times(store, saved, root)
+  await restore_session_times(store, saved, root, session_times)
   const relaid = await relayout_code(starter, root)
-  const pending = await optional(`${saved}.pi/agent/deferred.json`)
   await write_start_copy(root, state)
   const applied = await apply_deferred(
     root,
     Object.fromEntries(
       Object.entries(pending ? JSON.parse(pending.toString()) : {}).filter(
-        ([path]) => !within(keep_local, path)
+        ([path]) => !never_synced(path) && !within(keep_local, path)
       )
     )
   )

@@ -281,6 +281,13 @@ export const cli_families = [
         '--json',
         'Actor only; writes a local file.'
       ],
+      [
+        'load <folder>',
+        'Internal helpers',
+        'Load a whole folder into a light actor.',
+        '--json',
+        'Actor only; writes local files.'
+      ],
       ['local --help', 'Hosts and services', 'List local operator commands.', '', 'Desktop; no service changes.'],
       [
         'development --help',

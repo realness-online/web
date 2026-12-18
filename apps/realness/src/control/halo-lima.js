@@ -87,14 +87,19 @@ const register = async (lima, config) => {
   })
 }
 
-export const up = async (lima, config, name, { fresh = false } = {}) => {
+export const up = async (
+  lima,
+  config,
+  name,
+  { fresh = false, mount_vault = false } = {}
+) => {
   if (name && name !== config.vm)
     throw new Error(
       `dev has one Lima halo, "${config.vm}". To use "${name}", add a config block for it.`
     )
 
   try {
-    return await up_steps(lima, config, name, { fresh })
+    return await up_steps(lima, config, name, { fresh, mount_vault })
   } catch (error) {
     write_halo_status('failed', error.message.split('\n')[0])
     throw error
@@ -107,7 +112,7 @@ const doing = (heading, words) => {
   write_halo_status('starting', words)
 }
 
-const up_steps = async (lima, config, name, { fresh }) => {
+const up_steps = async (lima, config, name, { fresh, mount_vault }) => {
   doing(`lima: ${config.vm}`, 'starting the Linux VM')
   note(await lima.start(join(ROOT, 'server', 'lima', 'fc-local.yaml')))
 
@@ -120,7 +125,7 @@ const up_steps = async (lima, config, name, { fresh }) => {
   if (fresh) await down(lima, config, name)
   await register(lima, config)
   doing('start the stack', 'starting the agent server')
-  const started = await startStack(lima, config, { fresh })
+  const started = await startStack(lima, config, { fresh, mount_vault })
   note(started.alreadyUp ? 'already up' : 'started')
 
   write_halo_status('starting', 'waiting for the agent server to answer')
@@ -129,7 +134,7 @@ const up_steps = async (lima, config, name, { fresh }) => {
     doing('rebuild the image', 'the image holds old actor code; rebuilding it')
     await build(lima)
     await down(lima, config, name)
-    await startStack(lima, config, { fresh: true })
+    await startStack(lima, config, { fresh: true, mount_vault })
     health = await wait_for_health(config.api, { tries: 90, delayMs: 2000 })
   }
   write_halo_status('up', 'answering')
@@ -203,7 +208,11 @@ export const restart = async (
  * it is started detached - the halo outlives this command and limactl
  * must not wait for a process that never exits.
  */
-const startStack = async (lima, config, { fresh = false } = {}) => {
+const startStack = async (
+  lima,
+  config,
+  { fresh = false, mount_vault = false } = {}
+) => {
   const mac = actor_code()
   write_file_sync(join(ROOT, SHIPPED_ACTOR_FILE), `${mac}\n`)
   const health = await probeHealth(config.api)
@@ -221,8 +230,8 @@ const startStack = async (lima, config, { fresh = false } = {}) => {
 
   await seed_local_admins()
   await install_secrets(lima)
-  /** The Mac's owner: only their box works on this Mac's vault. */
-  const owner = person(join(ROOT, '..', '..'))?.slice(1)
+  /** The Mac's owner: only their box works on this Mac's vault, and only when asked. */
+  const owner = mount_vault && person(join(ROOT, '..', '..'))?.slice(1)
   const flags = [
     fresh && 'FRESH=1',
     owner && `HOST_OWNER=${owner}`,

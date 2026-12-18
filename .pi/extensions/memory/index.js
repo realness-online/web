@@ -25,9 +25,10 @@ import { StringEnum } from '@earendil-works/pi-ai'
 import { format_shared } from './shared.js'
 import { settle, stop_settle } from './settle-run.js'
 import { DB_PATH, VAULT_DIR, recall, related, searchNotes, stats, unwritten } from './index-db.js'
+import { is_actor } from '../../bin/lib/harness-settings.js'
 
 /** vlt1: inside an actor the vault is on the Mac; `realness vault` asks it through sync. */
-const IN_ACTOR = existsSync('/etc/realness/started')
+const IN_ACTOR = is_actor()
 const run = promisify(execFile)
 const REALNESS_CLI =
   process.env.REALNESS_CLI ??

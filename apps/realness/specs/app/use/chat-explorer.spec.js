@@ -115,6 +115,26 @@ describe('browser chat during actor startup', () => {
     await chat.stop()
   })
 
+  it("c2: browser chat sends the plan page's folder to load before its turn", async () => {
+    ask.mockResolvedValueOnce({ text: 'Archived' })
+    const chat = use_chat(ref(null), {
+      get_context: () => ({
+        path: '/vault/+1/plans/1',
+        title: 'Plan',
+        note: { itemid: '/+1/plans/1', file: 'Projects/foo/index.md' }
+      })
+    })
+    chat.draft.value = 'archive this plan'
+    await chat.send()
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining('archive this plan'),
+        load: 'vault/Projects/foo'
+      })
+    )
+    await chat.stop()
+  })
+
   it('a0: a signed-in /planning reaches Explorer as the skill call', async () => {
     ask.mockResolvedValueOnce({ text: 'Planning' })
     const chat = use_chat(ref(null))
@@ -124,6 +144,29 @@ describe('browser chat during actor startup', () => {
     expect(chat.status.value).toBe('')
     expect(ask).toHaveBeenCalledWith(
       expect.objectContaining({ text: '/planning plan-actors' })
+    )
+    await chat.stop()
+  })
+
+  it("c2: actor chat sends the plan page's folder to load before the turn", async () => {
+    const chat = use_chat(ref('a-plan'), {
+      follows_actor: () => true,
+      get_context: () => ({
+        path: '/vault/+1/plans/1',
+        title: 'Plan',
+        note: { itemid: '/+1/plans/1', file: 'Projects/foo/index.md' }
+      })
+    })
+    send_chat.mockResolvedValueOnce('done')
+    watch_chat.mockResolvedValueOnce([{ type: 'history', messages: [] }])
+    await chat.watch()
+    chat.draft.value = 'archive this plan'
+    await chat.send()
+    expect(send_chat).toHaveBeenCalledWith(
+      expect.anything(),
+      'a-plan',
+      expect.stringContaining('archive this plan'),
+      { load: 'vault/Projects/foo' }
     )
     await chat.stop()
   })

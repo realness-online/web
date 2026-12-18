@@ -146,10 +146,10 @@ it('a caller tells the box which model its task wants', async () => {
     op: 'scout',
     scout: 'Realness',
     source: 'boards',
-    model: 'realness/standard'
+    model: 'realness/house'
   })
   try {
-    assert.equal(reply.model, 'realness/standard')
+    assert.equal(reply.model, 'realness/house')
     assert.ok(await settle(door), 'the run ends')
     assert.deepEqual(commands[0].argv, [
       '/usr/local/bin/realness-scouts',
@@ -157,7 +157,7 @@ it('a caller tells the box which model its task wants', async () => {
       '--source',
       'boards',
       '--model',
-      'realness/standard'
+      'realness/house'
     ])
   } finally {
     await close()
@@ -174,7 +174,7 @@ it('a model name that is not one word never reaches the box', async () => {
     op: 'scout',
     scout: 'Realness',
     source: 'boards',
-    model: 'realness/standard --source other'
+    model: 'realness/house --source other'
   })
   try {
     assert.ok(await settle(door), 'the run ends')

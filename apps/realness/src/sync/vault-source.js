@@ -103,12 +103,15 @@ export const storage_source = (storage, phone) => {
       const under = folder ? `${folder}/` : ''
       const listed = await storage.walk_meta(`${prefix}${under}`)
       return Object.fromEntries(
-        Object.entries(listed)
-          .filter(([path]) => is_served(`${under}${path}`))
-          .map(([path, { version, updated }]) => [
-            `${under}${path}`,
-            { version, updated }
-          ])
+        Object.entries(listed).flatMap(([path, file]) => {
+          if (!file.version || !is_served(`${under}${path}`)) return []
+          return [
+            [
+              `${under}${path}`,
+              { version: file.version, updated: file.updated }
+            ]
+          ]
+        })
       )
     },
     bytes,

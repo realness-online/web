@@ -65,3 +65,35 @@ test('a fetch that exits cleanly but brings nothing blocks the read', async () =
   assert.match(result.reason, /did not bring it here/)
   rmSync(root, { recursive: true, force: true })
 })
+
+test('writing or editing a skipped file fetches it first; other writes pass', async () => {
+  const root = mkdtempSync(join(new URL('../../../artifacts/realness/', import.meta.url).pathname, 'light-fetch-'))
+  const state = join(root, 'state')
+  mkdirSync(state)
+  mkdirSync(join(root, 'vault'))
+  mkdirSync(join(root, 'work'))
+  writeFileSync(join(state, 'light.json'), JSON.stringify({ skipped: ['vault/a.md', 'work/b.md'] }))
+  const { handlers, fetched } = setup({ actor: true, root, state })
+  await handlers.tool_call({ toolName: 'write', input: { path: 'vault/a.md' } }, { cwd: root })
+  await handlers.tool_call({ toolName: 'edit', input: { path: 'work/b.md' } }, { cwd: root })
+  await handlers.tool_call({ toolName: 'write', input: { path: 'vault/new.md' } }, { cwd: root })
+  assert.deepEqual(fetched, ['vault/a.md', 'work/b.md'])
+  rmSync(root, { recursive: true, force: true })
+})
+
+test('a failed fetch blocks a write or edit', async () => {
+  const root = mkdtempSync(join(new URL('../../../artifacts/realness/', import.meta.url).pathname, 'light-fetch-'))
+  const state = join(root, 'state')
+  mkdirSync(state)
+  writeFileSync(join(state, 'light.json'), JSON.stringify({ skipped: ['vault/a.md', 'work/b.md'] }))
+  const { handlers } = setup({ actor: true, root, state }, { lands: false })
+  for (const [toolName, path] of [
+    ['write', 'vault/a.md'],
+    ['edit', 'work/b.md']
+  ]) {
+    const result = await handlers.tool_call({ toolName, input: { path } }, { cwd: root })
+    assert.equal(result.block, true)
+    assert.match(result.reason, /did not bring it here/)
+  }
+  rmSync(root, { recursive: true, force: true })
+})

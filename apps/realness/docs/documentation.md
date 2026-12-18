@@ -95,7 +95,7 @@ Gotchas that bit; carry them through the h4 port.
 - Egress is filtered on the halo, where guest root cannot reach.
 - The terminal page draws libghostty-vt on a canvas; the relay stays blind.
 - Pi outlives the connection; a reload reattaches, never `/new`.
-- `TMPDIR=/var/tmp` keeps jiti's cache; wipes skip it.
+- `TMPDIR=/realness/artifacts/pi` keeps jiti's cache; wipes skip it.
 - Measure Pi readiness by key echo, never `-p`.
 - Pi writes nothing before a reply: wipe its files, never its folder.
 

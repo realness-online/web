@@ -27,9 +27,9 @@ const agents = () => {
   mkdir_sync(starter)
   mkdir_sync(home)
   put(starter, 'models.json', {
-    providers: { realness: { baseUrl: 'new', models: [{ id: 'standard' }] } }
+    providers: { realness: { baseUrl: 'new', models: [{ id: 'house' }] } }
   })
-  put(starter, 'settings.json', { defaultModel: 'standard' })
+  put(starter, 'settings.json', { defaultModel: 'house' })
   return { starter, home }
 }
 
@@ -53,17 +53,17 @@ test("replaces the realness provider and keeps the person's own", () => {
   put(dirs.home, 'settings.json', {
     defaultProvider: 'realness',
     defaultModel: 'inkling',
-    enabledModels: ['realness/inkling', 'openrouter/kimi', 'realness/standard']
+    enabledModels: ['realness/inkling', 'openrouter/kimi', 'realness/house']
   })
   run(dirs)
   assert.deepEqual(json(join(dirs.home, 'models.json')).providers, {
-    realness: { baseUrl: 'new', models: [{ id: 'standard' }] },
+    realness: { baseUrl: 'new', models: [{ id: 'house' }] },
     openrouter: { apiKey: 'mine' }
   })
   assert.deepEqual(json(join(dirs.home, 'settings.json')), {
     defaultProvider: 'realness',
-    defaultModel: 'standard',
-    enabledModels: ['openrouter/kimi', 'realness/standard']
+    defaultModel: 'house',
+    enabledModels: ['openrouter/kimi', 'realness/house']
   })
 })
 
@@ -71,7 +71,7 @@ test('a harness with no models file gets the realness provider', () => {
   const dirs = agents()
   run(dirs)
   assert.deepEqual(json(join(dirs.home, 'models.json')), {
-    providers: { realness: { baseUrl: 'new', models: [{ id: 'standard' }] } }
+    providers: { realness: { baseUrl: 'new', models: [{ id: 'house' }] } }
   })
 })
 

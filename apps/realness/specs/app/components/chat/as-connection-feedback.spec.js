@@ -94,6 +94,51 @@ describe('@/components/chat/as-connection-feedback', () => {
     feedback.unmount()
   })
 
+  it('keeps counting across a new trace and names the starting phase', async () => {
+    const feedback = mount(AsConnectionFeedback, { props: { progress } })
+    expect(feedback.get('section').attributes('data-phase')).toBe('connecting')
+    vi.advanceTimersByTime(2000)
+    await feedback.vm.$nextTick()
+    expect(feedback.get('time').text()).toBe('10 s')
+    await feedback.setProps({
+      progress: {
+        stage: 'connecting_terminal',
+        state: 'starting',
+        elapsed_ms: 0,
+        source: 'terminal'
+      }
+    })
+    expect(feedback.get('[role="status"]').text()).toBe('Starting')
+    expect(feedback.get('section').attributes('data-phase')).toBe('starting')
+    expect(feedback.get('time').text()).toBe('8 s')
+    feedback.unmount()
+  })
+
+  it('lists finished stages with their times above the current line', () => {
+    const feedback = mount(AsConnectionFeedback, {
+      props: {
+        progress: {
+          stage: 'connecting_terminal',
+          state: 'starting',
+          elapsed_ms: 0,
+          source: 'terminal'
+        },
+        stages: [
+          { stage: 'starting_halo', ms: 2400 },
+          { stage: 'restoring_files', ms: 1700 }
+        ]
+      }
+    })
+    const lines = feedback.findAll('li')
+    expect(lines.map(line => line.get('span').text())).toEqual([
+      'Waking up',
+      'Bringing back your files'
+    ])
+    expect(lines.map(line => line.get('time').text())).toEqual(['2 s', '1 s'])
+    expect(feedback.get('[role="status"]').text()).toBe('Starting')
+    feedback.unmount()
+  })
+
   it('treats invalid measurements as zero', () => {
     for (const elapsed_ms of [undefined, NaN, -1, '8400']) {
       const feedback = mount(AsConnectionFeedback, {

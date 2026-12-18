@@ -112,13 +112,13 @@ function ask(path, line, during = () => {}) {
   })
 }
 
-function setup() {
+function setup(extra = {}) {
   mkdirSync(scratch, { recursive: true })
   const dir = mkdtempSync(join(scratch, 'chat-bridge-'))
   const path = join(dir, 'pi.sock')
   const pi = fake_pi()
   const handover_path = join(dir, 'handover.json')
-  const server = bridge(pi, { socket_path: path, chat_prompt: 'CHAT', handover_path })
+  const server = bridge(pi, { socket_path: path, chat_prompt: 'CHAT', handover_path, ...extra })
   pi.emit('session_start')
   const close = () => {
     server.close()
@@ -191,6 +191,35 @@ test('a chat message runs in the same Pi and streams back', async () => {
     pi.emit('agent_settled')
   })
   assert.deepEqual(replies, [{ type: 'delta', text: 'Hel' }, { type: 'delta', text: 'lo' }, { type: 'done' }])
+  close()
+})
+
+test('a chat request loads its plan before Pi starts the turn', async () => {
+  const loaded = []
+  const { pi, path, close } = setup({
+    load: async target => {
+      loaded.push(target)
+    }
+  })
+  const replies = await ask(path, JSON.stringify({ message: 'archive this plan', load: 'vault/Projects/foo' }), () => {
+    pi.emit('agent_start')
+    pi.emit('agent_settled')
+  })
+  assert.deepEqual(replies, [{ type: 'done' }])
+  assert.deepEqual(loaded, ['vault/Projects/foo'])
+  assert.deepEqual(pi.sent, ['archive this plan'])
+  close()
+})
+
+test('a failed plan load stops the turn before Pi starts', async () => {
+  const { pi, path, close } = setup({
+    load: async () => {
+      throw new Error('sync busy')
+    }
+  })
+  const replies = await ask(path, JSON.stringify({ message: 'archive this plan', load: 'vault/Projects/foo' }))
+  assert.deepEqual(replies, [{ type: 'error', text: 'could not load vault/Projects/foo: sync busy' }])
+  assert.deepEqual(pi.sent, [])
   close()
 })
 

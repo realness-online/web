@@ -28,7 +28,7 @@ pty_sock="${REALNESS_PTY_SOCK:-/run/realness-pty.sock}"
 tried="${REALNESS_PI_TRIED:-/run/realness-pi-tried}"
 failed_list="${REALNESS_PI_FAILED:-/run/realness-pi-failed}"
 sessions_dir="${REALNESS_SESSIONS:-/realness/vault/Sessions}"
-pi_exit="${REALNESS_PI_EXIT:-/run/realness-pi-exit}"
+pi_exit="${REALNESS_PI_EXIT:-/realness/artifacts/pi/pi-exit}"
 newest_session() {
   for file in $(ls -1t "$sessions_dir"/*.html.gz 2> /dev/null); do
     if [ -f "$failed_list" ] && grep -Fxq "$file" "$failed_list"; then

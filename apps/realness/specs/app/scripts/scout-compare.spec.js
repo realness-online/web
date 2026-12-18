@@ -32,11 +32,11 @@ describe('scripts/scout-compare', () => {
       root: '/r',
       plan: 'Scouts',
       source: 'vuejobs',
-      model: 'realness/standard',
+      model: 'realness/house',
       person: '/+1'
     })
     expect(run).toContain('REALNESS_PERSON=/+1')
-    expect(run).toContain('--source vuejobs --run --model realness/standard')
+    expect(run).toContain('--source vuejobs --run --model realness/house')
     expect(box_collect({ root: '/r', plan: 'Scouts' })).toContain(
       'cd /r/vault/Projects/Scouts/Runs'
     )

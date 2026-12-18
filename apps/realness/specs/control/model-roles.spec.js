@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const ROOT = join(import.meta.dirname, '../..')
-const ROLES = ['standard', 'house']
+const ROLES = ['house']
 
 const ids_in = (path, pattern) =>
   [...readFileSync(join(ROOT, path), 'utf8').matchAll(pattern)].map(

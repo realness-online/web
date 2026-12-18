@@ -136,7 +136,7 @@ describe('@/components/chat/as-tui', () => {
       created: false
     })
     await flush_promises()
-    expect(pane.get('[role="status"]').text()).toBe('Connecting')
+    expect(pane.get('[role="status"]').text()).toBe('Starting')
     expect(set_working).toHaveBeenLastCalledWith(true)
     socket.dispatchEvent(new Event('open'))
     await flush_promises()
@@ -144,6 +144,29 @@ describe('@/components/chat/as-tui', () => {
       false
     )
     expect(set_working.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('lists finished startup stages above the current line', async () => {
+    home_view.value = 'tui'
+    mock_start_actor.mockImplementationOnce((_, options) => {
+      options.on_progress({
+        type: 'startup-stage',
+        startup_id: 'terminal-startup',
+        stage: 'restoring_files',
+        state: 'complete',
+        ms: 1700,
+        elapsed_ms: 1700
+      })
+      return new Promise(() => {})
+    })
+    mock_mount.mockImplementationOnce(async (_, options) => {
+      options.open({ cols: 80, rows: 24 }).catch(() => {})
+      return { close: mock_close }
+    })
+    const pane = await open()
+    expect(pane.get('[role="status"]').text()).toBe('Bringing back your files')
+    expect(pane.get('li span').text()).toBe('Bringing back your files')
+    expect(pane.get('li time').text()).toBe('1 s')
   })
 
   it('shows socket failure in warning feedback with Retry', async () => {

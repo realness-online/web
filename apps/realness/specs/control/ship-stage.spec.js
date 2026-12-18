@@ -93,7 +93,7 @@ it('the ship tree carries the harness, prompts, and starting examples', () => {
   )
   assert.equal(
     `${settings.defaultProvider}/${settings.defaultModel}`,
-    'realness/standard'
+    'realness/house'
   )
   for (const scheme of ['light', 'dark']) {
     const theme = JSON.parse(
@@ -119,11 +119,9 @@ it('the ship tree carries the harness, prompts, and starting examples', () => {
   assert.ok(!settings.packages.includes('npm:pi-mono-ask-user-question'))
   const models = JSON.parse(readFileSync(join(ship, '.pi/agent/models.json')))
   assert.deepEqual(Object.keys(models.providers), ['realness'])
-  assert.ok(
-    models.providers.realness.models.some(model => model.id === 'standard')
-  )
-  assert.ok(
-    models.providers.realness.models.some(model => model.id === 'house')
+  assert.deepEqual(
+    models.providers.realness.models.map(model => model.id),
+    ['house']
   )
   assert.equal(
     models.providers.realness.baseUrl,

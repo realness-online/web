@@ -40,7 +40,11 @@ const folder_shell = () => {
       try {
         const out = exec_file_sync(argv[0], argv.slice(1), {
           cwd: root,
-          encoding: 'utf8'
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            PATH: `${join(root, 'bin')}:${process.env.PATH}`
+          }
         })
         options.onOutput?.(out, {}, { stream: 'stdout' })
         return { ok: true, value: { exitCode: 0 } }
@@ -82,6 +86,38 @@ describe('chat-actor', () => {
     expect(result.output[0].text).toBe(
       'realness-plan-actors on a-beef: started'
     )
+  })
+
+  it('l2: a plan left in storage is fetched before chat reads it', async () => {
+    shell = folder_shell()
+    mkdir_sync(join(shell.root, 'bin'))
+    write_file_sync(
+      join(shell.root, 'bin/realness'),
+      '#!/bin/sh\n[ "$1" = fetch ] && [ "$2" = vault/Projects/grab-bag.md ] && printf -- "---\\nactor: a-0042\\n---\\n" > "$2"\n',
+      { mode: 0o755 }
+    )
+    const result = await actor_tool(user, shell).execute({
+      action: 'start',
+      plan: 'grab-bag'
+    })
+    expect(result.output[0].text).toBe('grab-bag on a-0042: started')
+  })
+
+  it('l2: an org plan is found through walk and fetched from sync', async () => {
+    shell = folder_shell()
+    mkdir_sync(join(shell.root, 'bin'))
+    write_file_sync(
+      join(shell.root, 'bin/realness'),
+      '#!/bin/sh\n' +
+        'if [ "$1" = walk ] && [ "$2" = can://orgs/ ]; then printf -- "+realness/Projects/terminal-start.md\\n"; fi\n' +
+        'if [ "$1" = fetch ] && [ "$2" = orgs/+realness/Projects/terminal-start.md ]; then mkdir -p orgs/+realness/Projects; printf -- "---\\nactor: a-0042\\n---\\n" > "$2"; fi\n',
+      { mode: 0o755 }
+    )
+    const result = await actor_tool(user, shell).execute({
+      action: 'start',
+      plan: 'terminal-start'
+    })
+    expect(result.output[0].text).toBe('terminal-start on a-0042: started')
   })
 
   it('a1: a plan that names its actor reuses it and hands Pi the skill call', async () => {

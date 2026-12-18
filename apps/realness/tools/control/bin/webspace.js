@@ -116,6 +116,7 @@ const USAGE = `usage: realness <local|development|production> <command> [options
 
   halo up [<name>] [--expire=2h]  make a halo, put the code on it, serve (~3 min in GCP)
   halo up --fresh              local only: wipe actor storage first
+  halo up --mount-vault        local only: the actor works on this Mac's vault
   halo restart <name>          push the code and re-serve
   halo secrets <name>          install the current pass secrets and re-serve
   halo down <name> [--delete] [--vm]  park it; --vm also stops the local Lima VM
@@ -723,6 +724,7 @@ const halo_commands = {
     with_intent(envName, config, rest[0], () =>
       mod.up(target, config, rest[0], {
         fresh: Boolean(flags.fresh),
+        mount_vault: Boolean(flags['mount-vault']),
         ...(typeof flags.expire === 'string' && { expire: flags.expire }),
         ...(typeof flags['image-family'] === 'string' && {
           imageFamily: flags['image-family']
@@ -737,7 +739,7 @@ const halo_commands = {
       rest,
       'usage: realness <env> halo memory <actor> [halo] --stages=<file>'
     )
-    const halo_name = rest[1] ?? config.haloName ?? 'realness-1'
+    const halo_name = rest[1] ?? config.haloName ?? 'realness-halo'
     const { measure } = await import('#root/src/control/memory.js')
     const { remoteApi } = await import('#root/src/control/api.js')
     if (is_local(config)) throw new Error('memory measures a cloud halo')

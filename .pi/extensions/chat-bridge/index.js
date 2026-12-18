@@ -13,6 +13,7 @@
  *
  * Inert outside a hosted guest, and in Pis without a UI (loops, RPC).
  */
+import { execFile } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { append_handover, handover_receipt, read_handover } from './handover.js'
@@ -108,13 +109,25 @@ const PAGE_TOOL = {
 
 const PRINT_REASON = 'This is a chat turn. The browser never sees tool output; write this text in your reply instead.'
 
-export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HANDOVER_PATH }) {
+/** Pull one named plan, or its folder, from sync before Pi starts the turn. */
+const refresh_plan = target =>
+  new Promise((resolve, reject) => {
+    const args = target.endsWith('.md') ? ['fetch', target] : ['load', target]
+    execFile('realness', args, { timeout: 120_000 }, (error, _stdout, stderr) => {
+      if (error) reject(new Error(stderr.trim() || error.message))
+      else resolve()
+    })
+  })
+
+export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HANDOVER_PATH, load = refresh_plan }) {
   /** @type {any} */
   let ctx = null
   /** The browser waiting on the current chat turn, if any. */
   let active = null
   /** Set between sendUserMessage and the turn's start. */
   let starting = false
+  /** Set while a chat request pulls its plan from sync. */
+  let loading = false
   /** The last model error in the current chat turn, e.g. a spent quota. */
   let failure = null
   /** Sockets viewing the session. */
@@ -379,25 +392,58 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
       }
       const message = request?.message
       if (line.length > MAX_LINE || typeof message !== 'string' || !message.trim()) return fail('invalid message')
+      const target = request?.load === undefined ? '' : request.load
+      if (typeof target !== 'string' || (request?.load !== undefined && (!target.trim() || target.length > MAX_LINE)))
+        return fail('invalid load')
       if (!ctx) return fail('Pi is still starting')
       /** A skill typed in the chat box runs as it would in the terminal; other text stays text. */
       const skill = as_skill_command(message, skill_names(pi.getCommands?.() ?? []))
       const content = skill ?? message
       const options = skill ? { expandPromptTemplates: true } : {}
-      if (active || starting || !ctx.isIdle()) {
-        pi.sendUserMessage(content, { ...options, deliverAs: 'followUp' })
+      const load_failed = error =>
+        fail(`could not load ${target}: ${error instanceof Error ? error.message : String(error)}`)
+      if (active || starting || loading || !ctx.isIdle()) {
+        if (target) {
+          load(target)
+            .then(() => pi.sendUserMessage(content, { ...options, deliverAs: 'followUp' }))
+            .catch(error =>
+              send(socket, {
+                type: 'error',
+                text: `could not load ${target}: ${error instanceof Error ? error.message : String(error)}`
+              })
+            )
+        } else pi.sendUserMessage(content, { ...options, deliverAs: 'followUp' })
         return finish(socket, { type: 'queued' })
       }
       active = socket
-      starting = true
       failure = null
-      try {
-        pi.sendUserMessage(content, options)
-      } catch (error) {
-        active = null
-        starting = false
-        fail(error instanceof Error ? error.message : 'Pi refused the message')
+      const begin = () => {
+        starting = true
+        try {
+          pi.sendUserMessage(content, options)
+        } catch (error) {
+          active = null
+          starting = false
+          fail(error instanceof Error ? error.message : 'Pi refused the message')
+        }
       }
+      if (!target) return begin()
+      loading = true
+      load(target)
+        .then(() => {
+          loading = false
+          if (active !== socket || socket.destroyed) {
+            if (active === socket) active = null
+            return
+          }
+          begin()
+        })
+        .catch(error => {
+          loading = false
+          if (active === socket) active = null
+          load_failed(error)
+        })
+      return
     })
   })
 

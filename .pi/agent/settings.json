@@ -18,7 +18,7 @@
     "../prompts"
   ],
   "theme": "realness-light/realness-dark",
-  "hideThinkingBlock": false,
+  "hideThinkingBlock": true,
   "quietStartup": "header",
   "warnings": {
     "anthropicExtraUsage": false

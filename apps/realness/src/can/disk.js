@@ -6,7 +6,7 @@
  *   delete(key, { if_version })
  *   list(prefix)                   { files, folders } directly under it
  *   walk(prefix)                   { relative name: version } for every file below
- *   walk_meta(prefix)              { relative name: { version, size, updated, meta } }; updated is ISO
+ *   walk_meta(prefix, { versions })  { relative name: { version, size, updated, meta } }; updated is ISO; versions false omits version and meta
  *   stat(key)                      version, or null when missing
  *   compose(key, sources, { if_version, if_absent })  key becomes sources' bytes joined
  *
@@ -325,7 +325,7 @@ export const disk = root_path => {
       )
     },
 
-    async walk_meta(prefix) {
+    async walk_meta(prefix, { versions = true } = {}) {
       const folder = prefix.replace(/\/?$/, '/').replace(/^\/$/, '')
       const found = {}
       const visit = async under => {
@@ -340,10 +340,12 @@ export const disk = root_path => {
             throw error
           }
           found[`${under}${name}`] = {
-            version: await listed_version(key, info),
+            ...(versions && {
+              version: await listed_version(key, info),
+              meta: await read_meta(key)
+            }),
             size: info.size,
-            updated: info.mtime.toISOString(),
-            meta: await read_meta(key)
+            updated: info.mtime.toISOString()
           }
         }
         for (const name of folders) await visit(`${under}${name}/`)

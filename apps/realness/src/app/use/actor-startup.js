@@ -23,9 +23,12 @@ const pause = (ms, signal) =>
 /**
  * One startup observer per pane; Retry rejoins a live job, never fabricates stages.
  * @param {import('vue').Ref<any>} user
- * @param {{set_working?: (active: boolean) => void}} [options]
+ * @param {{set_working?: (active: boolean) => void, on_event?: (event: any) => void}} [options]
  */
-export const use_actor_startup = (user, { set_working = () => {} } = {}) => {
+export const use_actor_startup = (
+  user,
+  { set_working = () => {}, on_event = () => {} } = {}
+) => {
   const actor = ref(/** @type {string | null} */ (null))
   const startup_id = ref(/** @type {string | null} */ (null))
   const progress = ref(/** @type {any} */ (null))
@@ -56,6 +59,7 @@ export const use_actor_startup = (user, { set_working = () => {} } = {}) => {
     let failed = false
     const on_progress = event => {
       if (stopped || controller !== observing) return
+      on_event(event)
       if (event.source === 'gate') {
         progress.value = event
         return

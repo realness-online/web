@@ -25,7 +25,7 @@ import {
 it('runs the house model on a box through the proxy', () => {
   assert.equal(
     box_model_for('openrouter/deepseek/deepseek-v4.1-flash-1017'),
-    'realness/standard'
+    'realness/house'
   )
   assert.equal(box_model_for('realness/house'), 'realness/house')
 })
@@ -143,7 +143,7 @@ it('the table names what each side found alone', () => {
   )
   const lines = compare_lines({
     box: {
-      model: 'realness/standard',
+      model: 'realness/house',
       leads: 1,
       problems: 0,
       seconds: 128,
@@ -161,7 +161,7 @@ it('the table names what each side found alone', () => {
   assert.equal(lines.length, 5)
   assert.match(
     lines[0],
-    /^box\s+1 leads\s+0 broken\s+128s\s+53 reads\s+realness\/standard$/
+    /^box\s+1 leads\s+0 broken\s+128s\s+53 reads\s+realness\/house$/
   )
   assert.match(lines[2], /^both {6}Toolkit$/)
   assert.match(lines[3], /^box only {2}none$/)

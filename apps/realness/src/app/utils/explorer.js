@@ -39,7 +39,7 @@ const WRITER =
 
 const EXPLORER_MODEL = {
   provider: 'realness-proxy',
-  modelId: 'standard'
+  modelId: 'house'
 }
 
 /** @typedef {{ pi: any, storage: any, harness: any, root: any, database: string, remote: ReturnType<typeof create_vm_env> }} Explorer */
@@ -370,7 +370,15 @@ export const explorer = async (token, user_id) => {
   }
 }
 
-/** @param {{ text: string, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
+/** Pull the plan the page names onto the actor before Pi starts the turn. */
+export const load_plan = async (remote, target) => {
+  const args = target.endsWith('.md') ? ['fetch', target] : ['load', target]
+  const result = await remote.exec(['/usr/local/bin/realness', ...args], {}, {})
+  if (!result.ok || result.value.exitCode !== 0)
+    throw new Error(`Could not load ${target}`)
+}
+
+/** @param {{ text: string, load?: string | null, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
 export const ask = async turn => {
   const reply = await owned(() => answer(turn))
   share()
@@ -461,9 +469,10 @@ export const stream_partials = (on_delta, on_thinking) => {
   }
 }
 
-/** @param {{ text: string, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
+/** @param {{ text: string, load?: string | null, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
 const answer = async ({
   text,
+  load = null,
   token,
   user_id,
   on_delta = () => {},
@@ -471,6 +480,7 @@ const answer = async ({
 }) => {
   const session = await explorer(token, user_id)
   const { pi, root } = session
+  if (load) await load_plan(session.remote, load)
   const stream = await root.watch(pi.BACKGROUND_CONTEXT)
   stream.start(stream_partials(on_delta, on_thinking))
   try {
@@ -618,9 +628,9 @@ const run_command = async ({ name, args, token, user_id }) => {
   }
   if (name === 'upstream') return adopt_upstream(root, pi, context)
   if (name === 'model') {
-    if (args && args !== 'standard' && args !== 'realness-proxy/standard')
-      throw new Error('Browser chat currently supports standard')
-    return { text: 'Model: standard', models: ['standard'] }
+    if (args && args !== 'house' && args !== 'realness-proxy/house')
+      throw new Error('Browser chat currently supports house')
+    return { text: 'Model: house', models: ['house'] }
   }
   if (name === 'thinking') {
     if (args && args !== 'off')

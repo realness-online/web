@@ -23,9 +23,11 @@
     tab: { type: String, default: 'posters' }
   })
 
-  const toc_items = computed(() =>
-    tab === 'vault' ? vault_docs_toc : documentation_toc
-  )
+  const toc_items = computed(() => {
+    if (tab === 'vault') return vault_docs_toc
+    if (tab === 'changelog') return []
+    return documentation_toc
+  })
   const vault_content = vault_docs_html()
   const {
     before: install_before,
@@ -106,6 +108,11 @@
           :aria-current="tab === 'vault' ? 'page' : undefined"
           >Vault</router-link
         >
+        <router-link
+          to="/docs/changelog"
+          :aria-current="tab === 'changelog' ? 'page' : undefined"
+          >Changelog</router-link
+        >
       </nav>
     </header>
     <article>
@@ -125,6 +132,10 @@
         itemprop="content"
         v-html="vault_content"
         @click="on_content_click" />
+      <section v-else-if="tab === 'changelog'" itemprop="changelog">
+        <h2 id="changelog">Changelog</h2>
+        <section itemprop="content" v-html="changelog_content" />
+      </section>
       <template v-else>
         <section
           itemprop="content"
@@ -146,10 +157,6 @@
             </p>
           </header>
           <preferences-menu icon />
-        </section>
-        <section itemprop="changelog">
-          <h2 id="changelog">Changelog</h2>
-          <section itemprop="content" v-html="changelog_content" />
         </section>
       </template>
     </article>
@@ -296,8 +303,6 @@
       }
 
       & > section[itemprop='changelog'] {
-        margin-top: base-line * 3;
-
         & > h2 {
           color: var(--emphasis);
         }

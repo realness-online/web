@@ -50,14 +50,31 @@ const relay = request => {
   pi.on('close', () => process.stdin.destroy())
 }
 
-/** The browser's whole message: one JSON line, then it may close. */
-const text = await new Promise(done => {
+/** The browser's message is one JSON line; the socket stays open until reply. */
+const { line, length } = await new Promise(done => {
   let buffered = ''
+  const finish = value => {
+    process.stdin.off('data', on_data)
+    process.stdin.off('end', on_end)
+    process.stdin.pause()
+    done(value)
+  }
+  const on_data = chunk => {
+    buffered += chunk
+    const end = buffered.indexOf('\n')
+    if (end >= 0)
+      return finish({
+        line: buffered.slice(0, end),
+        length: buffered.slice(0, end).length
+      })
+    if (buffered.length > LINE_LIMIT)
+      return finish({ line: buffered, length: buffered.length })
+  }
+  const on_end = () => finish({ line: buffered, length: buffered.length })
   process.stdin.setEncoding('utf8')
-  process.stdin.on('data', chunk => (buffered += chunk))
-  process.stdin.on('end', () => done(buffered))
+  process.stdin.on('data', on_data)
+  process.stdin.on('end', on_end)
 })
-const [line] = text.split('\n')
 /** @type {Record<string, any> | null} */
 let request = null
 try {
@@ -68,7 +85,7 @@ const invalid = value => {
   say({ type: 'error', text: value })
   process.stdin.destroy()
 }
-if (typeof request !== 'object' || request === null || text.length > LINE_LIMIT)
+if (typeof request !== 'object' || request === null || length > LINE_LIMIT)
   invalid('invalid message')
 else if (request.watch === true) watch()
 else if ('command' in request) {
@@ -78,4 +95,13 @@ else if ('command' in request) {
   else relay({ command, args })
 } else if (typeof request.message !== 'string' || !request.message.trim())
   invalid('invalid message')
-else relay({ message: request.message })
+else if (
+  request.load !== undefined &&
+  (typeof request.load !== 'string' || !request.load.trim())
+)
+  invalid('invalid load')
+else
+  relay({
+    message: request.message,
+    ...(request.load ? { load: request.load } : {})
+  })

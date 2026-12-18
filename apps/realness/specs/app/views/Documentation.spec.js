@@ -31,8 +31,7 @@ vi.mock('@/prerender/toc', () => ({
   documentation_toc: [
     { id: 'overview', title: 'Overview', level: 2 },
     { id: 'quick-start', title: 'Quick start', level: 3 },
-    { id: 'preferences', title: 'Preferences', level: 2 },
-    { id: 'changelog', title: 'Changelog', level: 2 }
+    { id: 'preferences', title: 'Preferences', level: 2 }
   ],
   vault_docs_toc: [{ id: 'chat', title: 'Chat', level: 2 }]
 }))
@@ -70,33 +69,33 @@ describe('@/views/Documentation', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renders documentation chrome, toc, guide, prefs, and changelog', () => {
+  it('renders documentation chrome, toc, guide, and prefs', () => {
     const wrapper = mount()
     expect(wrapper.find('section#docs[data-page]').exists()).toBe(true)
     expect(wrapper.find('h1').text()).toBe('Documentation')
     expect(
       wrapper.findAll('nav[aria-label="Table of contents"] a')
-    ).toHaveLength(4)
+    ).toHaveLength(3)
     expect(wrapper.findComponent({ name: 'install-guide' }).exists()).toBe(true)
     expect(wrapper.find('#preferences').text()).toBe('Preferences')
     expect(wrapper.findComponent({ name: 'preferences-menu' }).exists()).toBe(
       true
     )
-    expect(wrapper.find('#changelog').text()).toBe('Changelog')
-    expect(wrapper.find('[itemprop="changelog"]').html()).toContain('Shipped')
+    expect(wrapper.find('#changelog').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('shows thoughts and posters by default, and the vault as its own tab', () => {
+  it('shows thoughts, vault, and changelog as tabs', () => {
     const posters = mount()
     const tabs = posters.findAll('nav[aria-label="Topics"] a')
     expect(tabs.map(tab => tab.attributes('href'))).toEqual([
       '/docs',
-      '/vault/docs'
+      '/vault/docs',
+      '/docs/changelog'
     ])
     expect(tabs[0].attributes('aria-current')).toBe('page')
     expect(posters.find('#chat').exists()).toBe(false)
-    expect(posters.find('#changelog').exists()).toBe(true)
+    expect(posters.find('#changelog').exists()).toBe(false)
     posters.unmount()
     const vault = mount({ tab: 'vault' })
     expect(
@@ -108,6 +107,18 @@ describe('@/views/Documentation', () => {
     ).toBe('#chat')
     expect(vault.find('#changelog').exists()).toBe(false)
     vault.unmount()
+    const changelog = mount({ tab: 'changelog' })
+    expect(
+      changelog
+        .findAll('nav[aria-label="Topics"] a')[2]
+        .attributes('aria-current')
+    ).toBe('page')
+    expect(changelog.find('[itemprop="changelog"]').html()).toContain('Shipped')
+    expect(changelog.find('nav[aria-label="Table of contents"]').exists()).toBe(
+      false
+    )
+    expect(changelog.find('#preferences').exists()).toBe(false)
+    changelog.unmount()
   })
 
   it('resets preferences from the preferences panel', async () => {

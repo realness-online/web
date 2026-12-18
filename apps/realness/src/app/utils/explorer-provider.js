@@ -16,7 +16,7 @@ export const explorer_provider = (pi, url, token) =>
     api: pi.openAICompletionsApi(),
     models: [
       {
-        id: 'standard',
+        id: 'house',
         name: 'Explorer',
         provider: 'realness-proxy',
         api: 'openai-completions',

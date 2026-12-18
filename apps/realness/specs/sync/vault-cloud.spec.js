@@ -219,6 +219,22 @@ it('x4: a member sees the plans of the orgs they are in, named by the org', asyn
   assert.equal(refused.status, 404)
 })
 
+it('a member reads one org plan by its path; others do not', async () => {
+  const C = '+15555550102'
+  const path = encodeURIComponent('orgs/+team/Projects/big/index.md')
+  const one = await call('GET', `v1/vault/plan?path=${path}`, {
+    headers: as(B)
+  })
+  assert.equal(one.status, 200)
+  const [found] = read_items(await one.text(), 'plan')
+  assert.equal(found.title, 'Folder')
+  assert.equal(found.path, 'orgs/+team/Projects/big/index.md')
+  const refused = await call('GET', `v1/vault/plan?path=${path}`, {
+    headers: as(C)
+  })
+  assert.equal(refused.status, 404)
+})
+
 it('x5: a member opens an org dashboard by its itemid; others do not', async () => {
   await storage.put(
     'orgs/+team/Resources/dashboard.md',

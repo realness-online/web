@@ -13,17 +13,22 @@ const required = (value, name) => {
     throw new CapabilityError('usage', `${name} is required`)
 }
 
-const require_personal_path = path => {
+const ORG_PATH = /^can:\/\/orgs\/\+[a-z][a-z0-9-]{0,62}(\/[^/]+)*\/?$/
+
+const require_sync_path = path => {
   required(path, 'remote path')
-  if (!path.startsWith('can://~/'))
-    throw new CapabilityError('usage', 'use a personal path: can://~/...')
+  if (!path.startsWith('can://~/') && !ORG_PATH.test(path))
+    throw new CapabilityError(
+      'usage',
+      'use a personal or org path: can://~/... or can://orgs/+name/...'
+    )
 }
 
 /** @param {{ store: ReturnType<typeof import("#root/src/files/client.js").client> }} options */
 export const file_capabilities = ({ store }) => ({
   async sync({ local, remote }) {
     required(local, 'local folder')
-    require_personal_path(remote)
+    require_sync_path(remote)
     const report = await store.sync(local, remote)
     if (report.conflicts.length)
       throw new CapabilityError(
@@ -35,7 +40,7 @@ export const file_capabilities = ({ store }) => ({
   },
 
   async read({ path }) {
-    require_personal_path(path)
+    require_sync_path(path)
     if (path.endsWith('/'))
       throw new CapabilityError('usage', 'cat needs a file path')
     const bytes = await store.cat(path)

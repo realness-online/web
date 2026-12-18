@@ -69,7 +69,7 @@ const completion = delta => {
     id: 'completion-1',
     object: 'chat.completion.chunk',
     created: 1,
-    model: 'standard',
+    model: 'house',
     choices: [
       { index: 0, delta: { role: 'assistant', ...delta }, finish_reason: null }
     ]

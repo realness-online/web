@@ -233,15 +233,15 @@ it('a cloud halo reads only the services of its own environment', () => {
   )
 })
 
-it('local sync stays in out/sync-data even when the iCloud store exists', async () => {
+it('local sync uses the iCloud store when it exists', async () => {
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
   const { icloud_sync, out_path, sync_dir } =
     await import('../../src/settings/output.js')
   const home = await mkdtemp(out_path('sync-dir-home-'))
   try {
     await mkdir(icloud_sync(home), { recursive: true })
-    assert.match(icloud_sync(home), /Realness-sync-3$/)
-    assert.equal(sync_dir({ HOME: home }), out_path('sync-data'))
+    assert.match(icloud_sync(home), /realness-vault$/)
+    assert.equal(sync_dir({ HOME: home }), icloud_sync(home))
     assert.equal(sync_dir({ HOME: home, SYNC_DIR: '/x/y' }), '/x/y')
   } finally {
     await rm(home, { recursive: true, force: true })

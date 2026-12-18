@@ -16,6 +16,7 @@ import { disk } from '#root/src/can/disk.js'
 import { client } from '#root/src/files/client.js'
 import { rights } from '#root/src/sync/rights.js'
 import { sync_service } from '#root/src/sync/server.js'
+import { members_html } from '#root/src/can/members.js'
 import { run } from '../../src/command/command.js'
 import { CapabilityError, file_capabilities } from '../../src/command/files.js'
 
@@ -176,6 +177,26 @@ it('shared file capabilities use the same service without the CLI adapter', asyn
   assert.equal(
     (await files.read({ path: 'can://~/native/note.txt' })).content,
     'native capability\n'
+  )
+})
+
+it('files sync and cat reach an org path for a member', async t => {
+  const { root, storage, invoke } = await fixture(t)
+  await storage.put(
+    'orgs/+team/members.html',
+    members_html({ name: '+team', founder: { phone } })
+  )
+  const folder = join(root, 'org')
+  await mkdir(folder)
+  await writeFile(join(folder, 'plan.md'), '# Plan\n')
+  const remote = 'can://orgs/+team/Projects/'
+  assert.deepEqual(
+    result(await invoke(['files', 'sync', folder, remote, '--json'])).pushed,
+    ['plan.md']
+  )
+  assert.deepEqual(
+    result(await invoke(['files', 'cat', remote + 'plan.md', '--json'])),
+    { path: remote + 'plan.md', encoding: 'utf8', content: '# Plan\n' }
   )
 })
 

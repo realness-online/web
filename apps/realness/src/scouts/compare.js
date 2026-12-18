@@ -13,12 +13,12 @@ const DATE_LENGTH = 10
 
 /**
  * The model name a box runs: the house model on OpenRouter becomes
- * `realness/standard`, since a box reaches models only through the proxy.
+ * `realness/house`, since a box reaches models only through the proxy.
  * @param {string} model
  * @returns {string}
  */
 export const box_model_for = model =>
-  model === `openrouter/${HOUSE_MODEL}` ? 'realness/standard' : model
+  model === `openrouter/${HOUSE_MODEL}` ? 'realness/house' : model
 
 /** A folder a comparison never shares: each side gets its own vault and scratch. */
 const OWN = ['vault', 'artifacts', 'nvim.root']

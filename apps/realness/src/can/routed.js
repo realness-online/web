@@ -27,12 +27,14 @@ export const routed = (storage, prefix, other) => {
     )
 
   /** A walk that reaches the folder from above holds both stores' files. */
-  const walking = method => async at => {
-    if (inside(at)) return other[method](strip(at))
-    const found = await storage[method](at)
-    if (!prefix.startsWith(at)) return found
-    return { ...found, ...below(await other[method](''), at) }
-  }
+  const walking =
+    method =>
+    async (at, ...args) => {
+      if (inside(at)) return other[method](strip(at), ...args)
+      const found = await storage[method](at, ...args)
+      if (!prefix.startsWith(at)) return found
+      return { ...found, ...below(await other[method]('', ...args), at) }
+    }
 
   return {
     ...storage,

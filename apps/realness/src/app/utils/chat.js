@@ -22,12 +22,14 @@ export const watch_chat = async (user, actor, options = {}) =>
 /**
  * Hand Pi a message; resolves 'done' when the turn ends, or 'queued' when Pi
  * was working and took it as a follow-up. Throws on a turn error.
+ * @param {{ load?: string }} [options]
  */
-export const send_chat = async (user, actor, message) => {
+export const send_chat = async (user, actor, message, options = {}) => {
+  const { load } = options
   const response = await gate_fetch(user, chat_path(actor, 'message'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ message })
+    body: JSON.stringify(load ? { message, load } : { message })
   })
   let outcome = 'done'
   for await (const record of records(response.body)) {
