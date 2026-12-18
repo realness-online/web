@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Terminals open in seconds** - Folders load on demand when a terminal starts.
+- **Terminal chat answers before the VM is ready** - Chat replies in the browser while the VM warms, keeps replying if warm-up fails, and follows the VM once it is up.
+- **Trusted sync carries org plans** - Org plan folders sync from the Mac, and an upload deletes only files sync knew or plans moved to archive.
+- **Store commands name their server** - `ls` and `cat` say whether they read production or local.
+- **Disk-watch tests are steady** - They wait for the watcher to listen before writing.
+
 ## v3.1.6 - 2026-12-17
 
 - **The local stack stops the real sync group** - `npm run local` stops the watch parent that owns the old sync server, and fails with the holder named if the port stays taken.
