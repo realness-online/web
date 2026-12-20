@@ -82,7 +82,7 @@ it('a person reads their own uploaded plans from storage', async () => {
 it('a folder plan beside scout.html is listed as a scout', async () => {
   await storage.put(
     `people/${A}/vault/Projects/scout-plan/index.md`,
-    plan(A, 'Scout plan').replace('/plans/1', '/plans/2')
+    plan(A, 'Scout plan').replace('/plans/1', '/plans/3')
   )
   await storage.put(
     `people/${A}/vault/Projects/scout-plan/scout.html`,
@@ -150,7 +150,7 @@ it('a write through sync shows on the next read', async () => {
     read_items(await listed.text(), 'plan')
       .map(item => item.path)
       .sort(),
-    ['Projects/a.md', 'Projects/c.md']
+    ['Projects/a.md', 'Projects/c.md', 'Projects/scout-plan/index.md']
   )
 })
 
