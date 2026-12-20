@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.2.0 - 2026-12-20
+
 - **Chat input sits at the bottom on phones** - On the Home Screen app the message input now rests just above the home bar.
 - **Waiting count updates** - Answering a waiting card lowers the count on the page.
 - **Dashboard** - Open plans, recent activity, and gates in one read-only page.
