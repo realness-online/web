@@ -74,7 +74,7 @@ describe('a5: the Waiting list on the Vault page', () => {
     await flush_promises()
     expect(wrapper.find('h3').text()).toBe('a')
     expect(wrapper.find('header p').text()).toContain('changed 1 file,')
-    expect(wrapper.find('menu button').text()).toBe('Admit 1 file')
+    expect(wrapper.find('menu button strong').text()).toBe('Admit 1 file')
     expect(wrapper.find('details details summary code').text()).toBe(
       'vault/Projects/a/run.sh'
     )
@@ -112,7 +112,8 @@ describe('a5: the Waiting list on the Vault page', () => {
       path: change.path,
       at: change.at
     })
-    expect(wrapper.find('section').exists()).toBe(false)
+    expect(wrapper.find('menu button').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Admitted')
   })
 
   it('tells the page the new count after a verdict', async () => {

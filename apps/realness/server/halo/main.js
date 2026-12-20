@@ -148,9 +148,14 @@ const addresses = list =>
     .split(',')
     .map(part => part.trim())
     .filter(Boolean)
+const terminals = pty.terminal_streams()
 await Promise.all(
   addresses(values['pty-listen']).map(async address => {
-    await listen(pty.make_server(store), values['pty-port'], address)
+    await listen(
+      pty.make_server(store, { streams: terminals }),
+      values['pty-port'],
+      address
+    )
     LOG.info(`pty stream on ${address}:${values['pty-port']}`)
   })
 )
@@ -237,6 +242,7 @@ const parker =
         held: () => exists_sync('/run/realness-hold'),
         mirror,
         halo,
+        notify: () => terminals.sleep(),
         poweroff: () =>
           promisify(exec_file)('systemctl', ['--no-block', 'poweroff'])
       })
@@ -300,3 +306,18 @@ if (mirror) {
   record_running()
   report()
 }
+
+/** A release stops the halo: every actor syncs and stops on its disk, then starts fresh. */
+const shutdown = async signal => {
+  LOG.info(`${signal}: stopping actors`)
+  terminals.sleep()
+  try {
+    const parked = await store.park()
+    if (!parked.ok) LOG.warn(`park: ${parked.reason}`)
+  } catch (error) {
+    LOG.warn(`park failed: ${error.message}`)
+  }
+  process.exit(0)
+}
+process.once('SIGTERM', () => shutdown('SIGTERM'))
+process.once('SIGINT', () => shutdown('SIGINT'))

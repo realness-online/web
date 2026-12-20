@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v3.1.9 - 2026-12-20
+
+- **Mobile chat keeps only needed status** - The plan footer no longer sits above the message input on phones; the other-tab notice shows only when it matters.
+
+## v3.1.8 - 2026-12-20
+
+- **Mobile chat sits at the bottom** - On phones the message input stays at the bottom of the chat, and the other-tab notice no longer crowds Use here.
+- **Halo sleeps with a tab open** - Passive terminal attaches and hidden vault pages no longer keep the halo awake; the terminal shows a sleep notice and wakes when you type.
+
 ## v3.1.7 - 2026-12-18
 
 - **Terminals open in seconds** - Folders load on demand when a terminal starts.

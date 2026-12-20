@@ -201,10 +201,14 @@
   on_mounted(async () => {
     load()
     addEventListener('hashchange', load)
-    stop_watching = await watch_vault(changed => {
-      const path = page_path()
-      if (path && changed.endsWith(`/${path}`)) load()
-    }, token_for)
+    stop_watching = await watch_vault(
+      changed => {
+        const path = page_path()
+        if (path && changed.endsWith(`/${path}`)) load()
+      },
+      token_for,
+      { wake: () => load() }
+    )
   })
   on_unmounted(() => {
     removeEventListener('hashchange', load)

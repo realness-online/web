@@ -9,6 +9,7 @@
   import { info } from '@/utils/preference'
   import { use_deferred_flag } from '@/use/deferred-unmount'
   import { page_context } from '@/utils/chat-context'
+  import { chat_discuss } from '@/utils/chat-discuss'
   import {
     computed,
     defineAsyncComponent as define_async_component,
@@ -134,6 +135,12 @@
     },
     { immediate: true }
   )
+
+  watch(chat_discuss, () => {
+    if (!chat_discuss.value) return
+    chat.draft.value = chat_discuss.value
+    chat_discuss.value = ''
+  })
 
   const on_reveal = event => {
     if (event.propertyName === 'visibility' && shows.value.chat)
@@ -300,7 +307,7 @@
       border-radius: base-line;
       background: var(--code-surface);
       overflow: auto;
-      &:not(:has(> section, > p:not(:empty), > footer, > #fps)) {
+      &:not(:has(> section)):not(:has(> p:not(:empty))):not(:has(> footer)):not(:has(> #fps)) {
         min-block-size: 0;
         padding-block: 0;
       }
@@ -342,7 +349,7 @@
     }
   }
   @media (orientation: landscape), (max-width: (display-begins / 2)) {
-    aside#chat-panel > aside:not(:has(> section, > p:not(:empty), > footer, > #fps)) {
+    aside#chat-panel > aside:not(:has(> section)):not(:has(> p:not(:empty))):not(:has(> #fps)) {
       display: none;
     }
     aside#chat-panel > aside {
@@ -350,38 +357,61 @@
       flex-direction: column;
       justify-content: center;
       flex: 0 0 auto;
-      block-size: 'calc(%s + 2px)' % (base-line * 2);
-      min-block-size: 'calc(%s + 2px)' % (base-line * 2);
-      &:has(> p:not(:empty)), &:has(> section), &:has(> footer) {
-        block-size: auto;
-        min-block-size: base-line * 3;
-      }
+      block-size: auto;
+      min-block-size: 0;
+      contain: layout style;
+      container-type: normal;
+    }
+    aside#chat-panel > aside[aria-label='Status'] > footer[aria-label='Plan and session'] {
+      display: none;
     }
   }
   @media (max-width: (display-begins / 2)) {
-    html[data-chat-open],
-    html[data-chat-open] body {
-      overflow: hidden;
+    :root[data-chat-open],
+    :root[data-chat-open][data-thoughts-hidden],
+    :root[data-chat-open] body {
+      overflow: visible;
       overscroll-behavior: none;
     }
     aside#chat-panel {
       overscroll-behavior: contain;
       inset-block: auto;
-      top: var(--visible-top, 0px);
-      block-size: var(--visible-height, 100dvh);
-    }
-    aside#chat-panel > aside {
-      margin-block-end: var(--base-line);
-    }
-    aside#chat-panel > form[data-chat] > div.working-border {
-      & > div {
-        width: base-line * 8;
-        height: base-line * 2;
-        filter: drop-shadow(0 0 (base-line / 2) var(--accent));
-      }
+      top: 0;
+      bottom: 0;
+      block-size: auto;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
     aside#chat-panel > header {
+      order: 0;
       padding-block: var(--base-line);
+    }
+    aside#chat-panel > ol[data-chat] {
+      order: 1;
+    }
+    aside#chat-panel > aside {
+      order: 2;
+      margin: 0 base-line;
+    }
+    aside#chat-panel > aside > section[data-taken] {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: (base-line / 2);
+      & > button {
+        align-self: flex-start;
+      }
+    }
+    aside#chat-panel > form[data-chat] {
+      order: 3;
+      margin-block-start: auto;
+      padding: (base-line / 2) base-line;
+      padding-block-end: (base-line / 2);
+      & > div.working-border {
+        & > div {
+          width: base-line * 8;
+          height: base-line * 2;
+          filter: drop-shadow(0 0 (base-line / 2) var(--accent));
+        }
+      }
     }
   }
   @media (min-width: display-begins) {

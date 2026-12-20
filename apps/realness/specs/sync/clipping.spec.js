@@ -150,3 +150,52 @@ it('a clipping cannot move outside Clippings or into an unknown folder', async (
     assert.equal(response.status, 400)
   }
 })
+
+it('undo moves a filed clipping back to Clippings and drops the filed tag and kind', async () => {
+  await storage.put(
+    `people/${A}/vault/Clippings/Undo.md`,
+    `---
+itemid: "/+1/sources/9"
+title: "Undo me"
+tags:
+  - "clippings"
+---
+Body.
+`
+  )
+  const filed = await fetch(`${base}/v1/vault/clippings/file`, {
+    method: 'POST',
+    headers: { ...as(A), 'content-type': 'application/json' },
+    body: JSON.stringify({ path: 'Clippings/Undo.md', folder: 'Resources/Art' })
+  })
+  assert.equal(filed.status, 204)
+  const undone = await fetch(`${base}/v1/vault/clippings/unfile`, {
+    method: 'POST',
+    headers: { ...as(A), 'content-type': 'application/json' },
+    body: JSON.stringify({ path: 'Resources/Art/Undo.md' })
+  })
+  assert.equal(undone.status, 200)
+  assert.deepEqual(await undone.json(), { path: 'Clippings/Undo.md' })
+  const back = await fetch(`${base}/people/${A}/vault/Clippings/Undo.md`, {
+    headers: as(A)
+  })
+  assert.equal(back.status, 200)
+  const text = await back.text()
+  assert.match(text, /itemid: "\/\+1\/sources\/9"/)
+  assert.doesNotMatch(text, /^kind:/m)
+  assert.doesNotMatch(text, /"Art"/)
+  assert.equal(
+    (
+      await fetch(`${base}/people/${A}/vault/Resources/Art/Undo.md`, {
+        headers: as(A)
+      })
+    ).status,
+    404
+  )
+  const bad = await fetch(`${base}/v1/vault/clippings/unfile`, {
+    method: 'POST',
+    headers: { ...as(A), 'content-type': 'application/json' },
+    body: JSON.stringify({ path: 'Clippings/Undo.md' })
+  })
+  assert.equal(bad.status, 400)
+})

@@ -39,6 +39,7 @@ export class Parker {
    * @param {{ put: (key: string, body: string) => Promise<unknown> } | null} options.mirror
    * @param {string} options.halo
    * @param {() => Promise<unknown>} options.poweroff
+   * @param {() => unknown} [options.notify] tells connected clients before actors stop
    * @param {() => number} [options.now]
    * @param {number} [options.after_ms]
    */
@@ -50,6 +51,7 @@ export class Parker {
     mirror,
     halo,
     poweroff,
+    notify = () => {},
     now = Date.now,
     after_ms = PARK_AFTER_MS
   }) {
@@ -60,6 +62,7 @@ export class Parker {
     this.mirror = mirror
     this.halo = halo
     this.poweroff = poweroff
+    this.notify = notify
     this.now = now
     this.after_ms = after_ms
     /** @type {number | null} */
@@ -99,6 +102,7 @@ export class Parker {
     this.parking = true
     try {
       await this.#intent('stopping')
+      await this.notify()
       const parked = await this.store.park()
       const late = await this.blockers()
       if (!parked.ok || late.length) {

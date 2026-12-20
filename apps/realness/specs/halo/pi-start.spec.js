@@ -132,8 +132,49 @@ it('types the opener once when no Pi is starting', t => {
   assert.equal(start_pi(t, []), 1)
 })
 
-it('b1: the opener continues the newest session', t => {
-  assert.equal(start_pi(t, [], { read: true }), 'realness -c\r')
+const session_file = (sessions, name, cwd) => {
+  const path = join(sessions, name)
+  write_file_sync(
+    path,
+    gzip_sync(
+      `<article itemscope itemtype="/sessions/session"><span itemprop="cwd">${cwd}</span></article>`
+    )
+  )
+  return path
+}
+
+it('b1: the opener resumes the newest session of this box', t => {
+  mkdir_sync(scratch, { recursive: true })
+  const directory = mkdtemp_sync(join(scratch, 'b1-'))
+  t.after(() => rm_sync(directory, { recursive: true, force: true }))
+  const sessions = join(directory, 'Sessions')
+  mkdir_sync(sessions, { recursive: true })
+  const box_session = session_file(
+    sessions,
+    '2026-12-03T22-40-00-000Z_r-box.html.gz',
+    '/realness'
+  )
+  assert.equal(
+    start_pi(t, [], { directory, sessions, read: true }),
+    `realness --session ${box_session}\r`
+  )
+})
+
+it('b1: a Mac session is left alone; the box starts a fresh one', t => {
+  mkdir_sync(scratch, { recursive: true })
+  const directory = mkdtemp_sync(join(scratch, 'b1-mac-'))
+  t.after(() => rm_sync(directory, { recursive: true, force: true }))
+  const sessions = join(directory, 'Sessions')
+  mkdir_sync(sessions, { recursive: true })
+  session_file(
+    sessions,
+    '2026-12-03T22-40-00-000Z_r-mac.html.gz',
+    '/Users/person/Desktop/Realness'
+  )
+  assert.equal(
+    start_pi(t, [], { directory, sessions, read: true }),
+    'realness\r'
+  )
 })
 
 it('b8: a failed session stays whole and the next opener skips it', t => {
@@ -163,8 +204,8 @@ it('b8: a failed session stays whole and the next opener skips it', t => {
     read: true,
     pi_exit: exit_log
   })
-  assert.equal(first.typed, 'realness -c\r')
-  assert.match(first.out, /pi-open: realness -c .*r-bad\.html\.gz/)
+  assert.equal(first.typed, `realness --session ${bad}\r`)
+  assert.match(first.out, /pi-open: realness --session .*r-bad\.html\.gz/)
   write_file_sync(exit_log, 'TypeError: usage is undefined\n')
   const second = start_pi(t, [], {
     directory,
@@ -186,8 +227,8 @@ it('b8: a failed session stays whole and the next opener skips it', t => {
     read: true,
     pi_exit: exit_log
   })
-  assert.equal(third.typed, 'realness -c\r')
-  assert.match(third.out, /pi-open: realness -c .*r-good\.html\.gz/)
+  assert.equal(third.typed, `realness --session ${good}\r`)
+  assert.match(third.out, /pi-open: realness --session .*r-good\.html\.gz/)
   assert.equal(exists_sync(bad), true)
 })
 
@@ -195,7 +236,7 @@ it('a Pi that died on the newest session starts a fresh one', t => {
   mkdir_sync(scratch, { recursive: true })
   const directory = mkdtemp_sync(join(scratch, 'opener-'))
   t.after(() => rm_sync(directory, { recursive: true, force: true }))
-  assert.equal(start_pi(t, [], { read: true, directory }), 'realness -c\r')
+  assert.equal(start_pi(t, [], { read: true, directory }), 'realness\r')
   assert.equal(start_pi(t, [], { read: true, directory }), 'realness\r')
 })
 

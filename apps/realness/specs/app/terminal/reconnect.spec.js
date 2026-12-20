@@ -93,6 +93,38 @@ describe('terminal reconnects', () => {
       expect(env.sockets).toHaveLength(1)
     })
 
+    it('shows the sleep notice, stops retrying, and wakes on a typed key', async () => {
+      const sockets = []
+      const open = vi.fn(async () => {
+        const socket = new WebSocket('wss://gate/pty')
+        socket.readyState = 1
+        socket.sent = []
+        socket.send = data => socket.sent.push(JSON.parse(data))
+        socket.close = () => {}
+        sockets.push(socket)
+        return socket
+      })
+      await mount(env.stage, { ...mount_options, actor: 'a1', open })
+      await new Promise(resolve => setImmediate(resolve))
+      const [first] = sockets
+      first.onopen()
+      first.onmessage({ data: JSON.stringify({ op: 'sleep' }) })
+      env.paint()
+      expect(env.output.textContent).toContain('Halo sleeping')
+      first.onclose()
+      expect(env.timers).toHaveLength(0)
+      env.focus()
+      env.fire('keydown', {
+        key: 'a',
+        code: 'KeyA',
+        preventDefault() {}
+      })
+      await new Promise(resolve => setImmediate(resolve))
+      expect(open).toHaveBeenCalledTimes(2)
+      sockets[1].onopen()
+      expect(sockets[1].sent.some(line => line.op === 'data')).toBe(true)
+    })
+
     it('never opens a second socket while one is opening or open', async () => {
       let finish
       const open = vi

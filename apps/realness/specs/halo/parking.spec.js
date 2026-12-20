@@ -15,7 +15,7 @@ const host = ({
   held = false
 } = {}) => {
   let clock = Date.parse('2026-10-15T12:00:00Z')
-  const seen = { intents: [], poweroffs: 0, reopened: 0 }
+  const seen = { intents: [], poweroffs: 0, reopened: 0, notices: 0 }
   const parker = new Parker({
     store: {
       activity,
@@ -34,6 +34,9 @@ const host = ({
       }
     },
     halo: 'h1',
+    notify: () => {
+      seen.notices += 1
+    },
     poweroff: async () => {
       seen.poweroffs += 1
     },
@@ -71,6 +74,7 @@ it('an idle halo parks after one idle minute: stopping, parked, then power off',
   assert.equal((await parker.check()).state, 'parked')
   assert.deepEqual(seen.intents, ['stopping', 'parked'])
   assert.equal(seen.poweroffs, 1)
+  assert.equal(seen.notices, 1)
 })
 
 it('activity resets the idle clock', async () => {

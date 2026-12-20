@@ -133,10 +133,14 @@
 
   on_mounted(async () => {
     load()
-    stop_watching = await watch_vault(changed => {
-      if (note_path.value && changed.endsWith(`/${note_path.value}`))
-        load({ fresh: false })
-    }, token_for)
+    stop_watching = await watch_vault(
+      changed => {
+        if (note_path.value && changed.endsWith(`/${note_path.value}`))
+          load({ fresh: false })
+      },
+      token_for,
+      { wake: () => load({ fresh: false }) }
+    )
   })
   on_unmounted(() => {
     image_urls.forEach(url => URL.revokeObjectURL(url))

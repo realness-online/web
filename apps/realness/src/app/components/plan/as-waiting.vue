@@ -1,8 +1,18 @@
 <template>
   <section v-if="changes.length || conflicts.length" aria-label="Waiting">
-    <template v-if="changes.length">
-      <h2>Actor work to bring in</h2>
-      <article v-for="group in groups" :key="group.key">
+    <question-card
+      v-if="groups.length"
+      title="Actor work to bring in"
+      question="Admit this actor's work?"
+      :items="groups"
+      :item-key="group => group.key"
+      :answers="answers"
+      :send="send"
+      :done="actor_done"
+      :left="left"
+      empty="No actor work waiting."
+      @answered="on_answered">
+      <template #item="{ item: group }">
         <header>
           <h3>{{ group.name }}</h3>
           <p>
@@ -27,25 +37,8 @@
             {{ count }} wait: {{ reason }}
           </li>
         </ul>
-        <menu>
-          <li>
-            <button
-              type="button"
-              :disabled="busy[group.key]"
-              @click="decide_all(group, 'approve')">
-              Admit {{ count_files(group.files) }}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              :disabled="busy[group.key]"
-              @click="decide_all(group, 'reject')">
-              Keep your vault's copy
-            </button>
-          </li>
-        </menu>
-        <p v-if="failed[group.key]" role="status">{{ failed[group.key] }}</p>
+      </template>
+      <template #more="{ item: group }">
         <details>
           <summary>See the files</summary>
           <details
@@ -57,24 +50,10 @@
               <time :datetime="change.at">{{ when(change.at) }}</time>
             </summary>
             <pre v-if="shown[change.held]">{{ shown[change.held] }}</pre>
-            <menu>
-              <li>
-                <button
-                  type="button"
-                  @click="verdict(group, change, 'approve')">
-                  Admit
-                </button>
-              </li>
-              <li>
-                <button type="button" @click="verdict(group, change, 'reject')">
-                  Keep your vault's copy
-                </button>
-              </li>
-            </menu>
           </details>
         </details>
-      </article>
-    </template>
+      </template>
+    </question-card>
     <template v-if="conflicts.length">
       <h2>Sync conflicts to resolve</h2>
       <article v-for="group in conflict_groups" :key="group.key">
@@ -172,6 +151,7 @@
 </template>
 
 <script setup>
+  import QuestionCard from '@/components/question-card.vue'
   import { computed, onMounted as mounted, reactive, ref } from 'vue'
   import { only_lines } from '#root/lib/only-lines.js'
   import { settled_token } from '@/utils/settled-user'
@@ -196,10 +176,6 @@
   const conflicts = ref([])
   /** @type {Record<string, string>} */
   const shown = reactive({})
-  /** @type {Record<string, boolean>} */
-  const busy = reactive({})
-  /** @type {Record<string, string>} */
-  const failed = reactive({})
   /** @type {Record<string, { mine: string, theirs: string }>} */
   const previews = reactive({})
   /** @type {Record<string, string>} */
@@ -209,6 +185,20 @@
   const conflict_groups = computed(() => group_conflicts(conflicts.value))
   /** @param {number} count */
   const count_files = count => `${count} ${count === 1 ? 'file' : 'files'}`
+  const answers = group => [
+    {
+      value: 'approve',
+      label: `Admit ${count_files(group.files)}`,
+      guess: true
+    },
+    { value: 'reject', label: "Keep your vault's copy" }
+  ]
+  const actor_done = value =>
+    value === 'approve' ? 'Admitted' : "Kept your vault's copy"
+  const left = n =>
+    n === 0
+      ? 'done'
+      : `${n} actor change${n === 1 ? '' : 's'} ${n === 1 ? 'needs' : 'need'} you`
 
   const when = at =>
     new Date(at).toLocaleString([], {
@@ -267,7 +257,7 @@
     }
     done[key] = choice
     announce_count(
-      changes.value.length +
+      unanswered() +
         conflicts.value.filter(item => !done[conflict_key(item)]).length
     )
   }
@@ -288,24 +278,26 @@
     shown[change.held] = await held_text(await settled_token(), change)
   }
 
-  const decide_all = async (group, chosen) => {
-    busy[group.key] = true
-    failed[group.key] = ''
+  const send = async (group, chosen) => {
     const token = await settled_token()
     let missed = 0
     for (const change of group.changes)
       // eslint-disable-next-line no-await-in-loop -- oldest first, so the newest write stays
       if (!(await decide(token, chosen, change))) missed++
-    if (missed) failed[group.key] = `${missed} could not be saved. Try again.`
-    busy[group.key] = false
-    await load()
+    if (missed) throw new Error(`${missed} could not be saved. Try again.`)
   }
 
-  const verdict = async (group, change, chosen) => {
-    failed[group.key] = ''
-    const taken = await decide(await settled_token(), chosen, change)
-    if (!taken) failed[group.key] = `${change.path} could not be saved.`
-    await load()
+  /** @type {Set<string>} */
+  const answered = new Set()
+  const unanswered = () =>
+    changes.value.filter(change => !answered.has(change.held)).length
+
+  const on_answered = group => {
+    for (const change of group.changes) answered.add(change.held)
+    announce_count(
+      unanswered() +
+        conflicts.value.filter(item => !done[conflict_key(item)]).length
+    )
   }
 
   mounted(load)

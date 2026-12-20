@@ -159,6 +159,84 @@ const all_plans = root => {
   return { nodes: graphs.flatMap(g => g.nodes), edges: graphs.flatMap(g => g.edges) }
 }
 
+const note_folders = root => [join(root, 'vault/Resources'), join(root, 'vault/Clippings')]
+
+const note_paths = root =>
+  note_folders(root)
+    .filter(exists_sync)
+    .flatMap(folder => {
+      const walk = dir => {
+        const out = []
+        for (const entry of readdir_sync(dir, { withFileTypes: true })) {
+          if (entry.name.startsWith('.')) continue
+          const full = join(dir, entry.name)
+          if (entry.isDirectory()) out.push(...walk(full))
+          else if (entry.name.endsWith('.md')) out.push(full)
+        }
+        return out
+      }
+      return walk(folder)
+    })
+
+/**
+ * The frontmatter tags of a note.
+ * @param {string} text
+ * @returns {string[]}
+ */
+const note_tags = text => {
+  const lines = text.split('\n')
+  const at = lines.findIndex(line => /^tags:/.test(line))
+  if (at < 0) return []
+  const inline = lines[at].slice(5).trim()
+  if (inline.startsWith('['))
+    return inline
+      .slice(1, -1)
+      .split(',')
+      .map(item => item.trim().replace(/^["']|["']$/g, ''))
+      .filter(Boolean)
+  const tags = []
+  for (let i = at + 1; i < lines.length && /^\s+-\s*/.test(lines[i]); i++)
+    tags.push(lines[i].replace(/^\s+-\s*/, '').replace(/^["']|["']$/g, ''))
+  return tags
+}
+
+const note_field = (text, name) =>
+  text
+    .match(/^---\n([\s\S]*?)\n---/)?.[1]
+    ?.match(new RegExp(`^${name}:\\s*"?([^"\\n]+)"?`, 'm'))?.[1]
+    ?.trim() ?? ''
+
+/**
+ * The graph of one note: its type and the source it links to.
+ * @param {string} path absolute
+ * @param {string} root
+ * @returns {{ nodes: GraphNode[]; edges: GraphLink[] }}
+ */
+const note_graph = (path, root) => {
+  const text = read_file_sync(path, 'utf8')
+  const file = relative(root, path)
+  const title = text.match(/^# (.+)$/m)?.[1]?.trim() || basename(path, '.md')
+  const itemid = note_field(text, 'itemid') || file
+  const tags = note_tags(text)
+  const clipping = tags.includes('clippings') || file.startsWith('vault/Clippings/')
+  const github = note_field(text, 'github')
+  const source = note_field(text, 'source') || (github ? `https://github.com/${github}` : '')
+  /** @type {GraphNode[]} */
+  const nodes = [{ id: itemid, kind: clipping ? 'clipping' : 'note', label: title, file }]
+  /** @type {GraphLink[]} */
+  const edges = []
+  if (source) {
+    nodes.push({ id: source, kind: 'source', label: source.match(/^https?:\/\/([^/]+)/)?.[1] ?? source })
+    edges.push({ from: itemid, to: source, kind: 'sourced' })
+  }
+  return { nodes, edges }
+}
+
+const all_notes = root => {
+  const graphs = note_paths(root).map(path => note_graph(path, root))
+  return { nodes: graphs.flatMap(g => g.nodes), edges: graphs.flatMap(g => g.edges) }
+}
+
 /**
  * The text patterns that mark a turn as touching a plan.
  * @param {string} file repo path
@@ -190,7 +268,10 @@ const touch_phrase = file => {
  * @returns {{ nodes: number; links: number }}
  */
 export const build_graph = (db, root, { after_rowid = 0 } = {}) => {
-  const { nodes, edges } = all_plans(root)
+  const plans = all_plans(root)
+  const notes = all_notes(root)
+  const nodes = [...plans.nodes, ...notes.nodes]
+  const edges = [...plans.edges, ...notes.edges]
   db.exec("DELETE FROM graph_node WHERE kind != 'session'; DELETE FROM graph_link WHERE kind != 'touched';")
   const add_node = db.prepare('INSERT OR IGNORE INTO graph_node VALUES (?, ?, ?, ?)')
   const add_link = db.prepare('INSERT INTO graph_link VALUES (?, ?, ?, ?, ?)')
@@ -200,7 +281,8 @@ export const build_graph = (db, root, { after_rowid = 0 } = {}) => {
   const has_turn = db.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = 'turn_fts'`).get()?.n
   let links = edges.length
   if (has_turn)
-    for (const plan of nodes.filter(n => n.kind === 'plan')) {
+    for (const plan of nodes) {
+      if (plan.kind !== 'plan' || !plan.file) continue
       const patterns = touch_patterns(plan.file)
       const rows = db
         .prepare(`SELECT session_id, session_file, max(ts) AS last, count(*) AS turns FROM turn
@@ -225,13 +307,16 @@ export const build_graph = (db, root, { after_rowid = 0 } = {}) => {
  * @returns {{ id: string; kind: string; label: string; rel: string; via: string; ts: string | null }[]}
  */
 export const neighbours = (db, id) => {
-  const rows = db
-    .prepare(`SELECT n.id, n.kind, n.label, l.kind AS via, 'out' AS dir, l.ts
+  const rows =
+    /** @type {{ id: string; kind: string; label: string; via: string; dir: string; ts: string | null }[]} */ (
+      db
+        .prepare(`SELECT n.id, n.kind, n.label, l.kind AS via, 'out' AS dir, l.ts
       FROM graph_link l JOIN graph_node n ON n.id = l.to_id WHERE l.from_id = ?
       UNION ALL
       SELECT n.id, n.kind, n.label, l.kind AS via, 'in' AS dir, l.ts
       FROM graph_link l JOIN graph_node n ON n.id = l.from_id WHERE l.to_id = ?`)
-    .all(id, id)
+        .all(id, id)
+    )
   return rows
     .map(r => ({
       id: r.id,
@@ -321,36 +406,29 @@ const named_terms = text => {
  * @returns {{ a: string; b: string; score: number; sessions: number; because: string[]; shared: { ts: string; text: string }[] }[]}
  */
 export const suggest_links = (db, root) => {
-  const plans = /** @type {GraphNode[]} */ (
+  const plans = /** @type {{ id: string; kind: string; label: string; file: string }[]} */ (
     db.prepare("SELECT id, kind, label, file FROM graph_node WHERE kind = 'plan'").all()
   )
-  const read = new Map(
-    plans.map(plan => {
-      const text = read_file_sync(join(root, plan.file), 'utf8')
-      return [
-        plan.id,
-        {
-          files: named_files(text),
-          terms: named_terms(text),
-          decisions: decisions(text).map(d =>
-            d
-              .toLowerCase()
-              .replace(/[^a-z0-9 ]/g, '')
-              .trim()
-          )
-        }
-      ]
-    })
-  )
-  const sessions = new Map(
-    plans.map(plan => [
-      plan.id,
+  const read = plans.map(plan => {
+    const text = read_file_sync(join(root, plan.file), 'utf8')
+    return {
+      files: named_files(text),
+      terms: named_terms(text),
+      decisions: decisions(text).map(d =>
+        d
+          .toLowerCase()
+          .replace(/[^a-z0-9 ]/g, '')
+          .trim()
+      )
+    }
+  })
+  const sessions = plans.map(
+    plan =>
       new Set(
         /** @type {Array<{ from_id: string }>} */ (
           db.prepare("SELECT from_id FROM graph_link WHERE to_id = ? AND kind = 'touched'").all(plan.id)
         ).map(r => r.from_id)
       )
-    ])
   )
   const linked = new Set(
     /** @type {Array<{ from_id: string; to_id: string }>} */ (
@@ -368,8 +446,7 @@ export const suggest_links = (db, root) => {
     ).map(r => [r.sid, r.n])
   )
   const opener = id =>
-    first_turn
-      .all(id.replace(/^session:/, ''))
+    /** @type {{ ts: string; text: string }[]} */ (first_turn.all(id.replace(/^session:/, '')))
       .filter(t => !t.text.trimStart().startsWith('<') && t.text.trim().length > 40)
       .slice(0, 2)
       .map(t => ({ ts: t.ts, text: t.text.replace(/\s+/g, ' ').trim().slice(0, 110) }))
@@ -379,9 +456,9 @@ export const suggest_links = (db, root) => {
       const a = plans[i]
       const b = plans[j]
       if (linked.has(`${a.id}|${b.id}`)) continue
-      const x = read.get(a.id)
-      const y = read.get(b.id)
-      const shared_sessions = [...sessions.get(a.id)].filter(id => sessions.get(b.id).has(id))
+      const x = read[i]
+      const y = read[j]
+      const shared_sessions = [...sessions[i]].filter(id => sessions[j].has(id))
       const both_only = shared_sessions.filter(id => plans_per_session.get(id) === 2)
       const shared_files = [...x.files].filter(f => y.files.has(f))
       const shared_terms = [...x.terms].filter(t => y.terms.has(t))

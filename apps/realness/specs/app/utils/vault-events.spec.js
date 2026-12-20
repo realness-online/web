@@ -104,3 +104,43 @@ it('watches nothing when no one is signed in', async () => {
   expect(fetch).not.toHaveBeenCalled()
   stop()
 })
+
+it('a hidden view releases the stream and reloads when visible', async () => {
+  const original = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+  let state = 'visible'
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => state
+  })
+  const signals = []
+  const fetch = vi.fn(async (url, options) => {
+    signals.push(options.signal)
+    let close
+    const body = new ReadableStream({
+      start(controller) {
+        close = () => controller.close()
+        options.signal.addEventListener('abort', close)
+      }
+    })
+    return { ok: true, status: 200, body }
+  })
+  vi.stubGlobal('fetch', fetch)
+  let woke = 0
+  const stop = await watch_vault(
+    () => {},
+    async () => 'token',
+    { wake: () => woke++ }
+  )
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+  state = 'hidden'
+  document.dispatchEvent(new Event('visibilitychange'))
+  await vi.waitFor(() => expect(signals[0].aborted).toBe(true))
+  expect(fetch).toHaveBeenCalledTimes(1)
+  state = 'visible'
+  document.dispatchEvent(new Event('visibilitychange'))
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  expect(woke).toBe(1)
+  stop()
+  if (original) Object.defineProperty(document, 'visibilityState', original)
+  else delete document.visibilityState
+})

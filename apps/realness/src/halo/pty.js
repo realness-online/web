@@ -24,6 +24,21 @@ const reject = (client, message) => {
   client.end(`${JSON.stringify({ error: message })}\n`)
 }
 
+/** The attached terminal sockets, so the halo can tell them before it sleeps. */
+export const terminal_streams = () => {
+  const clients = new Set()
+  return {
+    add(client) {
+      clients.add(client)
+      client.once('close', () => clients.delete(client))
+    },
+    sleep() {
+      const notice = `${JSON.stringify({ op: 'sleep' })}\n`
+      for (const client of clients) if (!client.destroyed) client.write(notice)
+    }
+  }
+}
+
 /**
  * Start the actor for its terminal. Startup still fails when Pi does not
  * start, but a VM that is up keeps its shell: the terminal attaches there,
@@ -45,7 +60,7 @@ const running_or_shell = async (store, id) => {
 const handle = async (
   store,
   client,
-  { hello_seconds, quiet_ms },
+  { hello_seconds, quiet_ms, streams },
   terminal_clients
 ) => {
   client.setNoDelay(true)
@@ -130,6 +145,7 @@ const handle = async (
   }
 
   LOG.info(`pty attached to ${id} from ${client.remoteAddress}`)
+  streams.add(client)
   const active = () => {
     if (ended) return
     if (!working) store.begin_work(id, connection)
@@ -140,11 +156,19 @@ const handle = async (
       store.end_work(id, connection)
     }, quiet_ms)
   }
+  let typed = false
+  const input = () => {
+    typed = true
+    active()
+  }
+  const output = () => {
+    if (typed) active()
+  }
   const leftover = lines.rest()
   const early = guest.lines.rest()
-  active()
-  client.on('data', active)
-  guest.socket.on('data', active)
+  client.on('data', input)
+  guest.socket.on('data', output)
+  if (leftover.length) input()
   if (session)
     guest.socket.write(`${JSON.stringify({ op: 'session', name: session })}\n`)
   guest.socket.write(`${JSON.stringify({ op: 'resize', cols, rows })}\n`)
@@ -160,15 +184,22 @@ const handle = async (
 
 export const make_server = (
   store,
-  { hello_seconds = HELLO_SECONDS, quiet_ms = QUIET_MS } = {}
+  {
+    hello_seconds = HELLO_SECONDS,
+    quiet_ms = QUIET_MS,
+    streams = terminal_streams()
+  } = {}
 ) => {
   const terminal_clients = new Map()
   return create_server(client => {
-    handle(store, client, { hello_seconds, quiet_ms }, terminal_clients).catch(
-      error => {
-        LOG.error(`pty failed`, error)
-        client.destroy()
-      }
-    )
+    handle(
+      store,
+      client,
+      { hello_seconds, quiet_ms, streams },
+      terminal_clients
+    ).catch(error => {
+      LOG.error(`pty failed`, error)
+      client.destroy()
+    })
   })
 }

@@ -244,6 +244,39 @@ export const file_clipping = async ({
   return { path: target, folder, kind: chosen_kind }
 }
 
+/** Move one filed clipping back to Clippings/ and drop the filed tag and kind. */
+export const unfile_clipping = async ({ storage, owner, path }) => {
+  if (
+    typeof path !== 'string' ||
+    !/^Resources\/[^/]+(?:\/[^/]+)*\/[^/]+\.md$/.test(path) ||
+    path.split('/').includes('..')
+  )
+    fail(HTTP.BAD_REQUEST, 'Choose a filed clipping in Resources/')
+  const source_key = vault_key(owner, path)
+  const found = await storage.get(source_key)
+  if (!found) fail(HTTP.NOT_FOUND, 'That clipping is not there any more')
+  const text = text_of(found.body)
+  const { front, body } = split_note(text)
+  const [, area] = path.split('/')
+  const tags = tags_of(front).filter(tag => tag !== area)
+  const rest = front.filter(
+    line =>
+      !line.startsWith('kind:') &&
+      !line.startsWith('tags:') &&
+      !/^\s+-\s*/.test(line)
+  )
+  const restored = tags.length
+    ? [...rest, 'tags:', ...tags.map(name => `  - "${name}"`)]
+    : rest
+  const target = `Clippings/${basename(path)}`
+  await storage.put(
+    vault_key(owner, target),
+    `---\n${restored.join('\n')}\n---\n${body}`
+  )
+  await storage.delete(source_key)
+  return { path: target }
+}
+
 const area_target = (folder, name) => `${folder}/${name}`
 
 /** The microdata list of waiting clippings and folders for the work panel. */

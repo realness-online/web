@@ -100,6 +100,20 @@ it('the Pi runtime is left to the template', t => {
   assert.equal(read('.pi/runtime/package.json'), null)
 })
 
+it('the shipped starter keeps every file its manifest lists, runtime included', t => {
+  const { fresh, actor } = disks(t, {
+    release: { '.pi/runtime/.gitignore': 'tarballs/' },
+    shipped: {},
+    workspace: {}
+  })
+  update_harness({ fresh, actor })
+  assert.equal(
+    read_file_sync(join(actor, STARTER, '.pi/runtime/.gitignore'), 'utf8'),
+    'tarballs/',
+    'recovery reads every starter file the manifest names'
+  )
+})
+
 it('the guest programs the halo talks to always follow the release', t => {
   const { fresh, actor } = disks(t, { release: {}, shipped: {}, workspace: {} })
   assert.deepEqual(SYSTEM, [

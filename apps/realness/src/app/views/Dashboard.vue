@@ -10,6 +10,8 @@
     aria-label="Dashboard"
     @click="open_in_app">
     <section itemprop="articleBody">
+      <Waiting />
+      <GateCard />
       <ClippingCard />
       <div v-html="html" />
     </section>
@@ -19,12 +21,12 @@
 <script setup>
   import icon from '@/components/icon'
   import ClippingCard from '@/components/clipping-card.vue'
+  import GateCard from '@/components/gate-card.vue'
+  import Waiting from '@/components/plan/as-waiting.vue'
   import { onMounted as on_mounted, ref } from 'vue'
   import { useRouter as use_router } from 'vue-router'
   import { settled_token } from '@/utils/settled-user'
   import { read_note } from '@/utils/vault-items'
-
-  const PAGE_PATH = 'Areas/Realness/pages/dashboard.html'
 
   const html = ref('')
   const error = ref('')
@@ -39,23 +41,36 @@
     router.push(link.getAttribute('href'))
   }
 
-  on_mounted(async () => {
+  const PAGE_PATH = 'Areas/Realness/pages/dashboard.html'
+
+  const show = text => {
+    const page = new DOMParser().parseFromString(text, 'text/html')
+    const body = page.querySelector('section[itemprop="articleBody"]')
+    body?.querySelector('article[data-kind="waiting"]')?.remove()
+    html.value = body?.innerHTML.trim() ?? ''
+    return Boolean(html.value)
+  }
+
+  const load_saved = async () => {
     const token = await settled_token()
     const response = await fetch(
       `/v1/vault/note?path=${encodeURIComponent(PAGE_PATH)}`,
       { headers: token ? { authorization: `Bearer ${token}` } : {} }
     )
-    loading.value = false
-    if (!response.ok) {
-      error.value = 'Your dashboard could not load.'
-      return
-    }
+    if (!response.ok) return false
     const { text } = read_note(await response.text()) ?? { text: '' }
-    const page = new DOMParser().parseFromString(text, 'text/html')
-    const body = page.querySelector('section[itemprop="articleBody"]')
-    body?.querySelector('article[data-kind="waiting"]')?.remove()
-    html.value = body?.innerHTML.trim() ?? ''
-    if (!html.value) error.value = 'Your dashboard could not load.'
+    return Boolean(text) && show(text)
+  }
+
+  on_mounted(async () => {
+    let live = null
+    try {
+      live = await fetch('/local/dashboard', { cache: 'no-store' })
+    } catch {}
+    loading.value = false
+    if (live?.ok && show(await live.text())) return
+    if (await load_saved()) return
+    error.value = 'Your dashboard could not load.'
   })
 </script>
 
@@ -98,6 +113,60 @@
 
       &[data-kind='finished'] {
         --heat: var(--accent);
+        display: flex;
+        flex-direction: column;
+        block-size: 0;
+        min-block-size: 100%;
+        overflow: hidden;
+
+        > header {
+          flex: none;
+        }
+
+        > ul {
+          flex: 1;
+          min-block-size: 0;
+          overflow-y: auto;
+          scroll-snap-type: y proximity;
+          mask-image: linear-gradient(to bottom, black calc(100% - 1.5rem), transparent);
+        }
+
+        > ul li {
+          scroll-snap-align: start;
+        }
+
+        > ul li {
+          display: flex;
+          align-items: baseline;
+          gap: calc(var(--base-line) * 0.6);
+          padding-block: calc(var(--base-line) * 0.35);
+          border-block-end: 1px solid unquote('color-mix(in oklab, var(--muted-text) 20%, transparent)');
+
+          &:last-child {
+            border-block-end: 0;
+          }
+
+          &::before {
+            content: '';
+            flex: none;
+            inline-size: 6px;
+            block-size: 6px;
+            border-radius: 50%;
+            background: var(--heat);
+            transform: translateY(-1px);
+          }
+
+          time {
+            flex: none;
+            color: var(--muted-text);
+            font-size: 0.8rem;
+            font-variant-numeric: tabular-nums;
+          }
+
+          a {
+            font-weight: 500;
+          }
+        }
       }
 
       &[data-kind] {

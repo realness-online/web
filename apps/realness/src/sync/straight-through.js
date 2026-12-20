@@ -34,3 +34,12 @@ export const vault_place = (path = '') => {
  */
 export const goes_straight = ({ path, bytes }) =>
   vault_place(path)?.endsWith('.md') === true && bytes <= STRAIGHT_BYTES
+
+const SESSION = /^people\/\+\d+\/vault\/Sessions\/[^/]+\.html\.gz$/
+
+/**
+ * Whether a box's chat session save goes straight to its owner's vault.
+ * @param {{ path?: string, action?: string }} write
+ */
+export const session_write = ({ path = '', action }) =>
+  action === 'write' && SESSION.test(path)

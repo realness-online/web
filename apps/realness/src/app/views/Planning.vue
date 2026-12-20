@@ -4,7 +4,6 @@
     itemtype="https://schema.org/CollectionPage"
     aria-label="Plans">
     <header aria-label="Plan navigation">
-      <plan-view :view="view" @choose="set_view" />
       <nav
         v-if="areas.length && view !== 'dashboard'"
         aria-label="Plans by area">
@@ -25,6 +24,7 @@
           {{ area }}
         </button>
       </nav>
+      <plan-view :view="view" @choose="set_view" />
       <fieldset v-if="plans.length && view !== 'dashboard'" aria-label="View">
         <label>
           Show
@@ -440,7 +440,9 @@
   on_mounted(async () => {
     hide_until_drawn()
     await load()
-    stop_watching = await watch_vault(() => load(), token_for)
+    stop_watching = await watch_vault(() => load(), token_for, {
+      wake: () => load()
+    })
   })
   on_unmounted(() => {
     stop_watching()
@@ -474,38 +476,34 @@
     padding-inline: var(--base-line);
 
     > header {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: center;
-      gap: calc(var(--base-line) * 0.35);
+      gap: calc(var(--base-line) * 0.5);
       margin-inline: calc(50% - 50vw);
       padding: calc(var(--base-line) * 0.35) var(--base-line);
       border-block-end: 1px solid unquote('color-mix(in oklab, var(--muted-text) 35%, transparent)');
       background: var(--surface);
 
-      > fieldset[aria-label='Plan view'] {
-        order: 0;
-      }
+      @media (max-width: 48rem) {
+        grid-template-columns: 1fr auto 1fr;
+        row-gap: calc(var(--base-line) * 0.35);
 
-      > nav {
-        order: 1;
-      }
-
-      > fieldset[aria-label='View'] {
-        order: 2;
-        margin-inline-start: auto;
-      }
-
-      @media (min-width: 72rem) {
-        justify-content: center;
-        gap: var(--base-line);
-
+        > nav,
         > fieldset[aria-label='View'] {
-          margin-inline-start: 0;
+          grid-row: 2;
         }
       }
 
-      nav {
+      > fieldset[aria-label='Plan view'] {
+        grid-column: 2;
+        justify-self: center;
+      }
+
+      > nav {
+        grid-column: 1;
+        grid-row: 1;
+        justify-self: start;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -543,7 +541,10 @@
         }
       }
 
-      fieldset[aria-label='View'] {
+      > fieldset[aria-label='View'] {
+        grid-column: 3;
+        grid-row: 1;
+        justify-self: end;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -599,7 +600,6 @@
             outline-offset: 2px;
           }
         }
-
       }
     }
 

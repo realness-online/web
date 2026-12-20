@@ -120,6 +120,7 @@ const create_display = ({ state, term, ctx, status, colors }) => {
   }
 
   const connection_text = () => {
+    if (state.sleeping) return 'Halo sleeping - type to wake'
     if (state.closed) return state.exited ? 'disconnected' : 'reconnecting...'
     return state.connected ? '' : 'connecting...'
   }
@@ -167,6 +168,48 @@ const create_display = ({ state, term, ctx, status, colors }) => {
   }
 }
 
+const to_base64 = bytes => {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
+}
+
+const from_base64 = text =>
+  Uint8Array.from(atob(text), char => char.charCodeAt(0))
+
+/** @param {number | undefined} status */
+const is_denied = status =>
+  status === HTTP_UNAUTHORIZED || status === HTTP_FORBIDDEN
+
+/**
+ * A ticket for the terminal socket, or `denied` when the person must sign in again.
+ * @param {string} base
+ * @param {string | null} actor
+ */
+const request_ticket = async (base, actor) => {
+  const response = await fetch(
+    new URL(`ticket?actor=${encodeURIComponent(actor ?? '')}`, base),
+    { method: 'POST' }
+  )
+  if (is_denied(response.status)) return { denied: true }
+  if (!response.ok) throw new Error(`ticket ${response.status}`)
+  return response.json()
+}
+
+/**
+ * Write the shell's output to the terminal, and follow its paste and key modes.
+ * @param {{ state: any, term: any, encoder: any }} view
+ * @param {string} data_b64
+ */
+const write_output = ({ state, term, encoder }, data_b64) => {
+  const bytes = from_base64(data_b64)
+  const text = new TextDecoder().decode(bytes)
+  if (text.includes('\x1b[?2004h')) state.bracketed = true
+  if (text.includes('\x1b[?2004l')) state.bracketed = false
+  term.write(bytes)
+  if (text.includes('\x1b[')) encoder.set_from_terminal(term)
+}
+
 /**
  * The terminal's socket. `on_exit` hears the shell's exit code once, when the
  * guest reports it: a shell that exits ends its pane, a dropped socket does not.
@@ -177,9 +220,19 @@ const create_connection = (
   { state, term, encoder, canvas, status, redraw, set_note, on_exit = null },
   { actor, exec, base, open }
 ) => {
+  const send_data = bytes =>
+    ws?.send(JSON.stringify({ op: 'data', data_b64: to_base64(bytes) }))
+
   const send = bytes => {
-    if (ws?.readyState === WebSocket.OPEN)
-      ws.send(JSON.stringify({ op: 'data', data_b64: to_base64(bytes) }))
+    if (ws?.readyState === WebSocket.OPEN && !state.sleeping) {
+      send_data(bytes)
+      return
+    }
+    if (!state.sleeping) return
+    state.sleeping = false
+    pending.push(bytes)
+    status.textContent = 'Waking...'
+    reconnect()
   }
 
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -192,15 +245,7 @@ const create_connection = (
   let retry_timer = 0
   let dialing = false
   let live = false
-
-  const to_base64 = bytes => {
-    let binary = ''
-    for (const byte of bytes) binary += String.fromCharCode(byte)
-    return btoa(binary)
-  }
-
-  const from_base64 = text =>
-    Uint8Array.from(atob(text), char => char.charCodeAt(0))
+  const pending = []
 
   const send_resize = () => {
     if (ws?.readyState === WebSocket.OPEN)
@@ -237,6 +282,12 @@ const create_connection = (
     }
   }
 
+  const reconnect = () => {
+    clearTimeout(retry_timer)
+    retries = 0
+    connect()
+  }
+
   const dial = async () => {
     if (open) {
       let socket
@@ -245,10 +296,7 @@ const create_connection = (
       } catch (error) {
         if (state.exited) return
         state.closed = true
-        if (
-          error?.status === HTTP_UNAUTHORIZED ||
-          error?.status === HTTP_FORBIDDEN
-        ) {
+        if (is_denied(error?.status)) {
           state.exited = true
           set_note('Sign in again to reconnect')
           return
@@ -260,33 +308,23 @@ const create_connection = (
       attach(socket)
       return
     }
-    let ticket
+    let answer
     try {
-      const response = await fetch(
-        new URL(`ticket?actor=${encodeURIComponent(actor ?? '')}`, base),
-        {
-          method: 'POST'
-        }
-      )
-      if (
-        response.status === HTTP_UNAUTHORIZED ||
-        response.status === HTTP_FORBIDDEN
-      ) {
-        state.closed = true
-        state.exited = true
-        set_note('Sign in through Realness to reconnect')
-        return
-      }
-      if (!response.ok) throw new Error(`ticket ${response.status}`)
-      ;({ ticket } = await response.json())
+      answer = await request_ticket(base, actor)
     } catch {
       state.closed = true
       retry()
       return
     }
+    if (answer.denied) {
+      state.closed = true
+      state.exited = true
+      set_note('Sign in through Realness to reconnect')
+      return
+    }
     query.set('cols', state.cols)
     query.set('rows', state.rows)
-    query.set('ticket', ticket)
+    query.set('ticket', answer.ticket)
     attach(new WebSocket(`${pty_url}?${query}`))
   }
 
@@ -300,10 +338,19 @@ const create_connection = (
     retries = 0
     send_resize()
     if (exec) send(new TextEncoder().encode(`exec ${exec}\r`))
+    for (const bytes of pending.splice(0)) send_data(bytes)
   }
 
   const on_message = event => {
     const message = JSON.parse(event.data)
+    if (message.op === 'sleep') {
+      state.sleeping = true
+      clearTimeout(retry_timer)
+      retries = 0
+      ws?.close()
+      redraw()
+      return
+    }
     if (message.op === 'taken') {
       state.taken = true
       ws?.close()
@@ -317,12 +364,7 @@ const create_connection = (
       return
     }
     if (message.op !== 'data') return
-    const bytes = from_base64(message.data_b64)
-    const text = new TextDecoder().decode(bytes)
-    if (text.includes('\x1b[?2004h')) state.bracketed = true
-    if (text.includes('\x1b[?2004l')) state.bracketed = false
-    term.write(bytes)
-    if (text.includes('\x1b[')) encoder.set_from_terminal(term)
+    write_output({ state, term, encoder }, message.data_b64)
     redraw()
   }
 
@@ -338,6 +380,10 @@ const create_connection = (
       status.textContent = 'open in another tab - click to use here'
       return
     }
+    if (state.sleeping) {
+      redraw()
+      return
+    }
     retry()
   }
 
@@ -345,18 +391,15 @@ const create_connection = (
   canvas.addEventListener('click', () => {
     if (!state.taken) return
     state.taken = false
-    retries = 0
     status.textContent = 'reconnecting...'
-    connect()
+    reconnect()
   })
 
   /** A background tab's retry timer can be held back for minutes; returning to the tab retries at once. */
   const on_visible = () => {
     if (document.visibilityState !== 'visible') return
-    if (!state.closed || state.exited || state.taken) return
-    clearTimeout(retry_timer)
-    retries = 0
-    connect()
+    if (state.sleeping || !state.closed || state.exited || state.taken) return
+    reconnect()
   }
   document.addEventListener('visibilitychange', on_visible)
 
@@ -627,6 +670,7 @@ export const mount = async (
     closed: false,
     exited: false,
     taken: false,
+    sleeping: false,
     sel: null
   }
   const term = engine.terminal(state.cols, state.rows)

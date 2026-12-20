@@ -230,6 +230,15 @@ const read_member_pages = async (storage, listings, log) => {
 }
 
 /**
+ * Whether a folder plan has a scout beside its index.
+ * @param {Record<string, unknown>} listed
+ * @param {string} name
+ */
+const has_scout = (listed, name) =>
+  name.endsWith('/index.md') &&
+  Boolean(listed[name.replace(/index\.md$/, 'scout.html')])
+
+/**
  * Every node and edge the plan list reads, built from pages alone.
  * @param {import('./server.js').SyncStorage} storage
  * @param {{ grants: (owner: string) => Promise<{ grants: object[] }> }} rights
@@ -302,7 +311,11 @@ const build_plan_graph = async (storage, rights, log = () => {}) => {
               try {
                 const page = await storage.get(key)
                 if (!page) return
-                const plan = plan_summary(`${sub}/${name}`, text_of(page.body))
+                const plan = plan_summary(
+                  `${sub}/${name}`,
+                  text_of(page.body),
+                  has_scout(listed, name)
+                )
                 if (!plan) return
                 add_plan(plan.itemid, key, {
                   ...plan,
@@ -374,7 +387,11 @@ const build_plan_graph = async (storage, rights, log = () => {}) => {
                 try {
                   const page = await storage.get(key)
                   if (!page) return null
-                  const plan = plan_summary(`${sub}${file}`, text_of(page.body))
+                  const plan = plan_summary(
+                    `${sub}${file}`,
+                    text_of(page.body),
+                    has_scout(listed, file)
+                  )
                   return plan ? { plan, key, file } : null
                 } catch (error) {
                   log(`plan graph: skip plan ${key}: ${error.message}`)

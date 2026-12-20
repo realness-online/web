@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHmac as create_hmac } from 'node:crypto'
 import { connect, createServer as create_server } from 'node:net'
 import { it } from 'node:test'
-import { make_server } from '../../src/halo/pty.js'
+import { make_server, terminal_streams } from '../../src/halo/pty.js'
 import { Lines } from '../../src/halo/vsock.js'
 
 const secret = 'terminal-disconnect-secret-at-least-thirty-two-bytes'
@@ -27,7 +27,7 @@ const wait_for = async predicate => {
 
 // sp1: closing the tab leaves every shell running; the sweep idles the actor
 // later. A disconnect only releases the hold, once, and never stops it.
-it('the last terminal disconnect releases the actor without stopping it', async t => {
+it('a passive terminal attach holds nothing; typing holds it until disconnect', async t => {
   const sockets = new Set()
   const guest = create_server(socket => {
     sockets.add(socket)
@@ -68,17 +68,19 @@ it('the last terminal disconnect releases the actor without stopping it', async 
     return socket
   }
   const first = await attach()
-  const second = await attach()
-  first.destroy()
+  assert.equal(work, 0, 'an attached terminal holds nothing')
+  first.write('ls\n')
   await wait_for(() => work === 1)
+  const second = await attach()
+  assert.equal(work, 1, 'typing in one terminal holds the actor')
+  first.destroy()
+  await wait_for(() => work === 0)
   assert.equal(stops.length, 0, 'another terminal keeps the actor running')
   second.destroy()
-  await wait_for(() => work === 0)
   for (let i = 0; i < 20; i++) {
     const socket = await attach()
-    assert.equal(work, 1, 'an attached terminal holds the actor')
+    assert.equal(work, 0, 'an attached terminal holds nothing')
     socket.destroy()
-    await wait_for(() => work === 0)
   }
   await new Promise(done => setTimeout(done, 20))
   assert.equal(work, 0, 'nothing released twice')
@@ -122,12 +124,11 @@ it('a quiet terminal stops holding the halo; typing holds it again', async t => 
   await new Promise(done => socket.once('connect', done))
   socket.write(`${JSON.stringify({ actor: 'a-one', pass })}\n`)
   assert.deepEqual(JSON.parse(await lines.read(1)), { ok: true })
-  assert.equal(work, 1, 'an attached terminal holds the halo')
-  await wait_for(() => work === 0)
-  assert.equal(socket.destroyed, false, 'the terminal stays open while quiet')
+  assert.equal(work, 0, 'an attached terminal holds nothing')
   socket.write('ls\n')
   await wait_for(() => work === 1)
   await wait_for(() => work === 0)
+  assert.equal(socket.destroyed, false, 'the terminal stays open while quiet')
   socket.destroy()
   await new Promise(done => setTimeout(done, 20))
   assert.equal(work, 0, 'closing a quiet terminal releases nothing twice')
@@ -174,4 +175,40 @@ it('an actor that never came up still refuses its terminal with the reason', asy
   assert.deepEqual(await attach_after_pi_failure(t, 'stopped'), {
     error: 'Pi did not start: timed out after 60s'
   })
+})
+
+it('a sleep notice reaches every attached terminal', async t => {
+  const sockets = new Set()
+  const guest = create_server(socket => {
+    sockets.add(socket)
+    socket.on('error', () => {})
+    socket.once('data', () => socket.write('OK 53\n'))
+  })
+  await listen(guest)
+  const streams = terminal_streams()
+  const server = make_server(
+    {
+      get: () => ({
+        owner: phone,
+        vsock_path: { port: guest.address().port, host: '127.0.0.1' }
+      }),
+      ensure_running: async () => {},
+      begin_work: () => {},
+      end_work: () => {},
+      idle: async () => {}
+    },
+    { streams }
+  )
+  await listen(server)
+  t.after(async () => {
+    for (const socket of sockets) socket.destroy()
+    await Promise.all([close(server), close(guest)])
+  })
+  const socket = connect(server.address().port, '127.0.0.1')
+  const lines = new Lines(socket)
+  await new Promise(done => socket.once('connect', done))
+  socket.write(`${JSON.stringify({ actor: 'a-one', pass })}\n`)
+  assert.deepEqual(JSON.parse(await lines.read(1)), { ok: true })
+  streams.sleep()
+  assert.deepEqual(JSON.parse(await lines.read(1)), { op: 'sleep' })
 })

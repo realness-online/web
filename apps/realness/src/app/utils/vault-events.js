@@ -38,37 +38,68 @@ const RETRY_MAX_MS = 30_000
 
 /**
  * Watch the vault for writes. Resolves to a stop function; calling it closes
- * the stream. A failed or ended stream opens a new one after a backoff. A
- * signed-out reader gets a stop function that does nothing.
+ * the stream. A hidden view releases the stream; showing it again reloads
+ * through `wake` and opens a new stream. A failed or ended stream opens a new
+ * one after a backoff. A signed-out reader gets a stop function that does nothing.
  * @param {(path: string) => void} on_path
  * @param {() => Promise<string | null>} token_for the reader's token
- * @param {typeof fetch} [fetcher]
+ * @param {{ fetcher?: typeof fetch, wake?: () => void }} [options]
  * @returns {Promise<() => void>}
  */
-export const watch_vault = async (on_path, token_for, fetcher = fetch) => {
+export const watch_vault = async (
+  on_path,
+  token_for,
+  { fetcher = fetch, wake = () => {} } = {}
+) => {
   let token = await token_for()
   if (!token) return () => {}
   let stopped = false
+  let failures = 0
   /** @type {AbortController | null} */
   let control = null
   /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null
   /** @type {(() => void) | null} */
-  let wake = null
-  const stop = () => {
-    stopped = true
+  let unblock = null
+  const visible = () =>
+    typeof document === 'undefined' || document.visibilityState !== 'hidden'
+  const release = () => {
     if (timer) clearTimeout(timer)
-    wake?.()
+    timer = null
+    unblock?.()
+    unblock = null
     control?.abort()
   }
+  const stop = () => {
+    stopped = true
+    release()
+    if (typeof document !== 'undefined')
+      document.removeEventListener('visibilitychange', on_visibility)
+  }
+  const on_visibility = () => {
+    if (visible()) {
+      wake()
+      unblock?.()
+    } else release()
+  }
+  if (typeof document !== 'undefined')
+    document.addEventListener('visibilitychange', on_visibility)
   const wait = ms =>
     new Promise(resolve => {
-      wake = () => resolve(undefined)
-      timer = setTimeout(resolve, ms)
+      unblock = () => {
+        if (timer) clearTimeout(timer)
+        timer = null
+        unblock = null
+        resolve(undefined)
+      }
+      if (ms !== null) timer = setTimeout(() => unblock?.(), ms)
     })
   const connect = async () => {
-    let failures = 0
     while (!stopped) {
+      if (!visible()) {
+        await wait(null)
+        continue
+      }
       const current = new AbortController()
       control = current
       let opened = false
@@ -84,6 +115,7 @@ export const watch_vault = async (on_path, token_for, fetcher = fetch) => {
         }
       } catch {}
       if (stopped) return
+      if (!visible() || current.signal.aborted) continue
       if (!opened) failures++
       const delay =
         failures > 0

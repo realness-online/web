@@ -27,13 +27,20 @@ const PI_RUNTIME = '.pi/runtime/'
  * @param {string} root
  * @returns {string[]}
  */
-const files_under = root => {
+const every_file_under = root => {
   if (!exists_sync(root)) return []
   return readdir_sync(root, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile())
     .map(entry => relative(root, join(entry.parentPath, entry.name)))
-    .filter(path => !path.startsWith(PI_RUNTIME))
 }
+
+/**
+ * The files a person may change: every file but the Pi runtime.
+ * @param {string} root
+ * @returns {string[]}
+ */
+const files_under = root =>
+  every_file_under(root).filter(path => !path.startsWith(PI_RUNTIME))
 
 /** @param {string} path */
 const bytes = path => {
@@ -125,7 +132,7 @@ export const update_harness = ({ fresh, actor }) => {
   }
   rm_sync(shipped, { recursive: true, force: true })
   mkdir_sync(dirname(shipped), { recursive: true })
-  for (const path of next_files) {
+  for (const path of every_file_under(release)) {
     const target = join(shipped, path)
     mkdir_sync(dirname(target), { recursive: true })
     install(join(release, path), target)

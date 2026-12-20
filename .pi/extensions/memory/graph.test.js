@@ -107,6 +107,32 @@ test('the graph links a plan to its nodes, the plan it names, and the sessions t
   rmSync(root, { recursive: true, force: true })
 })
 
+test('a clipping links to its source, and its type is in the graph', () => {
+  const root = fixture()
+  mkdirSync(join(root, 'vault/Resources/AI'), { recursive: true })
+  writeFileSync(
+    join(root, 'vault/Resources/AI/cool.md'),
+    '---\nitemid: "/+1/sources/1"\nsource: "https://example.com/cool"\ntags:\n  - "clippings"\n---\n# Cool Thing\n'
+  )
+  writeFileSync(
+    join(root, 'vault/Resources/AI/star.md'),
+    '---\nitemid: "/+1/sources/2"\ngithub: "owner/repo"\n---\n# Star Repo\n'
+  )
+  const db = openIndex(join(root, 'memory.db'))
+  build_graph(db, root)
+  const clip = neighbours(db, '/+1/sources/1')
+  assert.deepEqual(
+    clip.map(n => [n.kind, n.id, n.rel]),
+    [['source', 'https://example.com/cool', 'sourced']]
+  )
+  assert.equal(db.prepare("SELECT kind FROM graph_node WHERE id = '/+1/sources/1'").get().kind, 'clipping')
+  assert.equal(db.prepare("SELECT kind FROM graph_node WHERE id = '/+1/sources/2'").get().kind, 'note')
+  const star = neighbours(db, '/+1/sources/2')
+  assert.ok(star.some(n => n.rel === 'sourced' && n.id === 'https://github.com/owner/repo'))
+  db.close()
+  rmSync(root, { recursive: true, force: true })
+})
+
 test('a folder plan is found by its folder name', () => {
   const root = fixture()
   const path = join(root, 'memory.db')

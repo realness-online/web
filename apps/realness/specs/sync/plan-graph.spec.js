@@ -86,6 +86,10 @@ await storage.put(
   plan(A, 4, 'Inner plan')
 )
 await storage.put(
+  'people/+15555550100/vault/Projects/outer/inner/scout.html',
+  '<article itemtype="/scout"></article>'
+)
+await storage.put(
   'people/+15555550100/rights.html',
   `<ul>${grant(A, 'vault/Projects/a.md')}</ul>`
 )
@@ -95,6 +99,10 @@ await storage.put(
 )
 await storage.put('orgs/+team/Projects/shared.md', plan(A, 10, 'Shared'))
 await storage.put('orgs/+team/Projects/Secret/index.md', plan(B, 11, 'Secret'))
+await storage.put(
+  'orgs/+team/Projects/Secret/scout.html',
+  '<article itemtype="/scout"></article>'
+)
 await storage.put('orgs/+team/Archive/Projects/old.md', plan(A, 12, 'Old'))
 await storage.put(
   'orgs/+team/rights.html',
@@ -129,6 +137,17 @@ it('r8: one query lists the plans Scott can open and agrees with the folder walk
     'orgs/+team/Projects/shared.md',
     'people/+15555550100/vault/Projects/a.md'
   ])
+  const mine = await graph.plans_for(A)
+  assert.equal(
+    mine.find(plan => plan.path.endsWith('outer/inner/index.md'))?.scout,
+    true
+  )
+  const org = await graph.plans_for(B)
+  assert.equal(
+    org.find(plan => plan.path.endsWith('Secret/index.md'))?.scout,
+    true
+  )
+  assert.equal(org.find(plan => plan.path.endsWith('/b.md'))?.scout, false)
 })
 
 it('r8: the query answers in under 0.5 s', async () => {

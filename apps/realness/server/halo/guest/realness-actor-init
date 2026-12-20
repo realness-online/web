@@ -57,10 +57,12 @@ type_opener() {
   fi
   session=''
   [ "$line" = 'realness -c' ] && session="$(newest_session)"
+  line='realness'
+  [ -n "$session" ] && line="realness --session $session"
   printf '%s\n' "$session" > "$tried.session"
   touch "$tried"
   rm -f "$pi_exit"
-  echo "pi-open: $line${session:+ $session}"
+  echo "pi-open: $line"
   opener="$(printf '%s\r' "$line" | base64)"
   # The client can outlive its one line; bound it so start-pi returns and retries.
   printf '{"op":"data","data_b64":"%s"}\n' "$opener" |

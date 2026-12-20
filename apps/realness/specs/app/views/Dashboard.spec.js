@@ -21,8 +21,18 @@ vi.mock('@/utils/diagrams', () => ({
   mark_diagrams: vi.fn()
 }))
 
+vi.mock('@/utils/vault-items', async import_original => {
+  const actual = await import_original()
+  return {
+    ...actual,
+    read_note: html =>
+      html.includes('SAVED_PAGE')
+        ? { text: PAGE.replace('Blog', 'Saved blog') }
+        : actual.read_note(html)
+  }
+})
+
 import Dashboard from '@/views/Dashboard.vue'
-import { note_html } from '#root/src/sync/vault-items.js'
 
 enable_auto_unmount(after_each)
 
@@ -54,16 +64,14 @@ describe('@/views/Dashboard', () => {
     const fetch = vi.fn(async () => ({
       ok: true,
       status: 200,
-      text: async () =>
-        note_html({ path: 'Areas/Realness/pages/dashboard.html', text: PAGE })
+      text: async () => PAGE
     }))
     vi.stubGlobal('fetch', fetch)
     const page = at_page()
     await flush_promises()
-    expect(fetch).toHaveBeenCalledWith(
-      '/v1/vault/note?path=Areas%2FRealness%2Fpages%2Fdashboard.html',
-      { headers: { authorization: 'Bearer token' } }
-    )
+    expect(fetch).toHaveBeenCalledWith('/local/dashboard', {
+      cache: 'no-store'
+    })
     const plan = page.get('article[itemtype$="/Plan"]')
     expect(plan.get('h2').text()).toBe('Blog')
     expect(plan.get('[itemprop="nextItem"]').text()).toContain(
@@ -117,15 +125,7 @@ describe('@/views/Dashboard', () => {
       if (url === '/v1/vault/clippings/file') {
         return { ok: true, status: 204, text: async () => '' }
       }
-      return {
-        ok: true,
-        status: 200,
-        text: async () =>
-          note_html({
-            path: 'Areas/Realness/pages/dashboard.html',
-            text: waiting_page
-          })
-      }
+      return { ok: true, status: 200, text: async () => waiting_page }
     })
     vi.stubGlobal('fetch', fetch)
     const page = at_page()
@@ -166,6 +166,24 @@ describe('@/views/Dashboard', () => {
     expect(card().text()).toContain('Clip B')
     expect(card().find('button[data-guess]').text()).toContain('Art')
     expect(card().text()).toContain('AI/News')
+  })
+
+  it('falls back to the saved dashboard page outside the Mac', async () => {
+    const fetch = vi.fn(async url => {
+      if (url === '/local/dashboard')
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '<html><body>app shell</body></html>'
+        }
+      if (String(url).startsWith('/v1/vault/note'))
+        return { ok: true, status: 200, text: async () => 'SAVED_PAGE' }
+      return { ok: true, status: 200, text: async () => '' }
+    })
+    vi.stubGlobal('fetch', fetch)
+    const page = at_page()
+    await flush_promises()
+    expect(page.get('article[itemtype$="/Plan"] h2').text()).toBe('Saved blog')
   })
 
   it('says when the dashboard will not load', async () => {

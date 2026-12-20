@@ -8,7 +8,8 @@ if ! sudo test -s "$record_secret" || [ "$(sudo stat -c %a "$record_secret")" !=
   exit 1
 fi
 export RECORD_SECRET_FILE="$record_secret"
-sudo pkill -f "[n]ode (server/)?(halo|host)/main\.js" || true
+sudo pkill -TERM -f "[n]ode (server/)?(halo|host)/main\.js" || true
+for _ in $(seq 1 45); do pgrep -f "[n]ode (server/)?(halo|host)/main\.js" > /dev/null || break; sleep 1; done
 sudo pkill -x firecracker || true
 sleep 2
 sudo bash "$HOME/realness/server/halo/scripts/net-up.sh" | head -1

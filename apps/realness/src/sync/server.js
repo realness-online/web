@@ -18,6 +18,7 @@
  * Browsers may call it only from `origins`, the sites allowed to read and write.
  */
 import { answer_release } from '#root/lib/release.js'
+import { session_write } from './straight-through.js'
 import { is_vault_note, vault_events } from './vault-events.js'
 import { hold_refused, keep_refusal } from './refusals.js'
 import {
@@ -92,6 +93,7 @@ import { storage_source } from '#root/src/sync/vault-source.js'
 import {
   clippings_html,
   file_clipping,
+  unfile_clipping,
   waiting_clippings
 } from '#root/src/sync/clipping.js'
 import { timed_steps, timing } from '#root/src/sync/timing.js'
@@ -912,6 +914,29 @@ const answer_file_clipping = async ({ storage, who, request, response }) => {
   response.end()
 }
 
+/** POST v1/vault/clippings/unfile: move a filed clipping back to Clippings/. */
+const answer_unfile_clipping = async ({ storage, who, request, response }) => {
+  let body = {}
+  try {
+    const text = (await read_body(request)).toString('utf8')
+    body = text ? JSON.parse(text) : {}
+  } catch {
+    throw new Status(HTTP.BAD_REQUEST)
+  }
+  try {
+    answer_json(
+      response,
+      await unfile_clipping({ storage, owner: who.phone, path: body.path })
+    )
+  } catch (error) {
+    if (!error.status) throw error
+    response.writeHead(error.status, {
+      'content-type': 'text/plain; charset=utf-8'
+    })
+    response.end(error.message)
+  }
+}
+
 const answer_json = (response, value) => {
   response.writeHead(HTTP.OK, {
     'content-type': 'application/json',
@@ -1240,7 +1265,7 @@ const answer_own_vault = async ({
         ? plan.path.slice(vault_prefix.length)
         : plan.path
       return {
-        ...plan_listed(path, plan.updated ?? ''),
+        ...plan_listed(path, plan.updated ?? '', Boolean(plan.scout)),
         path,
         source: 'mine',
         commons: open.has(plan.path)
@@ -1687,7 +1712,9 @@ const answer_record = async (
     )
 
   const chat = is_actor(who) ? null : chat_target(path, action, request.headers)
-  const target = is_actor(who) ? owned_target(path, action) : chat
+  const session = is_actor(who) && session_write({ path, action })
+  let target = chat
+  if (is_actor(who)) target = session ? null : owned_target(path, action)
   if (target) {
     const { body, packed } =
       action === 'write'
@@ -1994,6 +2021,11 @@ const make_dispatch =
     if (route === 'POST v1/vault/clippings/file') {
       const who = person_only(await who_is(request))
       await answer_file_clipping({ request, response, storage, who })
+      return who
+    }
+    if (route === 'POST v1/vault/clippings/unfile') {
+      const who = person_only(await who_is(request))
+      await answer_unfile_clipping({ request, response, storage, who })
       return who
     }
     if (path.startsWith('v1/vault/') && method === 'GET') {

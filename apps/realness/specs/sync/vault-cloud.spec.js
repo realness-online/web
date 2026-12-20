@@ -79,6 +79,22 @@ it('a person reads their own uploaded plans from storage', async () => {
   assert.match(await note.text(), /Mine/)
 })
 
+it('a folder plan beside scout.html is listed as a scout', async () => {
+  await storage.put(
+    `people/${A}/vault/Projects/scout-plan/index.md`,
+    plan(A, 'Scout plan').replace('/plans/1', '/plans/2')
+  )
+  await storage.put(
+    `people/${A}/vault/Projects/scout-plan/scout.html`,
+    '<article itemtype="/scout"></article>'
+  )
+  const listed = await call('GET', 'v1/vault/projects', { headers: as(A) })
+  const item = read_items(await listed.text(), 'plan').find(
+    plan => plan.path === 'Projects/scout-plan/index.md'
+  )
+  assert.equal(item?.scout, 'true')
+})
+
 it('the plan list says how long each step took', async () => {
   const listed = await call('GET', 'v1/vault/projects', { headers: as(A) })
   const steps = (listed.headers.get('server-timing') ?? '')

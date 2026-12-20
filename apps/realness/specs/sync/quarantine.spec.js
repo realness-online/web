@@ -200,6 +200,26 @@ it('a5: the person rejects a waiting script; the vault never sees it', async () 
   )
 })
 
+it("a box chat session goes straight into its owner's Sessions", async () => {
+  const session = `people/${phone}/vault/Sessions/2026-12-18T21-41-16-283Z_a1.html.gz`
+  const saved = await call('PUT', session, actor, 'session')
+  assert.equal(saved.status, 200)
+  assert.equal(await text_at(session), 'session')
+  assert.equal(
+    (await waiting()).some(
+      item => item.path === 'vault/Sessions/2026-12-18T21-41-16-283Z_a1.html.gz'
+    ),
+    false
+  )
+})
+
+it('an actor page outside Sessions still waits in quarantine', async () => {
+  const other = `people/${phone}/vault/Sessions/notes.md`
+  const held = await call('PUT', other, actor, '# note\n')
+  assert.equal(held.status, 202)
+  assert.equal(await text_at(other), null)
+})
+
 it('an actor delete is listed, and the file stays', async () => {
   const note = `people/${phone}/vault/keep.md`
   await call('PUT', note, person, 'kept\n')
