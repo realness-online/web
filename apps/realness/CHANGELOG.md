@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Chat input sits at the bottom on phones** - On the Home Screen app the message input now rests just above the home bar.
+- **Waiting count updates** - Answering a waiting card lowers the count on the page.
+- **Dashboard** - Open plans, recent activity, and gates in one read-only page.
+- **Box sessions reach the vault** - Chat sessions from the box sync straight to Sessions.
+- **Ship takes --minor** - `npm run ship -- --minor` steps 3.1.9 to 3.2.0.
+
 ## v3.1.9 - 2026-12-20
 
 - **Mobile chat keeps only needed status** - The plan footer no longer sits above the message input on phones; the other-tab notice shows only when it matters.

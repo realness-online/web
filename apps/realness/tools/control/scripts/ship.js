@@ -58,19 +58,23 @@ const read = (program, args) =>
 
 /**
  * The next release: 3.0.3 becomes 3.0.4. An alpha steps one letter: 3.0.0-i
- * becomes 3.0.0-j, and 3.0.0 becomes 3.0.0-a.
+ * becomes 3.0.0-j, and 3.0.0 becomes 3.0.0-a. A minor release: 3.1.9 becomes 3.2.0.
  * @param {string} current
- * @param {{ alpha?: boolean }} [options]
+ * @param {{ alpha?: boolean, minor?: boolean }} [options]
  */
-export const next_version = (current, { alpha = false } = {}) => {
+export const next_version = (
+  current,
+  { alpha = false, minor = false } = {}
+) => {
   const parts = VERSION.exec(current)
   if (!parts) throw new Error(`cannot read version "${current}"`)
-  const [, major, minor, patch, letter] = parts
-  if (!alpha) return `${major}.${minor}.${Number(patch) + 1}`
-  if (!letter) return `${major}.${minor}.${patch}-a`
+  const [, major, minor_part, patch, letter] = parts
+  if (minor) return `${major}.${Number(minor_part) + 1}.0`
+  if (!alpha) return `${major}.${minor_part}.${Number(patch) + 1}`
+  if (!letter) return `${major}.${minor_part}.${patch}-a`
   if (letter === 'z') throw new Error(`${current} is the end of its line`)
   const following = String.fromCharCode(letter.charCodeAt(0) + 1)
-  return `${major}.${minor}.${patch}-${following}`
+  return `${major}.${minor_part}.${patch}-${following}`
 }
 
 /** App paths relative to the app root; repo paths keep their path. */
@@ -197,6 +201,7 @@ export const main = () => {
   const dry_run = args.includes('--dry-run')
   const resume = args.includes('--resume')
   const alpha = args.includes('--alpha')
+  const minor = args.includes('--minor')
   const dirty = git(['status', '--porcelain'])
   if (dirty && !dry_run) {
     err('uncommitted changes; a release must match its tag')
@@ -219,7 +224,7 @@ export const main = () => {
       run('git', ['push', '-f', 'origin', `v${current}`])
     }
   }
-  const next = resume ? current : next_version(current, { alpha })
+  const next = resume ? current : next_version(current, { alpha, minor })
   const previous = git([
     'describe',
     '--tags',

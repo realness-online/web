@@ -30,6 +30,10 @@ it('a release steps the last number', () => {
   assert.equal(next_version('3.0.2-a'), '3.0.3')
 })
 
+it('a minor release steps the middle number', () => {
+  assert.equal(next_version('3.1.9', { minor: true }), '3.2.0')
+})
+
 it('an alpha steps one letter', () => {
   assert.equal(next_version('3.0.0-i', { alpha: true }), '3.0.0-j')
   assert.equal(next_version('3.0.0', { alpha: true }), '3.0.0-a')
