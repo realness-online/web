@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vite-plus/test'
 import {
   release_tag_candidates,
   is_retryable_status,
-  load_github_manifest
+  load_github_manifest,
+  probe_dashboard
 } from '#root/scripts/verify-deploy.js'
 
 /** @param {number[]} statuses One status per fetch call, in order. */
@@ -104,5 +105,28 @@ describe('load_github_manifest', () => {
     ).rejects.toThrow()
 
     expect(waits).toEqual([2000, 4000])
+  })
+})
+
+describe('probe_dashboard', () => {
+  it('passes when the live route answers signed-out callers with 401', async () => {
+    const result = await probe_dashboard(
+      'https://realness.online',
+      async () => ({
+        status: 401
+      })
+    )
+    expect(result.ok).toBe(true)
+  })
+
+  it('fails when the route is missing or blocked', async () => {
+    const result = await probe_dashboard(
+      'https://realness.online',
+      async () => ({
+        status: 403
+      })
+    )
+    expect(result.ok).toBe(false)
+    expect(result.message).toContain('HTTP 403')
   })
 })

@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { mount } from '@vue/test-utils'
 import QuestionCard from '@/components/question-card.vue'
 
-const card_for = (props = {}) =>
+const card_for = ({ attachTo, ...props } = {}) =>
   mount(QuestionCard, {
+    attachTo,
     props: {
       title: 'Fake queue',
       question: 'Which one?',
@@ -40,6 +41,17 @@ describe('@/components/question-card', () => {
     expect(send).toHaveBeenCalledWith({ id: 1, name: 'One' }, 'b')
     expect(page.text()).toContain('Chose b')
     expect(page.get('.item').text()).toBe('Two')
+  })
+
+  it('answers a number key pressed with nothing focused', async () => {
+    const send = vi.fn(async () => {})
+    const page = card_for({ send, attachTo: document.body })
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: '1', bubbles: true })
+    )
+    await new Promise(resolve => setTimeout(resolve))
+    expect(send).toHaveBeenCalledWith({ id: 1, name: 'One' }, 'a')
+    page.unmount()
   })
 
   it('undo calls revert and brings the item back', async () => {

@@ -1,8 +1,12 @@
 /**
- * 9 hidden. Nano Banana paints a street image. The one paid model; ask Scott before any call.
+ * 9 hidden. Nano Banana paints a street image. Paid model; runs only with PAID=yes.
  *   node street-paint.js [street-in.png] ...
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+if (process.env.PAID !== 'yes') {
+  console.error('paid model: rerun with PAID=yes after Scott clears it')
+  process.exit(4)
+}
 const dir = process.cwd() + '/'
 const image = readFileSync(dir + (process.argv[2] ?? 'street-in.png')).toString('base64')
 const guide = process.argv.slice(5).map(file => ({

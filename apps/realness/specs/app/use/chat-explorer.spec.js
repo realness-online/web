@@ -84,6 +84,18 @@ describe('browser chat during actor startup', () => {
     expect(stop).toHaveBeenCalled()
   })
 
+  it('sends a draft once when Enter and blur both fire before it clears', async () => {
+    ask.mockResolvedValueOnce({ text: 'Hello' })
+    const chat = use_chat(ref(null))
+    chat.draft.value = 'Why will the dashboard not load'
+    await Promise.all([chat.send(), chat.send(), chat.send()])
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(
+      chat.messages.value.filter(message => message.sender === 'You')
+    ).toHaveLength(1)
+    await chat.stop()
+  })
+
   it('runs chat commands against Durable instead of terminal Pi', async () => {
     command.mockResolvedValueOnce({ text: 'New session' })
     const chat = use_chat(ref('terminal-actor'))

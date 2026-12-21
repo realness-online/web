@@ -53,7 +53,8 @@ import {
 import {
   up as lima_up,
   down as lima_down,
-  restart as lima_restart
+  restart as lima_restart,
+  wake as lima_wake
 } from '#root/src/control/halo-lima.js'
 import * as drain from '#root/src/control/drain.js'
 import { probe } from '#root/src/control/probe.js'
@@ -117,6 +118,7 @@ const USAGE = `usage: realness <local|development|production> <command> [options
   halo up [<name>] [--expire=2h]  make a halo, put the code on it, serve (~3 min in GCP)
   halo up --fresh              local only: wipe actor storage first
   halo up --mount-vault        local only: the actor works on this Mac's vault
+  halo wake                    local only: start a parked halo, skipping the boot checks
   halo restart <name>          push the code and re-serve
   halo secrets <name>          install the current pass secrets and re-serve
   halo down <name> [--delete] [--vm]  park it; --vm also stops the local Lima VM
@@ -638,7 +640,12 @@ const main = argv => {
     ? {
         kind: 'lima',
         target: lima_target(config),
-        mod: { up: lima_up, down: lima_down, restart: lima_restart }
+        mod: {
+          up: lima_up,
+          down: lima_down,
+          restart: lima_restart,
+          wake: lima_wake
+        }
       }
     : {
         kind: 'gcp',
@@ -720,6 +727,11 @@ const CHANGES = [
 
 /** One handler per halo_command command; each takes what it reads from the context. */
 const halo_commands = {
+  wake: async ({ local, config, target, mod }) => {
+    if (!local)
+      throw new Error('wake is local only; a cloud halo starts with halo up')
+    return finish(await mod.wake(target, config))
+  },
   up: ({ config, flags, envName, rest, target, mod }) =>
     with_intent(envName, config, rest[0], () =>
       mod.up(target, config, rest[0], {

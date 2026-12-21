@@ -26,9 +26,8 @@
   import { onMounted as on_mounted, ref } from 'vue'
   import { useRouter as use_router } from 'vue-router'
   import { settled_token } from '@/utils/settled-user'
-  import { discuss_item } from '@/utils/chat-discuss'
+  import { discuss_item, recall_item } from '@/utils/chat-discuss'
   import { use_home_view } from '@/use/home-view'
-  import { read_note } from '@/utils/vault-items'
 
   const html = ref('')
   const error = ref('')
@@ -39,6 +38,8 @@
   const open_in_app = event => {
     const ask = event.target.closest?.('[data-action="discuss"]')
     if (ask) return discuss_card(ask.closest('article'))
+    const recall = event.target.closest?.('[data-action="recall"]')
+    if (recall) return discuss_card(recall.closest('article'), recall_item)
     const link = event.target.closest?.('a[href^="/vault/"]')
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return
     event.preventDefault()
@@ -46,46 +47,37 @@
   }
 
   /** Chat opens with the card's title and link, ready for a question. */
-  const discuss_card = card => {
-    const name = card.querySelector('h2')
-    const href = name.querySelector('a')?.getAttribute('href')
-    discuss_item(
-      name.textContent.trim(),
-      href ? new URL(href, location.origin).href : ''
+  const discuss_card = (card, draft = discuss_item) => {
+    const itemid = card.getAttribute('itemid')
+    draft(
+      card.querySelector('[itemprop="name"]').textContent.trim(),
+      itemid ? new URL(`/vault${itemid}`, location.origin).href : ''
     )
     const { shows, toggle_chat } = use_home_view()
     if (!shows.value.chat) toggle_chat()
   }
 
-  const PAGE_PATH = 'Areas/Realness/pages/dashboard.html'
-
   const show = text => {
     const page = new DOMParser().parseFromString(text, 'text/html')
     const body = page.querySelector('section[itemprop="articleBody"]')
     body?.querySelector('article[data-kind="waiting"]')?.remove()
+    for (const card of body?.querySelectorAll('article') ?? [])
+      card.setAttribute('tabindex', '-1')
     html.value = body?.innerHTML.trim() ?? ''
     return Boolean(html.value)
   }
 
-  const load_saved = async () => {
-    const token = await settled_token()
-    const response = await fetch(
-      `/v1/vault/note?path=${encodeURIComponent(PAGE_PATH)}`,
-      { headers: token ? { authorization: `Bearer ${token}` } : {} }
-    )
-    if (!response.ok) return false
-    const { text } = read_note(await response.text()) ?? { text: '' }
-    return Boolean(text) && show(text)
-  }
-
   on_mounted(async () => {
-    let live = null
     try {
-      live = await fetch('/local/dashboard', { cache: 'no-store' })
+      const token = await settled_token()
+      const response = await fetch('/v1/dashboard', {
+        cache: 'no-store',
+        headers: token ? { authorization: `Bearer ${token}` } : {}
+      })
+      loading.value = false
+      if (response.ok && show(await response.text())) return
     } catch {}
     loading.value = false
-    if (live?.ok && show(await live.text())) return
-    if (await load_saved()) return
     error.value = 'Your dashboard could not load.'
   })
 </script>
@@ -97,7 +89,7 @@
     gap: var(--base-line);
     padding: calc(var(--base-line) * 2) var(--base-line);
 
-    button[data-action='discuss'] {
+    button[data-action='discuss'], button[data-action='recall'] {
       min-block-size: 44px;
       padding: 0;
       border: none;
@@ -109,10 +101,10 @@
     }
 
     @media (min-width: grid-begins) {
-      grid-template-columns: unquote('repeat(auto-fill, minmax(max(15rem, calc((100% - 3 * var(--base-line)) / 4)), 1fr))');
+      grid-template-columns: unquote('repeat(auto-fill, minmax(max(18rem, calc((100% - 3 * var(--base-line)) / 4)), 1fr))');
 
       :root[data-chat-open] & {
-        grid-template-columns: unquote('repeat(auto-fill, minmax(max(15rem, calc((100% - 2 * var(--base-line)) / 3)), 1fr))');
+        grid-template-columns: unquote('repeat(auto-fill, minmax(max(18rem, calc((100% - 2 * var(--base-line)) / 3)), 1fr))');
       }
     }
 
@@ -149,7 +141,7 @@
         display: flex;
         flex-direction: column;
         block-size: 0;
-        min-block-size: 100%;
+        min-block-size: unquote('max(100%, 20rem)');
         overflow: hidden;
 
         > header {

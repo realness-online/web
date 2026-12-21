@@ -163,3 +163,73 @@ it('a done node dims: its row is struck, and a struck row is done', async () => 
   const lonely = await check('done-lonely', plan({}).replace('| a    | test |', '| ~~a~~ ✓ | test |'))
   assert.match(lonely, /done dims.*row struck, not in a class/)
 })
+
+it('a gate is a barrier: no work after it starts until the gate is done', async () => {
+  const gated = ({ gateDone = false, bDone = false, bActive = true } = {}) =>
+    plan({
+      dag: `flowchart TD
+ a["a test"] --> G{{"◆ GATE 1"}}
+ G --> b["b test"]
+ class a done;
+ class G gate;${gateDone ? '\n class G done;' : ''}${bDone ? '\n class b done;' : bActive ? '\n class b active;' : ''}`,
+      legend: '**Legend:** ◐ active (teal), ✕ blocked (red), ◆ gate. Done (dimmed): a.'
+    }).replace(
+      '| a    | test | a spec    |',
+      `| ~~a~~ ✓ | test | a spec    |
+| G    | gate | Scott approves |
+| ${bDone ? '~~b~~ ✓' : 'b'}    | next | a spec    |`
+    )
+  assert.match(await check('gate-barrier', gated()), /gate barrier: b is active after pending gate G/)
+  assert.match(
+    await check('gate-barrier-done', gated({ bDone: true, bActive: false })),
+    /gate barrier: b is done after pending gate G/
+  )
+  assert.match(
+    await check(
+      'gate-open',
+      gated({ gateDone: true, bDone: true, bActive: false })
+        .replace('class G gate;', 'class G gate;\n class G done;')
+        .replace('| G    | gate | Scott approves |', '| ~~G~~ ✓ | gate | Scott approves |')
+        .replace('## Notes\n', '## Notes\n\n- 2026-12-21, G: Gate approved on the dashboard.\n')
+    ),
+    /1 plans, 0 failed/
+  )
+})
+
+it('a done gate with no decision line gets a note, never a failure', async () => {
+  const plan_text = plan({
+    dag: `flowchart TD
+ a["a test"] --> G{{"◆ GATE 1"}}
+ class a,G done;
+ class G gate;`,
+    legend: '**Legend:** ◐ active (teal), ✕ blocked (red), ◆ gate. Done (dimmed): a, G.'
+  }).replace('| a    | test | a spec    |', '| ~~a~~ ✓ | test | a spec    |\n| ~~G~~ ✓ | gate | Scott approves |')
+  assert.match(
+    await check('gate-unrecorded', plan_text),
+    /gate approved warn: G has no decision line; add one if you know when[\s\S]*1 plans, 0 failed/
+  )
+  assert.match(
+    await check('gate-mentioned', plan_text.replace('## Notes\n', '## Notes\n\n- 2026-12-21: G waits on a.\n')),
+    /gate approved warn: G has no decision line/
+  )
+  assert.match(
+    await check(
+      'gate-recorded',
+      plan_text.replace('## Notes\n', '## Notes\n\n- 2026-12-21, G: Gate approved on the dashboard.\n')
+    ),
+    /1 plans, 0 failed/
+  )
+})
+
+it('a gate cannot be done before its work is done', async () => {
+  const out = await check(
+    'gate-order',
+    plan({
+      dag: `flowchart TD
+ a["a test"] --> G{{"◆ GATE 1"}}
+ class G done;`,
+      legend: '**Legend:** ◐ active (teal), ✕ blocked (red), ◆ gate. Done (dimmed): G.'
+    }).replace('| a    | test | a spec    |', '| a    | test | a spec    |\n| ~~G~~ ✓ | gate | Scott approves |')
+  )
+  assert.match(out, /gate order: gate G is done before a/)
+})

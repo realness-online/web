@@ -62,7 +62,7 @@ export const affects_graph = path =>
   /^orgs\/[^/]+\/(?:Archive\/)?Projects\//.test(path) ||
   /^people\/[^/]+\/vault\/(?:Archive\/)?Projects\//.test(path)
 
-/** @type {WeakMap<object, Set<(path: string) => void>>} */
+/** @type {WeakMap<object, Set<{ touch: (path: string) => void | Promise<void>, matches: (path: string) => boolean }>>} */
 const watchers = new WeakMap()
 const wrapped = new WeakSet()
 
@@ -153,18 +153,20 @@ export const revision_written = async (storage, ms = REVISION_WAIT_MS) => {
  * Wrap a storage object once so every write under the graph reaches its
  * listeners, including tests and the Mac's direct store writes.
  * @param {import('./server.js').SyncStorage} storage
- * @param {(path: string) => void} touch
+ * @param {(path: string) => void | Promise<void>} touch
  * @param {(line: string) => void} log
+ * @param {(path: string) => boolean} [matches]
  */
-const watch_storage = (storage, touch, log) => {
+const watch_storage = (storage, touch, log, matches = affects_graph) => {
   let listeners = watchers.get(storage)
   if (!listeners) {
     listeners = new Set()
     watchers.set(storage, listeners)
   }
-  listeners.add(touch)
+  const entry = { touch, matches }
+  listeners.add(entry)
   const unwatch = () => {
-    listeners.delete(touch)
+    listeners.delete(entry)
   }
   if (wrapped.has(storage)) return unwatch
   wrapped.add(storage)
@@ -173,10 +175,19 @@ const watch_storage = (storage, touch, log) => {
   const original_compose = storage.compose?.bind(storage)
   const notify = async path => {
     const current = watchers.get(storage)
-    if (!affects_graph(path) || !current || current.size === 0) return
-    bump_revision(storage, log)
-    for (const listener of current) listener(path)
-    if (path.endsWith('/members.html') || path.endsWith('/rights.html'))
+    const matched = current
+      ? [...current].filter(listener => listener.matches(path))
+      : []
+    if (!matched.length) return
+    const plan_changed = matched.some(
+      listener => listener.matches === affects_graph
+    )
+    if (plan_changed) bump_revision(storage, log)
+    await Promise.all(matched.map(listener => listener.touch(path)))
+    if (
+      plan_changed &&
+      (path.endsWith('/members.html') || path.endsWith('/rights.html'))
+    )
       await revision_written(storage)
   }
   storage.put = async (key, body, options) => {
@@ -595,6 +606,9 @@ const serve_helper = (helper, on_silent_exit) => {
     }
   }
 }
+
+export const watch_writes = (storage, touch, matches, log) =>
+  watch_storage(storage, touch, log, matches)
 
 /**
  * Runs the helper over one graph file, rebuilding it on writes.

@@ -1,22 +1,44 @@
 <script setup>
-  defineProps({ view: { type: String, default: 'work' } })
-  defineEmits(['choose'])
+  import { nextTick as next_tick, ref } from 'vue'
+  const props = defineProps({ view: { type: String, default: 'work' } })
+  const emit = defineEmits(['choose'])
   const options = ['dashboard', 'work', 'story']
+  const slider = ref(null)
   const href = value => {
     if (value === 'dashboard') return '/vault?dashboard'
     return value === 'story' ? '/vault?story' : '/vault?work'
   }
+  const on_key = event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    let by = 0
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') by = 1
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') by = -1
+    if (!by) return
+    event.preventDefault()
+    const next =
+      options[
+        (options.indexOf(props.view) + by + options.length) % options.length
+      ]
+    emit('choose', next)
+    next_tick(() => {
+      slider.value?.querySelector(`[data-view="${next}"]`)?.focus()
+    })
+  }
 </script>
 
 <template>
-  <fieldset aria-label="Plan view" :data-view="view">
+  <fieldset
+    ref="slider"
+    aria-label="Plan view"
+    :data-view="view"
+    @keydown="on_key">
     <a
       v-for="option in options"
       :key="option"
       :href="href(option)"
       :data-view="option"
       :aria-current="view === option ? 'page' : undefined"
-      @click.prevent="$emit('choose', option)">
+      @click.prevent="emit('choose', option)">
       {{ option[0].toUpperCase() + option.slice(1) }}
     </a>
   </fieldset>

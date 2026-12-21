@@ -155,6 +155,23 @@ describe('@/use/actor-startup', () => {
     expect(startup.startup_id.value).toBe('startup-2')
   })
 
+  it('a parked halo is sleeping, not a problem, and typing wakes it', async () => {
+    fetch.mockResolvedValueOnce(response({ type: 'halo-sleeping' }))
+    const startup = use_actor_startup(user, { set_working: working })
+    await expect(startup.prepare()).rejects.toMatchObject({ sleeping: true })
+    expect(startup.sleeping.value).toBe(true)
+    expect(startup.problem.value).toBe('')
+    fetch.mockResolvedValueOnce(response())
+    fetch.mockResolvedValueOnce(response(ready))
+    await startup.wake()
+    const [url, options] = fetch.mock.calls[1]
+    expect(String(url)).toContain('/v1/wake')
+    expect(options.method).toBe('POST')
+    expect(startup.sleeping.value).toBe(false)
+    expect(startup.actor.value).toBe('a-one')
+    expect(startup.problem.value).toBe('')
+  })
+
   it('does not replay a terminal startup failure and keeps Retry available', async () => {
     fetch.mockResolvedValueOnce(
       response(stage, {

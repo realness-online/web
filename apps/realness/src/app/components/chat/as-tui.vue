@@ -31,11 +31,12 @@
 
   const props = defineProps({
     actor: { type: String, default: null },
+    sleeping: { type: Boolean, default: false },
     finding: { type: Boolean, default: false },
     problem: { type: String, default: '' },
     progress: { type: Object, default: null }
   })
-  const emit = defineEmits(['retry'])
+  const emit = defineEmits(['retry', 'wake'])
   const set_working = inject('set_working', () => {})
 
   const { view, shows, wide } = use_home_view()
@@ -192,17 +193,22 @@
     }
   }
 
+  const wake_terminal = () => emit('wake')
+
   const mount_pane = async (mount, user, actor, { session }) => {
     if (terminals.has(session)) return
     const stage = stages.get(session)
     if (!stage) return
     terminals.set(session, null)
+    const parked = props.sleeping
     const terminal = await mount(stage, {
       actor,
       wasm_url: new URL(wasm_url, location.href),
       focus: view.value === 'tui' && session === panes.value.at(-1)?.session,
       open: size => connect_terminal(user, actor, size, session),
-      on_exit: () => close_pane(session)
+      on_exit: () => close_pane(session),
+      sleeping: parked,
+      on_wake: wake_terminal
     })
     if (left || !panes.value.some(pane => pane.session === session))
       return terminal.close()
@@ -231,14 +237,15 @@
   }
 
   const mount_terminal = async () => {
-    if (mounted.value || !props.actor || !wide.value) return
+    if (mounted.value || (!props.actor && !props.sleeping) || !wide.value)
+      return
     mounted.value = true
     mount_problem.value = ''
     set_loading(true)
     try {
       const user = current_user.value
       const { actor } = props
-      await restore_layout(user, actor)
+      if (actor) await restore_layout(user, actor)
       await next_tick()
       const { mount } = await import('@/terminal/terminal.js')
       if (left) return
@@ -307,9 +314,14 @@
   const settle = () => window.dispatchEvent(new Event('resize'))
 
   watch(
-    () => [shows.value.tui, props.actor],
+    () => [shows.value.tui, props.actor, props.sleeping],
     async ([open], before) => {
-      if (before && before[1] !== props.actor) {
+      if (before && before[2] && !props.sleeping)
+        for (const terminal of terminals.values()) terminal?.resume()
+      else if (
+        before &&
+        (before[1] !== props.actor || before[2] !== props.sleeping)
+      ) {
         latest.clear()
         close_terminals()
         tree.value = { session: null }

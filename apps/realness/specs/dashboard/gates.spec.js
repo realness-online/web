@@ -77,3 +77,51 @@ it('approves a gate by the absolute path the dashboard sends', () => {
   undo_gate(root, gate.file, gate.id)
   assert.equal(pending_gates(root).length, 1)
 })
+
+it('lists a gate only after its work is done, and refuses to approve it early', () => {
+  const folder = join(root, 'vault/Projects/wait-plan')
+  mkdirSync(folder, { recursive: true })
+  const file = join(folder, 'index.md')
+  const waiting = plan
+    .replace('class a1 done;', '')
+    .replace(
+      '| a1 | T | Done already | cheap | Done |',
+      '| a1 | T | Still open | cheap | Not done |'
+    )
+  writeFileSync(file, waiting)
+  assert.equal(
+    pending_gates(root).some(gate => gate.file.includes('wait-plan')),
+    false
+  )
+  assert.throws(
+    () => approve_gate(root, 'vault/Projects/wait-plan/index.md', 'G2'),
+    error => error.status === 409 && /waits on a1/.test(error.message)
+  )
+  writeFileSync(file, plan)
+  assert.equal(
+    pending_gates(root).some(gate => gate.file.includes('wait-plan')),
+    true
+  )
+})
+
+it('keeps archived plans and archived files off the gate card', () => {
+  const old = join(root, 'vault/Archive/Projects/old-plan.md')
+  mkdirSync(join(root, 'vault/Archive/Projects'), { recursive: true })
+  writeFileSync(old, plan)
+  const hidden = join(root, 'vault/Projects/hidden-plan')
+  mkdirSync(hidden, { recursive: true })
+  writeFileSync(
+    join(hidden, 'index.md'),
+    plan.replace(
+      'description: Test plan.',
+      'description: Test plan.\narchived: 2026-12-01'
+    )
+  )
+  assert.deepEqual(
+    pending_gates(root).filter(
+      gate =>
+        gate.file.includes('old-plan') || gate.file.includes('hidden-plan')
+    ),
+    []
+  )
+})

@@ -20,32 +20,58 @@ first.
 
 ## The recipe: a poster into moving objects
 
-`scripts/recipe.sh poster.svg` runs every step in a work folder. Steps, in
-order, each a script in `scripts/`:
+`scripts/recipe.sh poster.svg [from step]` runs every step in a fresh work
+folder that holds the person files. Steps, in order, each a script in
+`scripts/`; **Person** marks a choice a person makes:
 
-1. read: `render.js` - poster SVG to PNG
-2. mask: `find.js` - SAM, one mask per object
-3. name: `name.js` - YOLO-World names each mask
-4. label: `labels.js` - which pixel belongs to which object, by depth
-5. subjects: `propose.js`, `subject-names.js`, `subjects.js` - a mask to the
-   poster strokes it covers, as `layer:index` keys in the SVG
-6. shadows: `shadow-boxes.js` (paid), `shadows.js`
-7. sort: `order.js`, `sort.js`, `check-sorted.js` - each object its own group
-   of paths, back to front
-8. camera: `horizon.js` - photos only
-9. hidden: `hidden.js`, `street.js`, `street-paint.js` (paid) - photos only
-10. motion: `motion.js` - photo posters
+1. read: `render.js` - poster SVG to PNG, in Chrome.
+   - Tone layers run light to shadows; shape layers coarse to fine.
+2. find objects: `find.js` - detector boxes (cars, trees, dumpster, pole) to
+   SAM first, then SAM with 3 grids; add masks, never cut.
+   - **Person** boxes what no detector finds, as with scooters
+     (`person-boxes.json`).
+3. name objects: `name.js` - YOLO-World, then Jev at 75% or more.
+   - **Person** names the rest (`jev.json`, `names.json`).
+4. sort: `labels.js`, `propose.js`, `subject-names.js`, `sort.js`,
+   `check-sorted.js` - every path in band, then object, then geology layer.
+   - Grid pieces inside a boxed object join it; nearer objects paint over
+     farther.
+   - Each object carries its own tone, masked to its shapes.
+5. front-of graph: `order.js` - whole objects and who stands in front of whom.
+   - Cheapest first: lower ground contact, depth at the shared edge, the cut
+     mask, then **Person** (`person-order.json`).
+   - The graph sets draw order and each car's occluders; it sits beside the
+     SVG as source of truth.
+   - Cast shadows: `shadow-boxes.js` (paid) boxes each shadow and names its
+     caster; `shadows.js` makes each its own object with `data-caster`. A
+     shadow moves with its caster.
+6. camera: `horizon.js` - GeoCalib horizon and ground grid. Photos only.
+7. hidden parts: `hidden.js` - Gemini gets the crop, depth, and grid.
+   - A hidden part continues the body; one front, one back.
+   - Tires rest on the grid; roof and sill slant to its vanishing point.
+   - A thin occluder Gemini keeps (trunk, pole) is inpainted from neighbors.
+8. reject a guess off 3% in size, keeping an occluder, or adding under 5%.
+   - Empty street: `street.js`, `street-paint.js` (paid), one vehicle per
+     pass, far to near; reject if a detector still finds a vehicle.
+9. rebake every Gemini picture through the poster pipeline.
+10. motion: `motion.js` - trees sway with their own tone; cars drive the way
+    they face.
+    - **Person** gives each car its facing: left, right, or away
+      (`person-ways.json`), and settles close draw-order pairs.
+    - Away: the car scales toward the farthest parked car, in a loop.
+11. save: check in Chrome, then save result, masks, person files, and hash.
+    A rerun in a folder of the same name restores them and asks nothing.
 
-A drawing skips 6, 8, and 9: no cast shadows, camera, or hidden parts.
+A drawing skips 5's shadows and 6 to 9: no cast shadows, camera, or hidden
+parts. Not yet in the recipe: scooters as objects, PSD export, 3D.
 
 ## Our posters
 
 To animate a Realness poster, read the project `art-poster-decompression`
-first. It holds what posters 2 and 3 taught:
+first:
 
-- **Recipe** - each step's rules: when to reject a guess, which model goes
-  first, and what a person decides.
 - **Decisions** and **Open questions** - what is settled and what is not.
+- **What is possible** - daylight and dark posters, and lost detail.
 - `poster-3/` - a finished run: result, masks, and person choices. A rerun
   in a folder of the same name asks nothing.
 
@@ -84,7 +110,9 @@ last call. `scripts/models.sh` installs the Node packages; no model weights
 live on the Mac. The machine's setup is in the Models Server project.
 
 Two scripts call paid models through OpenRouter: `shadow-boxes.js`
-(Gemini 2.5 Pro) and `street-paint.js` (Nano Banana, the most costly). Ask
-Scott before any call; say how many calls and why.
+(Gemini 2.5 Pro) and `street-paint.js` (Nano Banana, the most costly). Both run
+only with `PAID=yes`. `recipe.sh` stops before each paid step and prints the
+most calls it can make: 1 for shadow boxes, 12 per moving car. Ask Scott
+before you set `PAID=yes`; say how many calls and why.
 
 For easing and timing, see the `page-motion` skill.

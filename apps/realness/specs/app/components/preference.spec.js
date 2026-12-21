@@ -62,6 +62,29 @@ describe('@/components/preference', () => {
     expect(enable).toHaveBeenCalled()
   })
 
+  it('switches the preference with arrow keys', async () => {
+    const wrapper = mount({ name: 'mosaic' })
+    const input = wrapper.get('input')
+    await input.trigger('keydown', { key: 'ArrowRight' })
+    expect(preferences.mosaic.value).toBe(true)
+    await input.trigger('keydown', { key: 'ArrowLeft' })
+    expect(preferences.mosaic.value).toBe(false)
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(preferences.mosaic.value).toBe(true)
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    expect(preferences.mosaic.value).toBe(false)
+  })
+
+  it('leaves arrow keys with modifiers to the page and skips disabled switches', async () => {
+    const wrapper = mount({ name: 'mosaic' })
+    const input = wrapper.get('input')
+    await input.trigger('keydown', { key: 'ArrowRight', metaKey: true })
+    expect(preferences.mosaic.value).toBe(false)
+    const off = mount({ name: 'mosaic', disabled: true })
+    await off.get('input').trigger('keydown', { key: 'ArrowRight' })
+    expect(preferences.mosaic.value).toBe(false)
+  })
+
   it('applies shadow and enables shadow layers', async () => {
     const enable = vi.spyOn(preferences, 'enable_shadow_layers')
     const wrapper = mount({ name: 'shadow' })

@@ -4,6 +4,7 @@
     itemtype="https://schema.org/ItemList"
     data-kind="waiting"
     :aria-label="title"
+    ref="card"
     tabindex="-1"
     @keydown="key">
     <header>
@@ -168,8 +169,32 @@
     }
   }
 
-  on_mounted(() => addEventListener('pagehide', leave))
-  on_before_unmount(() => removeEventListener('pagehide', leave))
+  const card = ref(null)
+
+  /** With nothing focused, the first card on the page that asks takes the keys. */
+  const loose_key = event => {
+    if (
+      event.target !== document.body &&
+      event.target !== document.documentElement
+    )
+      return
+    if (
+      [...document.querySelectorAll('article[data-kind]')].find(article =>
+        article.querySelector('menu')
+      ) !== card.value
+    )
+      return
+    key(event)
+  }
+
+  on_mounted(() => {
+    addEventListener('pagehide', leave)
+    addEventListener('keydown', loose_key)
+  })
+  on_before_unmount(() => {
+    removeEventListener('pagehide', leave)
+    removeEventListener('keydown', loose_key)
+  })
   const leave = () => {
     clearTimeout(timer)
   }

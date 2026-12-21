@@ -681,11 +681,17 @@ export const use_chat = (
     }
   }
 
+  /** One draft in preparation at a time; Enter, return, and blur all send. */
+  let preparing = false
+
   const send = async () => {
     const message = draft.value.trim()
-    if (!message) return
+    if (!message || preparing) return
     const previous_messages = new Set(messages.value)
-    const prepared = await prepare(message)
+    preparing = true
+    const prepared = await prepare(message).finally(() => {
+      preparing = false
+    })
     if (!prepared) return
     const { text: sent_message, load } = prepared
     draft.value = ''

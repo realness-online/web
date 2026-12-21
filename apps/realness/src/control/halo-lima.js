@@ -149,6 +149,25 @@ const up_steps = async (lima, config, name, { fresh, mount_vault }) => {
 /** Start the halo, if it is not already answering. */
 const serve = (lima, config, name) => startStack(lima, config)
 
+/**
+ * Wake a parked halo: start the VM, bring the stack up, skip the slow boot
+ * checks that only prove a fresh guest works.
+ */
+export const wake = async (
+  lima,
+  config,
+  { register: record = register } = {}
+) => {
+  doing(`lima: ${config.vm}`, 'starting the Linux VM')
+  note(await lima.start(join(ROOT, 'server', 'lima', 'fc-local.yaml')))
+  await record(lima, config)
+  doing('start the stack', 'starting the agent server')
+  const started = await startStack(lima, config)
+  note(started.alreadyUp ? 'already up' : 'started')
+  write_halo_status('up', 'answering')
+  return { halo: config.vm, api: `${config.api}/v1/health` }
+}
+
 /** Stop the halo and any microVM it left running. */
 export const down = async (
   lima,

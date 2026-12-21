@@ -19,7 +19,8 @@ export const source_folders = {
   gate: 'src/gate',
   app: 'src/app',
   scouts: 'src/scouts',
-  link: 'src/link'
+  link: 'src/link',
+  dashboard: 'src/dashboard'
 }
 
 /** Absolute paths for checkout tools; runtime modules never need a harness root. */
@@ -50,6 +51,7 @@ const shared_folders = () => [
   source_folders.can,
   source_folders.files,
   source_folders.harness,
+  source_folders.dashboard,
   source_folders.sign_in,
   `${source_folders.sign_on}/node`
 ]

@@ -22,3 +22,7 @@ it('a fresh start wipes the storage of the runtime that serves', () => {
   assert.match(box, /rm -rf "\$BOX_VOL"/)
   assert.match(firecracker, /rm -rf "\$VOL"/)
 })
+
+it('the local halo parks like production, with the park flag', () => {
+  assert.equal((script.match(/--park\b/g) ?? []).length, 2)
+})

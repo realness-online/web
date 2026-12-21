@@ -76,6 +76,32 @@ const write_vm_config = async (
   return path
 }
 
+/**
+ * A VM keeps the folders it was created with. When the sync folder moves (a
+ * store rename), the guest's /sync-data mount still points at the old one, so
+ * the halo's records never reach the sync it reads. Returns the `limactl edit
+ * --set` expression that moves it, or '' when the mount is current.
+ * @param {string} vm
+ * @returns {Promise<string>}
+ */
+export const sync_mount_moved = async (
+  vm,
+  { sync = sync_dir(), look = attempt } = {}
+) => {
+  const listed = await look('limactl', ['list', vm, '--json'])
+  if (!listed.ok) return ''
+  let info
+  try {
+    info = JSON.parse(listed.out)
+  } catch {
+    return ''
+  }
+  const mounts = info?.config?.mounts ?? []
+  const at = mounts.findIndex(mount => mount.mountPoint === '/sync-data')
+  if (at < 0 || mounts[at].location === sync) return ''
+  return `.mounts[${at}].location = ${JSON.stringify(sync)}`
+}
+
 export const limaTarget = config => {
   /**
    * @param {string} [command]
@@ -101,7 +127,6 @@ export const limaTarget = config => {
         config.vm
       ])
       const state = status.out.trim()
-      if (state === 'Running') return 'already running'
       if (!state) {
         await run('limactl', [
           'start',
@@ -110,6 +135,14 @@ export const limaTarget = config => {
         ])
         return 'created'
       }
+      const moved = await sync_mount_moved(config.vm)
+      if (moved) {
+        if (state === 'Running') await run('limactl', ['stop', config.vm])
+        await run('limactl', ['edit', config.vm, '--set', moved])
+        await run('limactl', ['start', config.vm])
+        return 'started'
+      }
+      if (state === 'Running') return 'already running'
       await run('limactl', ['start', config.vm])
       return 'started'
     },

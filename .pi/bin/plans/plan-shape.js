@@ -84,6 +84,48 @@ const struck_ids = text => {
   return out
 }
 
+const GRAPH_NODE = /([a-zA-Z][a-zA-Z0-9_-]*)\s*(\[+"?|\{\{"?|\(+"?)/
+const GRAPH_ARROW = /\s*(?:-->|-\.->|==>|---)\s*(?:\|[^|]*\|\s*)?/
+
+/** The first work graph: node ids with gate marks, and directed edges. */
+const graph_of = body => {
+  const nodes = new Map()
+  const edges = []
+  for (const raw of body.split('\n')) {
+    const line = raw.trim()
+    if (!line || /^(flowchart|graph|classDef|class|%%|style|linkStyle)\b/.test(line)) continue
+    for (const m of line.matchAll(new RegExp(GRAPH_NODE.source, 'g')))
+      if (!nodes.has(m[1])) nodes.set(m[1], m[2].startsWith('{{') ? 'gate' : 'node')
+    const parts = line.split(GRAPH_ARROW)
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const from = parts[i].trim().match(/^([a-zA-Z][a-zA-Z0-9_-]*)/)?.[1]
+      const to = parts[i + 1].trim().match(/^([a-zA-Z][a-zA-Z0-9_-]*)/)?.[1]
+      if (from && to) edges.push({ from, to })
+    }
+  }
+  const forward = new Map()
+  const backward = new Map()
+  for (const { from, to } of edges) {
+    if (!forward.has(from)) forward.set(from, new Set())
+    if (!backward.has(to)) backward.set(to, new Set())
+    forward.get(from).add(to)
+    backward.get(to).add(from)
+  }
+  return { nodes, forward, backward }
+}
+
+const reachable = (start, next) => {
+  const out = new Set()
+  const stack = [...(next.get(start) ?? [])]
+  while (stack.length) {
+    const at = stack.pop()
+    if (out.has(at)) continue
+    out.add(at)
+    for (const more of next.get(at) ?? []) stack.push(more)
+  }
+  return out
+}
+
 /** Cells in a markdown table row, with escaped pipes kept inside their cell. */
 const cell_count = line => line.trim().replace(/\\\|/g, '').replace(/^\|/, '').replace(/\|$/, '').split('|').length
 
@@ -151,6 +193,34 @@ const check = async (name, text) => {
     const undone = [...struck].filter(id => !done.has(id))
     if (plain.length) bad('done dims', `class done, row not struck as | ~~id~~ ✓ |: ${plain.join(', ')}`)
     if (undone.length) bad('done dims', `row struck, not in a class ... done line: ${undone.join(', ')}`)
+  }
+
+  if (graphs.length) {
+    const work = graphs[0].body
+    const graph = graph_of(work)
+    const done = done_ids(graphs.map(g => g.body).join('\n'))
+    const active = new Set(
+      [
+        ...graphs
+          .map(g => g.body)
+          .join('\n')
+          .matchAll(/^\s*class\s+([a-zA-Z0-9_,-]+)\s+active\b/gm)
+      ].flatMap(m => m[1].split(','))
+    )
+    for (const [id, kind] of graph.nodes) {
+      if (kind !== 'gate') continue
+      if (done.has(id)) {
+        if (!new RegExp(`^\\s*- [^,\\n]+, ${id}:`, 'm').test(text))
+          bad('gate approved warn', `${id} has no decision line; add one if you know when`)
+        for (const before of reachable(id, graph.backward))
+          if (!done.has(before)) bad('gate order', `gate ${id} is done before ${before}`)
+      } else {
+        for (const after of reachable(id, graph.forward)) {
+          if (done.has(after)) bad('gate barrier', `${after} is done after pending gate ${id}`)
+          else if (active.has(after)) bad('gate barrier', `${after} is active after pending gate ${id}`)
+        }
+      }
+    }
   }
 
   const nodes_at = find(text, /^## Nodes\b/m)

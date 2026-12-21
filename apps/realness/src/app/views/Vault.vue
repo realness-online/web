@@ -189,6 +189,7 @@
     > code {
       user-select: text;
       -webkit-user-select: text;
+      overflow-wrap: anywhere;
     }
   }
 
@@ -262,6 +263,39 @@
 
         del {
           text-decoration: none;
+        }
+
+        @media (max-width: pad-begins) {
+          &,
+          tbody,
+          tr,
+          td {
+            display: block;
+            min-inline-size: 0;
+          }
+
+          thead {
+            display: none;
+          }
+
+          tr {
+            padding-block: calc(var(--base-line) / 2);
+            border-block-end: 1px solid var(--muted-text);
+          }
+
+          td {
+            padding: 0;
+            border: 0;
+
+            &:not(:first-child)[data-label]::before {
+              content: attr(data-label) ': ';
+              color: var(--muted-text);
+            }
+
+            &:empty {
+              display: none;
+            }
+          }
         }
       }
 

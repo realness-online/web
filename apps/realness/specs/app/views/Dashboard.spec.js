@@ -21,17 +21,6 @@ vi.mock('@/utils/diagrams', () => ({
   mark_diagrams: vi.fn()
 }))
 
-vi.mock('@/utils/vault-items', async import_original => {
-  const actual = await import_original()
-  return {
-    ...actual,
-    read_note: html =>
-      html.includes('SAVED_PAGE')
-        ? { text: PAGE.replace('Blog', 'Saved blog') }
-        : actual.read_note(html)
-  }
-})
-
 import Dashboard from '@/views/Dashboard.vue'
 import { chat_discuss } from '@/utils/chat-discuss'
 import { use_home_view } from '@/use/home-view'
@@ -45,7 +34,7 @@ const PAGE = `<!doctype html><html itemtype="https://schema.org/WebPage"><body><
       <header><h2 itemprop="name"><a href="/vault/+1/projects/1">Blog</a></h2></header>
       <p itemprop="nextItem"><strong>b2</strong> Publish the draft</p>
       <ul><li itemprop="citation"><a href="/vault/+1/sources/1" itemprop="name">Hugo</a></li></ul>
-      <footer><button type="button" data-action="discuss">Discuss</button></footer>
+      <footer><button type="button" data-action="discuss">Discuss</button> <button type="button" data-action="recall">Where was I?</button></footer>
     </article>
   </section>
 </main></body></html>`
@@ -72,9 +61,10 @@ describe('@/views/Dashboard', () => {
     vi.stubGlobal('fetch', fetch)
     const page = at_page()
     await flush_promises()
-    expect(fetch).toHaveBeenCalledWith('/local/dashboard', {
-      cache: 'no-store'
-    })
+    expect(fetch).toHaveBeenCalledWith(
+      '/v1/dashboard',
+      expect.objectContaining({ cache: 'no-store' })
+    )
     const plan = page.get('article[itemtype$="/Plan"]')
     expect(plan.get('h2').text()).toBe('Blog')
     expect(plan.get('[itemprop="nextItem"]').text()).toContain(
@@ -97,6 +87,19 @@ describe('@/views/Dashboard', () => {
       `About "Blog" (${location.origin}/vault/+1/projects/1): `
     )
     expect(use_home_view().shows.value.chat).toBe(true)
+  })
+
+  it('Where was I? asks chat to search past sessions for the plan', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, text: async () => PAGE }))
+    )
+    const page = at_page()
+    await flush_promises()
+    await page.get('[data-action="recall"]').trigger('click')
+    expect(chat_discuss.value).toBe(
+      `Where did we leave "Blog" (${location.origin}/vault/+1/projects/1)? Search past sessions with remember, then name the next step.`
+    )
   })
 
   it('files a clipping inside the waiting card and shows the next', async () => {
@@ -155,7 +158,7 @@ describe('@/views/Dashboard', () => {
     const guess = card().get('button[data-guess]')
     expect(guess.text()).toContain('AI/News')
     expect(guess.text()).toContain("Jev's pick 72%")
-    expect(guess.text()).toContain('with Ollama')
+    expect(guess.text()).not.toContain('with Ollama')
     expect(card().find('select').exists()).toBe(false)
     await card().get('nav[aria-label="Another folder"] button').trigger('click')
     const area = card()
@@ -185,22 +188,16 @@ describe('@/views/Dashboard', () => {
     expect(card().text()).toContain('AI/News')
   })
 
-  it('falls back to the saved dashboard page outside the Mac', async () => {
+  it('loads the dashboard from sync on production', async () => {
     const fetch = vi.fn(async url => {
-      if (url === '/local/dashboard')
-        return {
-          ok: true,
-          status: 200,
-          text: async () => '<html><body>app shell</body></html>'
-        }
-      if (String(url).startsWith('/v1/vault/note'))
-        return { ok: true, status: 200, text: async () => 'SAVED_PAGE' }
+      if (url === '/v1/dashboard')
+        return { ok: true, status: 200, text: async () => PAGE }
       return { ok: true, status: 200, text: async () => '' }
     })
     vi.stubGlobal('fetch', fetch)
     const page = at_page()
     await flush_promises()
-    expect(page.get('article[itemtype$="/Plan"] h2').text()).toBe('Saved blog')
+    expect(page.get('article[itemtype$="/Plan"] h2').text()).toBe('Blog')
   })
 
   it('says when the dashboard will not load', async () => {

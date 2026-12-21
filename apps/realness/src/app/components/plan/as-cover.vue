@@ -1,6 +1,7 @@
 <template>
   <article
     ref="article"
+    tabindex="-1"
     :data-area="plan.area"
     itemscope
     itemtype="http://schema.org/BlogPosting">

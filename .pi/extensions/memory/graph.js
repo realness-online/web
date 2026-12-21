@@ -7,7 +7,8 @@
  * rebuild from them.
  */
 import { existsSync as exists_sync, readdirSync as readdir_sync, readFileSync as read_file_sync } from 'node:fs'
-import { basename, dirname, join, relative } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
+import { gunzipSync as gunzip_sync } from 'node:zlib'
 
 /** @typedef {{ id: string; kind: string; label: string; file?: string }} GraphNode */
 /** @typedef {{ from: string; to: string; kind: string; label?: string; ts?: string }} GraphLink */
@@ -159,7 +160,7 @@ const all_plans = root => {
   return { nodes: graphs.flatMap(g => g.nodes), edges: graphs.flatMap(g => g.edges) }
 }
 
-const note_folders = root => [join(root, 'vault/Resources'), join(root, 'vault/Clippings')]
+const note_folders = root => [join(root, 'vault/Resources'), join(root, 'vault/Clippings'), join(root, 'vault/Areas')]
 
 const note_paths = root =>
   note_folders(root)
@@ -261,6 +262,21 @@ const touch_phrase = file => {
 }
 
 /**
+ * The itemid of a session page, or `session:<id>` when no page carries one.
+ * @param {string} root
+ * @param {string} file
+ * @param {string} id
+ */
+const session_itemid = (root, file, id) => {
+  const path = isAbsolute(file) ? file : join(root, file)
+  if (!/\.html(?:\.gz)?$/.test(path) || !exists_sync(path)) return `session:${id}`
+  const raw = read_file_sync(path)
+  const text = (path.endsWith('.gz') ? gunzip_sync(raw) : raw).toString('utf8')
+  const tag = text.match(/<article\b[^>]*itemtype="\/sessions\/session"[^>]*>/)?.[0]
+  return tag?.match(/itemid="([^"]+)"/)?.[1] ?? `session:${id}`
+}
+
+/**
  * Fill the graph tables: plans, nodes, gates, and a session-to-plan link for
  * each plan a session's turns touched.
  * @param {import('node:sqlite').DatabaseSync} db
@@ -290,7 +306,12 @@ export const build_graph = (db, root, { after_rowid = 0 } = {}) => {
           AND rowid > ? AND (${patterns.map(() => 'text LIKE ?').join(' OR ')}) GROUP BY session_id`)
         .all(touch_phrase(plan.file), after_rowid, ...patterns)
       for (const r of rows) {
-        const from = `session:${r.session_id}`
+        const from = session_itemid(root, String(r.session_file), String(r.session_id))
+        const legacy = `session:${r.session_id}`
+        if (from !== legacy) {
+          db.prepare('DELETE FROM graph_link WHERE from_id = ?').run(legacy)
+          db.prepare('DELETE FROM graph_node WHERE id = ?').run(legacy)
+        }
         add_node.run(from, 'session', String(r.session_file), null)
         drop_links.run(from, plan.id)
         add_link.run(from, plan.id, 'touched', `${r.turns} turns`, String(r.last))
@@ -514,7 +535,8 @@ export const unwritten_decisions = (db, plan, { limit = 10 } = {}) => {
   const rows = /** @type {Array<{ ts: string; text: string; file: string }>} */ (
     db
       .prepare(`SELECT t.ts, t.text, n.label AS file FROM turn t
-        JOIN graph_link l ON l.from_id = 'session:' || t.session_id AND l.kind = 'touched' AND l.to_id = ?
+        JOIN graph_link l ON (l.from_id = 'session:' || t.session_id OR l.from_id LIKE '%/sessions/' || t.session_id)
+          AND l.kind = 'touched' AND l.to_id = ?
         JOIN graph_node n ON n.id = l.from_id
         ORDER BY t.ts DESC`)
       .all(plan)

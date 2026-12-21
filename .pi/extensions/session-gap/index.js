@@ -59,8 +59,7 @@ export const gap_note = (entries, file) => {
   const when = messages.at(-1)?.timestamp ?? 'unknown'
   const lines = [
     `This session continues ${file ?? 'an unsaved session'}, last active ${when}.`,
-    'Read vault/Projects/graph-memory/where-we-were.html first: it lists open plans, their next node, and where the work stands.',
-    'Use the remember tool to look back at it or older sessions.'
+    'Use the remember tool first to find where the work stands: search the last request, or the project it names.'
   ]
   if (last_user) lines.push(`Last request: ${clip(text_of(last_user.message))}`)
   if (last_reply) lines.push(`Last reply: ${clip(text_of(last_reply.message))}`)

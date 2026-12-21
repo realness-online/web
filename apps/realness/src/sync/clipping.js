@@ -107,27 +107,34 @@ export const clip_excerpt = text => {
 }
 
 const SAMPLES = 3
+const TOPS = ['Resources', 'Areas']
 
-/** Resource folders with notes, each with a few note titles that live there. */
+/** Resource folders with notes, and each top Area folder, each with a few note titles that live there. */
 export const folder_samples = async (storage, owner) => {
-  const prefix = `people/${owner}/vault/Resources/`
-  const files = await storage.walk(prefix)
   const folders = new Map()
-  for (const key of Object.keys(files).sort()) {
-    if (!key.endsWith('.md')) continue
-    const folder = dirname(key)
-    if (!folder || folder === '.') continue
-    if (folder.split('/').some(part => part.startsWith('.'))) continue
-    const name = `Resources/${folder}`
-    if (!folders.has(name)) folders.set(name, [])
-    const title = basename(key, '.md')
-    const samples = folders.get(name)
-    if (!title.startsWith(':') && samples.length < SAMPLES) samples.push(title)
+  const walks = await Promise.all(
+    TOPS.map(top => storage.walk(`people/${owner}/vault/${top}/`))
+  )
+  for (const [at, top] of TOPS.entries()) {
+    const files = walks[at]
+    for (const key of Object.keys(files).sort()) {
+      if (!key.endsWith('.md')) continue
+      const folder = dirname(key)
+      if (!folder || folder === '.') continue
+      if (folder.split('/').some(part => part.startsWith('.'))) continue
+      const name =
+        top === 'Areas' ? `Areas/${folder.split('/')[0]}` : `${top}/${folder}`
+      if (!folders.has(name)) folders.set(name, [])
+      const title = basename(key, '.md')
+      const samples = folders.get(name)
+      if (!title.startsWith(':') && samples.length < SAMPLES)
+        samples.push(title)
+    }
   }
   return new Map([...folders].sort(([a], [b]) => a.localeCompare(b)))
 }
 
-/** Resource folders with at least one note directly inside them. */
+/** Resource folders with notes in them, and the top folders of Areas. */
 export const resource_folders = async (storage, owner) => [
   ...(await folder_samples(storage, owner)).keys()
 ]
@@ -211,13 +218,13 @@ export const file_clipping = async ({
     fail(HTTP.BAD_REQUEST, 'Choose a clipping in Clippings/')
   if (
     typeof folder !== 'string' ||
-    !/^Resources\/[^/]+(?:\/[^/]+)*$/.test(folder) ||
+    !/^(?:Resources\/[^/]+(?:\/[^/]+)*|Areas\/[^/]+)$/.test(folder) ||
     folder.split('/').includes('..')
   )
-    fail(HTTP.BAD_REQUEST, 'Choose a folder under Resources/')
+    fail(HTTP.BAD_REQUEST, 'Choose a folder under Resources/ or Areas/')
   const folders = await resource_folders(storage, owner)
   if (!folders.includes(folder))
-    fail(HTTP.BAD_REQUEST, 'That folder is not in Resources/')
+    fail(HTTP.BAD_REQUEST, 'That folder is not in Resources/ or Areas/')
   const source_key = vault_key(owner, path)
   const found = await storage.get(source_key)
   if (!found) fail(HTTP.NOT_FOUND, 'That clipping is not there any more')
@@ -248,10 +255,10 @@ export const file_clipping = async ({
 export const unfile_clipping = async ({ storage, owner, path }) => {
   if (
     typeof path !== 'string' ||
-    !/^Resources\/[^/]+(?:\/[^/]+)*\/[^/]+\.md$/.test(path) ||
+    !/^(?:Resources|Areas)\/[^/]+(?:\/[^/]+)*\/[^/]+\.md$/.test(path) ||
     path.split('/').includes('..')
   )
-    fail(HTTP.BAD_REQUEST, 'Choose a filed clipping in Resources/')
+    fail(HTTP.BAD_REQUEST, 'Choose a filed clipping in Resources/ or Areas/')
   const source_key = vault_key(owner, path)
   const found = await storage.get(source_key)
   if (!found) fail(HTTP.NOT_FOUND, 'That clipping is not there any more')

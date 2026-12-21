@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { start_actor } from '@/utils/gate'
+import { start_actor, wake_halo } from '@/utils/gate'
 import { readable_error } from '@/utils/chat'
 
 const NOT_FOUND = 404
@@ -34,12 +34,20 @@ export const use_actor_startup = (
   const progress = ref(/** @type {any} */ (null))
   const finding = ref(false)
   const problem = ref('')
+  const sleeping = ref(false)
   /** @type {AbortController | null} */
   let controller = null
   /** @type {Promise<any> | null} */
   let pending = null
   let stopped = false
   let completed = false
+
+  /** The person typed while sleeping: wake the halo, then prepare as usual. */
+  const wake = async () => {
+    sleeping.value = false
+    await wake_halo(user.value)
+    return prepare()
+  }
 
   /** @param {string} [asked] */
   const prepare = asked => {
@@ -87,6 +95,10 @@ export const use_actor_startup = (
           problem.value = ''
           return ready
         } catch (error) {
+          if (error.sleeping) {
+            sleeping.value = true
+            throw error
+          }
           if (error.status !== UNAVAILABLE || observing.signal.aborted)
             throw error
           problem.value = readable_error(error.message)
@@ -119,7 +131,7 @@ export const use_actor_startup = (
         startup_id.value = ready.startup_id
         return ready
       } catch (error) {
-        if (!stopped && !observing.signal.aborted) {
+        if (!stopped && !observing.signal.aborted && !error.sleeping) {
           problem.value = readable_error(error.message)
           if (failed) startup_id.value = null
         }
@@ -142,7 +154,9 @@ export const use_actor_startup = (
     progress,
     finding,
     problem,
+    sleeping,
     prepare,
+    wake,
     stop() {
       stopped = true
       controller?.abort()

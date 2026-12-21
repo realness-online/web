@@ -27,7 +27,7 @@
     set_working: inject('set_working', () => {}),
     on_event: event => page_start.stage(event)
   })
-  const { actor, problem, finding, progress, startup_id } = startup
+  const { actor, problem, finding, progress, startup_id, sleeping } = startup
   /** A plan's chat link follows its actor's Pi; the terminal page once its actor is ready. */
   const follows_actor = computed(
     () =>
@@ -72,6 +72,11 @@
   const find_actor = async () => {
     if (actor.value || finding.value || !current_user.value) return
     await startup.prepare(requested_actor).catch(() => {})
+  }
+
+  /** The person typed in a sleeping terminal: wake the halo and find the actor. */
+  const wake = async () => {
+    await startup.wake().catch(() => {})
   }
 
   /**
@@ -151,10 +156,12 @@
   </as-panel>
   <as-tui
     :actor="actor"
+    :sleeping="sleeping"
     :finding="finding"
     :problem="problem"
     :progress="progress"
-    @retry="find_actor">
+    @retry="find_actor"
+    @wake="wake">
     <site-nav v-if="route?.path === '/terminal'" />
     <as-chat-toggle v-else />
   </as-tui>

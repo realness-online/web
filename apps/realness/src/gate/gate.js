@@ -238,6 +238,7 @@ const forward = (
  *   secret: string,
  *   origins: string[],
  *   wake?: (options?: { watch?: (event: object) => void }) => Promise<void>,
+ *   parked?: (() => Promise<boolean>) & { reset?: () => void },
  *   log?: (line: string) => void,
  *   views?: ReturnType<typeof make_views>,
  *   unreachable?: () => string,
@@ -250,6 +251,7 @@ export const make_gate = ({
   secret,
   origins,
   wake = async () => {},
+  parked = () => Promise.resolve(false),
   log = console.info,
   views = make_views(),
   unreachable = () => 'halo unreachable',
@@ -259,6 +261,39 @@ export const make_gate = ({
     response
       .writeHead(status, { 'content-type': 'text/plain; charset=utf-8' })
       .end(text)
+  const is_parked = () => parked().catch(() => false)
+  /** The person typed in a sleeping terminal: wake the halo and say it is up. */
+  const wake_route = async (request, response, path) => {
+    if (request.method !== 'POST' || path !== '/v1/wake') return false
+    try {
+      await wake()
+    } catch (error) {
+      wake_failed(response, error)
+      return true
+    }
+    parked.reset?.()
+    plain(response, HTTP.OK, 'awake\n')
+    return true
+  }
+  /** A parked halo answers startup with a sleep notice, so opening the terminal does not wake it. */
+  const sleep_notice = response => {
+    response.writeHead(HTTP.OK, NDJSON)
+    response.write(record({ type: 'halo-sleeping' }))
+    return response.end()
+  }
+  /** Startup progress shows the wake as its first stage; other calls just wait. */
+  const startup_watch = response => event => {
+    if (!response.headersSent) response.writeHead(HTTP.OK, NDJSON)
+    response.write(record({ type: 'startup-stage', source: 'gate', ...event }))
+  }
+  /** The gate could not wake the halo: a streaming reply says so as a record. */
+  const wake_failed = (response, error) => {
+    log(`gate: wake failed: ${error.message}`)
+    if (response.headersSent)
+      return response.end(record({ type: 'error', text: error.message }))
+    response.setHeader('retry-after', String(RETRY_AFTER_S))
+    return plain(response, HTTP.UNAVAILABLE, `${error.message}\n`)
+  }
   const server = create_server(async (request, response) => {
     if (answer_release(request, response)) return
     const path = new URL(request.url ?? '/', 'http://gate').pathname
@@ -285,16 +320,10 @@ export const make_gate = ({
     }
     if (path === '/v1/view' || path === '/v1/view/claim')
       return view_route(views, path, request, response, who.phone)
+    if (await wake_route(request, response, path)) return
     const streaming = request.method === 'POST' && path === '/v1/startup'
-    /** Startup progress shows the wake as its first stage; other calls just wait. */
-    const watch = streaming
-      ? event => {
-          if (!response.headersSent) response.writeHead(HTTP.OK, NDJSON)
-          response.write(
-            record({ type: 'startup-stage', source: 'gate', ...event })
-          )
-        }
-      : undefined
+    if (streaming && (await is_parked())) return sleep_notice(response)
+    const watch = streaming ? startup_watch(response) : undefined
     const named = /^\/v1\/actors\/([^/]+)(?:\/|$)/.exec(path)?.[1]
     if (
       named &&
@@ -304,11 +333,7 @@ export const make_gate = ({
     try {
       await wake({ watch })
     } catch (error) {
-      log(`gate: wake failed: ${error.message}`)
-      if (response.headersSent)
-        return response.end(record({ type: 'error', text: error.message }))
-      response.setHeader('retry-after', String(RETRY_AFTER_S))
-      return plain(response, HTTP.UNAVAILABLE, `${error.message}\n`)
+      return wake_failed(response, error)
     }
     const actor = named
     try {

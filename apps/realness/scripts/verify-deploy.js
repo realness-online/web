@@ -153,6 +153,7 @@ const server_error = 500
 const retry_attempts = 5
 const retry_base_ms = 2000
 const ms_per_second = 1000
+const UNAUTHORIZED = 401
 
 /**
  * A freshly published asset 404s until GitHub propagates it; a 5xx is the CDN
@@ -298,6 +299,23 @@ export const settled = async (items, check, settle, wait = sleep) => {
   return items.map(item => results.get(item))
 }
 
+/** The dashboard route answers signed-out callers with 401 when it is live. */
+export const probe_dashboard = async (base_url, fetch_impl = fetch) => {
+  try {
+    const response = await fetch_impl(`${base_url}/v1/dashboard`, {
+      cache: 'no-store'
+    })
+    return response.status === UNAUTHORIZED
+      ? { ok: true, message: `HTTP ${UNAUTHORIZED}` }
+      : { ok: false, message: `/v1/dashboard HTTP ${response.status}` }
+  } catch (error) {
+    return {
+      ok: false,
+      message: `/v1/dashboard ${String(error?.message ?? error)}`
+    }
+  }
+}
+
 /** sync, proxy, and gate: each running stamp against this checkout's staged one. */
 export const verify_services = async ({
   services = SERVICES,
@@ -337,10 +355,17 @@ export const verify_services = async ({
       if (!response.ok)
         return { service, ok: false, message: `HTTP ${response.status}` }
       const got = await response.json()
+      const match =
+        got.version === expected.version && got.bundle === expected.bundle
+      const message = `expected ${expected.version} ${expected.bundle}\n  actual   ${got.version} ${got.bundle}`
+      if (!match || service !== 'sync') return { service, ok: match, message }
+      const dashboard = await probe_dashboard(urls[`${service}_url`])
       return {
         service,
-        ok: got.version === expected.version && got.bundle === expected.bundle,
-        message: `expected ${expected.version} ${expected.bundle}\n  actual   ${got.version} ${got.bundle}`
+        ok: dashboard.ok,
+        message: dashboard.ok
+          ? message
+          : `${message}\n  dashboard ${dashboard.message}`
       }
     } catch (error) {
       return { service, ok: false, message: String(error?.message ?? error) }

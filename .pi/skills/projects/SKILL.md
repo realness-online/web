@@ -184,7 +184,7 @@ node leaves `active`.
   classDef place fill:none,stroke:#525252,stroke-dasharray:3 3;
 ```
 
-`.pi/bin/projects/plan-shape.js` accepts only these lines.
+`.pi/bin/plans/plan-shape.js` accepts only these lines.
 
 Prose around a graphic:
 
@@ -196,7 +196,7 @@ Prose around a graphic:
 
 ASCII only for a throwaway sketch that will never persist.
 
-`.pi/bin/projects/plan-shape.js` checks these rules and runs in `npm run check`.
+`.pi/bin/plans/plan-shape.js` checks these rules and runs in `npm run check`.
 
 ### Project file shape
 
@@ -362,6 +362,12 @@ on the cheap model never switches back on its own. A failed spec, a cheap-model
 error, or a gate stops the work; Scott types `/prewalk next` for a fresh session
 on the right model, which reads the project and asks `remember` for the old
 session. Scott saying he is lost brings the frontier model back at once.
+
+A gate node in the DAG opens only through the `approve_gate` tool, after Scott
+says yes, the same path as the dashboard's Approve button. It marks the gate
+done in the graph and the table and writes its Decisions line, and it refuses
+while work before the gate is open. The plan checker notes a done gate with
+no dated decision line; add one if you know when.
 
 A session binds by `/projects <name>`, an edit to the project, or a read of an
 approved project with an active node. Before the first node, check for the

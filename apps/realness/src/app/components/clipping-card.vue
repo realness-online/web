@@ -115,15 +115,10 @@
 
   const answers = item => {
     const choices = picks(item).map(folder => {
-      const samples_here = samples.value.get(folder) ?? []
-      const note = [
+      const note =
         folder === item.folder && item.confidence
           ? `Jev's pick ${Math.round(item.confidence * PERCENT)}%`
-          : '',
-        samples_here.length ? `with ${samples_here.join(', ')}` : ''
-      ]
-        .filter(Boolean)
-        .join(' ')
+          : ''
       return {
         value: folder,
         label: short(folder),
@@ -144,13 +139,14 @@
     return choices
   }
 
-  const area_of = folder => folder.split('/')[1] ?? ''
+  const area_of = folder =>
+    folder.startsWith('Areas/') ? 'Areas' : (folder.split('/')[1] ?? '')
   const areas = computed(() => [...new Set(folders.value.map(area_of))])
   const area_folders = computed(() =>
     folders.value.filter(folder => area_of(folder) === open_area.value)
   )
 
-  const short = folder => folder.replace(/^Resources\//, '')
+  const short = folder => folder.replace(/^(?:Resources|Areas)\//, '')
 
   const auth = async () => {
     const token = await settled_token()
@@ -219,6 +215,17 @@
 <style lang="stylus">
   article[aria-label='Dashboard'] > section > article[data-kind='waiting'] {
     [itemprop='itemListElement'] {
+      transition: opacity 0.25s ease-out, translate 0.25s ease-out;
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 calc(var(--base-line) / 2);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+
       display: flex;
       flex-direction: column;
       gap: calc(var(--base-line) / 3);
@@ -243,8 +250,8 @@
 
       h3 {
         margin: 0;
-        font-size: 1rem;
-        line-height: 1.3;
+        font-size: 1.375rem;
+        line-height: 1.25;
       }
 
       p {

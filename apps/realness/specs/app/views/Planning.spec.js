@@ -552,6 +552,100 @@ describe('@/views/Planning', () => {
     ])
   })
 
+  it('switches the view and remembers it with arrow keys on the slider', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    const slider = page.get('fieldset[aria-label="Plan view"]')
+    await slider
+      .get('[data-view="dashboard"]')
+      .trigger('keydown', { key: 'ArrowRight' })
+    await flush_promises()
+    expect(slider.attributes('data-view')).toBe('work')
+    expect(plan_view.value).toBe('work')
+    await slider
+      .get('[data-view="work"]')
+      .trigger('keydown', { key: 'ArrowLeft' })
+    await flush_promises()
+    expect(slider.attributes('data-view')).toBe('dashboard')
+    expect(plan_view.value).toBe('dashboard')
+  })
+
+  it('switches the view with left and right arrows anywhere on the page', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await flush_promises()
+    expect(
+      page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('work')
+    expect(plan_view.value).toBe('work')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+    await flush_promises()
+    expect(
+      page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('dashboard')
+    expect(plan_view.value).toBe('dashboard')
+  })
+
+  it('sends the first Tab to the first visible card for a view', async () => {
+    at('?work', 'work')
+    respond([{ ...PLACED[0], archived: true }, PLACED[1], PLACED[2]])
+    const page = mount(Planning, {
+      attachTo: document.body,
+      global: { stubs: { 'router-link': router_link_stub } }
+    })
+    await flush_promises()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    const event = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      cancelable: true,
+      bubbles: true
+    })
+    window.dispatchEvent(event)
+    const first = page.get(
+      'section[itemprop="hasPart"] > article:not([hidden])'
+    ).element
+    expect(focus.mock.contexts[0]).toBe(first)
+    expect(first.getAttribute('tabindex')).toBe('-1')
+    expect(event.defaultPrevented).toBe(true)
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+    first.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true
+      })
+    )
+    expect(click).toHaveBeenCalled()
+  })
+
+  it('sends Tab from the view slider to the first card too', async () => {
+    at('', 'story')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    const slider_link = page.get('[data-view="story"]').element
+    slider_link.focus()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        cancelable: true,
+        bubbles: true
+      })
+    )
+    const first = page.get(
+      'section[itemprop="hasPart"] > article:not([hidden])'
+    ).element
+    expect(focus.mock.contexts[0]).toBe(first)
+  })
+
   it('remembers the view a person picks and opens on it next time', async () => {
     at('', 'dashboard')
     respond(PLACED)

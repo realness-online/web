@@ -125,6 +125,37 @@ describe('terminal reconnects', () => {
       expect(sockets[1].sent.some(line => line.op === 'data')).toBe(true)
     })
 
+    it('a parked terminal shows the notice, dials nothing, and resumes after the wake', async () => {
+      const sockets = []
+      const open = vi.fn(async () => {
+        const socket = new WebSocket('wss://gate/pty')
+        socket.readyState = 1
+        sockets.push(socket)
+        return socket
+      })
+      const on_wake = vi.fn()
+      const terminal = await mount(env.stage, {
+        ...mount_options,
+        actor: 'a1',
+        open,
+        sleeping: true,
+        on_wake
+      })
+      await new Promise(resolve => setImmediate(resolve))
+      env.paint()
+      expect(env.output.textContent).toContain('Halo sleeping')
+      expect(open).not.toHaveBeenCalled()
+      env.focus()
+      env.fire('keydown', { key: 'a', code: 'KeyA', preventDefault() {} })
+      expect(on_wake).toHaveBeenCalledTimes(1)
+      expect(open).not.toHaveBeenCalled()
+      terminal.resume()
+      await new Promise(resolve => setImmediate(resolve))
+      expect(open).toHaveBeenCalledTimes(1)
+      sockets[0].close()
+      terminal.close()
+    })
+
     it('never opens a second socket while one is opening or open', async () => {
       let finish
       const open = vi

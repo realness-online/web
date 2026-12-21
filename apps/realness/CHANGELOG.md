@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Dashboard reaches production** - Sync serves the dashboard, gate decisions, and clipping filing from each person's vault, and the dashboard builds on open.
+- **Cards and gates** - Gate cards ask for an explicit approval, Discuss opens chat, and one approval path serves the dashboard and tools. Mobile tables stack as labelled rows.
+- **Chat finds your vault** - Remember and vault searches read the person's cloud vault and index on sync. Chat stops sending duplicate messages.
+- **A graph per vault** - Each vault and org gets its own Relate graph with a shared change log. Sync applies each change without a full rebuild, and clippings, sessions, and sources keep stable itemids.
+- **Vault keyboard navigation** - Arrow keys move through vault items, and a gate card stays an explicit approval barrier.
+- **Local stack and Lima halo** - `npm run local` and halo startup work again, with config paths and startup checks fixed.
+- **Terminal reconnect** - Pressing a key in a sleeping terminal starts its actor again.
+- **Release check catches a missing dashboard** - `verify-deploy --services` now fails when `/v1/dashboard` is not live.
+
 ## v3.2.1 - 2026-12-21
 
 - **Project addresses** - Project links and itemids move from `/plans/` to `/projects/`, with no redirect. The `/projects` skill replaces `/planning`.

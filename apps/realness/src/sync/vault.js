@@ -228,6 +228,28 @@ const plan_read = async (source, path) => {
 }
 
 /**
+ * Notes that match a word-index query, best first.
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {string} match
+ * @param {number} limit
+ */
+const search_notes = (db, match, limit) =>
+  db
+    .prepare(
+      `SELECT n.path, n.title, snippet(note_fts, 1, ?, ?, ' ... ', 24) AS snippet
+       FROM note_fts JOIN note n ON n.rowid = note_fts.rowid
+       WHERE note_fts MATCH ? ORDER BY bm25(note_fts, 4.0, 1.0) LIMIT ?`
+    )
+    .all(OPEN, CLOSE, match, Math.min(LIMIT_MAX, Math.max(1, limit)))
+    .map(row => ({
+      path: String(row.path),
+      title: String(row.title),
+      text: String(row.snippet ?? '')
+        .replaceAll(OPEN, '**')
+        .replaceAll(CLOSE, '**')
+    }))
+
+/**
  * The vault door sync serves at `/v1/vault/`.
  * @param {{ source: import('./vault-source.js').VaultSource | null, owner: string | null, dir?: string | null, artifacts?: string | null, cache?: { read: () => Promise<Map<string, string> | null>, write: (entries: { itemid: string, path: string }[]) => Promise<void>, changed: () => void } | null }} config
  */
@@ -281,21 +303,7 @@ export const vault_door = ({
     async search(query, limit = LIMIT_DEFAULT) {
       const match = to_match(query)
       const index = match ? await indexed() : null
-      if (!index) return []
-      return index.db
-        .prepare(
-          `SELECT n.path, n.title, snippet(note_fts, 1, ?, ?, ' ... ', 24) AS snippet
-           FROM note_fts JOIN note n ON n.rowid = note_fts.rowid
-           WHERE note_fts MATCH ? ORDER BY bm25(note_fts, 4.0, 1.0) LIMIT ?`
-        )
-        .all(OPEN, CLOSE, match, Math.min(LIMIT_MAX, Math.max(1, limit)))
-        .map(row => ({
-          path: String(row.path),
-          title: String(row.title),
-          text: String(row.snippet ?? '')
-            .replaceAll(OPEN, '**')
-            .replaceAll(CLOSE, '**')
-        }))
+      return index && match ? search_notes(index.db, match, limit) : []
     },
     plans: async () => (source ? await plan_list(source) : []),
     /** @param {unknown} path */
@@ -361,6 +369,23 @@ export const vault_door = ({
         .sort((a, b) => a.title.localeCompare(b.title))
     },
     ...artifact_readers(artifacts),
+    /**
+     * Every note in the vault, with its last change time, for the dashboard.
+     * @returns {Promise<{ path: string, text: string, changed: string }[]>}
+     */
+    async entries() {
+      const index = await indexed()
+      if (!index) return []
+      const listed = index.files()
+      return index.db
+        .prepare('SELECT path, text FROM note')
+        .all()
+        .map(row => ({
+          path: String(row.path),
+          text: String(row.text),
+          changed: listed[String(row.path)]?.updated ?? ''
+        }))
+    },
     /**
      * One file's text, or null when the path is not one the door reads.
      * @param {unknown} path

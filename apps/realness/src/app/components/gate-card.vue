@@ -11,14 +11,15 @@
     :done="(_value, gate) => `Approved ${gate.plan} ${gate.id}`"
     :left="left"
     empty="No gates waiting."
-    @answered="on_answered">
+    @answered="on_answered"
+    @discuss="on_discuss">
     <template #item="{ item }">
       <section
         class="gate"
         itemprop="itemListElement"
         itemscope
         itemtype="/Gate"
-        :itemid="`/gates/${item.id}`">
+        :itemid="item.address">
         <h3>
           <a v-if="item.itemid" :href="`/vault${item.itemid}`" itemprop="name">
             {{ item.plan }}
@@ -52,6 +53,10 @@
 
 <script setup>
   import QuestionCard from '@/components/question-card.vue'
+  import { settled_token } from '@/utils/settled-user'
+  import { discuss_item } from '@/utils/chat-discuss'
+  import { use_home_view } from '@/use/home-view'
+  import { read_items } from '#root/lib/items.js'
   import { computed, onMounted as on_mounted, ref } from 'vue'
 
   const loaded = ref(false)
@@ -64,52 +69,58 @@
       : `${n} gate${n === 1 ? '' : 's'} ${n === 1 ? 'needs' : 'need'} you`
   const answers = () => [{ value: 'approve', label: 'Approve', guess: true }]
 
+  const auth = async () => {
+    const token = await settled_token()
+    return token ? { authorization: `Bearer ${token}` } : {}
+  }
+
   const load = async () => {
-    const response = await fetch('/local/gates', { cache: 'no-store' })
+    const response = await fetch('/v1/gates', {
+      cache: 'no-store',
+      headers: await auth()
+    })
     if (!response.ok) return
-    const page = new DOMParser().parseFromString(
-      await response.text(),
-      'text/html'
-    )
-    queue.value = [...page.querySelectorAll('article[data-file]')].map(
-      article => ({
-        file: article.getAttribute('data-file'),
-        id: article.getAttribute('data-id'),
-        plan:
-          article.querySelector('[itemprop="name"]')?.textContent.trim() ?? '',
-        goal:
-          article
-            .querySelector('[itemprop="description"]')
-            ?.textContent.trim() ?? '',
-        done_when:
-          article.querySelector('[itemprop="text"]')?.textContent.trim() ?? '',
-        itemid: article.getAttribute('data-itemid') ?? '',
-        description:
-          article.querySelector('[itemprop="about"]')?.textContent.trim() ?? '',
-        before: (article.getAttribute('data-before') ?? '')
-          .split(' | ')
-          .filter(Boolean),
-        after: (article.getAttribute('data-after') ?? '')
-          .split(' | ')
-          .filter(Boolean)
-      })
-    )
+    const list = gate => (gate ?? '').split(' | ').filter(Boolean)
+    queue.value = read_items(await response.text(), 'Gate').map(gate => {
+      const itemid = gate.plan?.replace(/^\/vault/, '') ?? ''
+      return {
+        file: gate.file,
+        id: gate.alternateName,
+        plan: gate.name,
+        goal: gate.description ?? '',
+        done_when: gate.text ?? '',
+        itemid,
+        address: `${itemid || gate.file}#${gate.alternateName}`,
+        description: gate.about ?? '',
+        before: list(gate.before),
+        after: list(gate.after)
+      }
+    })
     loaded.value = true
   }
 
   const post = async (url, gate) => {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(await auth()) },
       body: JSON.stringify({ file: gate.file, id: gate.id })
     })
     if (!response.ok)
       throw new Error((await response.text()) || 'That gate did not save.')
   }
 
-  const approve = (gate, value) => post('/local/gates/answer', gate)
-  const undo = (gate, value) => post('/local/gates/undo', gate)
+  const approve = (gate, value) => post('/v1/gates/answer', gate)
+  const undo = (gate, value) => post('/v1/gates/undo', gate)
   const on_answered = () => {}
+
+  const on_discuss = gate => {
+    const link = gate.itemid
+      ? new URL(`/vault${gate.itemid}`, location.origin).href
+      : ''
+    discuss_item(`${gate.plan} · ${gate.id}`, link)
+    const { shows, toggle_chat } = use_home_view()
+    if (!shows.value.chat) toggle_chat()
+  }
 
   on_mounted(load)
 </script>

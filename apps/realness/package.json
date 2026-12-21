@@ -49,6 +49,10 @@
       "browser": null,
       "node": "./src/dashboard/activity.js"
     },
+    "./dashboard/gates": {
+      "browser": null,
+      "node": "./src/dashboard/gates.js"
+    },
     "./publish/view": "./src/publish/view.js",
     "./files/target": {
       "browser": null,

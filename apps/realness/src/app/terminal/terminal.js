@@ -214,25 +214,24 @@ const write_output = ({ state, term, encoder }, data_b64) => {
  * The terminal's socket. `on_exit` hears the shell's exit code once, when the
  * guest reports it: a shell that exits ends its pane, a dropped socket does not.
  * @param {{ state: any, term: any, encoder: any, canvas: any, status: any, redraw: () => void, set_note: (note: string) => void, on_exit?: ((code: number) => void) | null }} view
- * @param {{ actor: string | null, exec: string | null, base: string, open: ((size: { cols: number, rows: number }) => Promise<any>) | null }} options
+ * @param {{ actor: string | null, exec: string | null, base: string, open: ((size: { cols: number, rows: number }) => Promise<any>) | null, on_wake?: (() => void) | null }} options
  */
 const create_connection = (
   { state, term, encoder, canvas, status, redraw, set_note, on_exit = null },
-  { actor, exec, base, open }
+  { actor, exec, base, open, on_wake = null }
 ) => {
   const send_data = bytes =>
     ws?.send(JSON.stringify({ op: 'data', data_b64: to_base64(bytes) }))
 
   const send = bytes => {
-    if (ws?.readyState === WebSocket.OPEN && !state.sleeping) {
-      send_data(bytes)
-      return
-    }
+    if (ws?.readyState === WebSocket.OPEN && !state.sleeping)
+      return send_data(bytes)
     if (!state.sleeping) return
     state.sleeping = false
     pending.push(bytes)
     status.textContent = 'Waking...'
-    reconnect()
+    if (on_wake) on_wake()
+    else reconnect()
   }
 
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -308,17 +307,14 @@ const create_connection = (
       attach(socket)
       return
     }
-    let answer
-    try {
-      answer = await request_ticket(base, actor)
-    } catch {
+    const answer = await request_ticket(base, actor).catch(() => null)
+    if (!answer) {
       state.closed = true
       retry()
       return
     }
     if (answer.denied) {
-      state.closed = true
-      state.exited = true
+      state.closed = state.exited = true
       set_note('Sign in through Realness to reconnect')
       return
     }
@@ -344,9 +340,9 @@ const create_connection = (
   const on_message = event => {
     const message = JSON.parse(event.data)
     if (message.op === 'sleep') {
-      state.sleeping = true
       clearTimeout(retry_timer)
       retries = 0
+      state.sleeping = true
       ws?.close()
       redraw()
       return
@@ -387,7 +383,7 @@ const create_connection = (
     retry()
   }
 
-  connect()
+  if (!state.sleeping) connect()
   canvas.addEventListener('click', () => {
     if (!state.taken) return
     state.taken = false
@@ -395,21 +391,23 @@ const create_connection = (
     reconnect()
   })
 
-  /** A background tab's retry timer can be held back for minutes; returning to the tab retries at once. */
-  const on_visible = () => {
-    if (document.visibilityState !== 'visible') return
-    if (state.sleeping || !state.closed || state.exited || state.taken) return
-    reconnect()
-  }
-  document.addEventListener('visibilitychange', on_visible)
-
   return {
     send,
     send_resize,
+    park() {
+      clearTimeout(retry_timer)
+      retries = 0
+      state.sleeping = true
+      redraw()
+    },
+    resume() {
+      state.sleeping = false
+      reconnect()
+    },
+    reconnect,
     close() {
       state.exited = true
       state.closed = true
-      document.removeEventListener('visibilitychange', on_visible)
       clearTimeout(retry_timer)
       ws?.close()
     }
@@ -634,6 +632,8 @@ export const mount = async (
     focus = true,
     open = null,
     on_exit = /** @type {((code: number) => void) | null} */ (null),
+    sleeping = false,
+    on_wake = /** @type {(() => void) | null} */ (null),
     scheme = matchMedia('(prefers-color-scheme: dark)'),
     load_theme = () => realness_theme(scheme.matches ? 'dark' : 'light')
   } = {}
@@ -670,7 +670,7 @@ export const mount = async (
     closed: false,
     exited: false,
     taken: false,
-    sleeping: false,
+    sleeping,
     sel: null
   }
   const term = engine.terminal(state.cols, state.rows)
@@ -692,9 +692,16 @@ export const mount = async (
   })
   const connection = create_connection(
     { state, term, encoder, canvas, status, redraw, set_note, on_exit },
-    { actor, exec, base, open }
+    { actor, exec, base, open, on_wake }
   )
   const { send, send_resize } = connection
+  /** A background tab's retry timer can be held back for minutes; returning to the tab retries at once. */
+  const on_visible = () => {
+    if (document.visibilityState !== 'visible') return
+    if (state.sleeping || !state.closed || state.exited || state.taken) return
+    connection.reconnect()
+  }
+  listen(document, 'visibilitychange', on_visible)
   const selection = bind_selection({
     state,
     term,
@@ -747,6 +754,12 @@ export const mount = async (
   }
   redraw()
   return {
+    park() {
+      connection.park()
+    },
+    resume() {
+      connection.resume()
+    },
     close() {
       state.exited = true
       state.closed = true

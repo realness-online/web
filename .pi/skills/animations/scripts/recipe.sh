@@ -5,13 +5,17 @@ from="${2:-1}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../../.." && pwd)"
 step() { echo "== $1"; }
-saved="$root/vault/Archive/Projects/realness-poster-node/$(basename "$(pwd)")"
+saved="$root/vault/Projects/art-poster-decompression/$(basename "$(pwd)")"
 person="person-boxes.json jev.json names.json person-ways.json person-order.json shadow-boxes.json"
 if [ -d "$saved" ]; then
   for f in $person; do [ -f "$f" ] || [ ! -f "$saved/$f" ] || cp "$saved/$f" .; done
   [ -f masks.npy ] || [ ! -f "$saved/masks.npy.gz" ] || gunzip -c "$saved/masks.npy.gz" > masks.npy
 fi
 from() { [ "$from" -le "$1" ]; }
+paid() {
+  echo "== paid: $1, up to $2 calls"
+  [ "$PAID" = yes ] || { echo "stopped: rerun with PAID=yes after Scott clears it"; exit 4; }
+}
 
 if from 1; then
 step "1 read: render the poster"
@@ -34,6 +38,7 @@ step "4 sort and 5 front-of graph"
 node "$here/labels.js" chrome.png masks.npy names.json jev.json labels
 node "$here/propose.js" "$poster" labels.png labels.json
 node "$here/subject-names.js" "$poster" masks.npy names.json labels.json jev.json
+[ -f shadow-boxes.json ] || paid "shadow boxes, Gemini 2.5 Pro" 1
 [ -f shadow-boxes.json ] || node "$here/shadow-boxes.js" chrome.png labels.json shadow-boxes.json > /dev/null
 node "$here/shadows.js" chrome.png masks.npy names.json labels 0.88 shadow-boxes.json
 node "$here/labels.js" chrome.png masks.npy names.json jev.json labels
@@ -50,6 +55,8 @@ fi
 movers=$(node -e "console.log(Object.keys(JSON.parse(require('fs').readFileSync('person-ways.json', 'utf8'))).join(' '))")
 if from 7; then
 step "7 and 8 hidden parts"
+set -- $movers
+paid "hidden parts and empty street, Nano Banana" $(( $# * 12 ))
 rm -f street.json
 for mover in $movers; do
   rm -f "$mover-whole.json"

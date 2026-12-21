@@ -98,6 +98,13 @@ import {
 } from '#root/src/sync/clipping.js'
 import { timed_steps, timing } from '#root/src/sync/timing.js'
 import {
+  person_approve_gate,
+  person_dashboard,
+  person_gates,
+  person_undo_gate
+} from '#root/src/sync/dashboard.js'
+import { remember_answer } from '#root/src/sync/remember.js'
+import {
   articles_html,
   files_html,
   hits_html,
@@ -1870,14 +1877,17 @@ const answer_failure = (error, response, log) => {
 }
 
 /**
- * The server, closing its plan graph when it closes.
+ * The server, closing its graphs when it closes.
  * @param {import('node:http').Server} server
  * @param {{ close: () => Promise<void> }} graph
+ * @param {{ close: () => Promise<void> } | null} [extra]
  */
-const closes_graph = (server, graph) => {
+const closes_graph = (server, graph, extra = null) => {
   const close_server = server.close.bind(server)
   server.close = callback => {
-    const closing = graph.close().catch(() => {})
+    const closing = Promise.all([graph.close(), extra?.close?.()]).then(
+      () => {}
+    )
     return close_server(async error => {
       await closing
       callback?.(error)
@@ -1904,6 +1914,118 @@ const answer_cors = (request, response, allowed) => {
   if (!origin || !allowed.has(origin)) throw new Status(HTTP.FORBIDDEN)
   response.writeHead(HTTP.NO_CONTENT, PREFLIGHT).end()
   return true
+}
+
+/** The body of a JSON request, or a bad request status. */
+const json_body = async request => {
+  try {
+    const text = (await read_body(request)).toString('utf8')
+    return text ? JSON.parse(text) : {}
+  } catch {
+    throw new Status(HTTP.BAD_REQUEST)
+  }
+}
+
+/**
+ * Answer the remember, dashboard, gate, and clipping routes; null for any other.
+ * @param {string} route
+ * @param {import('node:http').IncomingMessage} request
+ * @param {import('node:http').ServerResponse} response
+ * @param {Record<string, any>} context
+ */
+const answer_memory = async (
+  route,
+  request,
+  response,
+  { storage, who_is, door_for, log }
+) => {
+  if (route === 'POST v1/remember') {
+    const who = owner_of(await who_is(request))
+    const owner = who.phone
+    const door = door_for(owner)
+    if (!door?.ready) throw new Status(HTTP.NOT_FOUND)
+    const body = await json_body(request)
+    try {
+      const answer = await remember_answer({
+        storage,
+        owner,
+        door,
+        params: body
+      })
+      answer_json(response, answer)
+    } catch (error) {
+      if (!error.status) throw new Status(HTTP.BAD_REQUEST)
+      throw error
+    }
+    return who
+  }
+  if (route === 'GET v1/dashboard') {
+    const who = person_only(await who_is(request))
+    const door = door_for(who.phone)
+    if (!door?.ready) throw new Status(HTTP.NOT_FOUND)
+    const html = await person_dashboard({
+      storage,
+      owner: who.phone,
+      door,
+      log
+    })
+    response.writeHead(HTTP.OK, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store'
+    })
+    response.end(html)
+    return who
+  }
+  if (route === 'GET v1/gates') {
+    const who = person_only(await who_is(request))
+    const door = door_for(who.phone)
+    if (!door?.ready) throw new Status(HTTP.NOT_FOUND)
+    const html = await person_gates({ door, storage, phone: who.phone })
+    response.writeHead(HTTP.OK, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store'
+    })
+    response.end(html)
+    return who
+  }
+  if (route === 'POST v1/gates/answer' || route === 'POST v1/gates/undo') {
+    const who = person_only(await who_is(request))
+    const door = door_for(who.phone)
+    if (!door?.ready) throw new Status(HTTP.NOT_FOUND)
+    const body = await json_body(request)
+    try {
+      const save = route.endsWith('/answer')
+        ? person_approve_gate
+        : person_undo_gate
+      await save({ storage, owner: who.phone, door, body })
+    } catch (error) {
+      if (!error.status) throw error
+      response.writeHead(error.status, {
+        'content-type': 'text/plain; charset=utf-8'
+      })
+      response.end(error.message)
+      return who
+    }
+    response.writeHead(HTTP.NO_CONTENT)
+    response.end()
+    return who
+  }
+  if (route === 'GET v1/vault/clippings') {
+    const who = person_only(await who_is(request))
+    await answer_clippings({ storage, response, who })
+    return who
+  }
+  if (route === 'POST v1/vault/clippings/file') {
+    const who = person_only(await who_is(request))
+    await answer_file_clipping({ request, response, storage, who })
+    return who
+  }
+  if (route === 'POST v1/vault/clippings/unfile') {
+    const who = person_only(await who_is(request))
+    await answer_unfile_clipping({ request, response, storage, who })
+    return who
+  }
+  return null
 }
 
 /**
@@ -2013,21 +2135,13 @@ const make_dispatch =
     }
     if (method === 'GET' && (await answer_vault_file(vault, path, response)))
       return null
-    if (route === 'GET v1/vault/clippings') {
-      const who = person_only(await who_is(request))
-      await answer_clippings({ storage, response, who })
-      return who
-    }
-    if (route === 'POST v1/vault/clippings/file') {
-      const who = person_only(await who_is(request))
-      await answer_file_clipping({ request, response, storage, who })
-      return who
-    }
-    if (route === 'POST v1/vault/clippings/unfile') {
-      const who = person_only(await who_is(request))
-      await answer_unfile_clipping({ request, response, storage, who })
-      return who
-    }
+    const memory_who = await answer_memory(route, request, response, {
+      storage,
+      who_is,
+      door_for,
+      log
+    })
+    if (memory_who) return memory_who
     if (path.startsWith('v1/vault/') && method === 'GET') {
       const who = await who_is(request)
       await answer_own_vault({
@@ -2104,6 +2218,7 @@ const make_dispatch =
  * @param {(owner: string) => void} [options.on_hold] told each time an actor's change waits in quarantine (l3)
  * @param {{ state: string, root: string, owner: string } | null} [options.conflicts] the Mac's conflict ledger
  * @param {(graph: ReturnType<typeof plan_graph>) => void} [options.on_graph]
+ * @param {{ close: () => Promise<void> } | null} [options.graphs]
  * @param {(...parts: unknown[]) => void} [options.log]
  */
 export const sync_service = ({
@@ -2125,6 +2240,7 @@ export const sync_service = ({
   on_hold = () => {},
   conflicts = null,
   on_graph = () => {},
+  graphs = null,
   log = console.info
 }) => {
   const pins = storage_pins(storage, issuer ? PINS_REALNESS : undefined)
@@ -2204,5 +2320,5 @@ export const sync_service = ({
       }
     })
   )
-  return closes_graph(server, graph)
+  return closes_graph(server, graph, graphs)
 }

@@ -9,6 +9,7 @@ import { page_tool } from './chat-page.js'
 import { actor_tool } from './chat-actor.js'
 import { pi_tools } from './chat-pi-tools.js'
 import { shared_tool } from './chat-shared.js'
+import { vault_tool } from './chat-vault.js'
 import { page_once } from './chat-context.js'
 import { new_chat_session, save_chat_session } from './chat-session.js'
 import {
@@ -278,7 +279,8 @@ const open_explorer = async (token, database, owner) => {
           page_tool(() => localStorage.me),
           actor_tool({ getIdToken: token }, remote),
           shared_tool(token),
-          ...pi_tools(remote)
+          vault_tool(token),
+          ...pi_tools(remote, undefined, token)
         ]
       })
     )

@@ -2,8 +2,9 @@ import {
   readFileSync as read_file_sync,
   writeFileSync as write_file_sync
 } from 'node:fs'
-import { resolve } from 'node:path'
-import { dag, plan_paths } from '../../../../.pi/extensions/memory/graph.js'
+import { join } from 'node:path'
+import { dag, plan_paths } from '#root/src/dashboard/graph-text.js'
+import { item_html } from '#root/lib/items.js'
 
 const escape = text =>
   String(text ?? '')
@@ -57,48 +58,125 @@ const rows_of = text => {
   return out
 }
 
-export const pending_gates = root => {
-  const gates = []
-  for (const file of plan_paths(root)) {
-    const text = read_file_sync(file, 'utf8')
-    const ids = gate_ids(text)
-    for (const row of rows_of(text)) {
-      if (!ids.has(row.id) || row.done) continue
-      const graph = dag(text)
-      const label = id => graph.nodes.find(node => node.id === id)?.label ?? id
-      const before = graph.edges
-        .filter(edge => edge.to === row.id)
-        .map(edge => label(edge.from))
-      const after = graph.edges
-        .filter(edge => edge.from === row.id)
-        .map(edge => label(edge.to))
-      gates.push({
-        file,
-        plan: text.match(/^# (.+)$/m)?.[1] ?? file,
-        itemid: text.match(/^itemid:\s*"?([^"\n]+)"?/m)?.[1] ?? '',
-        description:
-          text.match(/^---\n[\s\S]*?^description:\s*(.+)$/m)?.[1]?.trim() ?? '',
-        track: row.track,
-        id: row.id,
-        goal: row.goal,
-        done_when: row.done_when,
-        before,
-        after
-      })
+const done_nodes = (text, rows) => {
+  const done = new Set(rows.filter(row => row.done).map(row => row.id))
+  for (const m of text.matchAll(/^\s*class\s+([a-zA-Z0-9_,-]+)\s+done\b/gm))
+    for (const id of m[1].split(',')) done.add(id)
+  return done
+}
+
+const ancestors = (graph, id) => {
+  const out = new Set()
+  const stack = [id]
+  while (stack.length) {
+    const at = stack.pop()
+    for (const edge of graph.edges) {
+      if (edge.to !== at || out.has(edge.from)) continue
+      out.add(edge.from)
+      stack.push(edge.from)
     }
   }
-  return gates.sort(
-    (a, b) => a.plan.localeCompare(b.plan) || a.id.localeCompare(b.id)
+  return out
+}
+
+/** Work still undone before a gate can be approved. */
+export const missing_before = (text, id) => {
+  const rows = rows_of(text)
+  const done = done_nodes(text, rows)
+  const known = new Set(rows.map(row => row.id))
+  const ids = gate_ids(text)
+  const graph = dag(text)
+  return [...ancestors(graph, id)].filter(
+    node => (known.has(node) || ids.has(node)) && !done.has(node)
   )
 }
 
-export const gates_html = (root, gates) =>
-  `${gates
-    .map(
-      gate =>
-        `<article itemscope itemtype="/Gate" data-file="${escape(gate.file)}" data-id="${escape(gate.id)}" data-itemid="${escape(gate.itemid)}" data-track="${escape(gate.track)}" data-before="${escape(gate.before.join(' | '))}" data-after="${escape(gate.after.join(' | '))}"><dl><dt>plan</dt><dd><span itemprop="name">${escape(gate.plan)}</span></dd><dt>plan goal</dt><dd><span itemprop="about">${escape(gate.description)}</span></dd><dt>id</dt><dd><span itemprop="alternateName">${escape(gate.id)}</span></dd><dt>goal</dt><dd><span itemprop="description">${escape(gate.goal)}</span></dd><dt>done when</dt><dd><span itemprop="text">${escape(gate.done_when)}</span></dd></dl></article>`
+/** Pending gates with their work done, in one vault's plan notes, sorted by plan then id. @param {{ path: string, text: string }[]} entries */
+export const gates_from = entries =>
+  entries
+    .filter(entry => {
+      if (!entry.path.endsWith('.md')) return false
+      if (!/^(?:Archive\/)?Projects\//.test(entry.path)) return false
+      if (entry.path.startsWith('Archive/')) return false
+      const front = entry.text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
+      return !/^archived:\s*\S/m.test(front)
+    })
+    .flatMap(({ path, text }) => {
+      const gates = []
+      const file = path
+      const ids = gate_ids(text)
+      const rows = rows_of(text)
+      const done = done_nodes(text, rows)
+      const known = new Set(rows.map(row => row.id))
+      const graph = dag(text)
+      const label = id => graph.nodes.find(node => node.id === id)?.label ?? id
+      const ready = id =>
+        ![...ancestors(graph, id)].some(
+          node => (known.has(node) || ids.has(node)) && !done.has(node)
+        )
+      for (const row of rows) {
+        if (!ids.has(row.id) || done.has(row.id) || !ready(row.id)) continue
+        const before = graph.edges
+          .filter(edge => edge.to === row.id)
+          .map(edge => label(edge.from))
+        const after = graph.edges
+          .filter(edge => edge.from === row.id)
+          .map(edge => label(edge.to))
+        gates.push({
+          file,
+          plan: text.match(/^# (.+)$/m)?.[1] ?? file,
+          itemid: text.match(/^itemid:\s*"?([^"\n]+)"?/m)?.[1] ?? '',
+          description:
+            text.match(/^---\n[\s\S]*?^description:\s*(.+)$/m)?.[1]?.trim() ??
+            '',
+          track: row.track,
+          id: row.id,
+          goal: row.goal,
+          done_when: row.done_when,
+          before,
+          after
+        })
+      }
+      return gates
+    })
+    .sort((a, b) => a.plan.localeCompare(b.plan) || a.id.localeCompare(b.id))
+
+export const pending_gates = root =>
+  gates_from(
+    plan_paths(root).map(file => ({
+      path: file
+        .slice(join(root, 'vault').length + 1)
+        .split('\\')
+        .join('/'),
+      text: read_file_sync(file, 'utf8')
+    }))
+  )
+
+/** Each gate as a `/Gate` item whose itemid is the gate's place in its plan. */
+export const gates_html = gates =>
+  gates
+    .map(gate =>
+      item_html(
+        'Gate',
+        {
+          name: gate.plan,
+          plan: gate.itemid ? `/vault${gate.itemid}` : '',
+          about: gate.description,
+          alternateName: gate.id,
+          description: gate.goal,
+          text: gate.done_when,
+          file: gate.file,
+          track: gate.track,
+          before: gate.before.join(' | '),
+          after: gate.after.join(' | ')
+        },
+        { links: gate.itemid ? ['plan'] : [] }
+      ).replace(
+        'itemscope ',
+        `itemscope itemid="${escape(gate.itemid ? `${gate.itemid}#${gate.id}` : `${gate.file}#${gate.id}`)}" `
+      )
     )
-    .join('\n')}`
+    .join('')
 
 const date_stamp = () => {
   const d = new Date()
@@ -106,10 +184,8 @@ const date_stamp = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-/** Mark one gate done in its plan and add a Decision line. */
-export const approve_gate = (root, file, id) => {
-  const path = resolve(root, file)
-  const text = read_file_sync(path, 'utf8')
+/** Mark one gate done in a plan's text and add a Decision line. */
+export const approve_text = (text, id) => {
   const lines = text.split('\n')
   let changed = false
   for (let i = 0; i < lines.length; i++) {
@@ -127,6 +203,12 @@ export const approve_gate = (root, file, id) => {
   }
   if (!changed)
     throw Object.assign(new Error('Gate not found'), { status: 404 })
+  const missing = missing_before(text, id)
+  if (missing.length)
+    throw Object.assign(
+      new Error(`Gate ${id} waits on ${missing.join(', ')}`),
+      { status: 409 }
+    )
   const decision = `- ${date_stamp()}, ${id}: Gate approved on the dashboard.`
   const kept = [...lines]
   const done_at = kept.findIndex(line => /^\s*class\s+.*\bdone\b/.test(line))
@@ -144,14 +226,11 @@ export const approve_gate = (root, file, id) => {
     kept.splice(at, 0, decision)
   } else kept.push('', '### Decisions', '', decision)
 
-  write_file_sync(path, kept.join('\n'))
-  return decision
+  return kept.join('\n')
 }
 
-/** Undo an approval: row back to pending, class back to gate, decision removed. */
-export const undo_gate = (root, file, id) => {
-  const path = resolve(root, file)
-  const text = read_file_sync(path, 'utf8')
+/** Undo an approval in a plan's text: row back to pending, class back to gate, decision removed. */
+export const undo_text = (text, id) => {
   const lines = text.split('\n')
   let changed = false
   for (let i = 0; i < lines.length; i++) {
@@ -188,5 +267,26 @@ export const undo_gate = (root, file, id) => {
     }
     kept.push(line)
   }
-  write_file_sync(path, kept.join('\n'))
+  return kept.join('\n')
+}
+
+const disk_path = (root, file) =>
+  join(root, 'vault', file.replace(/^vault\//, ''))
+
+/** Mark one gate done in its plan and add a Decision line. */
+export const approve_gate = (root, file, id) => {
+  const path = disk_path(root, file)
+  const text = read_file_sync(path, 'utf8')
+  const next = approve_text(text, id)
+  write_file_sync(path, next)
+  return next
+    .split('\n')
+    .find(line => line.includes(`, ${id}: Gate approved on the dashboard.`))
+}
+
+/** Undo an approval: row back to pending, class back to gate, decision removed. */
+export const undo_gate = (root, file, id) => {
+  const path = disk_path(root, file)
+  const text = read_file_sync(path, 'utf8')
+  write_file_sync(path, undo_text(text, id))
 }

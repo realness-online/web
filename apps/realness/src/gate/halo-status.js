@@ -11,7 +11,7 @@ const halo_status_path = () => out_path('local', 'halo-status.json')
 
 /**
  * Record the local halo's current step.
- * @param {'starting' | 'up' | 'failed' | 'stopped'} state
+ * @param {'starting' | 'up' | 'failed' | 'stopped' | 'sleeping' | 'parked'} state
  * @param {string} [doing]
  */
 export const write_halo_status = (state, doing = '') => {
@@ -43,5 +43,7 @@ export const explain_halo = (status = read_halo_status()) => {
     return `Realness did not start on this computer: ${status.doing}. Check the terminal running npm run local.`
   if (status?.state === 'stopped')
     return 'Realness is stopped on this computer. Start it with npm run local.'
+  if (status?.state === 'sleeping' || status?.state === 'parked')
+    return 'The halo is sleeping. Type in the terminal to wake it.'
   return 'The agent server is not answering. If npm run local is starting, wait; otherwise start it.'
 }

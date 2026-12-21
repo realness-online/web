@@ -192,3 +192,24 @@ it('a running halo is kept only on the asked runtime with the Mac actor code', a
     false
   )
 })
+
+it('wake starts the VM and brings the stack up without the boot checks', async () => {
+  const { wake } = await import('../../src/control/halo-lima.js')
+  const lima = fake_lima()
+  const seen = []
+  await assert.rejects(
+    wake(lima, config, {
+      register: async () => {
+        seen.push('register')
+        throw new Error('stop here')
+      }
+    }),
+    /stop here/
+  )
+  assert.deepEqual(
+    lima.asked.filter(([kind]) => kind === 'streamScript'),
+    []
+  )
+  assert.match(lima.asked[0][1], /server[\\/]lima[\\/]fc-local\.yaml$/)
+  assert.deepEqual(seen, ['register'])
+})

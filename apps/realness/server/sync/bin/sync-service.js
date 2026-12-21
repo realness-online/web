@@ -19,6 +19,7 @@ import { create_gcs, gcloud_token, metadata_token } from '#root/src/can/gcs.js'
 import { token_trust } from '#root/src/sign-in/trust.js'
 import { dev_issuer } from '#root/src/sync/dev-token.js'
 import { rights } from '#root/src/sync/rights.js'
+import { vault_graph } from '#root/src/sync/vault-graph.js'
 import { sync_service } from '#root/src/sync/server.js'
 import { vault_events } from '#root/src/sync/vault-events.js'
 import {
@@ -131,6 +132,7 @@ const git_app =
 
 const artifacts_dir = process.env.ARTIFACTS_DIR ?? null
 const events = vault_events()
+const graphs = vault_graph({ storage, log: line => console.info(`# ${line}`) })
 /** @type {ReturnType<typeof import('#root/src/sync/plan-graph.js').plan_graph> | null} */
 let graph_ref = null
 
@@ -165,6 +167,7 @@ const admitter =
 admitter?.start()
 
 sync_service({
+  graphs,
   on_graph: graph => {
     graph_ref = graph
   },

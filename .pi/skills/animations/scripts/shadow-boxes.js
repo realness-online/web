@@ -1,8 +1,13 @@
 /**
- * 6 shadows. Asks a vision model for the boxes of cast shadows. Paid model; ask first.
+ * 6 shadows. Asks a vision model for the boxes of cast shadows. Paid model; runs only with PAID=yes.
  *   node shadow-boxes.js chrome.png labels.json shadow-boxes.json
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+
+if (process.env.PAID !== 'yes') {
+  console.error('paid model: rerun with PAID=yes after Scott clears it')
+  process.exit(4)
+}
 
 const [image_file, labels_json, out] = process.argv.slice(2)
 const image = readFileSync(image_file).toString('base64')

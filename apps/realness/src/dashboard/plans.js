@@ -7,12 +7,8 @@ import {
   readFileSync as read_file_sync,
   statSync as stat_sync
 } from 'node:fs'
-import { basename, join, relative } from 'node:path'
-import {
-  dag,
-  decisions,
-  plan_paths
-} from '../../../../.pi/extensions/memory/graph.js'
+import { join, relative } from 'node:path'
+import { dag, decisions, plan_paths } from '#root/src/dashboard/graph-text.js'
 
 /**
  * Bullets under a heading, with wrapped lines joined.
@@ -91,65 +87,117 @@ const plan_goal = text => {
   return changes ?? ''
 }
 
+const PLAN_PATH =
+  /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+(?:\/[^/]+)*\/index\.md)$/
+
 /**
  * One plan's page data, or null when every node is done.
- * @param {string} file absolute
- * @param {string} root
+ * @param {{ path: string, text: string, changed: string }} entry vault-relative path
  */
-const read_plan = (file, root) => {
-  const text = read_file_sync(file, 'utf8')
+export const plan_of = ({ path, text, changed }) => {
+  if (!PLAN_PATH.test(path)) return null
   const rows = nodes(text)
   const open = rows.filter(node => !node.done)
   if (!open.length) return null
-  const next = open.find(node => node.active) ?? open[0]
+  const graph = dag(text)
+  const gate_ids = new Set(
+    graph.nodes.filter(node => node.kind === 'gate').map(node => node.id)
+  )
+  const done_ids = new Set(rows.filter(node => node.done).map(node => node.id))
+  const node_ids = new Set(rows.map(node => node.id))
+  const before = new Map()
+  for (const edge of graph.edges) {
+    if (!before.has(edge.to)) before.set(edge.to, [])
+    before.get(edge.to).push(edge.from)
+  }
+  const ancestors = id => {
+    const out = new Set()
+    const stack = [...(before.get(id) ?? [])]
+    while (stack.length) {
+      const at = stack.pop()
+      if (out.has(at)) continue
+      out.add(at)
+      for (const more of before.get(at) ?? []) stack.push(more)
+    }
+    return out
+  }
+  const ready = node => {
+    const wait = ancestors(node.id)
+    if (gate_ids.has(node.id))
+      return ![...wait].some(
+        id => (node_ids.has(id) || gate_ids.has(id)) && !done_ids.has(id)
+      )
+    return ![...wait].some(id => gate_ids.has(id) && !done_ids.has(id))
+  }
+  const active = open.find(node => node.active && ready(node))
+  const next = active ?? open.find(ready) ?? open[0]
+  const file = `vault/${path}`
   const itemid =
-    text.match(/^itemid:\s*"?([^"\n]+)"?/m)?.[1] ??
-    `/projects/${relative(root, file)}`
-  const title = text.match(/^# (.+)$/m)?.[1] ?? relative(root, file)
+    text.match(/^itemid:\s*"?([^"\n]+)"?/m)?.[1] ?? `/projects/${file}`
+  const title = text.match(/^# (.+)$/m)?.[1] ?? file
   return {
     title,
-    file: relative(root, file),
+    file,
     itemid,
-    search: { query: title, project: basename(root) },
+    search: { query: title, project: '' },
     goal: plan_goal(text),
     next,
     decisions: decisions(text),
     questions: bullets(text, /^#{2,3}\s+Open questions\b/i),
-    changed: stat_sync(file).mtime.toISOString(),
-    nodes: { nodes: dag(text).nodes, total: rows.length, open: open.length }
+    changed,
+    nodes: { nodes: graph.nodes, total: rows.length, open: open.length }
   }
 }
 
-/** Open plans under a root, newest changed first. @param {string} root */
-export const open_plans = root =>
-  plan_paths(root)
-    .flatMap(file => read_plan(file, root) ?? [])
+/** Open plans from note entries, newest changed first. @param {{ path: string, text: string, changed: string }[]} entries */
+export const open_plans_from = entries =>
+  entries
+    .filter(entry => entry.path.startsWith('Projects/'))
+    .flatMap(entry => plan_of(entry) ?? [])
     .sort(
       (a, b) =>
         b.changed.localeCompare(a.changed) || a.file.localeCompare(b.file)
     )
 
-const ARCHIVE = 'vault/Archive/Projects'
+/** Open plans under a root, newest changed first. @param {string} root */
+export const open_plans = root =>
+  open_plans_from(
+    plan_paths(root).map(file => ({
+      path: relative(join(root, 'vault'), file).split('\\').join('/'),
+      text: read_file_sync(file, 'utf8'),
+      changed: stat_sync(file).mtime.toISOString()
+    }))
+  )
 
 const field = (text, name) =>
   text.match(new RegExp(`^${name}:\\s*"?([^"\\n]+)"?`, 'm'))?.[1]?.trim() ?? ''
 const title = text => text.match(/^# (.+)$/m)?.[1]?.trim() ?? ''
 
-/** Archived plans as `{ title, archived, source }`. */
-export const finished_plans = root => {
-  const folder = join(root, ARCHIVE)
-  if (!exists_sync(folder)) return []
-  return readdir_sync(folder)
-    .filter(name => name.endsWith('.md'))
-    .flatMap(name => {
-      const text = read_file_sync(join(folder, name), 'utf8')
-      const archived = field(text, 'archived')
-      const name_title = title(text)
+/** Archived plans as `{ title, archived, source }`. @param {{ path: string, text: string }[]} entries */
+export const finished_plans_from = entries =>
+  entries
+    .filter(entry => /^Archive\/Projects\/[^/]+\.md$/.test(entry.path))
+    .flatMap(entry => {
+      const archived = field(entry.text, 'archived')
+      const name_title = title(entry.text)
       if (!archived || !name_title) return []
-      return [{ title: name_title, archived, source: `${ARCHIVE}/${name}` }]
+      return [{ title: name_title, archived, source: `vault/${entry.path}` }]
     })
     .sort(
       (a, b) =>
         a.archived.localeCompare(b.archived) || a.title.localeCompare(b.title)
     )
+
+/** Archived plans as `{ title, archived, source }`. */
+export const finished_plans = root => {
+  const folder = join(root, 'vault/Archive/Projects')
+  if (!exists_sync(folder)) return []
+  return finished_plans_from(
+    readdir_sync(folder)
+      .filter(name => name.endsWith('.md'))
+      .map(name => ({
+        path: `Archive/Projects/${name}`,
+        text: read_file_sync(join(folder, name), 'utf8')
+      }))
+  )
 }

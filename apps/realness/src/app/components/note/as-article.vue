@@ -23,6 +23,7 @@
   } from 'vue'
   import { useRouter as use_router } from 'vue-router'
   import { draw_diagrams, mark_diagrams } from '@/utils/diagrams'
+  import { label_cells } from '@/utils/table-labels'
 
   const props = defineProps({
     html: { type: String, required: true },
@@ -54,6 +55,7 @@
   const draw = async () => {
     await next_tick()
     resolve_links()
+    label_cells(body.value)
     mark_diagrams(body.value)
     await draw_diagrams(body.value)
   }

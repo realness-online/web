@@ -37,8 +37,8 @@ test('idle time counts from the last entry, and only once someone has spoken', (
 test('the note points back to the old session and how it ended', () => {
   const note = gap_note([user('fix sync', 0), reply('Synced.', 1)], '/s/old.jsonl')
   assert.match(note, /continues \/s\/old\.jsonl/)
-  assert.match(note, /where-we-were\.html/)
-  assert.match(note, /remember tool/)
+  assert.doesNotMatch(note, /where-we-were/)
+  assert.match(note, /remember tool first/)
   assert.match(note, /Last request: fix sync/)
   assert.match(note, /Last reply: Synced\./)
 })

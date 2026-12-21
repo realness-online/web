@@ -98,6 +98,19 @@
   }
 
   const on_change = event => apply(event.target.checked)
+  const ARROW_KEYS = new Set([
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown'
+  ])
+  const on_keydown = event => {
+    if (props.disabled) return
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    if (!ARROW_KEYS.has(event.key)) return
+    event.preventDefault()
+    apply(!preference.value)
+  }
 </script>
 
 <template>
@@ -117,7 +130,8 @@
           role="switch"
           type="checkbox"
           switch
-          @change="on_change" />
+          @change="on_change"
+          @keydown="on_keydown" />
         <span data-slider></span>
       </label>
     </div>

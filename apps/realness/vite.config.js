@@ -77,62 +77,6 @@ const durable_bundle = () => ({
   }
 })
 
-/** a3: build the dashboard from this Mac's vault and index when the app opens it. */
-const read_request_body = request =>
-  new Promise(resolve => {
-    let body = ''
-    request.on('data', chunk => (body += chunk))
-    request.on('end', () => resolve(body))
-  })
-
-const dashboard_local = () => ({
-  name: 'dashboard-local',
-  apply: 'serve',
-  configureServer(server) {
-    server.middlewares.use(async (request, response, next) => {
-      const [url] = (request.url ?? '').split('?')
-      const root = path.resolve(product_root, '../..')
-      try {
-        if (url === '/local/dashboard') {
-          const { build_dashboard } = await import('./src/dashboard/build.js')
-          response.setHeader('content-type', 'text/html; charset=utf-8')
-          response.setHeader('cache-control', 'no-store')
-          response.end(build_dashboard(root))
-          return
-        }
-        if (url === '/local/gates') {
-          const { pending_gates, gates_html } =
-            await import('./src/dashboard/gates.js')
-          response.setHeader('content-type', 'text/html; charset=utf-8')
-          response.setHeader('cache-control', 'no-store')
-          response.end(gates_html(root, pending_gates(root)))
-          return
-        }
-        if (url === '/local/gates/answer' || url === '/local/gates/undo') {
-          const body = JSON.parse(await read_request_body(request))
-          const gates = await import('./src/dashboard/gates.js')
-          try {
-            if (url.endsWith('/answer'))
-              gates.approve_gate(root, body.file, body.id)
-            else gates.undo_gate(root, body.file, body.id)
-            response.writeHead(204)
-          } catch (error) {
-            response.writeHead(error.status || 400, {
-              'content-type': 'text/plain; charset=utf-8'
-            })
-            response.end(error.message)
-          }
-          response.end()
-          return
-        }
-        return next()
-      } catch (error) {
-        next(error)
-      }
-    })
-  }
-})
-
 /** The stylesheet vault pages link: the renderer's four sheets as one. */
 const vault_styles = () => ({
   name: 'vault-styles',
@@ -502,7 +446,6 @@ export default define_config(({ mode }) => ({
     }),
     wasm(),
     durable_bundle(),
-    dashboard_local(),
     vault_styles(),
     explorer_brief(),
     icon_version_in_html(),

@@ -1,7 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -84,6 +90,7 @@ test('a plan shows the kept notes that share its rare words', () => {
   assert.match(html, /<small>3 sessions in 4 days<\/small>/)
   assert.match(html, /<strong>Next<\/strong> Publish/)
   assert.equal(html.match(/data-action="discuss"/g).length, 1)
+  assert.equal(html.match(/data-action="recall"/g).length, 1)
   assert.match(html, /href="\/vault\/\+1\/sources\/1" itemprop="name">Hugo/)
   assert.match(
     html,

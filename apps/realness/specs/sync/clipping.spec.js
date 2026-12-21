@@ -28,6 +28,10 @@ before(async () => {
     '# Art\n'
   )
   await storage.put(
+    'people/+15555550100/vault/Areas/Music/logue/Synth.md',
+    '# Synth\n'
+  )
+  await storage.put(
     `people/${A}/vault/Clippings/Bend.md`,
     `---
 itemid: "/+16282281824/sources/1797352417375"
@@ -198,4 +202,36 @@ Body.
     body: JSON.stringify({ path: 'Clippings/Undo.md' })
   })
   assert.equal(bad.status, 400)
+})
+
+it('a clipping files into an Area folder and undo brings it back', async () => {
+  await storage.put(`people/${A}/vault/Clippings/Knob.md`, '# Knob\n')
+  const list = await (
+    await fetch(`${base}/v1/vault/clippings`, { headers: as(A) })
+  ).text()
+  assert.match(list, /<li>Areas\/Music</)
+  assert.doesNotMatch(list, /<li>Areas\/Music\/logue</)
+  const post = (route, body) =>
+    fetch(`${base}/v1/vault/clippings/${route}`, {
+      method: 'POST',
+      headers: { ...as(A), 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+  const deep = await post('file', {
+    path: 'Clippings/Knob.md',
+    folder: 'Areas/Music/logue'
+  })
+  assert.equal(deep.status, 400)
+  const filed = await post('file', {
+    path: 'Clippings/Knob.md',
+    folder: 'Areas/Music'
+  })
+  assert.equal(filed.status, 204)
+  const moved = await fetch(`${base}/people/${A}/vault/Areas/Music/Knob.md`, {
+    headers: as(A)
+  })
+  assert.equal(moved.status, 200)
+  assert.match(await moved.text(), /^  - "Music"$/m)
+  const undone = await post('unfile', { path: 'Areas/Music/Knob.md' })
+  assert.ok(undone.status < 300)
 })

@@ -181,6 +181,76 @@ fn serve(path: &str) -> relate::Result<()> {
     Ok(())
 }
 
+
+fn change(path: &str, input: &Json) -> relate::Result<()> {
+    let db = Database::open(path)?;
+    let mut conn = db.connect()?;
+    conn.begin()?;
+    let ops = input["ops"].as_array().cloned().unwrap_or_default();
+    for op in ops {
+        let file = op["file"].as_str().unwrap_or("");
+        if op["op"].as_str() == Some("delete") {
+            conn.query_with_params(
+                "MATCH (n:N {file: $file}) DETACH DELETE n",
+                BTreeMap::from([("file".into(), Value::String(file.into()))]),
+            )?;
+            continue;
+        }
+        let nodes = op["nodes"].as_array().cloned().unwrap_or_default();
+        let ids: Vec<Value> = nodes
+            .iter()
+            .map(|n| Value::String(n["id"].as_str().unwrap_or("").into()))
+            .collect();
+        conn.query_with_params(
+            "MATCH (n:N {file: $file}) WHERE NOT n.id IN $ids DETACH DELETE n",
+            BTreeMap::from([
+                ("file".into(), Value::String(file.into())),
+                ("ids".into(), Value::List(ids.into())),
+            ]),
+        )?;
+        conn.query_with_params(
+            "MATCH (n:N {file: $file})-[r]->() DELETE r",
+            BTreeMap::from([("file".into(), Value::String(file.into()))]),
+        )?;
+        for n in &nodes {
+            conn.query_with_params(
+                "MERGE (n:N {id: $id}) SET n.kind = $kind, n.label = $label, n.file = $file",
+                BTreeMap::from([
+                    ("id".into(), Value::String(n["id"].as_str().unwrap_or("").into())),
+                    ("kind".into(), Value::String(n["kind"].as_str().unwrap_or("").into())),
+                    ("label".into(), Value::String(n["label"].as_str().unwrap_or("").into())),
+                    ("file".into(), Value::String(file.into())),
+                ]),
+            )?;
+        }
+        let edges = op["edges"].as_array().cloned().unwrap_or_default();
+        for e in &edges {
+            let to = e["to"].as_str().unwrap_or("");
+            conn.query_with_params(
+                "MERGE (b:N {id: $to}) ON CREATE SET b.kind = 'stub', b.label = $to, b.file = ''",
+                BTreeMap::from([("to".into(), Value::String(to.into()))]),
+            )?;
+        }
+        for e in &edges {
+            let from = e["from"].as_str().unwrap_or("");
+            let to = e["to"].as_str().unwrap_or("");
+            let rel = e["kind"].as_str().unwrap_or("link").to_uppercase();
+            let cypher = format!(
+                "MATCH (a:N {{id: $from}}), (b:N {{id: $to}}) CREATE (a)-[:{rel}]->(b)"
+            );
+            conn.query_with_params(
+                &cypher,
+                BTreeMap::from([
+                    ("from".into(), Value::String(from.into())),
+                    ("to".into(), Value::String(to.into())),
+                ]),
+            )?;
+        }
+    }
+    conn.commit()?;
+    Ok(())
+}
+
 fn main() -> relate::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("serve") {
@@ -191,9 +261,10 @@ fn main() -> relate::Result<()> {
     let input: Json = serde_json::from_str(&stdin).unwrap_or(Json::Null);
     match args.get(1).map(String::as_str) {
         Some("build") => build(&args[2], &input),
+        Some("change") => change(&args[2], &input),
         Some("query") => query(&args[2], &input),
         _ => {
-            eprintln!("usage: sync-graph-helper build <db> | query <db> | serve <db>");
+            eprintln!("usage: sync-graph-helper build <db> | change <db> | query <db> | serve <db>");
             Ok(())
         }
     }

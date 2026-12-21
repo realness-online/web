@@ -13,7 +13,7 @@ finished work, for customers and marketing. Archiving a project runs it too.
    beside it.
 4. Rewrite the whole `## Promote` section. Never edit it line by line; each
    run starts again from the history.
-5. Run `node .pi/bin/projects/plan-shape.js <plan path>`.
+5. Run `node .pi/bin/plans/plan-shape.js <plan path>`.
 
 ## Section shape
 

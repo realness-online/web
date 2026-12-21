@@ -9,13 +9,18 @@ import {
   existsSync as exists_sync,
   readdirSync as readdir_sync,
   readFileSync as read_file_sync,
+  statSync as stat_sync,
   writeFileSync as write_file_sync
 } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { parse_sort_page } from '../sync/clipping.js'
-import { finished_plans as archived_plans, open_plans } from './plans.js'
+import {
+  finished_plans as archived_plans,
+  finished_plans_from,
+  open_plans_from
+} from './plans.js'
 import { PREVIEW_LINK } from '../files/preview-styles.js'
 import { plan_activity } from './activity.js'
 
@@ -62,40 +67,44 @@ const walk = folder => {
   return out
 }
 
-/** Notes a person kept: clippings, stars, and resources. @param {string} root */
-const kept_notes = root =>
-  [
-    ...walk(join(root, 'vault/Resources')),
-    ...walk(join(root, 'vault/Clippings'))
-  ].map(file => {
-    const text = read_file_sync(file, 'utf8')
-    const front = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
-    const title = text.match(/^# (.+)$/m)?.[1]?.trim() || basename(file, '.md')
-    const github = field(front, 'github')
-    const path = relative(join(root, 'vault'), file)
-    const folder = path.split('/').slice(1, -1).join(' ')
-    const tags = front.match(/tags:[\s\S]*?(?=\n\w|$)/)?.[0] ?? ''
-    const kind = note_kind({ tags, github, path })
-    return {
-      title,
-      path,
-      kind,
-      created: field(front, 'created'),
-      itemid: field(front, 'itemid'),
-      source:
-        field(front, 'source') ||
-        (github ? `https://github.com/${github}` : ''),
-      terms: new Set(words(`${title} ${title} ${folder} ${tags}`))
-    }
-  })
+/** Notes a person kept, from note entries. @param {{ path: string, text: string }[]} entries */
+const kept_notes_from = entries =>
+  entries
+    .filter(
+      entry =>
+        entry.path.endsWith('.md') &&
+        (entry.path.startsWith('Resources/') ||
+          entry.path.startsWith('Clippings/'))
+    )
+    .map(({ path, text }) => {
+      const front = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
+      const title =
+        text.match(/^# (.+)$/m)?.[1]?.trim() || basename(path, '.md')
+      const github = field(front, 'github')
+      const folder = path.split('/').slice(1, -1).join(' ')
+      const tags = front.match(/tags:[\s\S]*?(?=\n\w|$)/)?.[0] ?? ''
+      const kind = note_kind({ tags, github, path })
+      return {
+        title,
+        path,
+        kind,
+        created: field(front, 'created'),
+        itemid: field(front, 'itemid'),
+        source:
+          field(front, 'source') ||
+          (github ? `https://github.com/${github}` : ''),
+        terms: new Set(words(`${title} ${title} ${folder} ${tags}`))
+      }
+    })
 
 /** @typedef {ReturnType<typeof finished>} Finished */
 
-/** Finished archived plans with their itemids, newest first. @param {string} root */
-export const finished = root =>
-  archived_plans(root)
+/** Finished archived plans with their itemids, newest first, from entries. @param {{ path: string, text: string }[]} entries */
+export const finished_from = entries =>
+  finished_plans_from(entries)
     .map(plan => {
-      const text = read_file_sync(join(root, plan.source), 'utf8')
+      const text =
+        entries.find(entry => `vault/${entry.path}` === plan.source)?.text ?? ''
       const front = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
       return { ...plan, itemid: field(front, 'itemid') }
     })
@@ -104,15 +113,27 @@ export const finished = root =>
         b.archived.localeCompare(a.archived) || a.title.localeCompare(b.title)
     )
 
-/** Clippings still waiting in Clippings/, with Jev's suggested folder when known. @param {string} root */
-export const waiting_clippings = root => {
-  const page = join(root, 'vault/Projects/graph-memory/clippings-sort.html')
-  const suggestions = exists_sync(page)
-    ? parse_sort_page(read_file_sync(page, 'utf8'))
-    : new Map()
+/** Finished archived plans with their itemids, newest first. @param {string} root */
+export const finished = root =>
+  finished_from(
+    archived_plans(root).map(plan => ({
+      path: plan.source.replace(/^vault\//, ''),
+      text: read_file_sync(join(root, plan.source), 'utf8')
+    }))
+  )
+
+/** Clippings still waiting in Clippings/, with Jev's suggested folder when known. @param {{ path: string, text: string }[]} entries */
+export const waiting_from = entries => {
+  const sort_page = entries.find(
+    entry => entry.path === 'Projects/graph-memory/clippings-sort.html'
+  )
+  const suggestions = sort_page ? parse_sort_page(sort_page.text) : new Map()
   const known = ({ folder }) =>
-    folder && exists_sync(join(root, 'vault', folder))
-  return kept_notes(root)
+    folder &&
+    entries.some(
+      entry => entry.path === folder || entry.path.startsWith(`${folder}/`)
+    )
+  return kept_notes_from(entries)
     .filter(note => note.path.startsWith('Clippings/'))
     .map(note => {
       const suggestion = suggestions.get(note.path) ?? {
@@ -130,10 +151,41 @@ export const waiting_clippings = root => {
     )
 }
 
+/** Clippings still waiting in Clippings/, with Jev's suggested folder when known. @param {string} root */
+export const waiting_clippings = root => {
+  const page = join(root, 'vault/Projects/graph-memory/clippings-sort.html')
+  const entries = [
+    ...walk(join(root, 'vault/Resources')),
+    ...walk(join(root, 'vault/Clippings'))
+  ].map(file => ({
+    path: relative(join(root, 'vault'), file).split('\\').join('/'),
+    text: read_file_sync(file, 'utf8')
+  }))
+  if (exists_sync(page))
+    entries.push({
+      path: 'Projects/graph-memory/clippings-sort.html',
+      text: read_file_sync(page, 'utf8')
+    })
+  const dirs = [{ path: 'Resources', text: '' }]
+  const scan = folder => {
+    for (const entry of readdir_sync(join(root, 'vault', folder), {
+      withFileTypes: true
+    })) {
+      if (!entry.isDirectory()) continue
+      const path = `${folder}/${entry.name}`
+      dirs.push({ path, text: '' })
+      scan(path)
+    }
+  }
+  if (exists_sync(join(root, 'vault/Resources'))) scan('Resources')
+  entries.push(...dirs)
+  return waiting_from(entries)
+}
+
 /**
  * The kept notes that share the rarest words with a plan, best first.
  * @param {{ title: string, goal: string, next: { goal: string } }} plan
- * @param {ReturnType<typeof kept_notes>} notes
+ * @param {ReturnType<typeof kept_notes_from>} notes
  * @param {Map<string, number>} weight
  * @param {{ limit?: number, min_score?: number }} [options] min_score suits a vault of thousands of notes
  */
@@ -160,7 +212,7 @@ export const matches = (
     .slice(0, limit)
 }
 
-/** Rare words weigh more. @param {ReturnType<typeof kept_notes>} notes */
+/** Rare words weigh more. @param {ReturnType<typeof kept_notes_from>} notes */
 export const weights = notes => {
   const count = new Map()
   for (const note of notes)
@@ -236,20 +288,24 @@ export const note_sources = db =>
   )
 
 /**
- * Open plans, the plan worked on last first.
- * @param {string} root
- * @param {{ db?: import('node:sqlite').DatabaseSync, now?: string }} [options]
+ * Open plans, the plan worked on last first, from note entries.
+ * @param {{ path: string, text: string, changed: string }[]} entries
+ * @param {{ activity?: Map<string, any>, linked?: Map<string, any[]>, sources?: Map<string, string>, now?: string }} [options]
  */
-const dashboard = (root, { db, now = new Date().toISOString() } = {}) => {
-  const notes = kept_notes(root)
+export const dashboard_from = (
+  entries,
+  {
+    activity = new Map(),
+    linked = new Map(),
+    sources = new Map(),
+    now = new Date().toISOString()
+  } = {}
+) => {
+  const notes = kept_notes_from(entries)
   const weight = weights(notes)
-  const activity = db ? plan_activity(db, now) : new Map()
-  const linked = db ? plan_notes(db) : new Map()
-  const sources = db ? note_sources(db) : new Map()
-  const itemids = new Map(
-    open_plans(root).map(plan => [plan.file, plan.itemid])
-  )
-  return open_plans(root)
+  const plans = open_plans_from(entries)
+  const itemids = new Map(plans.map(plan => [plan.file, plan.itemid]))
+  return plans
     .map(plan => {
       const worked = activity.get(plan.file) ?? QUIET
       return {
@@ -274,6 +330,57 @@ const dashboard = (root, { db, now = new Date().toISOString() } = {}) => {
         b.changed.localeCompare(a.changed)
     )
 }
+
+const disk_entries = root => {
+  const files = [
+    ...walk(join(root, 'vault/Projects')),
+    ...walk(join(root, 'vault/Archive/Projects')),
+    ...walk(join(root, 'vault/Resources')),
+    ...walk(join(root, 'vault/Clippings'))
+  ]
+  const entries = files.map(file => ({
+    path: relative(join(root, 'vault'), file).split('\\').join('/'),
+    text: read_file_sync(file, 'utf8'),
+    changed: stat_sync(file).mtime.toISOString()
+  }))
+  const sort_page = join(
+    root,
+    'vault/Projects/graph-memory/clippings-sort.html'
+  )
+  if (exists_sync(sort_page))
+    entries.push({
+      path: 'Projects/graph-memory/clippings-sort.html',
+      text: read_file_sync(sort_page, 'utf8'),
+      changed: stat_sync(sort_page).mtime.toISOString()
+    })
+  const dirs = []
+  const scan = folder => {
+    if (!exists_sync(join(root, 'vault', folder))) return
+    for (const entry of readdir_sync(join(root, 'vault', folder), {
+      withFileTypes: true
+    })) {
+      if (!entry.isDirectory()) continue
+      const path = `${folder}/${entry.name}`
+      dirs.push({ path, text: '', changed: '' })
+      scan(path)
+    }
+  }
+  scan('Resources')
+  return [...entries, ...dirs]
+}
+
+/**
+ * Open plans, the plan worked on last first.
+ * @param {string} root
+ * @param {{ db?: import('node:sqlite').DatabaseSync, now?: string }} [options]
+ */
+const dashboard = (root, { db, now = new Date().toISOString() } = {}) =>
+  dashboard_from(disk_entries(root), {
+    activity: db ? plan_activity(db, now) : new Map(),
+    linked: db ? plan_notes(db) : new Map(),
+    sources: db ? note_sources(db) : new Map(),
+    now
+  })
 
 const host = url => {
   const name = URL.canParse(url)
@@ -352,6 +459,9 @@ const source_link = source => {
     return ` <a itemprop="isBasedOn" href="${escape(source)}">${escape(host(source))}</a>`
   return ` <small itemprop="isBasedOn">${escape(source)}</small>`
 }
+
+const RECALL =
+  '<footer><button type="button" data-action="discuss">Discuss</button> <button type="button" data-action="recall">Where was I?</button></footer>'
 
 const DISCUSS =
   '<footer><button type="button" data-action="discuss">Discuss</button></footer>'
@@ -448,7 +558,7 @@ export const render_dashboard = (
   ${worked(plan.worked)}
   ${links}
   ${reading}
-  ${DISCUSS}
+  ${RECALL}
 </article>`
   }
   return `<!doctype html>
@@ -469,7 +579,7 @@ ${[waiting_card(waiting), finished_card(finished), ...plans.map(card)].filter(Bo
  * @param {string} root
  * @param {string} [now]
  */
-export const build_dashboard = (root, now = new Date().toISOString()) => {
+const build_dashboard = (root, now = new Date().toISOString()) => {
   const index = join(root, '.pi/agent/memory.db')
   const db = exists_sync(index)
     ? new DatabaseSync(index, { readOnly: true })

@@ -610,3 +610,95 @@ it('the view routes need a signed-in person and a writer', async () => {
     gate.close()
   }
 })
+
+const sleeping_gate = async (api, { sleeping = true, wake } = {}) => {
+  const calls = []
+  const parked = async () => sleeping
+  parked.reset = () => {}
+  const gate = make_gate({
+    identify: async token =>
+      token === 'good.id.token'
+        ? { phone }
+        : Promise.reject(new Error('bad token')),
+    halo_for: one_halo('127.0.0.1:1', api.port),
+    secret,
+    origins: [origin],
+    wake: async (...args) => {
+      calls.push('wake')
+      await wake?.(...args)
+    },
+    parked,
+    log: () => {}
+  })
+  await new Promise(done => gate.listen(0, '127.0.0.1', done))
+  return { gate, at: `http://127.0.0.1:${gate.address().port}`, calls }
+}
+
+it('a parked halo answers startup with a sleep notice and no wake', async () => {
+  const api = await fake_api()
+  const { gate, at, calls } = await sleeping_gate(api)
+  const reply = await fetch(`${at}/v1/startup`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer good.id.token', origin },
+    body: '{}'
+  })
+  assert.equal(reply.status, 200)
+  assert.deepEqual(await lines(reply), [{ type: 'halo-sleeping' }])
+  assert.deepEqual(calls, [])
+  assert.equal(api.seen.length, 0)
+  gate.close()
+  api.server.close()
+})
+
+it('a parked halo still wakes for a chat call, so only the terminal sleeps', async () => {
+  const api = await fake_api()
+  const { gate, at, calls } = await sleeping_gate(api)
+  const reply = await fetch(`${at}/v1/actors`, {
+    headers: { authorization: 'Bearer good.id.token', origin }
+  })
+  assert.equal(reply.status, 201)
+  assert.deepEqual(calls, ['wake'])
+  gate.close()
+  api.server.close()
+})
+
+it('typing calls wake, and a woken halo answers startup again', async () => {
+  const api = await fake_api()
+  let resting = true
+  const calls = []
+  const parked = async () => resting
+  parked.reset = () => {
+    resting = false
+  }
+  const gate = make_gate({
+    identify: async token =>
+      token === 'good.id.token'
+        ? { phone }
+        : Promise.reject(new Error('bad token')),
+    halo_for: one_halo('127.0.0.1:1', api.port),
+    secret,
+    origins: [origin],
+    wake: async () => {
+      calls.push('wake')
+    },
+    parked,
+    log: () => {}
+  })
+  await new Promise(done => gate.listen(0, '127.0.0.1', done))
+  const at = `http://127.0.0.1:${gate.address().port}`
+  const woke = await fetch(`${at}/v1/wake`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer good.id.token', origin }
+  })
+  assert.equal(woke.status, 200)
+  assert.deepEqual(calls, ['wake'])
+  const started = await fetch(`${at}/v1/startup`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer good.id.token', origin },
+    body: '{}'
+  })
+  assert.equal(started.status, 201)
+  assert.ok(!(await started.text()).includes('halo-sleeping'))
+  gate.close()
+  api.server.close()
+})

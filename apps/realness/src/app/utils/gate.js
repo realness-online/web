@@ -18,6 +18,12 @@ const STARTING = new Set([BAD_GATEWAY, UNAVAILABLE, GATEWAY_TIMEOUT])
 const refused = (status, message) =>
   Object.assign(new Error(message), { status })
 
+/** The halo is parked; typing in the terminal wakes it. */
+const SLEEPING = 'halo sleeping'
+
+const sleeping_error = () =>
+  Object.assign(new Error(SLEEPING), { sleeping: true })
+
 /** One halo API call through the gate; resolves to the response, or throws. */
 export const gate_fetch = async (user, path, init = {}) => {
   const response = await fetch(`${gate_url()}${path}`, {
@@ -72,6 +78,11 @@ export const choose_actor = async user => {
   return { id: made.id, created: true }
 }
 
+/** Tell the gate the person typed; it starts a parked halo and waits for it. */
+export const wake_halo = async user => {
+  await gate_fetch(user, '/v1/wake', { method: 'POST' })
+}
+
 /**
  * Start or rejoin an actor startup; stage events retain their server correlation ID.
  * @param {any} user
@@ -90,6 +101,7 @@ export const start_actor = async (
   let correlated = startup_id
   try {
     for await (const event of records(response.body)) {
+      if (event.type === 'halo-sleeping') throw sleeping_error()
       if (event.source === 'gate') {
         on_progress(event)
         continue

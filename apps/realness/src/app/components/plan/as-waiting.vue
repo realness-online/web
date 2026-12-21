@@ -11,7 +11,8 @@
       :done="actor_done"
       :left="left"
       empty="No actor work waiting."
-      @answered="on_answered">
+      @answered="on_answered"
+      @discuss="on_discuss">
       <template #item="{ item: group }">
         <header>
           <h3>{{ group.name }}</h3>
@@ -152,6 +153,8 @@
 
 <script setup>
   import QuestionCard from '@/components/question-card.vue'
+  import { discuss_item } from '@/utils/chat-discuss'
+  import { use_home_view } from '@/use/home-view'
   import { computed, onMounted as mounted, reactive, ref } from 'vue'
   import { only_lines } from '#root/lib/only-lines.js'
   import { settled_token } from '@/utils/settled-user'
@@ -293,6 +296,11 @@
     changes.value.filter(change => !answered.has(change.held)).length
 
   const on_answered = group => {
+    const on_discuss = group => {
+      discuss_item(group.name)
+      const { shows, toggle_chat } = use_home_view()
+      if (!shows.value.chat) toggle_chat()
+    }
     for (const change of group.changes) answered.add(change.held)
     announce_count(
       unanswered() +

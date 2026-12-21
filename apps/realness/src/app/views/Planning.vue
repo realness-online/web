@@ -1,5 +1,6 @@
 <template>
   <article
+    ref="page_root"
     itemscope
     itemtype="https://schema.org/CollectionPage"
     aria-label="Plans">
@@ -119,6 +120,7 @@
   import '#root/tools/publish/renderer/static/scripts/diagrams.css'
   import '#root/tools/publish/renderer/static/plans.css'
 
+  const page_root = ref(null)
   const plans = ref([])
   /** p1: ids of the person's actors that are running now. */
   const running = ref(new Set())
@@ -270,6 +272,77 @@
   const choose_whose = value => {
     whose.value = value
     write_filters()
+  }
+
+  const first_card = () => {
+    const selector =
+      view.value === 'dashboard'
+        ? 'article[aria-label="Dashboard"] article'
+        : "section[itemprop='hasPart'] > article"
+    return [...(page_root.value?.querySelectorAll(selector) ?? [])].find(
+      card =>
+        !card.hidden &&
+        !card.closest('[hidden]') &&
+        card.querySelector('a[href^="/vault/"]')
+    )
+  }
+
+  const open_card_on_enter = event => {
+    if (event.key !== 'Enter') return false
+    const { target } = event
+    const card =
+      target instanceof Element
+        ? target.closest('article[tabindex="-1"]')
+        : null
+    if (!card || target !== card) return false
+    const link = card.querySelector('a[href^="/vault/"]')
+    if (!link) return false
+    event.preventDefault()
+    link.click()
+    return true
+  }
+
+  const start_at_card = event => {
+    if (event.key !== 'Tab' || event.shiftKey) return false
+    const active = document.activeElement
+    const starting =
+      !active ||
+      active === document.body ||
+      active === document.documentElement ||
+      active.matches?.('textarea[name="message"]') ||
+      Boolean(active.closest?.('fieldset[aria-label="Plan view"]'))
+    if (!starting) return false
+    const card = first_card()
+    if (!card) return false
+    event.preventDefault()
+    card.setAttribute('tabindex', '-1')
+    card.focus()
+    return true
+  }
+
+  /** Arrow keys switch the view; Tab starts at the first visible card. */
+  const on_page_key = event => {
+    if (event.defaultPrevented) return
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const { target } = event
+    const field =
+      target instanceof Element &&
+      target.closest(
+        'input, textarea, select, [contenteditable="true"], dialog, menu[data-preferences-menu]'
+      )
+    const chat_tab =
+      event.key === 'Tab' &&
+      !event.shiftKey &&
+      target instanceof Element &&
+      target.matches('textarea[name="message"]')
+    if (field && !chat_tab) return
+    if (document.querySelector('dialog[open]')) return
+    if (open_card_on_enter(event) || start_at_card(event)) return
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const at = ['dashboard', 'work', 'story'].indexOf(view.value)
+    const by = event.key === 'ArrowRight' ? 1 : -1
+    set_view(['dashboard', 'work', 'story'][(at + by + 3) % 3])
   }
 
   const set_view = async value => {
@@ -444,6 +517,7 @@
   let stop_watching = () => {}
 
   on_mounted(async () => {
+    window.addEventListener('keydown', on_page_key)
     hide_until_drawn()
     await load()
     stop_watching = await watch_vault(() => load(), token_for, {
@@ -451,6 +525,7 @@
     })
   })
   on_unmounted(() => {
+    window.removeEventListener('keydown', on_page_key)
     stop_watching()
     observer?.disconnect()
   })
@@ -645,10 +720,10 @@
       standard-grid: hi;
 
       @media (min-width: grid-begins) {
-        grid-template-columns: unquote('repeat(auto-fill, minmax(max(15rem, calc((100% - 3 * var(--base-line)) / 4)), 1fr))');
+        grid-template-columns: unquote('repeat(auto-fill, minmax(max(18rem, calc((100% - 3 * var(--base-line)) / 4)), 1fr))');
 
         :root[data-chat-open] & {
-          grid-template-columns: unquote('repeat(auto-fill, minmax(max(15rem, calc((100% - 2 * var(--base-line)) / 3)), 1fr))');
+          grid-template-columns: unquote('repeat(auto-fill, minmax(max(18rem, calc((100% - 2 * var(--base-line)) / 3)), 1fr))');
         }
       }
 

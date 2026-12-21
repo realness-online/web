@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { halo_pass_secret } from '#root/src/sign-on/node/halo-secret.js'
+import { MS_PER_MINUTE } from '#root/lib/units.js'
 import { make_gate, one_halo } from '#root/src/gate/gate.js'
 import { placed_halos } from '#root/src/gate/placement.js'
 import {
@@ -115,15 +116,23 @@ const roster = () => {
 /** A probe needs a halo, not a person; this phone only picks the first one. */
 const PROBE_PHONE = '+14155550000'
 
+/** A local wake boots the Lima VM and the stack, longer than a cloud start. */
+const LOCAL_WAKE_DEADLINE_MS = 3 * MS_PER_MINUTE
+
 const webspace = file_path(
   new URL('../../../tools/control/bin/webspace.js', import.meta.url)
 )
 
-/** Off GCP, the local Lima halo starts as `realness local halo up` starts it. */
+/** Off GCP, the local Lima halo wakes the way `realness local halo wake` starts it. */
 const local_start = () =>
   lima_start({
     run: () =>
-      promisify(exec_file)(process.execPath, [webspace, 'local', 'halo', 'up']),
+      promisify(exec_file)(process.execPath, [
+        webspace,
+        'local',
+        'halo',
+        'wake'
+      ]),
     log: error => console.error(`gate: lima start failed: ${error.message}`)
   })
 
@@ -133,6 +142,7 @@ const waker = () => {
   const zone = env.GATE_HALO_ZONE
   if (!name || (!zone && env.K_SERVICE)) return undefined
   return make_waker({
+    ...(zone ? {} : { deadline_ms: LOCAL_WAKE_DEADLINE_MS }),
     /** Any halo answers the probe; which one does not matter for liveness. */
     probe: async () => tcp_probe(await halo_for({ phone: PROBE_PHONE })),
     start: zone
@@ -155,12 +165,37 @@ const waker = () => {
 
 /** Off GCP, the local launcher records what the halo is doing; say that. */
 const unreachable = env.K_SERVICE ? undefined : () => explain_halo()
+
+/** Whether the halo last recorded itself parked; a read only, never a wake. */
+const parked = (() => {
+  const name = String(env.GATE_HALO_NAME ?? '')
+  /** @type {{ at: number, value: boolean }} */
+  let cached = { at: 0, value: false }
+  const check = async () => {
+    if (!name) return false
+    if (Date.now() - cached.at < ROSTER_MS) return cached.value
+    const file = await records()
+      .get(lifecycle_key(name))
+      .catch(() => null)
+    const intent = file ? read_lifecycle(file.body.toString('utf8')) : null
+    const sleeping =
+      intent?.intent === 'parked' || intent?.intent === 'stopping'
+    cached = { at: Date.now(), value: sleeping }
+    return cached.value
+  }
+  check.reset = () => {
+    cached = { at: 0, value: false }
+  }
+  return check
+})()
+
 const gate = make_gate({
   identify,
   halo_for,
   secret,
   origins,
   wake: waker(),
+  parked,
   unreachable,
   holds: roster()
 })

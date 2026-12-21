@@ -65,3 +65,50 @@ it('the VM is sized for a box with its own Chrome', async () => {
   assert.ok(mib >= BOX_MIB + CHROME_MIB + 1024, 'memory leaves the halo a GiB')
   assert.ok(value('cpus') >= BOX_CPUS + 2, 'cpus avoid a squeeze')
 })
+
+it('a sync mount that points at an old store is moved by a limactl --set', async () => {
+  const { sync_mount_moved } = await import('../../src/control/lima.js')
+  const moved = await sync_mount_moved('fc-local', {
+    sync: '/Users/person/Library/Mobile Documents/realness-vault',
+    look: async (command, args) => {
+      assert.equal(command, 'limactl')
+      assert.deepEqual(args, ['list', 'fc-local', '--json'])
+      return {
+        ok: true,
+        out: JSON.stringify({
+          config: {
+            mounts: [
+              { location: '/Users/person/checkout', mountPoint: '/mnt/fc' },
+              { location: '/Users/person/old', mountPoint: '/sync-data' }
+            ]
+          }
+        })
+      }
+    }
+  })
+  assert.equal(
+    moved,
+    '.mounts[1].location = "/Users/person/Library/Mobile Documents/realness-vault"'
+  )
+})
+
+it('a sync mount already at the store needs no edit', async () => {
+  const { sync_mount_moved } = await import('../../src/control/lima.js')
+  const moved = await sync_mount_moved('fc-local', {
+    sync: '/Users/person/realness-vault',
+    look: async () => ({
+      ok: true,
+      out: JSON.stringify({
+        config: {
+          mounts: [
+            {
+              location: '/Users/person/realness-vault',
+              mountPoint: '/sync-data'
+            }
+          ]
+        }
+      })
+    })
+  })
+  assert.equal(moved, '')
+})

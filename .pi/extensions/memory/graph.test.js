@@ -10,7 +10,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, renameSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -129,6 +129,60 @@ test('a clipping links to its source, and its type is in the graph', () => {
   assert.equal(db.prepare("SELECT kind FROM graph_node WHERE id = '/+1/sources/2'").get().kind, 'note')
   const star = neighbours(db, '/+1/sources/2')
   assert.ok(star.some(n => n.rel === 'sourced' && n.id === 'https://github.com/owner/repo'))
+  db.close()
+  rmSync(root, { recursive: true, force: true })
+})
+
+test('a clipping moved to Areas keeps its itemid and graph links', () => {
+  const root = fixture()
+  mkdirSync(join(root, 'vault/Clippings'), { recursive: true })
+  mkdirSync(join(root, 'vault/Areas/Writing'), { recursive: true })
+  const source = join(root, 'vault/Clippings/Cool.md')
+  writeFileSync(
+    source,
+    '---\nitemid: "/+1/sources/9"\nsource: "https://example.com/cool"\ntags:\n  - "clippings"\n---\n# Cool Thing\n'
+  )
+  const db = openIndex(join(root, 'memory.db'))
+  build_graph(db, root)
+  assert.deepEqual(
+    neighbours(db, '/+1/sources/9').map(n => [n.kind, n.id, n.rel]),
+    [['source', 'https://example.com/cool', 'sourced']]
+  )
+  renameSync(source, join(root, 'vault/Areas/Writing/Cool.md'))
+  build_graph(db, root)
+  assert.deepEqual(
+    neighbours(db, '/+1/sources/9').map(n => [n.kind, n.id, n.rel]),
+    [['source', 'https://example.com/cool', 'sourced']]
+  )
+  db.close()
+  rmSync(root, { recursive: true, force: true })
+})
+
+test('a session link uses the itemid of its session page', () => {
+  const root = fixture()
+  mkdirSync(join(root, 'vault/Sessions'), { recursive: true })
+  const page = join(root, 'vault/Sessions/s1.html')
+  writeFileSync(
+    page,
+    '<article itemscope itemtype="/sessions/session" itemid="/+1/sessions/s1"><span itemprop="timestamp">2026-12-02T10:00:00.000Z</span></article>'
+  )
+  const db = openIndex(join(root, 'memory.db'))
+  db.prepare('INSERT INTO turn VALUES (?, ?, ?, ?, ?, ?)').run(
+    't1',
+    's1',
+    page,
+    'realness',
+    '2026-12-02',
+    'edit vault/Projects/a-plan.md'
+  )
+  build_graph(db, root)
+  assert.deepEqual(
+    neighbours(db, '/+1/projects/1')
+      .filter(n => n.kind === 'session')
+      .map(n => n.id),
+    ['/+1/sessions/s1']
+  )
+  assert.equal(db.prepare("SELECT count(*) AS n FROM graph_node WHERE id = 'session:s1'").get().n, 0)
   db.close()
   rmSync(root, { recursive: true, force: true })
 })
