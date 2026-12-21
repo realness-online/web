@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.2.1 - 2026-12-21
+
 - **Project addresses** - Project links and itemids move from `/plans/` to `/projects/`, with no redirect. The `/projects` skill replaces `/planning`.
 - **Wider grids** - Work and Dashboard fill the width with up to four columns, or three with chat open. Cards slide when chat toggles, and diagrams draw once.
 - **Calmer cards and clear header** - Question cards use plain links for second actions, and the Work header stays inside the page when chat is open.
