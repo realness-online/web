@@ -91,7 +91,7 @@ export const plan_summary = (path, raw, scout = false) => {
   if (!PLAN_PATH.test(path)) return null
   const { data, body } = read_frontmatter(raw)
   const itemid = data.itemid ? String(data.itemid) : ''
-  if (!itemid.includes('/plans/')) return null
+  if (!itemid.includes('/projects/')) return null
   const diagram = /```mermaid\n([\s\S]*?)```/.exec(body)?.[1] ?? null
   const nodes = body.match(/^## Nodes\n([\s\S]*?)(?=^## )/m)?.[1] ?? ''
   const rows = nodes

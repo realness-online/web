@@ -1,5 +1,5 @@
 ---
-name: planning
+name: projects
 description: >-
   Plan complex or creative work as a directed acyclic graph (DAG / mind-map)
   before executing, keeping the human as the decider at every gate. Use when a
@@ -9,7 +9,7 @@ description: >-
   the Building an Advanced Agentic Harness article's Planner role, inverted so
   the harness plans and the human decides.
 metadata:
-  check: 'node ../../bin/checks/check-skills.js planning'
+  check: 'node ../../bin/checks/check-skills.js projects'
   category: Workflow
   tags:
     - planning
@@ -21,16 +21,16 @@ metadata:
 
 # Planning
 
-Any words after `/planning` refer to a plan: a name, a topic, or a phrase
-such as "the plan we just had". Find it and load it before asking questions:
+Any words after `/projects` refer to a project: a name, a topic, or a phrase
+such as "the project we just had". Find it and load it before asking questions:
 
-1. Match file names and titles in the plans folder and `orgs/+name/Projects/`.
-2. Ask `remember` for recent sessions that match the words, and read the plan
+1. Match file names and titles in the projects folder and `orgs/+name/Projects/`.
+2. Ask `remember` for recent sessions that match the words, and read the project
    those sessions opened or edited.
-3. Fall back on the most recently changed plan.
+3. Fall back on the most recently changed project.
 
-Load the plan when one fits best, and say which plan you loaded. Ask only when
-two plans fit equally, and list them.
+Load the project when one fits best, and say which project you loaded. Ask only when
+two projects fit equally, and list them.
 
 Do not ask what the project can answer; read it first. Ask at most three
 questions at a time, each with a recommended answer and a one-line reason.
@@ -40,7 +40,7 @@ approve, then execution runs. This skill never runs a crew solo.
 
 ## Roles
 
-Five fixed names, used across this skill, AGENTS.md, and plan files:
+Five fixed names, used across this skill, AGENTS.md, and project files:
 
 1. **Explorer** - figure out what the task really is. Skip once the ask is clear.
 2. **Planner** - shape branchy work into a DAG and stop at Gate 1. Trivial or
@@ -77,9 +77,9 @@ and verification. This skill owns work order and gates, not coding standards.
 - Node ids lead the label (`a1`, `b3`), are unique in the file, and are never
   dropped - no range shorthand.
 - Edges only where one node depends on another. No cycles - a cycle means the
-  plan is muddled.
+  project is muddled.
 - Split anything that would become a paragraph to describe.
-- One plan, one file, one DAG, whatever its size. Never split a plan.
+- One project, one file, one DAG, whatever its size. Never split a project.
 
 ### 2. Planner - render the DAG
 
@@ -116,9 +116,9 @@ should not have to look it up.
 Inside a mermaid fence, ASCII only: `-` for dashes, `"` for quotes, `...` for an
 ellipsis, `-->` or `->` for an arrow. Prose keeps its wider characters.
 
-Before showing a DAG in chat, run `.pi/bin/plans/mermaid-fit.js <file>`. Pi's feed shows
+Before showing a DAG in chat, run `.pi/bin/projects/mermaid-fit.js <file>`. Pi's feed shows
 the raw fence when a diagram is wider than the pane. Show a short-label copy in
-chat until it passes; the plan file keeps its labels.
+chat until it passes; the project file keeps its labels.
 
 The `classDef` lines are fixed: these four, plus `focus`, `next`, and `place` for graphics. `.pi/bin/lib/palette.js` derives them from the Realness palette. Do not invent fills.
 
@@ -134,9 +134,9 @@ U+25C6. They take the text color and dim with finished work.
 | not started | none   | default                 |
 | gate        | ◆      | `gate` (amber)          |
 
-Plain characters only. No color emoji: the plan checker rejects them.
+Plain characters only. No color emoji: the project checker rejects them.
 
-Every plan that marks state carries a legend line, the last line of the plan,
+Every project that marks state carries a legend line, the last line of the project,
 starting `**Legend:**`. It never lists pruned nodes; git holds them.
 
 ```
@@ -184,7 +184,7 @@ node leaves `active`.
   classDef place fill:none,stroke:#525252,stroke-dasharray:3 3;
 ```
 
-`.pi/bin/plans/plan-shape.js` accepts only these lines.
+`.pi/bin/projects/plan-shape.js` accepts only these lines.
 
 Prose around a graphic:
 
@@ -196,9 +196,9 @@ Prose around a graphic:
 
 ASCII only for a throwaway sketch that will never persist.
 
-`.pi/bin/plans/plan-shape.js` checks these rules and runs in `npm run check`.
+`.pi/bin/projects/plan-shape.js` checks these rules and runs in `npm run check`.
 
-### Plan file shape
+### Project file shape
 
 One order, every time. Text above the nodes does not get read.
 
@@ -226,11 +226,11 @@ One order, every time. Text above the nodes does not get read.
 - The DAG comes first, directly under the title. `## Summary` follows it,
   then the node table.
 - `## Summary`, `## Nodes`, and `## Notes` are the only `##` headings, plus an
-  optional `## Syncs` after Nodes: the folders a task on this plan may touch, one
+  optional `## Syncs` after Nodes: the folders a task on this project may touch, one
   per bullet. Everything else goes in one `## Notes` section, below the nodes.
 - Every other heading is `###` or lower: node groups inside Nodes;
   decisions, open questions, definitions, gates, and verification inside Notes.
-  Rendered plans style `###` as Realness's h3.
+  Rendered projects style `###` as Realness's h3.
 - Every table id appears in the DAG, and every DAG id in the table.
 - Explanatory graphics beside the work DAG sit between the DAG and `## Summary`,
   each with a caption. They are not checked for size.
@@ -240,41 +240,41 @@ One order, every time. Text above the nodes does not get read.
   all above `## Summary`.
 - Nothing sits above the DAG except the title.
 
-### Summary - for a reader outside the plan
+### Summary - for a reader outside the project
 
 The reader has never seen the project, or is Scott weeks later with the
 context gone. They read this section and nothing else, then pick the work
 back up. Six lines at most, plus one per word, in this order:
 
-- **What changes.** One sentence: who gets what when the plan is done.
+- **What changes.** One sentence: who gets what when the project is done.
 - **Why.** One sentence: the problem a person has today.
 - **Where it stands.** One line: what is done, what is in work, what is next.
 - **Next step.** One line: the next piece of work, and the question, gate,
   or person it waits on.
-- **Words.** Each project term the plan uses, with a few words of meaning.
+- **Words.** Each project term the project uses, with a few words of meaning.
 
 Write it in whole, plain words. No node ids, file paths, commands,
 abbreviations, or nicknames. Name a screen by what a person sees on it.
 
 Test it: a person outside the project reads the Summary and says what the
-plan is for and what happens next. If they cannot, rewrite the Summary.
+project is for and what happens next. If they cannot, rewrite the Summary.
 
 Update "Where it stands" and "Next step" when a node finishes or a gate
 passes, before the session ends.
 
-**Put the DAG in a plan file.** `<plans>/<plan>.md`, or a companion
+**Put the DAG in a project file.** `<plans>/<plan>.md`, or a companion
 `<plans>/<plan>.plan.md` if that file should stay pure spec. Read `<plans>` from
-`realness.plans` in `package.json`. One file per plan,
+`realness.plans` in `package.json`. One file per project,
 normally with one work DAG. A diagram that only explains may sit beside it.
 Gate decisions land in Decisions as one-liners, nowhere else.
 
-**A plan is active only while it sits in the plans folder.** The plan tools read
-that folder alone. A plan filed outside it, such as in a vault Area, is parked:
+**A project is active only while it sits in the projects folder.** The project tools read
+that folder alone. A project filed outside it, such as in a vault Area, is parked:
 the shape still counts, but it is not checked, not rendered, and not worked.
-Move it back to the plans folder to resume it. The `vault` skill owns that
+Move it back to the projects folder to resume it. The `vault` skill owns that
 structure; this skill owns the file's shape.
 
-**Every plan opens with a diagram**, even a rough one. Work that sequences gets
+**Every project opens with a diagram**, even a rough one. Work that sequences gets
 a DAG. Work that does not - a project log, a research note, a design draft -
 gets a graphic that says the same thing: a timeline, a data flow, a stage list,
 a map. Mark a rough one `Preliminary.` under the fence and build it from claims
@@ -289,20 +289,20 @@ Write ideas, not explanations: one idea per line, seven to ten words where
 possible. The reader knows what to do; no instructions addressed to them, no
 hedges, no reasoning they did not ask for.
 
-The Summary names who the plan is for and the job it does. The opening line of
-Notes says what the plan owns, and what it does not own when a neighbour plan
+The Summary names who the project is for and the job it does. The opening line of
+Notes says what the project owns, and what it does not own when a neighbour project
 could be mistaken for it. Every node is judged against that scope.
 
 Carries: decisions and what was rejected, one line each. Open questions, as
 questions. What to do next and how to judge it. What the code cannot say -
 gotchas that bite, why the thing exists at all.
 
-**Budgets.** A plan is the DAG, the Summary, the table, then about a page of
+**Budgets.** A project is the DAG, the Summary, the table, then about a page of
 Notes. When the
-Notes outweigh the nodes, the plan is carrying a second job or an archive.
+Notes outweigh the nodes, the project is carrying a second job or an archive.
 
 - Decisions: about twenty lines. Each passes "does this change a decision?"
-  Code, a spec, or a sibling plan's job does not.
+  Code, a spec, or a sibling project's job does not.
 - Gotchas: five, the ones that bite a run. Longer ones move to AGENTS.md
   Learnings.
 - Labels, boxes, and Notes say what a thing does in plain words; a code name
@@ -311,13 +311,13 @@ Notes outweigh the nodes, the plan is carrying a second job or an archive.
   not "wire the probe into the door op".
 - No finished-work list and no where-the-work-sits map. Git holds both; the
   dimmed rows and the code paths carry what still matters.
-- A plan that needs a second page of Notes is two plans. Propose the split at
+- A project that needs a second page of Notes is two projects. Propose the split at
   Gate 1.
 
 Does not carry:
 
 - A changelog. Git holds history. No dated "what changed" list, no gate log, no
-  "approved on" section, no restating how the plan got here.
+  "approved on" section, no restating how the project got here.
 - Settled questions. Move the decision to Decisions and delete the question.
 - Nodes a decision absorbed. When a branch is picked, the choosing node
   disappears and the choice stands alone.
@@ -325,8 +325,8 @@ Does not carry:
 **Self-prune** when a node's Done when is met, and at each gate:
 
 - Remove the node, its edges, its row, and any mention elsewhere.
-- Search `remember` for the plan first: Scott's confirmations and answers
-  often sit in sessions, not the plan.
+- Search `remember` for the project first: Scott's confirmations and answers
+  often sit in sessions, not the project.
 - A Done when that says "Scott confirms" waits for Scott; the node stays.
 - Cut Decisions only that node used; once it is done, cut lines its code says.
 - Fix a Decision that names code that no longer exists.
@@ -343,7 +343,7 @@ Does not carry:
 Trim words on the way out of a session, not later. Say what you cut. See the
 prose pass in `soundness` for the sentence level.
 
-Read the plan top to bottom before Gate 1 and again after Gate 2: a reader with
+Read the project top to bottom before Gate 1 and again after Gate 2: a reader with
 no context must say its purpose after the Summary. If they cannot, the Summary
 is wrong, not the reader.
 
@@ -353,19 +353,19 @@ Present the rendered DAG and order. Ask one question: is the shape right? Only
 topology counts - added, removed, or merged nodes, wrong dependencies, wrong
 order. Wait for the go before executing. Revise and re-present if wrong. Record
 the outcome as the Decisions line `- Gate 1: approved`, not a gate log. That
-line arms prewalk, which routes only the plan this session is bound to and hands it
+line arms prewalk, which routes only the project this session is bound to and hands it
 to the cheap model once one of its nodes has finished with a passing spec.
 Until then the frontier model works the nodes, which sets the pattern. After
 that, active nodes run cheap, in this session and in later ones, because the
 passing spec is read back from `orgs/+realness/Projects/planning-performance/escalations.html`. A session
 on the cheap model never switches back on its own. A failed spec, a cheap-model
 error, or a gate stops the work; Scott types `/prewalk next` for a fresh session
-on the right model, which reads the plan and asks `remember` for the old
+on the right model, which reads the project and asks `remember` for the old
 session. Scott saying he is lost brings the frontier model back at once.
 
-A session binds by `/planning <name>`, an edit to the plan, or a read of an
-approved plan with an active node. Before the first node, check for the
-"Prewalk: bound to…" notice; with none, run `/prewalk` and bind the plan.
+A session binds by `/projects <name>`, an edit to the project, or a read of an
+approved project with an active node. Before the first node, check for the
+"Prewalk: bound to…" notice; with none, run `/prewalk` and bind the project.
 
 ### 5. Worker - execute
 
@@ -374,7 +374,7 @@ Production quality is part of each node, not a later cleanup phase.
 
 Topological order, dependencies first, parallel where independent.
 
-Before starting a node, mark it `active` in the plan; prewalk routes on it. A
+Before starting a node, mark it `active` in the project; prewalk routes on it. A
 node that needs a design decision settles it at a gate before it goes active.
 
 Plain execution is the default. A node that iterates toward a measurable target
@@ -382,8 +382,8 @@ runs as an autoresearch loop; there are no subagents.
 
 After each node, read `soundness` (its critique part) and verify before marking it done.
 
-Every plan carries its story in `## Promote` from the start, in the shape of
-[`../promote/references/plan-story.md`](../promote/references/plan-story.md). A new plan writes the
+Every project carries its story in `## Promote` from the start, in the shape of
+[`../promote/references/plan-story.md`](../promote/references/plan-story.md). A new project writes the
 problem a person has as `**The story.**`, and the open work as no wins yet.
 When a node is done, before the next one starts:
 
@@ -391,8 +391,8 @@ When a node is done, before the next one starts:
 - Rewrite `**The story.**` so it ends where the work stands now.
 - Change `**One line:**` when the biggest result changes.
 
-The plan index Story view and a plan's Story view show this section, so it
-stays readable to someone outside the plan.
+The project index Story view and a project's Story view show this section, so it
+stays readable to someone outside the project.
 
 ### 6. Critic - verify
 
@@ -404,7 +404,7 @@ Finishing the work is the goal. Verification serves it.
 - One cheap check per node is enough. Do not stack reviews.
 - A pass means move on. Do not look for more to check.
 - Fix small faults in place. Do not add nodes for them.
-- Do not add gates, sign-offs, or follow-up plans near the end.
+- Do not add gates, sign-offs, or follow-up projects near the end.
 - Ask "what is left to finish?" before "what is left to check?"
 - Report only failures that block done. Note the rest in one line.
 
@@ -417,7 +417,7 @@ approves before it ships. Most nodes skip this.
 
 ### 8. Gate 2
 
-Summarize what ran. Ask whether it meets the plan. Done is your call. Record
+Summarize what ran. Ask whether it meets the goal. Done is your call. Record
 `- Gate 2: held`, or `- Gate 2: reshaped <ids>` naming the nodes that changed.
 
 ## Human in the loop
@@ -442,22 +442,22 @@ Summarize what ran. Ask whether it meets the plan. Done is your call. Record
   the vault at `Resources/Engineering/Tools/Building an Advanced Agentic Harness.md`.
 - "The Harness Is the Thing" - Realness's own planning article (source clipped to the vault).
 
-## Plan conventions
+## Project conventions
 
 - `plans/` is the project list; vault/Projects holds files (active), Areas holds parked.
-- A plan an org shares lives in `orgs/+name/Projects/`; the `vault` skill's Orgs section owns orgs. Label it by the org's short name, as in SMS.
-- Archive/Projects holds finished plans; move a plan there after Gate 2. Add `archived: <date>` to its frontmatter, then run `/promote` on it.
-- A plan folder with `scout.html`: read `apps/realness/docs/scouts.md` first.
+- A project an org shares lives in `orgs/+name/Projects/`; the `vault` skill's Orgs section owns orgs. Label it by the org's short name, as in SMS.
+- Archive/Projects holds finished projects; move a project there after Gate 2. Add `archived: <date>` to its frontmatter, then run `/promote` on it.
+- A project folder with `scout.html`: read `apps/realness/docs/scouts.md` first.
 - Projects builds, Areas learns; one subject can be both. Todo's is ignored.
-- One plan file per plan, no companions; normally one work DAG per plan.
-- A plan stays one markdown file until it needs scripts to run.
+- One project file per project, no companions; normally one work DAG per project.
+- A project stays one markdown file until it needs scripts to run.
 - Then it becomes `<Plan>/index.md`; its scripts sit beside it and archive with it.
-- Check companion plans before scoping nodes.
-- Plan lines: seven to ten words; apply the rule during reviews.
+- Check companion projects before scoping nodes.
+- Project lines: seven to ten words; apply the rule during reviews.
 - In chat, name the step, then its id: "file layout gate (L1)". Never the id alone.
 - Skip what reference repos already teach. Labels beat pane fit.
 - Independent nodes still run one at a time.
 - Header links: front matter `related:` (`title`, `href`) renders as the header nav. Eight at most, one-to-three-word titles, the links a reader opens first.
 - Other links: a `## Links` section at the end, grouped by kind (Watch, Read, GitHub, Demos, Local). The header doesn't repeat them.
-- After plan edits, confirm the change at https://haight.realness.online/vault; the app serves it live.
-- Open a plan: `https://haight.realness.online/vault/<itemid>`; itemid is in its frontmatter.
+- After project edits, confirm the change at https://haight.realness.online/vault; the app serves it live.
+- Open a project: `https://haight.realness.online/vault/<itemid>`; itemid is in its frontmatter.

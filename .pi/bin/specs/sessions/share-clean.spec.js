@@ -45,8 +45,8 @@ it('s1: key shapes are replaced, and none are left', () => {
 })
 
 it('s1: outside emails and phones go; Scott keeps his own', () => {
-  const text = 'jisley@lmronline.org +18044905327 scott@realness.online /+16282281824/plans/1'
-  assert.equal(clean_text(text, { secrets: [], own }), '[email] [phone] scott@realness.online /+16282281824/plans/1')
+  const text = 'jisley@lmronline.org +18044905327 scott@realness.online /+16282281824/projects/1'
+  assert.equal(clean_text(text, { secrets: [], own }), '[email] [phone] scott@realness.online /+16282281824/projects/1')
 })
 
 it('s1: a key shape the cleaner missed is found, so the session is held', () => {

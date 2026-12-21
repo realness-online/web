@@ -8,9 +8,9 @@ then a cheaper model finishes it in the same context, so nothing is read twice.
 
 ## How it works
 
-1. `/planning <plan>` binds the session to that plan, in `vault/Projects/` or any `orgs/+name/Projects/`: its folder, its file, or the one
+1. `/projects <plan>` binds the session to that plan, in `vault/Projects/` or any `orgs/+name/Projects/`: its folder, its file, or the one
    plan whose name holds the word. A mistyped `/plan…` command binds the same way.
-   Reading other plans never moves the session off it. With no `/planning`, the first
+   Reading other plans never moves the session off it. With no `/projects`, the first
    plan the session edits, or reads while approved with an active node, is bound instead.
 2. With a node marked `active`, the frontier
    works that node only: it sets the pattern, and nothing switches yet.

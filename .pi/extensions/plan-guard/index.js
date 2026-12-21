@@ -1,18 +1,18 @@
-const mentions = /\bplans?\b|^\s*\/planning\b/i
-const skill_path = /(^|\/)skills\/planning\/SKILL\.md$/
-const skill_text = /skills\/planning\/SKILL\.md|<skill name="planning"/
+const mentions = /\bplans?\b|^\s*\/projects\b/i
+const skill_path = /(^|\/)skills\/projects\/SKILL\.md$/
+const skill_text = /skills\/projects\/SKILL\.md|<skill name="projects"/
 const plan_path = /(^|\/)(vault|orgs\/\+[^/]+)\/Projects\/.+\.md$/
 
 export const REASON =
-  'Blocked by plan guard: load a plan through the planning skill. Read .pi/skills/planning/SKILL.md first, then the plan.'
+  'Blocked by plan guard: load a plan through the projects skill. Read .pi/skills/projects/SKILL.md first, then the plan.'
 
 export const NUDGE =
-  'Scott named a plan. Load it through the planning skill: read .pi/skills/planning/SKILL.md, then the plan, then answer again.'
+  'Scott named a plan. Load it through the projects skill: read .pi/skills/projects/SKILL.md, then the plan, then answer again.'
 
 /** True when a person's message names a plan. @param {string} text */
 export const names_plan = text => !/^\s*<skill /.test(text) && mentions.test(text)
 
-/** True when a tool call reads the planning skill. @param {string} tool @param {any} input */
+/** True when a tool call reads the projects skill. @param {string} tool @param {any} input */
 export const reads_skill = (tool, input) =>
   (tool === 'read' && skill_path.test(input?.path ?? '')) || (tool === 'bash' && skill_text.test(input?.command ?? ''))
 

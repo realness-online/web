@@ -34,7 +34,7 @@ if (!exists_sync(helper)) {
 }
 
 const A = '+15555550100'
-const plan = `---\nitemid: "/${A}/plans/1"\n---\n\n# A plan\n`
+const plan = `---\nitemid: "/${A}/projects/1"\n---\n\n# A plan\n`
 
 const fresh = async () => {
   const dir = await mkdtemp(join(tmpdir(), 'plan-graph-hardiness-'))
@@ -211,7 +211,7 @@ it('r12: a failed background rebuild retries once with backoff and recovers', as
     }
     await storage.put(
       `people/${A}/vault/Projects/b.md`,
-      plan.replace('/plans/1', '/plans/2')
+      plan.replace('/projects/1', '/projects/2')
     )
     await new Promise(done => setTimeout(done, 1300))
     const list = await graph.plans_for(A)
@@ -267,7 +267,7 @@ it('r14: a closed graph does not rebuild or bump on later writes', async () => {
     await graph.close()
     await storage.put(
       `people/${A}/vault/Projects/late.md`,
-      plan.replace('/plans/1', '/plans/9')
+      plan.replace('/projects/1', '/projects/9')
     )
     await new Promise(done => setTimeout(done, 200))
     assert.equal(await read_revision(storage), '')

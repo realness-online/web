@@ -14,8 +14,9 @@
 export const draw_diagrams = async container => {
   const blocks = [
     ...(container?.querySelectorAll(/** @type {'pre'} */ ('pre.mermaid')) ?? [])
-  ]
+  ].filter(block => !['drawing', 'drawn'].includes(block.dataset.diagram ?? ''))
   if (!blocks.length) return []
+  for (const block of blocks) block.dataset.diagram = 'drawing'
   const [{ draw_diagrams: draw }, { size_diagrams }, pele] = await Promise.all([
     import('#root/tools/publish/renderer/static/scripts/parts.js'),
     import('#root/tools/publish/renderer/static/scripts/plan-diagrams.js'),

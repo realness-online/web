@@ -77,7 +77,7 @@ it('plans show an area label and a filter built from the areas present', () => {
   const { index_body } = create_templates(
     {
       ...site,
-      type: 'plans',
+      type: 'projects',
       areas: { alpha: 'Realness', beta: 'SEEQ' }
     },
     {}

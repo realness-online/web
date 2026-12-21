@@ -5,6 +5,7 @@
  * is guarded by the version it started from. `quarantine/` and org folders stay
  * both ways: others' changes come in through them.
  */
+import { revision_written } from '#root/src/sync/plan-graph.js'
 import assert from 'node:assert/strict'
 import { randomUUID as random_uuid } from 'node:crypto'
 import {
@@ -39,9 +40,12 @@ const base = `people/${PHONE}/`
  */
 const mac = async t => {
   const dir = out_path(`two-way-test-${random_uuid()}`)
-  t.after(() => rm(dir, { recursive: true, force: true }))
   const root = join(dir, 'harness')
   const store = store_of(disk(join(dir, 'store')))
+  t.after(async () => {
+    await revision_written(store)
+    await rm(dir, { recursive: true, force: true })
+  })
   await mkdir(join(root, 'vault'), { recursive: true })
   await mkdir(join(root, 'quarantine'), { recursive: true })
   const record = join(dir, 'state/sync-record.json')
@@ -171,9 +175,9 @@ it('f2: trusted sync sends an org plan the Mac changed', async t => {
 
 it('f3: an archive move deletes the old cloud plan in the upload', async t => {
   const run = await mac(t)
-  const plan = '---\nitemid: "/+15555550100/plans/11"\n---\n# Plan\n'
+  const plan = '---\nitemid: "/+15555550100/projects/11"\n---\n# Plan\n'
   const archived =
-    '---\nitemid: "/+15555550100/plans/11"\narchived: 2026-12-18\n---\n# Plan\n'
+    '---\nitemid: "/+15555550100/projects/11"\narchived: 2026-12-18\n---\n# Plan\n'
   await run.put('vault/Projects/plan.md', plan)
   await run.put('vault/notes.md', 'note\n')
   await run.sync()
@@ -195,6 +199,7 @@ it('f3: an archive move deletes the old cloud plan in the upload', async t => {
     phone: PHONE,
     record: run.record
   })
+  await revision_written(store)
   assert.equal(await run.remote('vault/Projects/plan.md'), undefined)
   assert.equal(await run.remote('vault/Archive/Projects/plan.md'), archived)
   assert.equal(await run.remote('vault/notes.md'), 'note\n')
@@ -592,12 +597,12 @@ it('b4: a plan the cloud changed while the Mac did not comes down', async t => {
 
 it('b10: a plan the Mac moved leaves no old cloud copy when the record never saw it', async t => {
   const run = await mac(t)
-  const plan = '---\nitemid: "/+15555550100/plans/7"\n---\n# Plan\n'
+  const plan = '---\nitemid: "/+15555550100/projects/7"\n---\n# Plan\n'
   await run.put('vault/Archive/Projects/moved/index.md', plan)
   await run.store.put(`${base}vault/Projects/moved/index.md`, Buffer.from(plan))
   await run.store.put(
     `${base}vault/Projects/orphan/index.md`,
-    Buffer.from('---\nitemid: "/+15555550100/plans/8"\n---\n# Orphan\n')
+    Buffer.from('---\nitemid: "/+15555550100/projects/8"\n---\n# Orphan\n')
   )
   const report = await run.sync()
   assert.deepEqual(report.deleted, ['vault/Projects/moved/index.md'])
@@ -611,9 +616,9 @@ it('b10: a plan the Mac moved leaves no old cloud copy when the record never saw
 
 it('b14: an archived plan from chat moves the Mac plan and leaves no old copy', async t => {
   const run = await mac(t)
-  const old = '---\nitemid: "/+15555550100/plans/9"\n---\n# Plan\n'
+  const old = '---\nitemid: "/+15555550100/projects/9"\n---\n# Plan\n'
   const archived =
-    '---\nitemid: "/+15555550100/plans/9"\narchived: 2026-12-16\n---\n# Plan\n'
+    '---\nitemid: "/+15555550100/projects/9"\narchived: 2026-12-16\n---\n# Plan\n'
   await run.put('vault/Projects/bug.md', old)
   await run.sync()
   await run.store.put(
@@ -631,7 +636,7 @@ it('b14: an archived plan from chat moves the Mac plan and leaves no old copy', 
 it('f5: the archive step reads no page it cannot use', async t => {
   const run = await mac(t)
   const gone = 'vault/Archive/Projects/gone/index.md'
-  await run.put(gone, '---\nitemid: "/+15555550100/plans/10"\n---\n# Gone\n')
+  await run.put(gone, '---\nitemid: "/+15555550100/projects/10"\n---\n# Gone\n')
   await run.sync()
   await rm(join(run.root, gone))
   await run.sync()
@@ -651,6 +656,7 @@ it('f5: the archive step reads no page it cannot use', async t => {
         : Reflect.get(inner, name)
   })
   await two_way({ root: run.root, store, phone: PHONE, record: run.record })
+  await revision_written(store)
   assert.deepEqual(
     read.filter(key => key.includes('Archive/Projects/gone/')),
     []
@@ -680,6 +686,7 @@ it('f4: a sync stopped partway keeps the folders it finished', async t => {
       folders: ['vault', 'vault/A', 'vault/B']
     })
   )
+  await revision_written(store)
   const saved = JSON.parse(await read_file(run.record, 'utf8'))
   assert.ok(saved['vault/A/a.md'])
   assert.equal(saved['vault/B/b.md'], undefined)

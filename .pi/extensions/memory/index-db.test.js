@@ -496,8 +496,8 @@ test('a folder plan is indexed and named by its folder', async () => {
   try {
     const vault = join(dir, 'vault')
     mkdirSync(join(vault, 'Projects/realness-leads'), { recursive: true })
-    writeFileSync(join(vault, 'Projects/one.md'), '---\nitemid: "/+1/plans/1"\n---\n# One\n')
-    writeFileSync(join(vault, 'Projects/realness-leads/index.md'), '---\nitemid: "/+1/plans/2"\n---\n# Leads\n')
+    writeFileSync(join(vault, 'Projects/one.md'), '---\nitemid: "/+1/projects/1"\n---\n# One\n')
+    writeFileSync(join(vault, 'Projects/realness-leads/index.md'), '---\nitemid: "/+1/projects/2"\n---\n# Leads\n')
     const index = join(dir, 'memory.db')
     await indexVault({ root: vault, path: index })
     const db = openIndex(index)

@@ -33,16 +33,19 @@ vi.mock('@/utils/vault-items', async import_original => {
 })
 
 import Dashboard from '@/views/Dashboard.vue'
+import { chat_discuss } from '@/utils/chat-discuss'
+import { use_home_view } from '@/use/home-view'
 
 enable_auto_unmount(after_each)
 
 const PAGE = `<!doctype html><html itemtype="https://schema.org/WebPage"><body><main>
   <h1 itemprop="headline">Dashboard</h1>
   <section itemprop="articleBody">
-    <article itemscope itemtype="https://schema.org/Plan" itemid="/+1/plans/1">
-      <header><h2 itemprop="name"><a href="/vault/+1/plans/1">Blog</a></h2></header>
+    <article itemscope itemtype="https://schema.org/Plan" itemid="/+1/projects/1">
+      <header><h2 itemprop="name"><a href="/vault/+1/projects/1">Blog</a></h2></header>
       <p itemprop="nextItem"><strong>b2</strong> Publish the draft</p>
       <ul><li itemprop="citation"><a href="/vault/+1/sources/1" itemprop="name">Hugo</a></li></ul>
+      <footer><button type="button" data-action="discuss">Discuss</button></footer>
     </article>
   </section>
 </main></body></html>`
@@ -80,6 +83,20 @@ describe('@/views/Dashboard', () => {
     expect(plan.get('[itemprop="citation"] a').attributes('href')).toBe(
       '/vault/+1/sources/1'
     )
+  })
+
+  it('Discuss on a card opens chat with its title and link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, text: async () => PAGE }))
+    )
+    const page = at_page()
+    await flush_promises()
+    await page.get('[data-action="discuss"]').trigger('click')
+    expect(chat_discuss.value).toBe(
+      `About "Blog" (${location.origin}/vault/+1/projects/1): `
+    )
+    expect(use_home_view().shows.value.chat).toBe(true)
   })
 
   it('files a clipping inside the waiting card and shows the next', async () => {

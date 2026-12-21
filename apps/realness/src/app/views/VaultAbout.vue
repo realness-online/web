@@ -52,7 +52,7 @@
     <header>
       <h1>Vault</h1>
       <p itemprop="description">
-        Your notes, your plans, and a chat that reads them. Yours alone until
+        Your notes, your projects, and a chat that reads them. Yours alone until
         you share it.
       </p>
       <nav aria-label="Vault">
@@ -61,7 +61,7 @@
       </nav>
     </header>
     <section v-if="shared.length" aria-labelledby="shared-title">
-      <h2 id="shared-title">Plans people share</h2>
+      <h2 id="shared-title">Projects people share</h2>
       <div class="covers">
         <plan-cover v-for="plan in shared" :key="plan.path" :plan="plan" />
       </div>
@@ -71,7 +71,7 @@
       <dd>Markdown, in your own folder, on every device.</dd>
       <dt>Chat</dt>
       <dd>Reads your notes, writes new ones, and says what it did.</dd>
-      <dt>Plans</dt>
+      <dt>Projects</dt>
       <dd>Steps and their order. You decide at each gate.</dd>
       <dt>Organizations</dt>
       <dd>Shared folders. Chat reads them where they live.</dd>

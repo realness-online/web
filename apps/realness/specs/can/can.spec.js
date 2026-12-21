@@ -32,7 +32,10 @@ it('strangers are denied everything private', () => {
       false
     )
     assert.equal(can(stranger, action, `subscriptions/${A}/sub`), false)
-    assert.equal(can(stranger, action, `people/${A}/plans/realness.md`), false)
+    assert.equal(
+      can(stranger, action, `people/${A}/projects/realness.md`),
+      false
+    )
   }
   assert.equal(can(stranger, 'write', `people/${A}/posters/1.html.gz`), false)
   assert.equal(can(stranger, 'list', 'people/'), false)
@@ -307,22 +310,25 @@ it('an instance reaches its own folder and nothing else ungranted', () => {
   assert.equal(can(box, 'get', `people/${A}/relations.html.gz`), false)
   assert.equal(can(box, 'get', `people/${A}/rights.html`), false)
   assert.equal(can(box, 'get', `subscriptions/${A}/sub`), false)
-  assert.equal(can(box, 'get', `people/${A}/plans/realness.md`), false)
+  assert.equal(can(box, 'get', `people/${A}/projects/realness.md`), false)
 })
 
 it('grants give an instance exactly what they name', () => {
   const grants = read_rights(
     page(
-      grant(box.instance, 'Read', `/${A}/plans/`) +
+      grant(box.instance, 'Read', `/${A}/projects/`) +
         grant(box.instance, 'Write', `/${A}/vault/note.md`) +
         grant(foreign_box.instance, 'Write', `/${A}/vault/`) +
         grant(box.instance, 'Write', `/${B}/vault/`)
     )
   )
-  assert.equal(can(box, 'get', `people/${A}/plans/realness.md`, grants), true)
-  assert.equal(can(box, 'list', `people/${A}/plans/`, grants), true)
   assert.equal(
-    can(box, 'write', `people/${A}/plans/realness.md`, grants),
+    can(box, 'get', `people/${A}/projects/realness.md`, grants),
+    true
+  )
+  assert.equal(can(box, 'list', `people/${A}/projects/`, grants), true)
+  assert.equal(
+    can(box, 'write', `people/${A}/projects/realness.md`, grants),
     false
   )
   assert.equal(can(box, 'write', `people/${A}/vault/note.md`, grants), true)
@@ -341,8 +347,13 @@ it('grants never reach the rights page or subscriptions', () => {
 })
 
 it("another person's instance never borrows a same-named one", () => {
-  const grants = read_rights(page(grant(box.instance, 'Read', `/${A}/plans/`)))
-  assert.equal(can(foreign_box, 'get', `people/${A}/plans/p.md`, grants), false)
+  const grants = read_rights(
+    page(grant(box.instance, 'Read', `/${A}/projects/`))
+  )
+  assert.equal(
+    can(foreign_box, 'get', `people/${A}/projects/p.md`, grants),
+    false
+  )
   assert.equal(
     can(foreign_box, 'write', `people/${A}/harnesses/1726000000000/s.jsonl`),
     false
@@ -350,22 +361,24 @@ it("another person's instance never borrows a same-named one", () => {
 })
 
 it('revoking is deleting one triple', () => {
-  const one = grant(box.instance, 'Read', `/${A}/plans/`)
+  const one = grant(box.instance, 'Read', `/${A}/projects/`)
   assert.equal(
-    can(box, 'get', `people/${A}/plans/p.md`, read_rights(page(one))),
+    can(box, 'get', `people/${A}/projects/p.md`, read_rights(page(one))),
     true
   )
   assert.equal(
-    can(box, 'get', `people/${A}/plans/p.md`, read_rights(page(''))),
+    can(box, 'get', `people/${A}/projects/p.md`, read_rights(page(''))),
     false
   )
 })
 
 it('a commented-out grant is revoked', () => {
-  const html = page(`<!-- ${grant(box.instance, 'Read', `/${A}/plans/`)} -->`)
+  const html = page(
+    `<!-- ${grant(box.instance, 'Read', `/${A}/projects/`)} -->`
+  )
   assert.deepEqual(read_rights(html), [])
   assert.equal(
-    can(box, 'get', `people/${A}/plans/p.md`, read_rights(html)),
+    can(box, 'get', `people/${A}/projects/p.md`, read_rights(html)),
     false
   )
 })
@@ -418,10 +431,10 @@ it('a visible grant reads from its attributes; the text it shows never grants', 
   <li itemscope itemtype="https://schema.org/DigitalDocumentPermission">
     <data itemprop="grantee" value="${grantee}">${grantee}</data>
     <a itemprop="permissionType" href="https://schema.org/ReadPermission">read</a>
-    <a itemprop="about" href="/${A}/plans/">plans</a>
+    <a itemprop="about" href="/${A}/projects/">plans</a>
   </li>`)
   assert.deepEqual(read_rights(visible), [
-    { grantee, action: 'read', path: `/${A}/plans/` }
+    { grantee, action: 'read', path: `/${A}/projects/` }
   ])
   const lying = visible.replace(
     `>${grantee}</data>`,
@@ -520,12 +533,14 @@ it("sy15: the trash is the owner's, or the org founder's, to read and empty", ()
 })
 
 it('o2: a grant naming an org reaches that org and no other', () => {
-  const grants = read_rights(page(grant(`/${FAMILY}`, 'Read', `/${A}/plans/`)))
+  const grants = read_rights(
+    page(grant(`/${FAMILY}`, 'Read', `/${A}/projects/`))
+  )
   assert.equal(
     can(
       { ...other, member_of: [FAMILY] },
       'get',
-      `people/${A}/plans/p.md`,
+      `people/${A}/projects/p.md`,
       grants,
       null
     ),
@@ -535,7 +550,7 @@ it('o2: a grant naming an org reaches that org and no other', () => {
     can(
       { ...other, member_of: [FAMILY] },
       'list',
-      `people/${A}/plans/`,
+      `people/${A}/projects/`,
       grants,
       null
     ),
@@ -545,18 +560,18 @@ it('o2: a grant naming an org reaches that org and no other', () => {
     can(
       { ...other, member_of: [OTHER] },
       'get',
-      `people/${A}/plans/p.md`,
+      `people/${A}/projects/p.md`,
       grants,
       null
     ),
     false
   )
-  assert.equal(can(other, 'get', `people/${A}/plans/p.md`, grants), false)
+  assert.equal(can(other, 'get', `people/${A}/projects/p.md`, grants), false)
   assert.equal(
     can(
       { ...other, member_of: [FAMILY] },
       'write',
-      `people/${A}/plans/p.md`,
+      `people/${A}/projects/p.md`,
       grants,
       null
     ),
@@ -576,7 +591,7 @@ it('o2: a grant naming an org reaches that org and no other', () => {
     can(
       { ...stranger, member_of: [FAMILY] },
       'get',
-      `people/${A}/plans/p.md`,
+      `people/${A}/projects/p.md`,
       grants,
       null
     ),
@@ -621,9 +636,9 @@ it('o2: a write grant to an org lets its members write', () => {
 })
 
 it('o2: a grant naming the commons reaches anyone', () => {
-  const read = read_rights(page(grant('commons', 'Read', `/${A}/plans/`)))
+  const read = read_rights(page(grant('commons', 'Read', `/${A}/projects/`)))
   for (const who of [stranger, other, scott])
-    assert.equal(can(who, 'get', `people/${A}/plans/p.md`, read), true)
+    assert.equal(can(who, 'get', `people/${A}/projects/p.md`, read), true)
   const write = read_rights(page(grant('commons', 'Write', `/${A}/vault/`)))
   assert.equal(can(stranger, 'write', `people/${A}/vault/x.md`, write), false)
   assert.equal(can(other, 'write', `people/${A}/vault/x.md`, write), true)

@@ -155,11 +155,11 @@ it('app add refuses a bad name, a bad type, and a second add', () => {
   try {
     assert.match(
       publish(root, ['app', 'add', 'Not A Name', '--type', 'blog']).err,
-      /app add <name> --type blog\|plans/
+      /app add <name> --type blog\|projects/
     )
     assert.match(
       publish(root, ['app', 'add', 'blog', '--type', 'wiki']).err,
-      /app add <name> --type blog\|plans/
+      /app add <name> --type blog\|projects/
     )
 
     assert.equal(

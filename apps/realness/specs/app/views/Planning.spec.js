@@ -28,6 +28,7 @@ vi.mock('@/utils/diagrams', () => ({
 
 import Planning from '@/views/Planning.vue'
 import { current_user } from '@/utils/serverless'
+import { plan_view } from '@/utils/preference'
 import {
   draw_diagrams,
   hide_until_drawn,
@@ -39,7 +40,7 @@ enable_auto_unmount(after_each)
 
 const PLANS = [
   {
-    itemid: '/+1555/plans/1',
+    itemid: '/+1555/projects/1',
     path: 'Projects/realness-hosting.md',
     title: 'Hosting',
     area: 'Realness',
@@ -47,7 +48,7 @@ const PLANS = [
     nodes: { open: 2, done: 1, active: [], blocked: ['hs10'] }
   },
   {
-    itemid: '/+1555/plans/2',
+    itemid: '/+1555/projects/2',
     path: 'Projects/seeq-leads/index.md',
     title: 'SEEQ leads',
     area: 'SEEQ',
@@ -61,7 +62,7 @@ const PLACED = [
   { ...PLANS[0], source: 'mine', topic: 'hosting' },
   { ...PLANS[1], source: 'org' },
   {
-    itemid: '/+1555/plans/3',
+    itemid: '/+1555/projects/3',
     path: 'Projects/realness-halo.md',
     title: 'Halo',
     area: 'Realness',
@@ -71,7 +72,7 @@ const PLACED = [
     nodes: { open: 1, done: 0, active: [], blocked: [] }
   },
   {
-    itemid: '/+1555/plans/4',
+    itemid: '/+1555/projects/4',
     path: 'orgs/+seeq/Projects/models.md',
     title: 'SEEQ models',
     area: 'SEEQ',
@@ -83,36 +84,36 @@ const PLACED = [
 
 const COUNTS = [
   {
-    itemid: '/+1555/plans/none',
+    itemid: '/+1555/projects/none',
     title: 'Empty plan',
     area: 'Realness',
     diagram: null,
     nodes: { open: 0, done: 0, active: [], blocked: [] }
   },
   {
-    itemid: '/+1555/plans/done',
+    itemid: '/+1555/projects/done',
     title: 'Finished plan',
     area: 'Realness',
     diagram: null,
     nodes: { open: 0, done: 4, active: [], blocked: [] }
   },
   {
-    itemid: '/+1555/plans/close',
+    itemid: '/+1555/projects/close',
     title: 'Nearly there',
     area: 'Realness',
     diagram: null,
     nodes: { open: 1, done: 3, active: [], blocked: [] }
   },
   {
-    itemid: '/+1555/plans/many',
+    itemid: '/+1555/projects/many',
     title: 'Big plan',
     area: 'SEEQ',
     source: 'org',
     diagram: null,
-    nodes: { open: 8, done: 4, active: [], blocked: [] }
+    nodes: { open: 8, done: 4, active: ['b1'], blocked: [] }
   },
   {
-    itemid: '/+1555/plans/mid',
+    itemid: '/+1555/projects/mid',
     title: 'Halfway',
     area: 'SEEQ',
     source: 'org',
@@ -121,7 +122,7 @@ const COUNTS = [
     nodes: { open: 5, done: 3, active: [], blocked: [] }
   },
   {
-    itemid: '/+1555/plans/stuck',
+    itemid: '/+1555/projects/stuck',
     title: 'Stuck plan',
     area: 'SEEQ',
     source: 'org',
@@ -190,7 +191,10 @@ const observe = () => {
   return index => callback([{ isIntersecting: true, target: watched[index] }])
 }
 
-const at = search => vi.stubGlobal('location', { search, pathname: '/vault' })
+const at = (search, chosen = 'work') => {
+  plan_view.value = chosen
+  vi.stubGlobal('location', { search, pathname: '/vault' })
+}
 
 after_each(() => {
   vi.unstubAllGlobals()
@@ -259,9 +263,9 @@ describe('@/views/Planning', () => {
     expect(covers[0].get('figure > pre.mermaid').text()).toBe('flowchart LR')
     expect(covers[0].get('[itemprop="headline"]').element.tagName).toBe('H3')
     expect(covers[0].get('[itemprop="url"]').attributes('href')).toBe(
-      '/vault/+1555/plans/1'
+      '/vault/+1555/projects/1'
     )
-    expect(covers[0].get('[itemprop="genre"]').text()).toBe('Realness')
+    expect(covers[0].find('[itemprop="genre"]').exists()).toBe(false)
     expect(covers[0].attributes('data-area')).toBe('Realness')
     expect(covers[0].text()).toContain('2')
     expect(covers[0].text()).toContain('hs10')
@@ -277,7 +281,7 @@ describe('@/views/Planning', () => {
         path: 'people/+1555/vault/Projects/seeq-leads/index.md'
       },
       {
-        itemid: '/+1555/plans/10',
+        itemid: '/+1555/projects/10',
         path: 'people/+1555/vault/Projects/seeq-leads/poster-1/index.md',
         title: 'Poster one',
         area: 'SEEQ',
@@ -293,7 +297,7 @@ describe('@/views/Planning', () => {
       .get('nav[aria-label="Nested plans"]')
       .findAll('a')
       .map(link => [link.text(), link.attributes('href')])
-    expect(nested).toEqual([['Poster one', '/vault/+1555/plans/10']])
+    expect(nested).toEqual([['Poster one', '/vault/+1555/projects/10']])
   })
 
   it('tiles the covers on the thoughts grid', () => {
@@ -398,6 +402,12 @@ describe('@/views/Planning', () => {
     expect(pills[0].attributes('aria-pressed')).toBe('true')
     await pills[2].trigger('click')
     const covers = page.findAll('section > article')
+    expect(
+      covers
+        .map(cover => cover.find('[itemprop="genre"]'))
+        .filter(genre => genre.exists())
+        .map(genre => genre.text())
+    ).toEqual(['hosting', 'hosting'])
     expect(covers[0].attributes('hidden')).toBeDefined()
     expect(covers[1].attributes('hidden')).toBeUndefined()
     expect(pills[2].attributes('aria-pressed')).toBe('true')
@@ -428,6 +438,7 @@ describe('@/views/Planning', () => {
       'All',
       'Unplanned',
       'Close to done',
+      'Working',
       'Blocked',
       'Cooling off',
       'Many nodes',
@@ -445,6 +456,8 @@ describe('@/views/Planning', () => {
     expect(titles()).toEqual(['Empty plan'])
     await show.setValue('close')
     expect(titles()).toEqual(['Nearly there'])
+    await show.setValue('working')
+    expect(titles()).toEqual(['Big plan'])
     await show.setValue('blocked')
     expect(titles()).toEqual(['Stuck plan'])
     await show.setValue('many')
@@ -525,6 +538,39 @@ describe('@/views/Planning', () => {
     ).toEqual(['Big plan'])
   })
 
+  it('opens on the dashboard the first time, with Dashboard first on the slider', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    const slider = page.get('fieldset[aria-label="Plan view"]')
+    expect(slider.attributes('data-view')).toBe('dashboard')
+    expect(slider.findAll('a').map(link => link.text())).toEqual([
+      'Dashboard',
+      'Work',
+      'Story'
+    ])
+  })
+
+  it('remembers the view a person picks and opens on it next time', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    await page
+      .get('fieldset[aria-label="Plan view"] [data-view="story"]')
+      .trigger('click')
+    expect(plan_view.value).toBe('story')
+    page.unmount()
+    vi.stubGlobal('location', { search: '', pathname: '/vault' })
+    respond(PLACED)
+    const again = at_page()
+    await flush_promises()
+    expect(
+      again.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('story')
+  })
+
   it('draws the diagrams again when the story view goes back to work', async () => {
     at('')
     respond(PLACED)
@@ -548,7 +594,7 @@ describe('@/views/Planning', () => {
     respond([
       ...PLACED,
       ...['Old plan', 'Older plan'].map((title, n) => ({
-        itemid: `/+1555/plans/old-${n}`,
+        itemid: `/+1555/projects/old-${n}`,
         path: `Archive/Projects/music-${n}.md`,
         title,
         area: 'Music',
@@ -601,7 +647,7 @@ describe('@/views/Planning', () => {
     const page = at_page()
     await flush_promises()
     expect(page.get('p[role="status"]').text()).toBe(
-      'Your plans could not load.'
+      'Your projects could not load.'
     )
     expect(reveal_diagrams).toHaveBeenCalled()
   })
@@ -643,14 +689,14 @@ describe('@/views/Planning', () => {
       { ...PLANS[1], actor: 'a-2' },
       {
         ...PLANS[0],
-        itemid: '/+1555/plans/5',
+        itemid: '/+1555/projects/5',
         path: 'p5',
         title: 'Gone actor',
         actor: 'a-3'
       },
       {
         ...PLANS[0],
-        itemid: '/+1555/plans/6',
+        itemid: '/+1555/projects/6',
         path: 'p6',
         title: 'No actor',
         actor: ''

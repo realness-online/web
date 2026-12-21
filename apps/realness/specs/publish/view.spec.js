@@ -51,7 +51,7 @@ async function harness(name, note, app) {
 }
 
 it('an outdated renderer is refused instead of silently rendering plans as a blog', async () => {
-  const root = await harness('old-engine', '# Hello\n', { type: 'plans' })
+  const root = await harness('old-engine', '# Hello\n', { type: 'projects' })
   try {
     const old = join(root, 'old-engine')
     await mkdir(old)
@@ -181,9 +181,9 @@ it('an Obsidian cardlink fences renders as one link card, not source text', asyn
 it('a plans app renders a plan with its diagram rules and covers', async () => {
   const plan =
     '# P\n\n```mermaid\nflowchart LR\n  a["a"] --> b["b"]\n```\n\n## Notes\n'
-  const root = await harness('plans', plan, { type: 'plans' })
+  const root = await harness('plans', plan, { type: 'projects' })
   try {
-    const built = await build_app(root, 'plans', { example })
+    const built = await build_app(root, 'projects', { example })
     const page = await readFile(join(built.dist, 'blog/note.html'), 'utf8')
     const css = await readFile(join(built.dist, 'plans.css'), 'utf8')
     const covers = await readFile(
@@ -195,11 +195,11 @@ it('a plans app renders a plan with its diagram rules and covers', async () => {
     assert.match(css, /figure:has\(> pre\.mermaid\)/)
     assert.match(css, /tr:has\(del\)/)
     assert.match(covers, /cloneNode\(true\)/)
-    assert.match(page, /data-site="plans"/)
+    assert.match(page, /data-site="projects"/)
     assert.match(page, /href="\/plans\.css"/)
     assert.match(
       page,
-      /<html lang="en" data-site="plans" data-diagrams="pending">/,
+      /<html lang="en" data-site="projects" data-diagrams="pending">/,
       'the body hides until the diagram is drawn'
     )
   } finally {
@@ -208,24 +208,24 @@ it('a plans app renders a plan with its diagram rules and covers', async () => {
 })
 
 it('plans index orders sources by modification time, not selection order', async () => {
-  const root = await harness('sort', '# Older\n', { type: 'plans' })
+  const root = await harness('sort', '# Older\n', { type: 'projects' })
   try {
     const vault = join(root, 'vault')
-    const older = (await read_app(join(root, 'apps/plans'))).sources[0]
+    const older = (await read_app(join(root, 'apps/projects'))).sources[0]
     await writeFile(join(vault, 'new.md'), '# Newer\n')
     const newer = await add(vault, 'new.md')
     await utimes(join(vault, 'note.md'), 1000, 1000)
     await utimes(join(vault, 'new.md'), 2000, 2000)
-    await write_app(join(root, 'apps/plans'), {
+    await write_app(join(root, 'apps/projects'), {
       id: 'a-0123456789ab',
-      type: 'plans',
+      type: 'projects',
       vault: '../../vault',
       sources: [
         { id: older.id, slug: 'older' },
         { id: newer.id, slug: 'newer' }
       ]
     })
-    const built = await build_app(root, 'plans', { example })
+    const built = await build_app(root, 'projects', { example })
     const index = await readFile(join(built.dist, 'index.html'), 'utf8')
     assert.ok(
       index.indexOf('href="/blog/newer"') < index.indexOf('href="/blog/older"')
@@ -238,10 +238,10 @@ it('plans index orders sources by modification time, not selection order', async
 })
 
 it('vault pages keep public and itemid routes, selected files, and survive moves', async () => {
-  const root = await harness('pages', '# Note\n', { type: 'plans' })
+  const root = await harness('pages', '# Note\n', { type: 'projects' })
   try {
     const vault = join(root, 'vault')
-    const app_dir = join(root, 'apps/plans')
+    const app_dir = join(root, 'apps/projects')
     await writeFile(
       join(vault, 'map.html'),
       '<!doctype html><html lang="en" itemscope itemtype="https://schema.org/WebPage"><head><title>Map</title><link rel="stylesheet" href="/maps/map.css"></head><body><h1>Map</h1><pre class="mermaid">flowchart LR\n a --> b</pre></body></html>'
@@ -257,7 +257,7 @@ it('vault pages keep public and itemid routes, selected files, and survive moves
       }
     ]
     await write_app(app_dir, { ...app, pages })
-    const built = await build_app(root, 'plans', { example })
+    const built = await build_app(root, 'projects', { example })
     assert.deepEqual(
       built.sources.find(source => source.id === id),
       { id, route: '/maps/map.html' }
@@ -285,7 +285,7 @@ it('vault pages keep public and itemid routes, selected files, and survive moves
     assert.equal(
       await readFile(
         join(
-          (await build_app(root, 'plans', { example })).dist,
+          (await build_app(root, 'projects', { example })).dist,
           'maps/map.html'
         ),
         'utf8'
@@ -293,7 +293,7 @@ it('vault pages keep public and itemid routes, selected files, and survive moves
       html
     )
     await write_app(app_dir, { ...app, pages: [] })
-    const dropped = await build_app(root, 'plans', { example })
+    const dropped = await build_app(root, 'projects', { example })
     assert.equal(existsSync(join(dropped.dist, 'maps/map.html')), false)
     assert.equal(
       existsSync(join(dropped.dist, id.slice(1), 'index.html')),
@@ -305,7 +305,7 @@ it('vault pages keep public and itemid routes, selected files, and survive moves
 })
 
 it('vault page files refuse traversal and public route collisions', async () => {
-  const root = await harness('page-boundary', '# Note\n', { type: 'plans' })
+  const root = await harness('page-boundary', '# Note\n', { type: 'projects' })
   try {
     const vault = join(root, 'vault')
     await writeFile(
@@ -313,12 +313,12 @@ it('vault page files refuse traversal and public route collisions', async () => 
       '<html itemscope itemtype="https://schema.org/WebPage"></html>'
     )
     const { id } = await add(vault, 'map.html', 'pages')
-    const app_dir = join(root, 'apps/plans')
+    const app_dir = join(root, 'apps/projects')
     const app = await read_app(app_dir)
     for (const path of ['../map.html', 'blog/note.html', 'index.html']) {
       await write_app(app_dir, { ...app, pages: [{ id, path }] })
       await assert.rejects(
-        build_app(root, 'plans', { example }),
+        build_app(root, 'projects', { example }),
         /unsafe path|route already used/
       )
     }
@@ -332,7 +332,10 @@ it('vault page files refuse traversal and public route collisions', async () => 
         }
       ]
     })
-    await assert.rejects(build_app(root, 'plans', { example }), /unsafe path/)
+    await assert.rejects(
+      build_app(root, 'projects', { example }),
+      /unsafe path/
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }

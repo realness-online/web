@@ -2,7 +2,15 @@
 import { halo_pass_secret } from '#root/src/sign-on/node/halo-secret.js'
 import { make_gate, one_halo } from '#root/src/gate/gate.js'
 import { placed_halos } from '#root/src/gate/placement.js'
-import { gce_start, make_waker, tcp_probe } from '#root/src/gate/wake.js'
+import {
+  gce_start,
+  lima_start,
+  make_waker,
+  tcp_probe
+} from '#root/src/gate/wake.js'
+import { execFile as exec_file } from 'node:child_process'
+import { fileURLToPath as file_path } from 'node:url'
+import { promisify } from 'node:util'
 import { phone_identity } from '#root/src/proxy/identity.js'
 import { gcloud_token, metadata_token } from '#root/src/can/gcs.js'
 import { disk } from '#root/src/can/disk.js'
@@ -107,20 +115,34 @@ const roster = () => {
 /** A probe needs a halo, not a person; this phone only picks the first one. */
 const PROBE_PHONE = '+14155550000'
 
+const webspace = file_path(
+  new URL('../../../tools/control/bin/webspace.js', import.meta.url)
+)
+
+/** Off GCP, the local Lima halo starts as `realness local halo up` starts it. */
+const local_start = () =>
+  lima_start({
+    run: () =>
+      promisify(exec_file)(process.execPath, [webspace, 'local', 'halo', 'up']),
+    log: error => console.error(`gate: lima start failed: ${error.message}`)
+  })
+
 /** Wake is on only when the gate knows which instance it may start. */
 const waker = () => {
   const name = env.GATE_HALO_NAME
   const zone = env.GATE_HALO_ZONE
-  if (!name || !zone) return undefined
+  if (!name || (!zone && env.K_SERVICE)) return undefined
   return make_waker({
     /** Any halo answers the probe; which one does not matter for liveness. */
     probe: async () => tcp_probe(await halo_for({ phone: PROBE_PHONE })),
-    start: gce_start({
-      project: String(env.GATE_HALO_PROJECT ?? env.IDENTITY_PROJECT),
-      zone,
-      name,
-      token: async () => String(await token())
-    }),
+    start: zone
+      ? gce_start({
+          project: String(env.GATE_HALO_PROJECT ?? env.IDENTITY_PROJECT),
+          zone,
+          name,
+          token: async () => String(await token())
+        })
+      : local_start(),
     read_intent: async () => {
       const file = await records().get(lifecycle_key(name))
       return file ? read_lifecycle(file.body.toString('utf8')) : null

@@ -42,7 +42,7 @@ const PLANS_ONLY = new Set([
 const engine_file = (engine_static, site, watch) => path => {
   const file = relative(engine_static, path)
   if (file.startsWith('posters/')) return file === `posters/${site.poster}`
-  if (PLANS_ONLY.has(file)) return site.type === 'plans'
+  if (PLANS_ONLY.has(file)) return site.type === 'projects'
   if (file === 'scripts/live-reload.js') return watch
   return true
 }
@@ -81,7 +81,7 @@ export const build_site = async (
   { drafts = false, watch = false, only = [] } = {}
 ) => {
   const site = JSON.parse(await read_file('site.json', 'utf8'))
-  if (site.type && !['blog', 'plans'].includes(site.type))
+  if (site.type && !['blog', 'projects'].includes(site.type))
     throw new Error(`unknown site type: ${site.type}`)
   const output = 'dist'
   const wanted = new Set(only)

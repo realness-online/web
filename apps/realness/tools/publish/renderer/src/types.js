@@ -7,7 +7,7 @@
 
 /**
  * @typedef {object} Site
- * @property {'blog'|'plans'} [type]
+ * @property {'blog'|'projects'} [type]
  * @property {string} name
  * @property {string} [tagline]
  * @property {string} [description]

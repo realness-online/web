@@ -96,8 +96,10 @@ describe('@/components/chat/as-panel', () => {
     home_view.value = 'chat'
     open_panel()
     await flush_promises()
-    announce_plan('/+1628/plans/1796688513000')
-    expect(mock_push).toHaveBeenCalledWith('/vault/+1628/plans/1796688513000')
+    announce_plan('/+1628/projects/1796688513000')
+    expect(mock_push).toHaveBeenCalledWith(
+      '/vault/+1628/projects/1796688513000'
+    )
   })
 
   it('a5: counts waiting files on the Vault link, and says when chat adds one', async () => {
@@ -306,7 +308,7 @@ describe('@/components/chat/as-panel', () => {
     section.setAttribute('aria-label', 'Current page')
     section.innerHTML = '<article aria-label="Pi footer in chat"></article>'
     document.body.append(section)
-    mock_route.current = { path: '/plan', hash: '#/plans/1' }
+    mock_route.current = { path: '/plan', hash: '#/projects/1' }
     home_view.value = 'chat'
     const panel = open_panel({ actor: null })
     await flush_promises()
@@ -396,9 +398,7 @@ describe('@/components/chat/as-panel', () => {
     const panel = open_panel({ actor: null })
     await flush_promises()
     const box = panel.get('aside#chat-panel > aside[aria-label="Status"]')
-    expect(box.get('section[data-taken] p').text()).toBe(
-      'Another tab is using this chat.'
-    )
+    expect(box.get('section[data-taken] p').text()).toBe('Open in another tab')
     expect(panel.get('textarea').attributes('disabled')).toBeDefined()
     await box.get('section[data-taken] button').trigger('click')
     expect(take_back).toHaveBeenCalledOnce()

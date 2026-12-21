@@ -26,6 +26,8 @@
   import { onMounted as on_mounted, ref } from 'vue'
   import { useRouter as use_router } from 'vue-router'
   import { settled_token } from '@/utils/settled-user'
+  import { discuss_item } from '@/utils/chat-discuss'
+  import { use_home_view } from '@/use/home-view'
   import { read_note } from '@/utils/vault-items'
 
   const html = ref('')
@@ -35,10 +37,24 @@
 
   /** A link to a vault item opens it in the app, without a page load. */
   const open_in_app = event => {
+    const ask = event.target.closest?.('[data-action="discuss"]')
+    if (ask) return discuss_card(ask.closest('article'))
     const link = event.target.closest?.('a[href^="/vault/"]')
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return
     event.preventDefault()
     router.push(link.getAttribute('href'))
+  }
+
+  /** Chat opens with the card's title and link, ready for a question. */
+  const discuss_card = card => {
+    const name = card.querySelector('h2')
+    const href = name.querySelector('a')?.getAttribute('href')
+    discuss_item(
+      name.textContent.trim(),
+      href ? new URL(href, location.origin).href : ''
+    )
+    const { shows, toggle_chat } = use_home_view()
+    if (!shows.value.chat) toggle_chat()
   }
 
   const PAGE_PATH = 'Areas/Realness/pages/dashboard.html'
@@ -79,9 +95,26 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
     gap: var(--base-line);
-    max-inline-size: 80rem;
-    margin-inline: auto;
     padding: calc(var(--base-line) * 2) var(--base-line);
+
+    button[data-action='discuss'] {
+      min-block-size: 44px;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--accent);
+      font-size: 0.8rem;
+      text-transform: none;
+      cursor: pointer;
+    }
+
+    @media (min-width: grid-begins) {
+      grid-template-columns: unquote('repeat(auto-fill, minmax(max(15rem, calc((100% - 3 * var(--base-line)) / 4)), 1fr))');
+
+      :root[data-chat-open] & {
+        grid-template-columns: unquote('repeat(auto-fill, minmax(max(15rem, calc((100% - 2 * var(--base-line)) / 3)), 1fr))');
+      }
+    }
 
     > div {
       display: contents;

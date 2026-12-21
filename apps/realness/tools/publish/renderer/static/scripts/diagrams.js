@@ -1,7 +1,7 @@
 import { size_diagrams } from './plan-diagrams.js'
 import { draw_diagrams } from './parts.js'
 
-const plans = document.documentElement.dataset.site === 'plans'
+const plans = document.documentElement.dataset.site === 'projects'
 const diagrams = [...document.querySelectorAll('pre.mermaid')].filter(
   node => node instanceof HTMLElement
 )

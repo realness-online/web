@@ -5,7 +5,7 @@ import { expect, it } from 'vite-plus/test'
 import { framed_note } from '@/utils/note-layout'
 
 const note = layout => ({
-  itemid: '/+15555550123/plans/1',
+  itemid: '/+15555550123/projects/1',
   path: 'Areas/a.md',
   title: 'Field Notes',
   created: '2026-11-20',

@@ -40,7 +40,7 @@ it('skips a note that is not an article', () => {
   assert.equal(
     article_summary(
       'Areas/Blog/plan.md',
-      NOTE.replace('/articles/1', '/plans/1')
+      NOTE.replace('/articles/1', '/projects/1')
     ),
     null
   )

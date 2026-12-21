@@ -119,9 +119,9 @@ describe('browser chat during actor startup', () => {
     ask.mockResolvedValueOnce({ text: 'Archived' })
     const chat = use_chat(ref(null), {
       get_context: () => ({
-        path: '/vault/+1/plans/1',
+        path: '/vault/+1/projects/1',
         title: 'Plan',
-        note: { itemid: '/+1/plans/1', file: 'Projects/foo/index.md' }
+        note: { itemid: '/+1/projects/1', file: 'Projects/foo/index.md' }
       })
     })
     chat.draft.value = 'archive this plan'
@@ -135,15 +135,15 @@ describe('browser chat during actor startup', () => {
     await chat.stop()
   })
 
-  it('a0: a signed-in /planning reaches Explorer as the skill call', async () => {
+  it('a0: a signed-in /projects reaches Explorer as the skill call', async () => {
     ask.mockResolvedValueOnce({ text: 'Planning' })
     const chat = use_chat(ref(null))
     await chat.load_pi_commands()
-    chat.draft.value = '/planning plan-actors'
+    chat.draft.value = '/projects plan-actors'
     await chat.send()
     expect(chat.status.value).toBe('')
     expect(ask).toHaveBeenCalledWith(
-      expect.objectContaining({ text: '/planning plan-actors' })
+      expect.objectContaining({ text: '/projects plan-actors' })
     )
     await chat.stop()
   })
@@ -152,9 +152,9 @@ describe('browser chat during actor startup', () => {
     const chat = use_chat(ref('a-plan'), {
       follows_actor: () => true,
       get_context: () => ({
-        path: '/vault/+1/plans/1',
+        path: '/vault/+1/projects/1',
         title: 'Plan',
-        note: { itemid: '/+1/plans/1', file: 'Projects/foo/index.md' }
+        note: { itemid: '/+1/projects/1', file: 'Projects/foo/index.md' }
       })
     })
     send_chat.mockResolvedValueOnce('done')

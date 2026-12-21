@@ -10,12 +10,12 @@ import {
 } from '#root/src/sync/frontmatter.js'
 
 it('reads a bare, a single-quoted, and a double-quoted value alike', () => {
-  const bare = frontmatter_data('itemid: /+1555/plans/1')
-  const single = frontmatter_data("itemid: '/+1555/plans/1'")
-  const double = frontmatter_data('itemid: "/+1555/plans/1"')
+  const bare = frontmatter_data('itemid: /+1555/projects/1')
+  const single = frontmatter_data("itemid: '/+1555/projects/1'")
+  const double = frontmatter_data('itemid: "/+1555/projects/1"')
   assert.deepEqual(bare, single)
   assert.deepEqual(single, double)
-  assert.equal(double.itemid, '/+1555/plans/1')
+  assert.equal(double.itemid, '/+1555/projects/1')
 })
 
 it('keeps a colon and a quote inside a quoted value', () => {

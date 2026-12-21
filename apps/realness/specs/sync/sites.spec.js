@@ -218,7 +218,7 @@ it('publishes one index of itemid to page, from the active snapshots', async () 
   const sources = JSON.stringify({
     id: other,
     version: 'cccccccccccc',
-    sources: [{ id: '/+1555/plans/9', url: `${base}/sites/${other}/p/9/` }]
+    sources: [{ id: '/+1555/projects/9', url: `${base}/sites/${other}/p/9/` }]
   })
   assert.equal(
     await status(
@@ -253,6 +253,6 @@ it('publishes one index of itemid to page, from the active snapshots', async () 
   assert.equal(index.status, 200)
   const entries = await index.json()
   assert.deepEqual(entries, [
-    { id: '/+1555/plans/9', url: `${base}/sites/${other}/p/9/` }
+    { id: '/+1555/projects/9', url: `${base}/sites/${other}/p/9/` }
   ])
 })

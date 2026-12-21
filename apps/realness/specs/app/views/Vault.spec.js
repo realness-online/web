@@ -105,7 +105,7 @@ describe('@/views/Vault', () => {
   it('stays in the app for a plan that also has a published copy', async () => {
     const replace = vi.fn()
     vi.stubGlobal('location', { replace })
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     respond()
     const page = await at_page()
     await flush_promises()
@@ -115,19 +115,19 @@ describe('@/views/Vault', () => {
 
   it('opens an itemid link through the route that asks can', async () => {
     await signed_in()
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     const fetch = respond()
     const page = await at_page()
     await flush_promises()
     expect(fetch).toHaveBeenCalledWith(
-      '/v1/vault/item?itemid=%2F%2B16282281824%2Fplans%2F1785887078791',
+      '/v1/vault/item?itemid=%2F%2B16282281824%2Fprojects%2F1785887078791',
       { headers: { authorization: 'Bearer token' } }
     )
     expect(page.get('section[itemprop="articleBody"] h1').text()).toBe('Plan')
   })
 
   it('opens a plan on its story when the link asks for it', async () => {
-    at('/vault/+16282281824/plans/1785887078791?view=story')
+    at('/vault/+16282281824/projects/1785887078791?view=story')
     respond({
       path: 'Projects/realness.md',
       text: '# Realness\n\n## Promote\n\nWins.\n\n## Nodes\n\nSteps.\n'
@@ -140,7 +140,7 @@ describe('@/views/Vault', () => {
   })
 
   it('opens an archived plan on its work by default', async () => {
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     respond({
       path: 'Archive/Projects/realness.md',
       text: '# Realness\n\n## Promote\n\nWins.\n\n## Nodes\n\nSteps.\n'
@@ -153,7 +153,7 @@ describe('@/views/Vault', () => {
   })
 
   it('shows no switch on a plan with no story', async () => {
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     respond()
     const page = await at_page()
     await flush_promises()
@@ -161,7 +161,7 @@ describe('@/views/Vault', () => {
   })
 
   it('shows the note file path, so the file can be found on disk', async () => {
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     respond({ path: 'Projects/realness-one-network.md' })
     const page = await at_page()
     await flush_promises()
@@ -190,19 +190,19 @@ describe('@/views/Vault', () => {
   })
 
   it('opens a plan link for a stranger, who sends no token', async () => {
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     const fetch = respond()
     const page = await at_page()
     await flush_promises()
     expect(fetch).toHaveBeenCalledWith(
-      '/v1/vault/item?itemid=%2F%2B16282281824%2Fplans%2F1785887078791',
+      '/v1/vault/item?itemid=%2F%2B16282281824%2Fprojects%2F1785887078791',
       { headers: {} }
     )
     expect(page.get('section[itemprop="articleBody"] h1').text()).toBe('Plan')
   })
 
   it('shows a note with its own layout full size, framed here', async () => {
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     respond({ path: 'Areas/a.md', layout: 'article', text: 'Framed body' })
     const page = await at_page()
     await vi.waitFor(() => page.get('iframe[title="Note"]'))
@@ -214,7 +214,7 @@ describe('@/views/Vault', () => {
 
   it('names a missing note instead of failing', async () => {
     await signed_in()
-    at('/vault/+16282281824/plans/1799999999999')
+    at('/vault/+16282281824/projects/1799999999999')
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({ status: 404, ok: false, json: async () => ({}) }))
@@ -226,7 +226,7 @@ describe('@/views/Vault', () => {
 
   it('says the note could not load when the server fails', async () => {
     await signed_in()
-    at('/vault/+16282281824/plans/1799999999999')
+    at('/vault/+16282281824/projects/1799999999999')
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({ status: 500, ok: false, json: async () => ({}) }))
@@ -238,7 +238,7 @@ describe('@/views/Vault', () => {
 
   it('reloads the open note when its file changes, and only then', async () => {
     await signed_in()
-    at('/vault/+16282281824/plans/1799999999999')
+    at('/vault/+16282281824/projects/1799999999999')
     const spy = respond()
     await at_page()
     await flush_promises()
@@ -253,7 +253,7 @@ describe('@/views/Vault', () => {
 
   it('keeps the open note on screen while a change reloads it', async () => {
     await signed_in()
-    at('/vault/+16282281824/plans/1799999999999')
+    at('/vault/+16282281824/projects/1799999999999')
     respond()
     const page = await at_page()
     await flush_promises()
@@ -278,7 +278,7 @@ describe('@/views/Vault', () => {
 
   it('keeps opened details open when a change reloads the note', async () => {
     await signed_in()
-    at('/vault/+16282281824/plans/1799999999999')
+    at('/vault/+16282281824/projects/1799999999999')
     respond({ text: '<details><summary>Leads</summary><p>one</p></details>' })
     const page = await at_page()
     await flush_promises()
@@ -292,26 +292,29 @@ describe('@/views/Vault', () => {
 
   it('opens a body link that names another vault note as that note', async () => {
     await signed_in()
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     respond({
       text: '<p><a href="a.md">A</a> <a href="https://example.com/a.md">out</a></p>',
-      links: { 'a.md': '/vault/+16282281824/plans/1794248309040' }
+      links: { 'a.md': '/vault/+16282281824/projects/1794248309040' }
     })
     const page = await at_page()
     await flush_promises()
     const links = page.get('section[itemprop="articleBody"]').findAll('a')
     expect(links[0].attributes('href')).toBe(
-      '/vault/+16282281824/plans/1794248309040'
+      '/vault/+16282281824/projects/1794248309040'
     )
     expect(links[1].attributes('href')).toBe('https://example.com/a.md')
   })
 
   it("shows a signed-in owner the plan's related links", async () => {
     await signed_in()
-    at('/vault/+16282281824/plans/1785887078791')
+    at('/vault/+16282281824/projects/1785887078791')
     respond({
       related: [
-        { title: 'Hosting', href: '/vault/+16282281824/plans/1794248309040' },
+        {
+          title: 'Hosting',
+          href: '/vault/+16282281824/projects/1794248309040'
+        },
         { title: 'Away', href: '../../work/away.md' }
       ]
     })
@@ -324,25 +327,25 @@ describe('@/views/Vault', () => {
   })
 
   it('opens a linked note in place, with no page load', async () => {
-    at('/vault/+16282281824/plans/1')
+    at('/vault/+16282281824/projects/1')
     const fetch = respond({
-      text: '<p><a href="/vault/+16282281824/plans/2">Two</a></p>'
+      text: '<p><a href="/vault/+16282281824/projects/2">Two</a></p>'
     })
     const page = await at_page()
     await flush_promises()
     await page.get('section[itemprop="articleBody"] a').trigger('click')
     await flush_promises()
     expect(page.vm.$router.currentRoute.value.fullPath).toBe(
-      '/vault/+16282281824/plans/2'
+      '/vault/+16282281824/projects/2'
     )
     expect(fetch).toHaveBeenLastCalledWith(
-      '/v1/vault/item?itemid=%2F%2B16282281824%2Fplans%2F2',
+      '/v1/vault/item?itemid=%2F%2B16282281824%2Fprojects%2F2',
       { headers: {} }
     )
   })
 
   it('goes back to the plans list without a reload', async () => {
-    at('/vault/+16282281824/plans/1')
+    at('/vault/+16282281824/projects/1')
     respond()
     const page = await at_page()
     await flush_promises()

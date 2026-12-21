@@ -154,7 +154,7 @@ describe('diagrams', () => {
     const size_diagrams = vi.fn()
     vi.doMock(PARTS, () => ({ draw_diagrams }))
     vi.doMock(PLAN_DIAGRAMS, () => ({ size_diagrams }))
-    document.documentElement.dataset.site = 'plans'
+    document.documentElement.dataset.site = 'projects'
     document.body.innerHTML =
       '<pre class="mermaid">a</pre><article><figure><pre class="mermaid">b</pre></figure></article>'
     await load('diagrams')

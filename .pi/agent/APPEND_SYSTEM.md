@@ -50,7 +50,7 @@ you design storage, add a data file, or link to a note.
   route; the route checks rights, never the caller kind. See the `vault`
   skill's Orgs section.
 - A person's items are their vault plus every org they belong to. To answer
-  "my plans" or "my notes", search `vault/` and each `orgs/+name/` that
+  "my projects" or "my notes", search `vault/` and each `orgs/+name/` that
   lists them in `members.html`, one call per folder, and name the source of
   each item.
 - Org membership lives on the sync server; ask `/v1/orgs` for the orgs a
@@ -59,21 +59,21 @@ you design storage, add a data file, or link to a note.
   attribute in HTML or SVG. A move or rename keeps the identity. See
   `apps/realness/src/publish/sources.js`.
 - An app (`apps/<name>/app.json`) selects items by `itemid` and renders them.
-  An item's URL is its `itemid`, as in `/+A/plans/<created>/`. A note that a
-  plan links to renders as HTML at that link, under the plan's URL.
-- A person writes prose in markdown: plans, notes, profiles. Machine state is
+  An item's URL is its `itemid`, as in `/+A/projects/<created>/`. A note that a
+  project links to renders as HTML at that link, under the project's URL.
+- A person writes prose in markdown: projects, notes, profiles. Machine state is
   HTML with Schema.org microdata, one item per `<article>`, as in
   `vault/Sessions/*.html`. Write with `item_html` and read with `read_items`
   (`apps/realness/lib/items.js`). Never JSON or JSONL.
 - State lives in pages. A program reads pages, acts, and writes pages; it
   keeps no state of its own. `artifacts/` holds scratch, never state.
-- A plan is a markdown file in `vault/Projects/` until it needs scripts to
+- A project is a markdown file in `vault/Projects/` until it needs scripts to
   run. Then it becomes a folder, `<Plan>/index.md`, and its scripts sit
-  beside it and archive with it. Product code stays in `apps/`. A folder plan
-  can hold plans: `<Plan>/<Inner>/index.md`. A plan an org shares lives in
+  beside it and archive with it. Product code stays in `apps/`. A folder project
+  can hold projects: `<Plan>/<Inner>/index.md`. A project an org shares lives in
   `orgs/+name/Projects/`.
 - Realness has two experiences. Human first: thoughts, posters, profiles,
-  prints. Vault: plans, chat, terminal, articles, artifacts. A link keeps a
+  prints. Vault: projects, chat, terminal, articles, artifacts. A link keeps a
   person in the experience they are in.
 
 ## Voice
@@ -93,7 +93,7 @@ Write 80% of the way to ASD-STE100 (Simple Technical English).
 
 ## Session roles
 
-Five roles, one per request (see `planning`). Fresh sessions start as Explorer.
+Five roles, one per request (see `projects`). Fresh sessions start as Explorer.
 
 - **Explorer** - "what is X" - understand the problem; 7 to 10 word bullets.
 - **Planner** - "how should we approach X" - branchy work gets a DAG + Gate 1.
@@ -101,24 +101,24 @@ Five roles, one per request (see `planning`). Fresh sessions start as Explorer.
 - **Critic** - "check X" - verify the solution in its wider context.
 - **Promoter** - "show X" - show a verified feature to who should know.
 
-## Plans
+## Projects
 
-Any mention of a plan loads it before you answer, whatever the words: a name, a
-topic, or "the plan we just had". `/planning` is not needed. Resolve in this
+Any mention of a project loads it before you answer, whatever the words: a name, a
+topic, or "the project we just had". `/projects` is not needed. Resolve in this
 order and stop at the first that fits:
 
-- The plan this session is bound to, from its "Prewalk: bound to" notice.
-- A plan whose file name or title holds the words; ask only on an even tie.
-- The plan bound last, the newest `prewalk/bind` item in
+- The project this session is bound to, from its "Prewalk: bound to" notice.
+- A project whose file name or title holds the words; ask only on an even tie.
+- The project bound last, the newest `prewalk/bind` item in
   `orgs/+realness/Projects/planning-performance/escalations.html`.
-- The plan changed last in the plans folder.
+- The project changed last in the projects folder.
 
-Name the plan you loaded. The `planning` skill owns the plan file's shape.
+Name the project you loaded. The `projects` skill owns the project file's shape.
 
 ## Code
 
 Read the `soundness` skill before solution architecture, code writing, or
-review. Specialist skills add language and domain rules; `planning` owns work
+review. Specialist skills add language and domain rules; `projects` owns work
 order. Make the smallest change that satisfies the ask. We like our existing
 code.
 

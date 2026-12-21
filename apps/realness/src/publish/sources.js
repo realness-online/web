@@ -155,10 +155,10 @@ const carriers = async (vault, dir = '') => {
   return files
 }
 
-/** A file inside a plan, as `/+A/plans/<created>/<name>`. */
+/** A file inside a plan, as `/+A/projects/<created>/<name>`. */
 const is_plan_file = id => {
   const plan = id.slice(0, id.lastIndexOf('/'))
-  return is_itemid(plan) && as_type(plan) === 'plans'
+  return is_itemid(plan) && as_type(plan) === 'projects'
 }
 
 /**
@@ -249,8 +249,8 @@ export const read_app = async app_dir => {
   const value = JSON.parse(await read_file(join(app_dir, APP), 'utf8'))
   if (!/^a-[a-f0-9]{12}$/.test(value.id))
     throw new Error('app needs an id like a-0123456789ab')
-  if (!['blog', 'plans'].includes(value.type))
-    throw new Error('app type is blog or plans')
+  if (!['blog', 'projects'].includes(value.type))
+    throw new Error('app type is blog or projects')
   value.vault ??= '../../vault'
   value.sources ??= []
   value.assets ??= []

@@ -100,7 +100,7 @@ export const find_root = (start = process.cwd()) => {
   const root = harness_root(start)
   if (!root)
     throw new Error(
-      'no harness here: no harness package.json, .ignore, .pi/agent, or vault/plans/ above'
+      'no harness here: no harness package.json, .ignore, .pi/agent, or vault/projects/ above'
     )
   return root
 }

@@ -108,9 +108,9 @@ it('a further pass moves nothing and deletes nothing', async () => {
   assert.deepEqual(pulled.deleted, [])
 })
 it('b5: an archived plan returned by chat moves into Archive with its frontmatter', async () => {
-  const old = '---\nitemid: "/+15555550100/plans/1"\n---\n# Plan\n'
+  const old = '---\nitemid: "/+15555550100/projects/1"\n---\n# Plan\n'
   const archived =
-    '---\nitemid: "/+15555550100/plans/1"\narchived: 2026-12-16\n---\n# Plan\n'
+    '---\nitemid: "/+15555550100/projects/1"\narchived: 2026-12-16\n---\n# Plan\n'
   await mkdir(join(root, 'vault/Projects'), { recursive: true })
   await write_file(join(root, 'vault/Projects/old.md'), old)
   await store.put(`people/${phone}/vault/Projects/old.md`, Buffer.from(old))

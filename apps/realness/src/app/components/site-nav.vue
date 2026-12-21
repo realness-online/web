@@ -290,6 +290,10 @@
     nav[itemtype$='/SiteNavigationElement'] {
       gap: calc(var(--base-line) * 0.5);
 
+      & > button[data-chat-toggle] {
+        margin-inline-end: calc(var(--base-line) * 0.5);
+      }
+
       menu {
         flex-wrap: nowrap;
       }

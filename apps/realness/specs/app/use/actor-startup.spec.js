@@ -113,6 +113,23 @@ describe('@/use/actor-startup', () => {
     expect(startup.startup_id.value).toBe('startup-2')
   })
 
+  it('an actor that is gone after it slept is found again, not shown as an error', async () => {
+    fetch.mockResolvedValueOnce(response(ready))
+    const startup = use_actor_startup(user)
+    await startup.prepare('a-one')
+    fetch.mockResolvedValueOnce(
+      new Response('{ "error": "no such actor" }', { status: 404 })
+    )
+    fetch.mockResolvedValueOnce(
+      response({ ...ready, startup_id: 'startup-2', actor_id: 'a-two' })
+    )
+    const found = await startup.prepare('a-one')
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({})
+    expect(found.id).toBe('a-two')
+    expect(startup.actor.value).toBe('a-two')
+    expect(startup.problem.value).toBe('')
+  })
+
   it('Retry rejoins an interrupted operation with its original startup ID', async () => {
     fetch.mockResolvedValueOnce(response(stage))
     const startup = use_actor_startup(user)

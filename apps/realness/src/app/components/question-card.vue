@@ -186,6 +186,10 @@
       outline: 2px solid var(--heat);
     }
 
+    &:not(:hover, :focus-within) kbd {
+      visibility: hidden;
+    }
+
     > p[role='status'], > p[role='alert'] {
       display: flex;
       align-items: center;
@@ -196,7 +200,7 @@
       font-size: 0.85rem;
 
       button {
-        min-block-size: 2.75rem;
+        min-block-size: 44px;
       }
     }
 
@@ -235,7 +239,7 @@
           align-items: center;
           column-gap: calc(var(--base-line) / 2);
           inline-size: 100%;
-          min-block-size: 2.75rem;
+          min-block-size: 44px;
           padding: calc(var(--base-line) / 3) calc(var(--base-line) * 0.75);
           border-radius: calc(var(--base-line) / 3);
           color: var(--text);
@@ -260,6 +264,11 @@
           }
         }
 
+        button:not([data-guess]) {
+          border-color: transparent;
+          background: none;
+        }
+
         button[data-guess] {
           border: 2px solid var(--heat);
           background: unquote('color-mix(in oklab, var(--heat) 22%, var(--surface))');
@@ -268,10 +277,22 @@
 
       footer {
         display: flex;
+        align-items: center;
         gap: calc(var(--base-line) / 2);
 
         button {
-          min-block-size: 2.75rem;
+          min-block-size: 44px;
+          padding: 0;
+          border: none;
+          background: none;
+          color: var(--accent);
+          font-size: 0.8rem;
+          text-transform: none;
+
+          kbd {
+            padding-block: 0;
+            line-height: 1.2;
+          }
         }
       }
     }

@@ -4,6 +4,7 @@ import { createServer as create_server } from 'node:net'
 import {
   WakeTimeout,
   gce_start,
+  lima_start,
   make_waker,
   tcp_probe
 } from '#root/src/gate/wake.js'
@@ -165,4 +166,40 @@ it('every waiting caller sees the shared stages; a late one starts from the late
   await Promise.all([one, two])
   assert.deepEqual(first, ['starting', 'complete'])
   assert.equal(late.at(-1), 'complete')
+})
+it('starts the local halo once while a start still runs', async () => {
+  let runs = 0
+  let finish = () => {}
+  const start = lima_start({
+    run: () => {
+      runs += 1
+      return new Promise(done => {
+        finish = done
+      })
+    }
+  })
+  await start()
+  await start()
+  assert.equal(runs, 1)
+  finish()
+  await new Promise(done => setImmediate(done))
+  await start()
+  assert.equal(runs, 2)
+})
+
+it('logs a failed local start and allows the next one', async () => {
+  const errors = []
+  let runs = 0
+  const start = lima_start({
+    run: async () => {
+      runs += 1
+      throw new Error('no lima')
+    },
+    log: error => errors.push(error.message)
+  })
+  await start()
+  await new Promise(done => setImmediate(done))
+  await start()
+  assert.deepEqual(errors, ['no lima', 'no lima'])
+  assert.equal(runs, 2)
 })

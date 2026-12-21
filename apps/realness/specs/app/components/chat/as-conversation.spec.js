@@ -89,15 +89,43 @@ describe('conversation input', () => {
     wrapper.unmount()
   })
 
-  it('keeps the draft when focus leaves, and sends only on Enter', async () => {
+  it('sends when the phone keyboard closes, and keeps the draft when focus moves on', async () => {
     const chat = fake_chat()
     const wrapper = mount(AsConversation, { props: { chat } })
     const field = wrapper.get('textarea')
     chat.draft.value = 'o'
+    await field.trigger('focusout', { relatedTarget: document.body })
+    expect(chat.send).not.toHaveBeenCalled()
+    chat.draft.value = '  '
     await field.trigger('focusout', { relatedTarget: null })
     expect(chat.send).not.toHaveBeenCalled()
-    expect(chat.draft.value).toBe('o')
-    await field.trigger('keydown', { key: 'Enter' })
+    chat.draft.value = 'o'
+    await field.trigger('focusout', { relatedTarget: null })
+    expect(chat.send).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('sends from a phone return key and shows it as Send', async () => {
+    const chat = fake_chat()
+    const wrapper = mount(AsConversation, { props: { chat } })
+    const field = wrapper.get('textarea')
+    expect(field.attributes('enterkeyhint')).toBe('send')
+    chat.draft.value = 'hi'
+    await field.trigger('keydown', { key: 'Enter', isComposing: true })
+    const press = new InputEvent('beforeinput', {
+      inputType: 'insertLineBreak',
+      cancelable: true
+    })
+    field.element.dispatchEvent(press)
+    expect(chat.send).toHaveBeenCalledOnce()
+    expect(press.defaultPrevented).toBe(true)
+    await field.trigger('keydown', { key: 'Enter', shiftKey: true })
+    field.element.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertLineBreak',
+        cancelable: true
+      })
+    )
     expect(chat.send).toHaveBeenCalledOnce()
     wrapper.unmount()
   })

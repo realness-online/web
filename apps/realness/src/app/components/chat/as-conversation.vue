@@ -150,7 +150,39 @@
       recalled.value === null ? unsent : inputs[recalled.value]
   }
 
+  /** Shift or another modifier held with Enter: that Enter is a new line. */
+  let line_break = false
+
+  /**
+   * A phone keyboard's return key may skip keydown or mark it composing, so
+   * the line break it inserts is the send.
+   * @param {InputEvent} event
+   */
+  const on_input = event => {
+    if (
+      event.inputType !== 'insertLineBreak' &&
+      event.inputType !== 'insertParagraph'
+    )
+      return
+    if (line_break) return (line_break = false)
+    event.preventDefault()
+    recalled.value = null
+    send()
+  }
+
+  /**
+   * The phone keyboard's check mark closes the keyboard with no new focus; a
+   * written draft then sends.
+   * @param {FocusEvent} event
+   */
+  const on_leave = event => {
+    if (event.relatedTarget || !props.chat.draft.value.trim()) return
+    recalled.value = null
+    send()
+  }
+
   const on_key = event => {
+    line_break = false
     if (event.isComposing) return
     if (event.key === 'Tab' && !event.shiftKey && suggestions.value.length) {
       event.preventDefault()
@@ -159,7 +191,8 @@
     if (event.key === 'ArrowUp') return recall(event, -1)
     if (event.key === 'ArrowDown') return recall(event, 1)
     if (event.key !== 'Enter') return
-    if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
+    if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey)
+      return (line_break = true)
     event.preventDefault()
     recalled.value = null
     send()
@@ -232,9 +265,12 @@
       name="message"
       rows="1"
       aria-label="Message"
+      enterkeyhint="send"
       :disabled="chat.taken?.value || undefined"
       required
-      @keydown="on_key" />
+      @keydown="on_key"
+      @beforeinput="on_input"
+      @focusout="on_leave" />
   </form>
 </template>
 

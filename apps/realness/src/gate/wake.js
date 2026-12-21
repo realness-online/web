@@ -47,6 +47,25 @@ export const gce_start =
   }
 
 /**
+ * Start the local Lima halo the way `realness local halo up` does. A start
+ * while one still runs does nothing, so the waker's repeats stay harmless.
+ * @param {{ run: () => Promise<unknown>, log?: (error: Error) => void }} options
+ */
+export const lima_start = ({ run, log = () => {} }) => {
+  /** @type {Promise<unknown> | null} */
+  let running = null
+  return () => {
+    if (running) return Promise.resolve()
+    running = run()
+      .catch(log)
+      .finally(() => {
+        running = null
+      })
+    return Promise.resolve()
+  }
+}
+
+/**
  * Wake one halo on demand. Concurrent callers in this instance share one
  * wake; other instances see the `starting` intent and wait instead of
  * starting again. Every wait ends by the deadline.

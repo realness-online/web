@@ -7,17 +7,17 @@ Your vault is your own folder of notes, in Markdown. It syncs to your devices an
 
 ### Folders
 
-| Folder       | What goes in it                                                   |
-| ------------ | ----------------------------------------------------------------- |
-| `Projects/`  | Work in progress. Plans that are active live here                 |
-| `Areas/`     | Ongoing subjects with no end date. Plans parked here stop running |
-| `Resources/` | Reference material                                                |
-| `Archive/`   | Finished or inactive notes                                        |
-| `Clippings/` | Web pages you saved, waiting to be filed                          |
-| `Thoughts/`  | Your statements and posters, by date                              |
-| `Journal/`   | Daily notes                                                       |
-| `Sessions/`  | Every agent conversation, saved                                   |
-| `Templates/` | Starting points for new notes                                     |
+| Folder       | What goes in it                                                      |
+| ------------ | -------------------------------------------------------------------- |
+| `Projects/`  | Work in progress. Projects that are active live here                 |
+| `Areas/`     | Ongoing subjects with no end date. Projects parked here stop running |
+| `Resources/` | Reference material                                                   |
+| `Archive/`   | Finished or inactive notes                                           |
+| `Clippings/` | Web pages you saved, waiting to be filed                             |
+| `Thoughts/`  | Your statements and posters, by date                                 |
+| `Journal/`   | Daily notes                                                          |
+| `Sessions/`  | Every agent conversation, saved                                      |
+| `Templates/` | Starting points for new notes                                        |
 
 ### Pages
 
@@ -30,7 +30,7 @@ Write notes in markdown. Write machine state as HTML pages, one article per item
 ### Reference
 
 - [Commands](/vault/page#Areas/Realness/pages/commands.html) lists every command you can run, grouped by task.
-- [Dashboard](/vault/dashboard) shows each open plan, its next step, and the notes that match it.
+- [Dashboard](/vault/dashboard) shows each open project, its next step, and the notes that match it.
 - [Modules](/vault/page#Areas/Realness/pages/maps/modules.html) and [Ways in](/vault/page#Areas/Realness/pages/maps/ways-in.html) show how the system fits together.
 - [Keys](/vault/page#Areas/Realness/pages/key-layouts.html) shows the key layouts for this machine.
 
@@ -45,7 +45,7 @@ Write notes in markdown. Write machine state as HTML pages, one article per item
 
 - The chat reads your notes to answer questions, and writes notes when you ask.
 - A note the chat writes goes straight into your vault. A file that is not a small note waits for you first.
-- **Waiting** - the Vault page lists files that wait, above your plans. Open one to read it, then **Approve** to keep it or **Reject** to throw it away. Chat tells you when a file waits.
+- **Waiting** - the Vault page lists files that wait, above your projects. Open one to read it, then **Approve** to keep it or **Reject** to throw it away. Chat tells you when a file waits.
 - Every chat and terminal session is saved in `Sessions/`. Ask the chat "what did we decide about X", and it searches them.
 - The search index stays on your device and is rebuilt from your sessions. It does not sync.
 
@@ -103,26 +103,26 @@ realness loop report <id>
 
 ## Long-running work
 
-For work that goes on for weeks, write a plan. The plan says what to do, and each run is saved as a session.
+For work that goes on for weeks, start a project. The project says what to do, and each run is saved as a session.
 
-| Part                                           | Where it lives                         | Status |
-| ---------------------------------------------- | -------------------------------------- | ------ |
-| **Plan** - what to do                          | `vault/Projects/<name>.md`             | WORKS  |
-| **Syncs** - which files the work may touch     | the plan's `## Syncs` list             | WORKS  |
-| **Session** - what one run did                 | `vault/Sessions/`                      | WORKS  |
-| **Loop** - one run                             | its own actor                          | WORKS  |
-| **Schedule** - when the plan runs again        | `schedule:` in the plan's front matter | NEXT   |
-| **Report** - new results since you last looked | the chat                               | NEXT   |
+| Part                                           | Where it lives                            | Status |
+| ---------------------------------------------- | ----------------------------------------- | ------ |
+| **Project** - what to do                       | `vault/Projects/<name>.md`                | WORKS  |
+| **Syncs** - which files the work may touch     | the project's `## Syncs` list             | WORKS  |
+| **Session** - what one run did                 | `vault/Sessions/`                         | WORKS  |
+| **Loop** - one run                             | its own actor                             | WORKS  |
+| **Schedule** - when the project runs again     | `schedule:` in the project's front matter | NEXT   |
+| **Report** - new results since you last looked | the chat                                  | NEXT   |
 
 ### Example: find clients for two businesses
 
 1. Make one org for each business: `+fryxell` and `+sms`. See [Organizations](#organizations).
-2. Write one plan for each: `vault/Projects/fryxell-find-clients.md`. The first line of Notes describes the ideal client. `## Syncs` names `orgs/+fryxell`.
-3. Start a loop with the plan as its goal. The loop writes each lead into the org folder.
+2. Write one project for each: `vault/Projects/fryxell-find-clients.md`. The first line of Notes describes the ideal client. `## Syncs` names `orgs/+fryxell`.
+3. Start a loop with the project as its goal. The loop writes each lead into the org folder.
 4. Read the leads, and keep the ones you want. The agent never contacts anyone for you.
 5. Ask the chat about earlier runs. It searches your sessions.
 
-Each plan sees only the folders in its Syncs. A Fryxell plan cannot read SMS files. Your rights decide this, not the agent's prompt.
+Each project sees only the folders in its Syncs. A Fryxell project cannot read SMS files. Your rights decide this, not the agent's prompt.
 
 ---
 
@@ -164,7 +164,7 @@ Everything is private until you share it. A grant in your `rights.html` that nam
 
 - **Share with everyone** - a grant to `commons` lets anyone read the item, signed in or not.
 - **Your sessions** - one commons grant on `vault/Sessions/` shares every session you save.
-- **An org's items** - the org's own `orgs/+name/rights.html` holds its grants. A grant there to `commons` shares one org plan with everyone.
+- **An org's items** - the org's own `orgs/+name/rights.html` holds its grants. A grant there to `commons` shares one org project with everyone.
 
 - **Publish a site** - from your terminal, `realness publish <directory>` puts a built site online at its own address.
 - **Site versions** - `realness-site versions` lists them, `realness-site restore <version>` goes back to one, and `realness-site remove` takes the site offline and keeps its versions.
@@ -177,15 +177,15 @@ Published sites use a separate address from your signed-in pages. Visitors to yo
 
 ## Advanced planning
 
-Large work is a plan: a graph of steps, where some steps wait for others. The agent proposes, and you decide at each gate.
+Large work is a project: a graph of steps, where some steps wait for others. The agent proposes, and you decide at each gate.
 
-- **Where** - `vault/Projects/`. A plan is active only while it is in that folder.
+- **Where** - `vault/Projects/`. A project is active only while it is in that folder.
 - **Shape** - title, then a diagram, then `## Nodes`, then `## Notes`.
 - **Nodes** - one row for each step: an id such as `a1`, a goal, an effort, and "done when".
 - **Status** - done, in progress, blocked, or not started. Each has a color and a symbol in the diagram.
 - **Gates** - the agent stops at each gate and asks you. Nothing runs past a gate without you.
 - **Decisions** - one line each, in Notes. Settled questions move there.
-- **Syncs** - the folders a task on this plan may touch.
-- **Read it** - your plans render as pages. Ask the chat to open one.
+- **Syncs** - the folders a task on this project may touch.
+- **Read it** - your projects render as pages. Ask the chat to open one.
 
-Ask the chat "how should we approach X" to start a plan. Ask "check X" to verify finished work.
+Ask the chat "how should we approach X" to start a project. Ask "check X" to verify finished work.

@@ -11,7 +11,7 @@ import {
 } from '#root/packages/itemid/src/index.js'
 
 /** What the vault and apps hold beyond Realness's types. */
-const vault_types = ['plans', 'articles', 'diagrams', 'sources', 'pages']
+const vault_types = ['projects', 'articles', 'diagrams', 'sources', 'pages']
 
 /**
  * Types Realness makes: their main file lives in Realness, so the vault may

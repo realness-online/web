@@ -123,11 +123,11 @@ describe('page context', () => {
       '/+1/posters/1795992164343'
     ]
     document.body.innerHTML = `<section aria-label="Current page"><article aria-label="Note"><section itemprop="articleBody"><h1>Drawing Animator</h1><p>From thought <code>/+1/thoughts/1795991898382</code>.</p><table><tbody>${posters.map(id => `<tr><td><code>${id}</code></td></tr>`).join('')}</tbody></table><p>Again ${posters[0]}</p></section></article><footer aria-label="Note file"><code>Projects/realness-drawing-animator/index.md</code></footer></section>`
-    const room = page_context({ path: '/vault/+1/plans/1795997000000' })
+    const room = page_context({ path: '/vault/+1/projects/1795997000000' })
     expect(room.note).toEqual({
-      itemid: '/+1/plans/1795997000000',
+      itemid: '/+1/projects/1795997000000',
       file: 'Projects/realness-drawing-animator/index.md',
-      skill: 'planning'
+      skill: 'projects'
     })
     expect(room.names).toEqual(['/+1/thoughts/1795991898382', ...posters])
     expect(room.named).toBe(5)
@@ -137,20 +137,20 @@ describe('page context', () => {
     expect(
       note_load({
         note: {
-          itemid: '/+1/plans/1',
+          itemid: '/+1/projects/1',
           file: 'Projects/terminal-start.md'
         }
       })
     ).toBe('vault/Projects/terminal-start.md')
     expect(
       note_load({
-        note: { itemid: '/+1/plans/2', file: 'Projects/foo/index.md' }
+        note: { itemid: '/+1/projects/2', file: 'Projects/foo/index.md' }
       })
     ).toBe('vault/Projects/foo')
     expect(
       note_load({
         note: {
-          itemid: '/+1/plans/3',
+          itemid: '/+1/projects/3',
           file: 'orgs/+realness/Projects/youtube.md'
         }
       })

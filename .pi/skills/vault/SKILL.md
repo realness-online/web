@@ -50,9 +50,9 @@ Then carry on with the original task.
 
 Each subfolder has a `:feed.md` with a dataview query listing its contents by date added. `:feed.md` is the convention for "show me what's in this section."
 
-A plan is active only while it sits in the configured plans folder
-(`realness.plans`). A plan filed in an Area is parked; moving it back resumes
-it. This skill owns where a plan lives; the `planning` skill owns its shape.
+A project is active only while it sits in the configured projects folder
+(`realness.plans`). A project filed in an Area is parked; moving it back resumes
+it. This skill owns where a project lives; the `projects` skill owns its shape.
 
 ## Orgs
 
@@ -63,9 +63,9 @@ harness root, beside `vault/`, and the same path in sync. Git ignores it.
   `alternateName` (the short name, as in `SMS`), `url`, `logo`, the
   founder, and the members. Only sync's org routes write it; never edit or
   move it on the Mac.
-- An org's plans live in `orgs/+name/Projects/`, where its members read them.
+- An org's projects live in `orgs/+name/Projects/`, where its members read them.
   Share More Stories (`+share-more-stories`, short name SMS) holds the SEEQ
-  plans. A scout plan stays in `vault/Projects/`; scouts look only there.
+  projects. A scout project stays in `vault/Projects/`; scouts look only there.
 - Name an org by its short name in labels and filters: SMS, not
   `+share-more-stories`.
 - Chat makes orgs, adds and removes people, and sets the name, short name,
@@ -74,7 +74,7 @@ harness root, beside `vault/`, and the same path in sync. Git ignores it.
   shows orgs.
 
 Realness has two experiences. Human first: thoughts, posters, profiles, and
-prints. Vault: plans, chat, the terminal, articles, and artifacts. A link
+prints. Vault: projects, chat, the terminal, articles, and artifacts. A link
 keeps a person in the experience they are in.
 
 ## In the app
@@ -98,7 +98,7 @@ Mac admits each change that passes its checks into the vault. The rest wait.
   `a-b7aa48d400b4` wants to write `<path>` into your vault".
 - Compare two sides: **In your vault** is the file at `path`; **From the
   actor** is `held`, read with `realness files cat <held>`.
-- Group by actor and plan folder; count each path once. Lead with the count
+- Group by actor and project folder; count each path once. Lead with the count
   and the main reason.
 - Only the person decides. Name the result: "Admit the actor's copy" or
   "Keep your vault's copy". The Waiting list in the Vault page holds the

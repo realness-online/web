@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import { disk } from '#root/src/can/disk.js'
 import { store_of } from '#root/src/can/store.js'
 import { dev_issuer } from '../../src/sync/dev-token.js'
+import { revision_written } from '../../src/sync/plan-graph.js'
 import { rights } from '../../src/sync/rights.js'
 import { for_each_limit, sync_service } from '../../src/sync/server.js'
 import { out_path } from '#root/lib/output.js'
@@ -39,7 +40,7 @@ before(async () => {
       ready: true,
       plans: () => [
         {
-          itemid: '/+1555/plans/1',
+          itemid: '/+1555/projects/1',
           title: 'A',
           area: 'Realness',
           diagram: null,
@@ -48,13 +49,13 @@ before(async () => {
       ],
       articles: () => [],
       shared: ({ itemid }) =>
-        ['/+1555/plans/1', '/+1555/plans/2'].includes(itemid)
+        ['/+1555/projects/1', '/+1555/projects/2'].includes(itemid)
           ? {
               path: 'Projects/a.md',
               storage: `people/${A}/vault/Projects/a.md`,
               title: 'A',
               text: 'Body',
-              ...(itemid === '/+1555/plans/2'
+              ...(itemid === '/+1555/projects/2'
                 ? { layout: 'article', created: '2026-11-20' }
                 : {}),
               itemid,
@@ -74,6 +75,7 @@ before(async () => {
 
 after(async () => {
   server.close()
+  await revision_written(storage)
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -406,10 +408,10 @@ it('a rights change through sync applies at once', async () => {
     `<ul><li itemscope itemtype="https://schema.org/DigitalDocumentPermission"><meta itemprop="grantee" content="${box}"><meta itemprop="permissionType" content="https://schema.org/ReadPermission"><a itemprop="about" href="${href}">x</a></li></ul>`
   await call('PUT', `people/${A}/rights.html`, {
     headers: as(A),
-    body: page(`/${A}/plans/`)
+    body: page(`/${A}/projects/`)
   })
   const first = await cache.grants(A)
-  assert.equal(first.grants[0].path, `/${A}/plans/`)
+  assert.equal(first.grants[0].path, `/${A}/projects/`)
   await call('PUT', `people/${A}/rights.html`, {
     headers: as(A),
     body: page(`/${A}/vault/`)
@@ -830,22 +832,25 @@ it('m2: a rewrite at the same path gets a new versioned URL', async () => {
 it('x9: an itemid opens only where can allows: the owner, and no one else', async () => {
   const owner = await call(
     'GET',
-    'v1/vault/item?itemid=%2F%2B1555%2Fplans%2F1',
+    'v1/vault/item?itemid=%2F%2B1555%2Fprojects%2F1',
     { headers: as(A) }
   )
   assert.equal(owner.status, 200)
   assert.equal(read_item(await owner.text(), 'note')?.path, 'Projects/a.md')
   const stranger = await call(
     'GET',
-    'v1/vault/item?itemid=%2F%2B1555%2Fplans%2F1',
+    'v1/vault/item?itemid=%2F%2B1555%2Fprojects%2F1',
     { headers: as(B) }
   )
   assert.equal(stranger.status, 404)
-  const anon = await call('GET', 'v1/vault/item?itemid=%2F%2B1555%2Fplans%2F1')
+  const anon = await call(
+    'GET',
+    'v1/vault/item?itemid=%2F%2B1555%2Fprojects%2F1'
+  )
   assert.equal(anon.status, 404)
   const unknown = await call(
     'GET',
-    'v1/vault/item?itemid=%2F%2B1555%2Fplans%2F9',
+    'v1/vault/item?itemid=%2F%2B1555%2Fprojects%2F9',
     { headers: as(A) }
   )
   assert.equal(unknown.status, 404)
@@ -854,7 +859,7 @@ it('x9: an itemid opens only where can allows: the owner, and no one else', asyn
 it('f1: a note with a layout line arrives as a note naming its layout', async () => {
   const framed = await call(
     'GET',
-    'v1/vault/item?itemid=%2F%2B1555%2Fplans%2F2',
+    'v1/vault/item?itemid=%2F%2B1555%2Fprojects%2F2',
     { headers: as(A) }
   )
   assert.equal(framed.status, 200)
@@ -870,7 +875,10 @@ it('p1: a plan is private to its owner until it is granted', async () => {
   const mine_list = await call('GET', 'v1/vault/projects', { headers: as(A) })
   assert.equal(mine_list.status, 200)
   assert.equal(read_items(await mine_list.text(), 'plan').length, 1)
-  const plan = await call('GET', 'v1/vault/item?itemid=%2F%2B1555%2Fplans%2F1')
+  const plan = await call(
+    'GET',
+    'v1/vault/item?itemid=%2F%2B1555%2Fprojects%2F1'
+  )
   assert.equal(plan.status, 404)
   await status('PUT', `people/${A}/vault/Projects/a.md`, {
     headers: as(A),
@@ -902,7 +910,7 @@ it('the graph lists a plan on the Mac vault before the old list', async () => {
     (
       await call('PUT', `people/${A}/vault/Projects/graph.md`, {
         headers: as(A),
-        body: `---\nitemid: \"/${A}/plans/9\"\n---\n\n# From Graph\n`
+        body: `---\nitemid: \"/${A}/projects/9\"\n---\n\n# From Graph\n`
       })
     ).status,
     200

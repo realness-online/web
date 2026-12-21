@@ -13,7 +13,7 @@ vi.mock('@/utils/gate', () => ({ gate_api: vi.fn() }))
 const user = { getIdToken: () => Promise.resolve('token') }
 const plan_page = actor =>
   new Response(
-    `<article itemscope itemtype="/plan" itemid="/+1/plans/1"><span itemprop="path">Projects/x/index.md</span>${actor ? `<span itemprop="actor">${actor}</span>` : ''}</article>`
+    `<article itemscope itemtype="/plan" itemid="/+1/projects/1"><span itemprop="path">Projects/x/index.md</span>${actor ? `<span itemprop="actor">${actor}</span>` : ''}</article>`
   )
 
 after_each(() => {
@@ -44,9 +44,9 @@ describe('room actors', () => {
     })
     const fetched = vi.fn(() => Promise.resolve(plan_page('a-1')))
     vi.stubGlobal('fetch', fetched)
-    const note = { itemid: '/+1/plans/1', file: 'Projects/x/index.md' }
+    const note = { itemid: '/+1/projects/1', file: 'Projects/x/index.md' }
     expect((await with_actors({ note }, user)).note).toEqual({
-      itemid: '/+1/plans/1',
+      itemid: '/+1/projects/1',
       actor: 'a-1'
     })
     expect(fetched.mock.calls[0][0]).toBe(
@@ -73,9 +73,9 @@ describe('room actors', () => {
       actors_error: 'halo down'
     })
     expect(await with_actors(context, null)).toBe(context)
-    const note = { itemid: '/+1/plans/1', file: 'Projects/x/index.md' }
+    const note = { itemid: '/+1/projects/1', file: 'Projects/x/index.md' }
     expect((await with_actors({ note }, user)).note).toEqual({
-      itemid: '/+1/plans/1'
+      itemid: '/+1/projects/1'
     })
     expect(await with_actors(null, user)).toBe(null)
   })

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Project addresses** - Project links and itemids move from `/plans/` to `/projects/`, with no redirect. The `/projects` skill replaces `/planning`.
+- **Wider grids** - Work and Dashboard fill the width with up to four columns, or three with chat open. Cards slide when chat toggles, and diagrams draw once.
+- **Calmer cards and clear header** - Question cards use plain links for second actions, and the Work header stays inside the page when chat is open.
+- **Phone chat fixes** - Swipe closes chat, the return key sends, the check mark sends, and typing shows a working glow.
+- **Terminal retry after wake** - Pressing a key in a sleeping terminal starts the actor again.
+- **Named grid breakpoint** - `grid-begins` sets where grids go to columns.
+
 ## v3.2.0 - 2026-12-20
 
 - **Chat input sits at the bottom on phones** - On the Home Screen app the message input now rests just above the home bar.

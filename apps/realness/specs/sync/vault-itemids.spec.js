@@ -18,7 +18,7 @@ const VAULT = `people/${OWNER}/vault/`
 const COUNT = 24
 
 const note = (id, title) =>
-  `---\nitemid: "/${OWNER}/plans/${id}"\n---\n\n# ${title}\n\nA note.\n`
+  `---\nitemid: "/${OWNER}/projects/${id}"\n---\n\n# ${title}\n\nA note.\n`
 
 /** A source that counts the notes it reads, over one person's vault. */
 const counting = storage => {
@@ -56,14 +56,14 @@ it('a server that starts fresh reads the page and one note', async () => {
 
     const cold = counting(storage)
     const found = await door_of(storage, cold).shared({
-      itemid: `/${OWNER}/plans/1`
+      itemid: `/${OWNER}/projects/1`
     })
     assert.equal(found?.path, 'Projects/p0.md')
     assert.equal(cold.seen.notes, COUNT, 'the first read indexes the vault')
 
     const warm = counting(storage)
     const again = await door_of(storage, warm).shared({
-      itemid: `/${OWNER}/plans/1`
+      itemid: `/${OWNER}/projects/1`
     })
     assert.equal(again?.path, 'Projects/p0.md')
     assert.equal(warm.seen.notes, 1, 'a fresh server reads one note')
@@ -78,19 +78,19 @@ it('a note that moved falls back to the index and the page is written again', as
     const storage = store_of(disk(root))
     await storage.put(`${VAULT}Projects/p0.md`, note(1, 'Plan'))
     await door_of(storage, counting(storage)).shared({
-      itemid: `/${OWNER}/plans/1`
+      itemid: `/${OWNER}/projects/1`
     })
     await storage.delete(`${VAULT}Projects/p0.md`)
     await storage.put(`${VAULT}Archive/Projects/p0.md`, note(1, 'Plan'))
     const moved = await door_of(storage, counting(storage)).shared({
-      itemid: `/${OWNER}/plans/1`
+      itemid: `/${OWNER}/projects/1`
     })
     assert.equal(moved?.path, 'Archive/Projects/p0.md')
     const after_move = counting(storage)
     assert.equal(
       (
         await door_of(storage, after_move).shared({
-          itemid: `/${OWNER}/plans/1`
+          itemid: `/${OWNER}/projects/1`
         })
       )?.path,
       'Archive/Projects/p0.md'

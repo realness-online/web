@@ -22,7 +22,7 @@
         v-html="story_html" />
       <pre v-else-if="plan.diagram" class="mermaid">{{ plan.diagram }}</pre>
     </figure>
-    <span v-if="plan.area" itemprop="genre">{{ plan.area }}</span>
+    <span v-if="plan.topic" itemprop="genre">{{ plan.topic }}</span>
     <data v-if="plan.ongoing" value="ongoing">Ongoing</data>
     <span
       v-if="running"
@@ -32,16 +32,18 @@
       <icon name="play" />
     </span>
     <dl aria-label="Nodes">
-      <dt>Open</dt>
-      <dd>{{ plan.nodes.open }}</dd>
-      <template v-if="plan.nodes.done">
+      <div>
+        <dt>Open</dt>
+        <dd>{{ plan.nodes.open }}</dd>
+      </div>
+      <div v-if="plan.nodes.done">
         <dt>Done</dt>
         <dd>{{ plan.nodes.done }}</dd>
-      </template>
-      <template v-for="id in plan.nodes.blocked" :key="id">
+      </div>
+      <div v-for="id in plan.nodes.blocked" :key="id">
         <dt>Blocked</dt>
         <dd>{{ id }}</dd>
-      </template>
+      </div>
     </dl>
     <nav v-if="plan.actor" :aria-label="`${plan.title} on its actor`">
       <a :href="`/?actor=${plan.actor}&chat`">Chat</a>

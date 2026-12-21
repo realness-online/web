@@ -3,21 +3,21 @@ import assert from 'node:assert/strict'
 import register, { as_skill_command, skill_names } from './index.js'
 
 const commands = [
-  { name: 'skill:planning', source: 'skill', description: 'Plan work as a graph' },
+  { name: 'skill:projects', source: 'skill', description: 'Plan work as a graph' },
   { name: 'skill:critic', source: 'skill' },
   { name: 'skill:memory', source: 'skill', hidden: true },
   { name: 'memory', source: 'extension' }
 ]
 
 test('skill names skip any a real command already holds', () => {
-  assert.deepEqual(skill_names(commands), ['planning', 'critic'])
+  assert.deepEqual(skill_names(commands), ['projects', 'critic'])
   assert.ok(!skill_names(commands).includes('memory'), 'a hidden skill gets no short command')
 })
 
 test('a short skill command becomes the full one, arguments kept', () => {
   const names = skill_names(commands)
-  assert.equal(as_skill_command('/planning', names), '/skill:planning')
-  assert.equal(as_skill_command('/planning a garden plan', names), '/skill:planning a garden plan')
+  assert.equal(as_skill_command('/projects', names), '/skill:projects')
+  assert.equal(as_skill_command('/projects a garden plan', names), '/skill:projects a garden plan')
   assert.equal(as_skill_command('/skill:critic', names), '/skill:critic')
 })
 
@@ -40,9 +40,9 @@ test('each skill gets a short command that sends the full one', async () => {
     sendUserMessage: (text, options) => sent.push([text, options])
   })
   handlers.session_start()
-  assert.deepEqual(Object.keys(registered), ['planning', 'critic'])
-  await registered.planning.handler('a garden plan')
-  assert.deepEqual(sent, [['/skill:planning a garden plan', { expandPromptTemplates: true, deliverAs: 'steer' }]])
+  assert.deepEqual(Object.keys(registered), ['projects', 'critic'])
+  await registered.projects.handler('a garden plan')
+  assert.deepEqual(sent, [['/skill:projects a garden plan', { expandPromptTemplates: true, deliverAs: 'steer' }]])
 })
 
 test('a short command carries the skill description', () => {
@@ -55,7 +55,7 @@ test('a short command carries the skill description', () => {
     sendUserMessage: () => {}
   })
   handlers.session_start()
-  assert.equal(registered.planning.description, 'Plan work as a graph')
+  assert.equal(registered.projects.description, 'Plan work as a graph')
 })
 
 test('without a UI, a short command waits until the agent settles', async () => {
@@ -69,7 +69,7 @@ test('without a UI, a short command waits until the agent settles', async () => 
   })
   handlers.session_start()
   let finished = false
-  const running = registered.planning.handler('a garden plan', { hasUI: false }).then(() => (finished = true))
+  const running = registered.projects.handler('a garden plan', { hasUI: false }).then(() => (finished = true))
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(finished, false, 'print mode keeps the command open while the turn runs')
   handlers.agent_settled()
@@ -87,5 +87,5 @@ test('with a UI, a short command returns at once', async () => {
     sendUserMessage: () => {}
   })
   handlers.session_start()
-  await registered.planning.handler('a garden plan', { hasUI: true })
+  await registered.projects.handler('a garden plan', { hasUI: true })
 })

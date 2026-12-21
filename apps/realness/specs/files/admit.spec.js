@@ -200,7 +200,7 @@ it('a script in a folder plan moves in; one loose in the vault waits', () => {
 
 it('a page keeps its itemid, and a new page names its owner', () => {
   const page = itemid => Buffer.from(`---\nitemid: "${itemid}"\n---\n\n# A\n`)
-  const mine = page(`/${phone}/plans/1`)
+  const mine = page(`/${phone}/projects/1`)
   const change = {
     path: 'vault/a.md',
     action: 'write',
@@ -212,7 +212,7 @@ it('a page keeps its itemid, and a new page names its owner', () => {
   )
   assert.deepEqual(
     reasons_to_wait(change, {
-      bytes: page(`/${phone}/plans/2`),
+      bytes: page(`/${phone}/projects/2`),
       local: mine,
       phone
     }),
@@ -221,7 +221,7 @@ it('a page keeps its itemid, and a new page names its owner', () => {
   assert.deepEqual(
     reasons_to_wait(
       { ...change, base: 'new' },
-      { bytes: page('/+15555550199/plans/1'), local: null, phone }
+      { bytes: page('/+15555550199/projects/1'), local: null, phone }
     ),
     ['its itemid names someone else']
   )

@@ -11,7 +11,7 @@ import { store_of } from '../../src/can/store.js'
 import { read_sync_hash, SYNC_HASH } from '../../src/can/marks.js'
 
 const A = '+14155550001'
-const ID = `/${A}/plans/1`
+const ID = `/${A}/projects/1`
 const dirs = []
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })))
 
@@ -50,9 +50,9 @@ it('a deleted note leaves the map', async () => {
 it('a note that changes its itemid moves in the map', async () => {
   const storage = store()
   await storage.put(key('a.md'), plan(ID))
-  await storage.put(key('a.md'), plan(`/${A}/plans/2`))
+  await storage.put(key('a.md'), plan(`/${A}/projects/2`))
   assert.deepEqual(await storage.paths_of(A, ID), [])
-  assert.deepEqual(await storage.paths_of(A, `/${A}/plans/2`), [key('a.md')])
+  assert.deepEqual(await storage.paths_of(A, `/${A}/projects/2`), [key('a.md')])
 })
 
 it('two files with one itemid are both listed', async () => {
@@ -80,10 +80,10 @@ it('a rebuild maps files written before the map, and drops what left', async () 
   const bytes = disk(root)
   await store_of(bytes).put(key('Projects/old.md'), plan(ID))
   const storage = store_of(bytes, { marks: true, wait: 60_000 })
-  await storage.put(key('gone.md'), plan(`/${A}/plans/2`))
+  await storage.put(key('gone.md'), plan(`/${A}/projects/2`))
   await store_of(bytes).delete(key('gone.md'))
   assert.deepEqual(await storage.paths_of(A, ID), [])
   assert.equal(await storage.rebuild_itemids(A), 1)
   assert.deepEqual(await storage.paths_of(A, ID), [key('Projects/old.md')])
-  assert.deepEqual(await storage.paths_of(A, `/${A}/plans/2`), [])
+  assert.deepEqual(await storage.paths_of(A, `/${A}/projects/2`), [])
 })

@@ -27,7 +27,7 @@ How we design and write production-quality software. Load it before the work,
 not after. Rules here are non-negotiable; specialist skills add language and
 domain details.
 
-`planning` owns work order and approval gates. This skill owns solution
+`projects` owns work order and approval gates. This skill owns solution
 structure and implementation quality. Baseline naming and syntax live in
 AGENTS.md.
 
@@ -39,13 +39,13 @@ AGENTS.md.
 | `/soundness code <scope>` | Hard code review in a fresh branch; scope is `session`, `uncommitted`, `commit <sha>`, or `branch <name>` |
 | `/soundness done`         | Leave the review branch with its findings                                                                 |
 
-Nodes get the cheap pass. Every plan gate runs `/soundness code` first.
+Nodes get the cheap pass. Every project gate runs `/soundness code` first.
 
 | Part                                                                                     | Read when                                                          |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | [critique/critique.md](critique/critique.md)                                             | Deciding if work is done: cheapest check first, maker never grades |
 | [simplify/simplify.md](simplify/simplify.md)                                             | Every pass, first: tidy recent code, same behavior                 |
-| [readable/readable.md](readable/readable.md)                                             | Prose: plans, notes, copy                                          |
+| [readable/readable.md](readable/readable.md)                                             | Prose: projects, notes, copy                                       |
 | [rust-best-practices/rust-best-practices.md](rust-best-practices/rust-best-practices.md) | Writing or reviewing Rust                                          |
 
 ## How to use this skill

@@ -71,7 +71,7 @@ before(async () => {
     await put(`${folder}/config.json`, 'old config')
     await put(`work/notes/nested/${folder}/index.bin`, 'old index')
   }
-  await put('custom/plans/p.md', '# P\n\n## Syncs\n\n- work/configured\n')
+  await put('custom/projects/p.md', '# P\n\n## Syncs\n\n- work/configured\n')
   await put('work/configured/note.md', 'configured plans')
   await put('work/notes/doc.md', 'title\nbody\n')
   await put('work/other/skip.md', 'not declared')

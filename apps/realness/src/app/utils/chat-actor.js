@@ -180,7 +180,7 @@ const status_line = ({ plan, actor, working, last }) =>
 export const actor_tool = (user, shell) => ({
   name: 'actor',
   description:
-    "Run plans on their own actors, computers with full Pi; you manage them, the person never does. start starts a plan's actor, or makes one and names it in the plan's front matter. send hands that Pi a message, such as /planning <plan>, and returns at once; Pi works there. status reports what each plan's actor is doing, or one plan's when plan is given. stop puts a plan's actor to sleep when its work is done; the next start wakes it.",
+    "Run plans on their own actors, computers with full Pi; you manage them, the person never does. start starts a plan's actor, or makes one and names it in the plan's front matter. send hands that Pi a message, such as /projects <plan>, and returns at once; Pi works there. status reports what each plan's actor is doing, or one plan's when plan is given. stop puts a plan's actor to sleep when its work is done; the next start wakes it.",
   parameters: {
     type: 'object',
     properties: {

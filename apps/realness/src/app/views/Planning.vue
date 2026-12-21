@@ -83,7 +83,7 @@
           :story="story"
           :hidden="!keeps(group.plan) && !group.nested.some(keeps)" />
       </section>
-      <p v-else role="status">No plans yet.</p>
+      <p v-else role="status">No projects yet.</p>
     </template>
   </article>
 </template>
@@ -101,6 +101,7 @@
   } from 'vue'
   import PlanView from '@/components/plan/plan-view.vue'
   import Dashboard from '@/views/Dashboard.vue'
+  import { plan_view } from '@/utils/preference'
   import PlanCover from '@/components/plan/as-cover.vue'
   import {
     draw_diagrams,
@@ -131,7 +132,9 @@
   const whose = ref(params.get('whose') ?? '')
   const initial_view = () => {
     if (params.has('dashboard')) return 'dashboard'
-    return params.has('story') ? 'story' : 'work'
+    if (params.has('story')) return 'story'
+    if (params.has('work')) return 'work'
+    return plan_view.value
   }
   const view = ref(initial_view())
   const story = computed(() => view.value === 'story')
@@ -188,6 +191,7 @@
     { value: '', label: 'All' },
     { value: 'none', label: 'Unplanned' },
     { value: 'close', label: 'Close to done' },
+    { value: 'working', label: 'Working' },
     { value: 'blocked', label: 'Blocked' },
     { value: 'cooling', label: 'Cooling off' },
     { value: 'many', label: 'Many nodes' },
@@ -201,6 +205,7 @@
     if (state === 'none') return total_of(plan) === 0
     if (state === 'close')
       return plan.nodes.open > 0 && share_done(plan) >= CLOSE_SHARE
+    if (state === 'working') return plan.nodes.active.length > 0
     if (state === 'blocked') return plan.nodes.blocked.length > 0
     if (state === 'cooling')
       return (
@@ -270,6 +275,7 @@
   const set_view = async value => {
     if (view.value === value) return
     view.value = value
+    plan_view.value = value
     write_filters()
     if (story.value || value === 'dashboard') return
     await next_tick()
@@ -395,7 +401,7 @@
     step('response')
     loading.value = false
     if (!response.ok) {
-      error.value = 'Your plans could not load.'
+      error.value = 'Your projects could not load.'
       reveal_diagrams()
       return
     }
@@ -471,8 +477,6 @@
   }
 
   article[itemtype$='/CollectionPage'] {
-    max-inline-size: 72rem;
-    margin-inline: auto;
     padding-inline: var(--base-line);
 
     > header {
@@ -480,7 +484,7 @@
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: center;
       gap: calc(var(--base-line) * 0.5);
-      margin-inline: calc(50% - 50vw);
+      margin-inline: calc(var(--base-line) * -1);
       padding: calc(var(--base-line) * 0.35) var(--base-line);
       border-block-end: 1px solid unquote('color-mix(in oklab, var(--muted-text) 35%, transparent)');
       background: var(--surface);
@@ -601,6 +605,28 @@
           }
         }
       }
+
+      @media (max-width: 40rem) {
+        grid-template-columns: minmax(0, 1fr);
+        padding-block-start: var(--base-line);
+
+        > nav,
+        > fieldset[aria-label='View'] {
+          display: none;
+        }
+
+        > fieldset[aria-label='Plan view'] {
+          grid-column: 1;
+          grid-row: auto;
+        }
+      }
+    }
+
+    @media (max-width: 40rem) {
+      article[aria-label='Dashboard'] > section {
+        grid-template-columns: minmax(0, 1fr);
+        padding-inline: 0;
+      }
     }
 
     > p[role='status'] {
@@ -618,10 +644,24 @@
       padding-block: calc(var(--base-line) * 2);
       standard-grid: hi;
 
+      @media (min-width: grid-begins) {
+        grid-template-columns: unquote('repeat(auto-fill, minmax(max(15rem, calc((100% - 3 * var(--base-line)) / 4)), 1fr))');
+
+        :root[data-chat-open] & {
+          grid-template-columns: unquote('repeat(auto-fill, minmax(max(15rem, calc((100% - 2 * var(--base-line)) / 3)), 1fr))');
+        }
+      }
+
       > article {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         align-content: start;
         min-inline-size: 0;
+
+        > figure {
+          min-inline-size: 0;
+          overflow: hidden;
+        }
 
         &[hidden] {
           display: none;
@@ -643,8 +683,9 @@
           opacity: 0.45;
           text-transform: uppercase;
 
-          dt {
-            display: none;
+          > div {
+            display: flex;
+            gap: 0.3em;
           }
 
           dd {

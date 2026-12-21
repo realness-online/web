@@ -6,7 +6,7 @@
  *   <li itemscope itemtype="https://schema.org/DigitalDocumentPermission">
  *     <data itemprop="grantee" value="/+A/harnesses/1726000000000">/+A/harnesses/1726000000000</data>
  *     <a itemprop="permissionType" href="https://schema.org/ReadPermission">read</a>
- *     <a itemprop="about" href="/+A/plans/">plans</a>
+ *     <a itemprop="about" href="/+A/projects/">projects</a>
  *   </li>
  *
  * Every value shows on the page, but is read from `value`, `content`,

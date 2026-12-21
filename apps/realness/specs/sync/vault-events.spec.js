@@ -46,5 +46,5 @@ it('a closed page stops hearing', () => {
 it('only a note under a vault counts as a vault write', () => {
   assert.equal(is_vault_note('people/+1555/vault/Projects/a.md'), true)
   assert.equal(is_vault_note('people/+1555/vault/Runs/x/pi.log'), false)
-  assert.equal(is_vault_note('orgs/+sq/plans/a.md'), false)
+  assert.equal(is_vault_note('orgs/+sq/projects/a.md'), false)
 })

@@ -1,5 +1,5 @@
 /**
- * Skill alias: `/planning` runs the planning skill, as `/skill:planning` does.
+ * Skill alias: `/projects` runs the projects skill, as `/skill:projects` does.
  *
  * Pi names skill commands `skill:<name>`. People type the short name, in the
  * terminal and in the page's chat box alike. Each skill without a command of

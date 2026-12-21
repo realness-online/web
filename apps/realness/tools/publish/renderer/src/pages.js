@@ -126,7 +126,7 @@ const pages_context = (site, templates, images, drafts) => ({
   templates,
   images,
   drafts,
-  plans: site.type === 'plans',
+  plans: site.type === 'projects',
   groups: new Map(),
   articles_directory: 'content/articles',
   pages_directory: 'pages',

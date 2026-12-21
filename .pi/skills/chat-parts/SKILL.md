@@ -60,4 +60,4 @@ description: A social network you run yourself.
 
 Parts are drawn by `apps/realness/tools/publish/renderer/static/scripts/parts.js`;
 chat allows them in `apps/realness/src/app/utils/message-markdown.js`.
-The parked plan is `vault/Areas/Realness/realness-chat-ui.md`.
+The parked project is `vault/Areas/Realness/realness-chat-ui.md`.

@@ -24,7 +24,7 @@ describe('rooms', () => {
     expect(
       package_of('.pi/agent/npm/node_modules/pi-autoresearch/skills/x/SKILL.md')
     ).toBe('pi-autoresearch')
-    expect(package_of('.pi/skills/planning/SKILL.md')).toBeNull()
+    expect(package_of('.pi/skills/projects/SKILL.md')).toBeNull()
   })
 
   it('names the extension folder a tool comes from', () => {

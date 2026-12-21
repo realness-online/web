@@ -140,7 +140,7 @@
         }
       })
       finish = trace.begin('connecting_terminal')
-      const socket = await open_terminal(user, actor, { ...size, session })
+      const socket = await open_terminal(user, ready.id, { ...size, session })
       if (left || attempt !== latest.get(session)) {
         socket.close()
         throw new DOMException('Terminal cancelled', 'AbortError')

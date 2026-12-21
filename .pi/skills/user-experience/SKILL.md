@@ -68,13 +68,26 @@ interfaces where detailed explanation is the product.
     value reachable, or scroll a region. Do not let the layout guess.
 12. **One name per thing.** The same object keeps one name across screens,
     buttons and headings. A second word for it is a second concept to the
-    person reading.
+    person reading. Realness names are in [Brand terms](#brand-terms).
 13. **Say where they are.** A page carries enough location to answer what
     this is and what it belongs to, and a way back that does not rely on
     the browser.
 14. **Validate after leaving a field.** Show an error once the field loses
     focus or the form is sent, and clear it as soon as the input is valid.
     Never mark a field invalid while it is being typed for the first time.
+
+## Brand terms
+
+Use these words in screens, docs, skills and chat.
+
+| Say     | For                                    | Lives at                 |
+| ------- | -------------------------------------- | ------------------------ |
+| project | a goal with steps, a diagram and gates | `vault/Projects/`        |
+| step    | one row of a project's diagram         | the project's `## Nodes` |
+| gate    | a stop where the person decides        | the project's diagram    |
+
+Code names and old addresses may still say `plan`; keep them out of what
+people read.
 
 ## Template tells
 

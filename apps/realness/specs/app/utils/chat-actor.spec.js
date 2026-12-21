@@ -27,7 +27,7 @@ vi.mock('@/utils/chat', () => ({
   watch_chat: vi.fn()
 }))
 
-const PLAN = '---\nitemid: "/+1/plans/1"\n---\n\n# Plan\n'
+const PLAN = '---\nitemid: "/+1/projects/1"\n---\n\n# Plan\n'
 const user = { getIdToken: async () => 'bearer' }
 
 /** A real bash in a temp folder standing in for the chat's actor. */
@@ -80,7 +80,7 @@ describe('chat-actor', () => {
       plan: 'realness-plan-actors'
     })
     expect(read_file_sync(path, 'utf8')).toBe(
-      '---\nitemid: "/+1/plans/1"\nactor: a-beef\n---\n\n# Plan\n'
+      '---\nitemid: "/+1/projects/1"\nactor: a-beef\n---\n\n# Plan\n'
     )
     expect(start_actor).toHaveBeenCalledWith(user, { actor: 'a-beef' })
     expect(result.output[0].text).toBe(
@@ -130,14 +130,14 @@ describe('chat-actor', () => {
     await actor_tool(user, shell).execute({
       action: 'send',
       plan: 'realness-leads',
-      message: '/planning realness-leads'
+      message: '/projects realness-leads'
     })
     expect(gate_api).not.toHaveBeenCalled()
     expect(start_actor).toHaveBeenCalledWith(user, { actor: 'a-0042' })
     expect(send_chat).toHaveBeenCalledWith(
       user,
       'a-0042',
-      '/planning realness-leads'
+      '/projects realness-leads'
     )
   })
 
@@ -212,7 +212,7 @@ describe('chat-actor', () => {
     const result = await actor_tool(user, shell).execute({
       action: 'send',
       plan: 'realness-leads',
-      message: '/planning realness-leads'
+      message: '/projects realness-leads'
     })
     expect(result.output[0].text).toBe('realness-leads on a-0042: sent')
   })

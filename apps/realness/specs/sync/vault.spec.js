@@ -21,27 +21,27 @@ const NOTES = [
   [
     'Projects/a.md',
     1,
-    '---\nitemid: "/+1555/plans/1"\nkey: "abc_def"\n---\n\n# Body\n'
+    '---\nitemid: "/+1555/projects/1"\nkey: "abc_def"\n---\n\n# Body\n'
   ],
   [
     'Projects/b.md',
     3,
-    '---\nitemid: "/+1555/plans/2"\nkey: "ghi_jkl"\nrelated:\n  - title: A Plan\n    href: a.md\n  - title: Away\n    href: ../../work/away.md\n  - title: Old\n    href: /vault#/+1555/plans/9\n---\n\n# B\n\nSee [A Plan](a.md) and [the archive](../Archived/c.md).\n\n```\n[A Plan](a.md)\n```\n'
+    '---\nitemid: "/+1555/projects/2"\nkey: "ghi_jkl"\nrelated:\n  - title: A Plan\n    href: a.md\n  - title: Away\n    href: ../../work/away.md\n  - title: Old\n    href: /vault#/+1555/projects/9\n---\n\n# B\n\nSee [A Plan](a.md) and [the archive](../Archived/c.md).\n\n```\n[A Plan](a.md)\n```\n'
   ],
-  ['Projects/d.md', 2, '---\nitemid: "/+1555/plans/4"\n---\n\n# D\n'],
+  ['Projects/d.md', 2, '---\nitemid: "/+1555/projects/4"\n---\n\n# D\n'],
   [
     'Projects/a/tasks/fresh/plan/folder/vault/Projects/garden/index.md',
     5,
-    '---\nitemid: "/+1555/plans/10"\n---\n\n# Garden\n'
+    '---\nitemid: "/+1555/projects/10"\n---\n\n# Garden\n'
   ],
   [
     'Projects/broken.md',
     3,
     '---\nitemid:\n  - not-an-itemid\n---\n\n# Broken\n'
   ],
-  ['Archived/c.md', 4, '---\nitemid: "/+1555/plans/3"\n---\n\n# C\n'],
-  ['Sessions/old.md', 5, '---\nitemid: "/+1555/plans/8"\n---\n\n# Old\n'],
-  ['.obsidian/x.md', 5, '---\nitemid: "/+1555/plans/7"\n---\n\n# X\n']
+  ['Archived/c.md', 4, '---\nitemid: "/+1555/projects/3"\n---\n\n# C\n'],
+  ['Sessions/old.md', 5, '---\nitemid: "/+1555/projects/8"\n---\n\n# Old\n'],
+  ['.obsidian/x.md', 5, '---\nitemid: "/+1555/projects/7"\n---\n\n# X\n']
 ]
 
 before(async () => {
@@ -57,10 +57,10 @@ after(async () => rm(root, { recursive: true, force: true }))
 const door = vault_door({ source: disk_source(dir), owner: '+1555' })
 
 it('finds a note by itemid, hides the frontmatter, and names its storage path', async () => {
-  const found = await door.shared({ itemid: '/+1555/plans/1' })
+  const found = await door.shared({ itemid: '/+1555/projects/1' })
   assert.equal(found?.path, 'Projects/a.md')
   assert.equal(found?.text, '\n# Body\n')
-  assert.equal(found?.itemid, '/+1555/plans/1')
+  assert.equal(found?.itemid, '/+1555/projects/1')
   assert.equal(found?.storage, 'people/+1555/vault/Projects/a.md')
 })
 
@@ -69,11 +69,11 @@ it('opens nothing by a stored key', async () => {
   assert.equal(await door.shared({ itemid: '' }), null)
   assert.equal(
     await (
-      await door.shared({ itemid: '/+1555/plans/2' })
+      await door.shared({ itemid: '/+1555/projects/2' })
     )?.path,
     'Projects/b.md'
   )
-  assert.equal(await door.shared({ itemid: '/+1555/plans/9' }), null)
+  assert.equal(await door.shared({ itemid: '/+1555/projects/9' }), null)
 })
 
 it('serves an image beside a note, and nothing outside its folder', async () => {
@@ -81,7 +81,7 @@ it('serves an image beside a note, and nothing outside its folder', async () => 
   await write_file(join(dir, 'Projects/pic.png'), pixel)
   await write_file(join(dir, 'Archived/away.png'), pixel)
   const found = await door.attachment({
-    itemid: '/+1555/plans/1',
+    itemid: '/+1555/projects/1',
     name: 'pic.png'
   })
   assert.deepEqual(found?.body, pixel)
@@ -89,17 +89,17 @@ it('serves an image beside a note, and nothing outside its folder', async () => 
   assert.equal(found?.storage, 'people/+1555/vault/Projects/pic.png')
   assert.equal(
     await door.attachment({
-      itemid: '/+1555/plans/1',
+      itemid: '/+1555/projects/1',
       name: '../Archived/away.png'
     }),
     null
   )
   assert.equal(
-    await door.attachment({ itemid: '/+1555/plans/1', name: 'b.md' }),
+    await door.attachment({ itemid: '/+1555/projects/1', name: 'b.md' }),
     null
   )
   assert.equal(
-    await door.attachment({ itemid: '/+1555/plans/9', name: 'pic.png' }),
+    await door.attachment({ itemid: '/+1555/projects/9', name: 'pic.png' }),
     null
   )
 })
@@ -145,40 +145,49 @@ it('one plan reads whole from its note; a note that is no plan reads as null', a
 })
 
 it('a body link answers with the note it names, and a code example stays as written', async () => {
-  assert.deepEqual((await door.shared({ itemid: '/+1555/plans/2' }))?.links, {
-    'a.md': '/vault/+1555/plans/1',
-    '../Archived/c.md': '/vault/+1555/plans/3'
-  })
-  assert.deepEqual((await door.shared({ itemid: '/+1555/plans/1' }))?.links, {})
+  assert.deepEqual(
+    (await door.shared({ itemid: '/+1555/projects/2' }))?.links,
+    {
+      'a.md': '/vault/+1555/projects/1',
+      '../Archived/c.md': '/vault/+1555/projects/3'
+    }
+  )
+  assert.deepEqual(
+    (await door.shared({ itemid: '/+1555/projects/1' }))?.links,
+    {}
+  )
 })
 
 it('a related href answers with the note it names, and keeps one it cannot reach', async () => {
-  assert.deepEqual((await door.shared({ itemid: '/+1555/plans/2' }))?.related, [
-    { title: 'A Plan', href: '/vault/+1555/plans/1' },
-    { title: 'Away', href: '../../work/away.md' },
-    { title: 'Old', href: '/vault/+1555/plans/9' }
-  ])
   assert.deepEqual(
-    (await door.shared({ itemid: '/+1555/plans/1' }))?.related,
+    (await door.shared({ itemid: '/+1555/projects/2' }))?.related,
+    [
+      { title: 'A Plan', href: '/vault/+1555/projects/1' },
+      { title: 'Away', href: '../../work/away.md' },
+      { title: 'Old', href: '/vault/+1555/projects/9' }
+    ]
+  )
+  assert.deepEqual(
+    (await door.shared({ itemid: '/+1555/projects/1' }))?.related,
     []
   )
 })
 
 it('leaves the session archive and dot folders out of the index', async () => {
-  assert.equal(await door.shared({ itemid: '/+1555/plans/8' }), null)
-  assert.equal(await door.shared({ itemid: '/+1555/plans/7' }), null)
+  assert.equal(await door.shared({ itemid: '/+1555/projects/8' }), null)
+  assert.equal(await door.shared({ itemid: '/+1555/projects/7' }), null)
   assert.equal(await door.note('Sessions/old.md'), null)
 })
 
 it('a note saved after a read is found once the door hears the change', async () => {
-  assert.equal(await door.shared({ itemid: '/+1555/plans/5' }), null)
+  assert.equal(await door.shared({ itemid: '/+1555/projects/5' }), null)
   await write_file(
     join(dir, 'Projects/e.md'),
-    '---\nitemid: "/+1555/plans/5"\n---\n\n# E\n'
+    '---\nitemid: "/+1555/projects/5"\n---\n\n# E\n'
   )
   door.changed()
   assert.equal(
-    (await door.shared({ itemid: '/+1555/plans/5' }))?.path,
+    (await door.shared({ itemid: '/+1555/projects/5' }))?.path,
     'Projects/e.md'
   )
 })
@@ -187,11 +196,11 @@ it("reads one person's vault in storage the same way, and no one else's", async 
   const storage = store_of(disk(join(root, 'storage')))
   await storage.put(
     'people/+1555/vault/Projects/a.md',
-    '---\nitemid: "/+1555/plans/1"\n---\n\n# Cloud\n'
+    '---\nitemid: "/+1555/projects/1"\n---\n\n# Cloud\n'
   )
   await storage.put(
     'people/+1666/vault/Projects/z.md',
-    '---\nitemid: "/+1666/plans/1"\n---\n\n# Theirs\n'
+    '---\nitemid: "/+1666/projects/1"\n---\n\n# Theirs\n'
   )
   const cloud = vault_door({
     source: storage_source(storage, '+1555'),
@@ -202,7 +211,7 @@ it("reads one person's vault in storage the same way, and no one else's", async 
     ['Projects/a.md']
   )
   assert.equal((await cloud.plan('Projects/a.md'))?.title, 'Cloud')
-  assert.equal(await cloud.shared({ itemid: '/+1666/plans/1' }), null)
+  assert.equal(await cloud.shared({ itemid: '/+1666/projects/1' }), null)
   assert.match((await cloud.note('Projects/a.md')) ?? '', /# Cloud/)
   assert.equal((await cloud.search('cloud'))[0]?.path, 'Projects/a.md')
 })

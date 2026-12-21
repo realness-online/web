@@ -1,7 +1,7 @@
 ---
 hidden: true
 name: promote
-description: Show verified Realness work in motion - a feature clip with titles, captions, and voice; an animated poster; or a design explained step by step. Built as HyperFrames HTML video. Use when asked to "promote this", "make a clip", "animate this poster", or "show this off", in the Promoter role of a plan, and for any HTML-based video work - authoring compositions, syncing captions to audio, generating TTS narration, running the dev loop (init, lint, inspect, preview, render), preprocessing assets (tts, transcribe, remove-background), or installing/contributing registry blocks.
+description: Show verified Realness work in motion - a feature clip with titles, captions, and voice; an animated poster; or a design explained step by step. Built as HyperFrames HTML video. Use when asked to "promote this", "make a clip", "animate this poster", or "show this off", in the Promoter role of a project, and for any HTML-based video work - authoring compositions, syncing captions to audio, generating TTS narration, running the dev loop (init, lint, inspect, preview, render), preprocessing assets (tts, transcribe, remove-background), or installing/contributing registry blocks.
 metadata:
   rooms: mac
   check: 'node --check scripts/package-loader.js && command -v npx'
@@ -11,12 +11,12 @@ metadata:
 
 Four jobs, one tool:
 
-| Job                 | Output                             | Start from                                                                                      |
-| ------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Tell a plan's story | The plan's `## Promote` story      | `/promote <plan>`, or a plan archived; see [references/plan-story.md](references/plan-story.md) |
-| Show a feature      | Clip with title, captions, voice   | A verified plan node                                                                            |
-| Animate a poster    | Layers rise in earth-tone order    | `.pi/bin/graphics/make-animation.js`                                                            |
-| Explain a design    | A diagram that builds step by step | The plan's explanatory graphic                                                                  |
+| Job                    | Output                             | Start from                                                                                         |
+| ---------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Tell a project's story | The project's `## Promote` story   | `/promote <plan>`, or a project archived; see [references/plan-story.md](references/plan-story.md) |
+| Show a feature         | Clip with title, captions, voice   | A verified project node                                                                            |
+| Animate a poster       | Layers rise in earth-tone order    | `.pi/bin/graphics/make-animation.js`                                                               |
+| Explain a design       | A diagram that builds step by step | The project's explanatory graphic                                                                  |
 
 For Realness work, `apps/realness/docs/motion-graphics.md` is the design
 system. Read it first and use its exact values; skip the stock palettes and

@@ -9,7 +9,7 @@ const note = (itemid, body) =>
   `---\nitemid: "${itemid}"\ncreated: 2026-11-13T14:19:24-08:00\n---\n\n${body}`
 
 const PLAN = note(
-  '/+1555/plans/1',
+  '/+1555/projects/1',
   `# Hosting
 
 \`\`\`mermaid
@@ -34,7 +34,7 @@ Text.
 
 it('reads a plan: title, area, diagram, and node states', () => {
   assert.deepEqual(plan_summary('Projects/realness-hosting.md', PLAN), {
-    itemid: '/+1555/plans/1',
+    itemid: '/+1555/projects/1',
     path: 'Projects/realness-hosting.md',
     title: 'Hosting',
     area: 'Realness',
@@ -54,7 +54,7 @@ it('reads a plan: title, area, diagram, and node states', () => {
 it('reads the story a plan writes in its Promote section', () => {
   const plan = plan_summary(
     'Projects/a.md',
-    note('/+1555/plans/2', '# A\n\n## Promote\n\nWins so far.\n\n## Nodes\n')
+    note('/+1555/projects/2', '# A\n\n## Promote\n\nWins so far.\n\n## Nodes\n')
   )
   assert.equal(plan?.story, 'Wins so far.')
 })

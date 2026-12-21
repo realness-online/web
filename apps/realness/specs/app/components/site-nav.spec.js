@@ -154,7 +154,7 @@ describe('@/components/site-nav', () => {
   })
 
   it('marks Vault current on a single vault item page', () => {
-    mock_route.path = '/vault/+A/plans/2026-12-14/'
+    mock_route.path = '/vault/+A/projects/2026-12-14/'
     const wrapper = mount()
     expect(wrapper.get('a[href="/vault"]').attributes('aria-current')).toBe(
       'page'

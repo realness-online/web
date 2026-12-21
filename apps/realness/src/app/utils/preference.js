@@ -184,3 +184,6 @@ export const reset_preferences = () => {
   breathing_amount.value = DEFAULT_BREATHING_AMOUNT
   breathing_speed.value = DEFAULT_BREATHING_SPEED
 }
+
+/** The plans page view a person chose last: dashboard, work, or story. */
+export const plan_view = storage('plan_view', 'dashboard')

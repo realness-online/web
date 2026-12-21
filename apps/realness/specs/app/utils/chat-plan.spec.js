@@ -13,19 +13,19 @@ import {
 } from '@/utils/chat-plan'
 
 const plan =
-  '---\nitemid: "/+1628/plans/1796688513000"\ncreated: 2026-12-07\n---\n# Onboarding'
+  '---\nitemid: "/+1628/projects/1796688513000"\ncreated: 2026-12-07\n---\n# Onboarding'
 
 describe('a4: what chat writes reaches the Vault page', () => {
   it('names the plan a write made, as a file or a folder plan', () => {
     expect(made_plan({ path: 'vault/Projects/a.md', content: plan })).toBe(
-      '/+1628/plans/1796688513000'
+      '/+1628/projects/1796688513000'
     )
     expect(
       made_plan({ path: '/realness/vault/Projects/a/index.md', content: plan })
-    ).toBe('/+1628/plans/1796688513000')
+    ).toBe('/+1628/projects/1796688513000')
     expect(
       made_plan({ path: 'vault/Projects/a/b/index.md', content: plan })
-    ).toBe('/+1628/plans/1796688513000')
+    ).toBe('/+1628/projects/1796688513000')
   })
 
   it('names nothing for a note, a plan script, or a plan with no itemid', () => {
@@ -96,7 +96,7 @@ describe('a4: what chat writes reaches the Vault page', () => {
       await keep_vault_file(
         {
           path: '/realness/vault/Archive/Projects/a.md',
-          content: '---\nitemid: "/+1/plans/1"\narchived: 2026-12-16\n---\n'
+          content: '---\nitemid: "/+1/projects/1"\narchived: 2026-12-16\n---\n'
         },
         { owner: '+1', store }
       )
@@ -194,7 +194,7 @@ describe('a4: what chat writes reaches the Vault page', () => {
     globalThis.addEventListener(PLAN_MADE, listen)
     on_plan_written({ path: 'vault/Projects/a.md', content: plan })
     on_plan_written({ path: 'vault/Projects/b.md', content: '# no itemid' })
-    expect(heard.mock.calls).toEqual([['/+1628/plans/1796688513000']])
+    expect(heard.mock.calls).toEqual([['/+1628/projects/1796688513000']])
     globalThis.removeEventListener(PLAN_MADE, listen)
   })
 
@@ -202,8 +202,8 @@ describe('a4: what chat writes reaches the Vault page', () => {
     const heard = vi.fn()
     const listen = event => heard(event.detail)
     globalThis.addEventListener(PLAN_MADE, listen)
-    announce_plan('/+1628/plans/1')
-    expect(heard).toHaveBeenCalledWith('/+1628/plans/1')
+    announce_plan('/+1628/projects/1')
+    expect(heard).toHaveBeenCalledWith('/+1628/projects/1')
     globalThis.removeEventListener(PLAN_MADE, listen)
   })
 })

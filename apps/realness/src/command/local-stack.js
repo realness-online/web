@@ -207,6 +207,7 @@ export const local_plan = (env = process.env) => {
           PINS_DIR: sync_dir(),
           ORIGINS: origins(),
           GATE_HALO: `127.0.0.1:${local_settings.terminal_port}`,
+          GATE_HALO_NAME: 'lima-fc-local',
           GATE_API_PORT: String(local_settings.api_port)
         }
       },

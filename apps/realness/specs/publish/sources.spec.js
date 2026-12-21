@@ -97,15 +97,15 @@ it('h4: a new note carries its minted itemid, and its text is kept below', async
   try {
     const id = await mint_item(vault, 'plan.md', {
       author,
-      type: 'plans',
+      type: 'projects',
       created: 1791571682897
     })
-    assert.equal(id, '/+15550001111/plans/1791571682897')
+    assert.equal(id, '/+15550001111/projects/1791571682897')
     const text = await readFile(join(vault, 'plan.md'), 'utf8')
     assert.equal(carried_itemid(text), id)
     assert.match(
       text,
-      /^---\nitemid: "\/\+15550001111\/plans\/1791571682897"\ncreated: 2026-10-09T/
+      /^---\nitemid: "\/\+15550001111\/projects\/1791571682897"\ncreated: 2026-10-09T/
     )
     assert.match(text, /\n---\n# Plan\n$/)
   } finally {
@@ -199,7 +199,7 @@ it('h5: a Realness poster may sit in several files; none is a copy, and from pin
 })
 
 it('a promoted plan page and its files survive the plan moving to the archive', async () => {
-  const plan = '/+15550001111/plans/1794355291621'
+  const plan = '/+15550001111/projects/1794355291621'
   const page = `${plan}/presentation.html`
   const frame = `${plan}/setup.html`
   const vault = await vault_at('promote', {
@@ -248,7 +248,7 @@ it('h4: a --- rule in a note without frontmatter is body, not frontmatter', asyn
     assert.equal(carried_itemid(body), null)
     const id = await mint_item(vault, 'plan.md', {
       author,
-      type: 'plans',
+      type: 'projects',
       created: 1791571682897
     })
     assert.equal(
@@ -265,7 +265,7 @@ it("h4: gaining an itemid keeps the file's modification time", async () => {
   try {
     const then = new Date('2026-09-17T23:32:37Z')
     await utimes(join(vault, 'plan.md'), then, then)
-    await mint_item(vault, 'plan.md', { author, type: 'plans' })
+    await mint_item(vault, 'plan.md', { author, type: 'projects' })
     assert.equal(
       (await stat(join(vault, 'plan.md'))).mtime.getTime(),
       then.getTime()
@@ -337,11 +337,11 @@ it('an app rejects a route it has twice, a missing item, and a bad recipe', asyn
   const app_dir = join(vault, 'apps', 'plans')
   try {
     const scan = await scan_vault(vault)
-    const a = await mint_item(vault, 'a.md', { author, type: 'plans', scan })
-    const b = await mint_item(vault, 'b.md', { author, type: 'plans', scan })
+    const a = await mint_item(vault, 'a.md', { author, type: 'projects', scan })
+    const b = await mint_item(vault, 'b.md', { author, type: 'projects', scan })
     await write_app(app_dir, {
       id: 'a-0123456789ab',
-      type: 'plans',
+      type: 'projects',
       vault: '../..',
       sources: [
         { id: a, slug: 'one' },
@@ -351,12 +351,12 @@ it('an app rejects a route it has twice, a missing item, and a bad recipe', asyn
     await assert.rejects(app_sources(app_dir), /route already used/)
     await write_app(app_dir, {
       id: 'a-0123456789ab',
-      type: 'plans',
+      type: 'projects',
       vault: '../..',
-      sources: [{ id: '/+15550001111/plans/1', slug: 'one' }]
+      sources: [{ id: '/+15550001111/projects/1', slug: 'one' }]
     })
     await assert.rejects(app_sources(app_dir), /does not have/)
-    await write_app(app_dir, { id: 'nope', type: 'plans', sources: [] })
+    await write_app(app_dir, { id: 'nope', type: 'projects', sources: [] })
     await assert.rejects(read_app(app_dir), /id like/)
     await write_app(app_dir, {
       id: 'a-0123456789ab',
@@ -364,7 +364,7 @@ it('an app rejects a route it has twice, a missing item, and a bad recipe', asyn
       vault: '../..',
       sources: []
     })
-    await assert.rejects(read_app(app_dir), /blog or plans/)
+    await assert.rejects(read_app(app_dir), /blog or projects/)
     await write_app(app_dir, {
       id: 'a-0123456789ab',
       type: 'blog',
@@ -395,7 +395,7 @@ it('an app rejects a route it has twice, a missing item, and a bad recipe', asyn
 })
 
 it('a note carries its itemid in single, double, or no quotes', () => {
-  const id = '/+15550001111/plans/1791571682897'
+  const id = '/+15550001111/projects/1791571682897'
   for (const line of [`itemid: '${id}'`, `itemid: "${id}"`, `itemid: ${id}`])
     assert.equal(carried_itemid(`---\n${line}\n---\n# Plan\n`), id)
 })
@@ -405,7 +405,7 @@ it('f4: a blog finds its articles under Areas/Blog, at their file names', async 
   const root = await vault_at('blog-find', {
     'Areas/Blog/2021/DOM-the-ORM.md': note('articles/1'),
     'Areas/Blog/civilizations shine on.md': note('articles/2'),
-    'Areas/Blog/plan.md': note('plans/3'),
+    'Areas/Blog/plan.md': note('projects/3'),
     'Projects/elsewhere.md': note('articles/4')
   })
   try {

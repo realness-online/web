@@ -69,17 +69,17 @@ describe('explorer-brief', () => {
 
   it('c2: a skill is listed once, never pasted', () => {
     expect(brief()).not.toContain(
-      harness('.pi/skills/planning/SKILL.md').trim()
+      harness('.pi/skills/projects/SKILL.md').trim()
     )
     expect(brief()).not.toContain(harness('.pi/skills/vault/SKILL.md').trim())
-    expect(brief()).toContain('- planning:')
+    expect(brief()).toContain('- projects:')
     expect(brief()).toContain('- vault:')
     expect(brief().match(/^# Skill: /gm)).toBeNull()
   })
 
   it('a0: chat knows every harness skill and where its SKILL.md is', () => {
     const names = skills.map(skill => skill.name)
-    expect(names).toContain('planning')
+    expect(names).toContain('projects')
     expect(names).toContain('soundness')
     expect(brief()).toContain(
       'under /realness/.pi/: a skill at skills/<name>/SKILL.md'
@@ -98,7 +98,7 @@ describe('explorer-brief', () => {
   it("s1: the slash list holds pi's prompts beside its skills", () => {
     const names = commands.map(command => command.name)
     expect(names).toContain('page')
-    expect(names).toContain('planning')
+    expect(names).toContain('projects')
     expect(commands.every(command => command.description)).toBe(true)
   })
 

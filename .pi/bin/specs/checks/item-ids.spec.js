@@ -30,8 +30,8 @@ const poster = id => `<svg itemscope itemid="${id}"></svg>`
 
 it('passes when every itemid is in one file', context => {
   const result = check(context, {
-    'vault/Projects/a.md': note('/+1/plans/1'),
-    'orgs/+team/Projects/b.md': note('/+1/plans/2'),
+    'vault/Projects/a.md': note('/+1/projects/1'),
+    'orgs/+team/Projects/b.md': note('/+1/projects/2'),
     'vault/Thoughts/c.svg': poster('/+1/posters/3')
   })
   assert.equal(result.status, 0)
@@ -40,8 +40,8 @@ it('passes when every itemid is in one file', context => {
 
 it('fails on a plan copied into an org with its itemid', context => {
   const result = check(context, {
-    'vault/Projects/a/index.md': note('/+1/plans/1'),
-    'orgs/+team/Projects/a/index.md': note('/+1/plans/1')
+    'vault/Projects/a/index.md': note('/+1/projects/1'),
+    'orgs/+team/Projects/a/index.md': note('/+1/projects/1')
   })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /vault\/Projects\/a\/index\.md/)

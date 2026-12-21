@@ -63,7 +63,7 @@ export const create_templates = (site, poster_sizes, watch = false) => {
     index_body(articles, options = {}) {
       return index_body(
         render_poster,
-        site.type === 'plans',
+        site.type === 'projects',
         articles,
         site.areas,
         options.pick === true

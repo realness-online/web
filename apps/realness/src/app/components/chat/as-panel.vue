@@ -10,6 +10,7 @@
   import { use_deferred_flag } from '@/use/deferred-unmount'
   import { page_context } from '@/utils/chat-context'
   import { chat_discuss } from '@/utils/chat-discuss'
+  import { hold_swipes } from '@/utils/chat-swipe'
   import {
     computed,
     defineAsyncComponent as define_async_component,
@@ -61,7 +62,9 @@
   const cleared = (/** @type {Event} */ event) => {
     if (!(/** @type {CustomEvent} */ (event).detail)) waited.value = ''
   }
+  let release_swipes = () => {}
   on_mounted(() => {
+    release_swipes = hold_swipes(panel.value)
     globalThis.addEventListener(FILE_WAITING, file_waiting)
     globalThis.addEventListener(WAITING_COUNT, cleared)
     fit_viewport()
@@ -70,6 +73,7 @@
     globalThis.addEventListener(PLAN_MADE, open_plan)
   })
   on_before_unmount(() => {
+    release_swipes()
     globalThis.visualViewport?.removeEventListener('resize', fit_viewport)
     globalThis.visualViewport?.removeEventListener('scroll', fit_viewport)
     globalThis.removeEventListener(PLAN_MADE, open_plan)
@@ -229,7 +233,7 @@
         v-if="chat.taken.value"
         data-taken
         aria-label="Chat in another tab">
-        <p>Another tab is using this chat.</p>
+        <p>Open in another tab</p>
         <button type="button" @click="chat.take_back()">Use here</button>
       </section>
       <as-connection-feedback
@@ -315,10 +319,14 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: base-line;
-        padding: (base-line / 2) base-line;
+        gap: (base-line / 2);
+        padding: (base-line / 4) base-line;
+        font-size: smaller;
         & > p {
           margin: 0;
+        }
+        & > button {
+          padding: (base-line / 4) (base-line / 2);
         }
       }
       & > section[aria-label='Connection status'] {
@@ -374,16 +382,23 @@
       overscroll-behavior: none;
     }
     aside#chat-panel {
+      overflow: hidden;
       overscroll-behavior: contain;
+      touch-action: none;
       inset-block: auto;
       top: 0;
       bottom: 0;
       block-size: auto;
-      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-bottom: 0;
     }
     aside#chat-panel > header {
       order: 0;
       padding-block: var(--base-line);
+    }
+    aside#chat-panel > ol[data-chat],
+    aside#chat-panel > form[data-chat] textarea,
+    aside#chat-panel > form[data-chat] > menu {
+      touch-action: pan-y;
     }
     aside#chat-panel > ol[data-chat] {
       order: 1;
@@ -392,20 +407,13 @@
       order: 2;
       margin: 0 base-line;
     }
-    aside#chat-panel > aside > section[data-taken] {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: (base-line / 2);
-      & > button {
-        align-self: flex-start;
-      }
-    }
     aside#chat-panel > form[data-chat] {
       order: 3;
       margin-block-start: auto;
       padding: (base-line / 2) base-line;
-      padding-block-end: (base-line / 2);
+      padding-block-end: (base-line * 1.5);
       & > div.working-border {
+        inset-block: (base-line / 2) (base-line * 1.5);
         & > div {
           width: base-line * 8;
           height: base-line * 2;

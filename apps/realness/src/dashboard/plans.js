@@ -104,7 +104,7 @@ const read_plan = (file, root) => {
   const next = open.find(node => node.active) ?? open[0]
   const itemid =
     text.match(/^itemid:\s*"?([^"\n]+)"?/m)?.[1] ??
-    `/plans/${relative(root, file)}`
+    `/projects/${relative(root, file)}`
   const title = text.match(/^# (.+)$/m)?.[1] ?? relative(root, file)
   return {
     title,

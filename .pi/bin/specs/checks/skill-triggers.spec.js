@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const skills_root = join(root, '.pi/skills')
 
 /** Skills Scott types. Every other skill must load from a plain request. */
-export const MENU = ['planning', 'soundness', 'tutor', 'vault', 'zoom-to-ableton']
+export const MENU = ['projects', 'soundness', 'tutor', 'vault', 'zoom-to-ableton']
 
 const TRIGGERS = [
   'use when',

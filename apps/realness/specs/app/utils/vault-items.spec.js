@@ -17,7 +17,7 @@ import {
 describe('@/utils/vault-items', () => {
   it('m2: a plan list reads back as the server wrote it', () => {
     const plan = {
-      itemid: '/+1/plans/1',
+      itemid: '/+1/projects/1',
       path: 'Projects/a.md',
       title: 'A',
       area: 'Realness',
@@ -45,8 +45,8 @@ describe('@/utils/vault-items', () => {
       layout: 'article',
       created: '2026-11-20',
       text: '# A\n\nSee [b](b.md).',
-      related: [{ title: 'B', href: '/vault/+1/plans/2' }],
-      links: { 'b.md': '/vault/+1/plans/2' }
+      related: [{ title: 'B', href: '/vault/+1/projects/2' }],
+      links: { 'b.md': '/vault/+1/projects/2' }
     }
     expect(read_note(note_html(note))).toEqual(note)
   })

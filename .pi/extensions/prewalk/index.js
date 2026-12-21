@@ -1,7 +1,7 @@
 /**
  * Prewalk: the frontier model shapes and gates a plan, a cheap model works its nodes.
  *
- * Arms on the plan `/planning <name>` names, or else the first plan the session
+ * Arms on the plan `/projects <name>` names, or else the first plan the session
  * edits, when it carries `- Gate 1: approved`. An edit to an approved plan takes
  * over from an edited plan that is unapproved, or idle while the edited one has an
  * active node; a named plan stays. Each
@@ -197,14 +197,16 @@ export const plan_of = (path, cwd, plans) => {
 }
 
 /**
- * The plan a `/planning <name>` prompt names: `<name>/index.md` or `<name>.md`
+ * The plan a `/projects <name>` prompt names: `<name>/index.md` or `<name>.md`
  * in a plans folder, else, when `<name>` is the only word, the one plan whose
  * name holds it.
  * @param {string | undefined} prompt
  * @param {string | string[]} plans
  */
 export const plan_named = (prompt, plans) => {
-  const match = /^(?:<skill name="planning"[\s\S]*?<\/skill>\n\n|\/plan\w*\s+)(\S+)(.*)/s.exec(prompt ?? '')
+  const match = /^(?:<skill name="projects"[\s\S]*?<\/skill>\n\n|\/(?:plan\w*|projects)\s+)(\S+)(.*)/s.exec(
+    prompt ?? ''
+  )
   if (!match) return null
   return find_plan(match[1].replace(/\.md$/, '').replace(/\/$/, ''), plans, !!match[2].trim())
 }
@@ -293,9 +295,9 @@ export default (
   let frontier = null
   /** @type {string | null} */
   let plan = null
-  /** True when `/planning` named the plan, which no edit takes over. */
+  /** True when `/projects` named the plan, which no edit takes over. */
   let named = false
-  /** True after a `/planning` prompt whose words named no plan; the next plan read binds. */
+  /** True after a `/projects` prompt whose words named no plan; the next plan read binds. */
   let seeking = false
   let state = { approved: false, active: /** @type {string[]} */ ([]) }
   const escalated = new Set()
@@ -472,7 +474,7 @@ export default (
       named = true
       bind(file, ctx)
     }
-    seeking = !file && /^<skill name="planning"/.test(event.prompt ?? '')
+    seeking = !file && /^<skill name="projects"/.test(event.prompt ?? '')
     const words = own_words(event.prompt)
     const earlier = said
     said = [...said, words].filter(Boolean).slice(-EARLIER)
@@ -695,14 +697,14 @@ export default (
    * @param {string} [message] Scott's words after `next`, sent to the fresh session
    */
   const next = async (ctx, message = '') => {
-    if (!plan) return ctx.ui.notify('Prewalk: no plan bound; type /planning <name> first', 'warning')
+    if (!plan) return ctx.ui.notify('Prewalk: no plan bound; type /projects <name> first', 'warning')
     const want = route({ on, ...state, escalated, proven: proven_plan() })
     const [provider, ...rest] = target.split('/')
     const model = want === 'cheap' ? ctx.modelRegistry.find(provider, rest.join('/')) : (frontier_of(ctx) ?? ctx.model)
     if (model && name_of(model) !== name_of(ctx.model)) await pi.setModel(model)
     const failed = state.active.filter(id => escalated.has(id))
     const kickoff = [
-      `/planning ${plan_name(plan_path(folders(), plan))}`,
+      `/projects ${plan_name(plan_path(folders(), plan))}`,
       state.active.length
         ? `Continue node ${state.active.join(', ')}.${failed.length ? ` Its spec failed on the cheaper model; find the cause.` : ''}`
         : 'No node is active: this is a gate. Show Scott the plan state and ask how to go on.',

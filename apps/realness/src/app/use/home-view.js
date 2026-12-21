@@ -1,6 +1,9 @@
 import { current_user } from '@/utils/serverless'
 import { home_view } from '@/utils/preference'
-import { computed, ref } from 'vue'
+import { computed, nextTick as next_tick, ref } from 'vue'
+
+const CARDS =
+  "article[aria-label='Dashboard'] > section, section[itemprop='hasPart']"
 
 const DISPLAY_BEGINS = '(min-width: 80rem)'
 
@@ -67,7 +70,17 @@ export const use_home_view = () => {
   }
   const toggle_chat = () => {
     chat_toggled_at.value = Date.now()
-    set_view(WITH_OR_WITHOUT_CHAT[view.value])
+    const change = () => set_view(WITH_OR_WITHOUT_CHAT[view.value])
+    const root = globalThis.document?.documentElement
+    if (!root?.ownerDocument.startViewTransition || !root.querySelector(CARDS))
+      return change()
+    root.toggleAttribute('data-chat-moving', true)
+    root.ownerDocument
+      .startViewTransition(async () => {
+        change()
+        await next_tick()
+      })
+      .finished.finally(() => root.removeAttribute('data-chat-moving'))
   }
   /** Beside chat, thoughts or the terminal. */
   const toggle_side = () =>

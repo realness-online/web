@@ -99,7 +99,7 @@ const harness = (name, session = `session-${name}`) => {
     read: () => handlers.tool_result({ toolName: 'read', input: { path: file } }, ctx),
     says: text => handlers.before_agent_start({ prompt: text }, ctx),
     planning: name =>
-      handlers.before_agent_start({ prompt: `<skill name="planning" location="x">\nbody\n</skill>\n\n${name}` }, ctx),
+      handlers.before_agent_start({ prompt: `<skill name="projects" location="x">\nbody\n</skill>\n\n${name}` }, ctx),
     other: shape => {
       const other = join(plans, 'other.md')
       writeFileSync(other, plan_text(shape))
@@ -218,7 +218,7 @@ test('/prewalk next starts a fresh session on the model the plan needs', async (
   h.ctx.model = FRONTIER
   await h.command('next')
   assert.equal(h.ctx.model, CHEAP)
-  assert.match(h.ctx.kickoff, /^\/planning p\nContinue node b2\.\nThe previous session is session-next\..*remember/s)
+  assert.match(h.ctx.kickoff, /^\/projects p\nContinue node b2\.\nThe previous session is session-next\..*remember/s)
 })
 
 test('a plan changed by another session logs nothing here', async () => {
@@ -565,12 +565,12 @@ test('a node entering active logs one start item with the model', async () => {
   assert.match(starts[0], /itemprop="plan">.*plans\/p\.md<.*itemprop="node">a1<.*itemprop="model">anthropic\/opus</s)
 })
 
-test('/planning <name> finds the plan by folder, file, or part of its name', () => {
+test('/projects <name> finds the plan by folder, file, or part of its name', () => {
   const plans = join(dir, 'named')
   mkdirSync(join(plans, 'realness-scouts'), { recursive: true })
   writeFileSync(join(plans, 'realness-scouts', 'index.md'), '')
   writeFileSync(join(plans, 'realness-presentation.md'), '')
-  const ask = name => plan_named(`<skill name="planning" location="x">\nbody\n</skill>\n\n${name}`, plans)
+  const ask = name => plan_named(`<skill name="projects" location="x">\nbody\n</skill>\n\n${name}`, plans)
   assert.equal(ask('realness-scouts'), join(plans, 'realness-scouts', 'index.md'))
   assert.equal(ask('realness-presentation more words'), join(plans, 'realness-presentation.md'))
   assert.equal(ask('presentation'), join(plans, 'realness-presentation.md'))
@@ -579,7 +579,7 @@ test('/planning <name> finds the plan by folder, file, or part of its name', () 
   assert.equal(plan_named('/planninqg presentation', plans), join(plans, 'realness-presentation.md'))
 })
 
-test('/planning <name> binds a plan in an org folder', async () => {
+test('/projects <name> binds a plan in an org folder', async () => {
   const h = harness('org-plan')
   const org_plan = join(dir, 'org-plan', 'orgs', '+crew', 'Projects', 'seeq-jev', 'index.md')
   mkdirSync(dirname(org_plan), { recursive: true })
@@ -588,7 +588,7 @@ test('/planning <name> binds a plan in an org folder', async () => {
   assert.equal(h.statuses.plan, 'seeq-jev')
 })
 
-test('/planning <name> binds an archived plan, and follows it back to the plans folder', async () => {
+test('/projects <name> binds an archived plan, and follows it back to the plans folder', async () => {
   const h = harness('archived')
   const archived = join(dir, 'archived', 'Archive', 'Projects', 'realness-gui.md')
   const back = join(dir, 'archived', 'plans', 'realness-gui.md')
@@ -618,7 +618,7 @@ test('reading an approved plan with an active node binds an unbound session', as
   assert.equal(fresh.ctx.model, CHEAP)
 })
 
-test('/planning with words that name no plan binds the first plan read', async () => {
+test('/projects with words that name no plan binds the first plan read', async () => {
   const h = harness('described')
   h.other({})
   const fresh = harness('described')
@@ -637,7 +637,7 @@ test('reading another plan never moves a bound session', async () => {
   assert.equal(h.statuses.plan, 'other')
 })
 
-test('/planning binds the plan; other plans with active nodes are ignored', async () => {
+test('/projects binds the plan; other plans with active nodes are ignored', async () => {
   const h = harness('bound')
   await h.prove()
   const fresh = harness('bound')

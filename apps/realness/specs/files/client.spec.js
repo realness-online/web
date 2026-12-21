@@ -148,16 +148,16 @@ it('sync pushes, then skips what has not changed', async () => {
     '.DS_Store': 'junk',
     '.git/HEAD': 'ref'
   })
-  assert.deepEqual((await a.sync(dir, 'can://~/plans/')).pushed, [
+  assert.deepEqual((await a.sync(dir, 'can://~/projects/')).pushed, [
     'a.md',
     'sub/b.md'
   ])
-  const second = await a.sync(dir, 'can://~/plans/')
+  const second = await a.sync(dir, 'can://~/projects/')
   assert.deepEqual(second.unchanged, ['a.md', 'sub/b.md'])
   assert.deepEqual(second.pushed, [])
   await writeFile(join(dir, 'a.md'), 'a, edited')
-  assert.deepEqual((await a.sync(dir, 'can://~/plans/')).pushed, ['a.md'])
-  assert.deepEqual(await a.ls('can://~/plans/'), ['sub/', 'a.md'])
+  assert.deepEqual((await a.sync(dir, 'can://~/projects/')).pushed, ['a.md'])
+  assert.deepEqual(await a.ls('can://~/projects/'), ['sub/', 'a.md'])
 })
 
 it('names with spaces and dashes travel', async () => {
@@ -899,7 +899,7 @@ it('a file moved outside a session is a move: the old path goes, nothing is held
 it('a file edited as it moved is a move when its itemid lives on', async () => {
   const a = as(A)
   const dir = await local('moves-edited', {
-    'Projects/plan.md': '---\nitemid: "/+1/plans/1"\n---\n\n# Plan\n'
+    'Projects/plan.md': '---\nitemid: "/+1/projects/1"\n---\n\n# Plan\n'
   })
   const state = join(root, 'moves-edited-state')
   await a.sync(dir, 'can://~/moves-edited/', { state })
@@ -907,7 +907,7 @@ it('a file edited as it moved is a move when its itemid lives on', async () => {
   await rm(join(dir, 'Projects/plan.md'))
   await writeFile(
     join(dir, 'Archive/plan.md'),
-    '---\nitemid: "/+1/plans/1"\n---\n\n# Plan, done\n'
+    '---\nitemid: "/+1/projects/1"\n---\n\n# Plan, done\n'
   )
   const report = await a.sync(dir, 'can://~/moves-edited/', { state })
   assert.deepEqual(report.moved, ['Projects/plan.md'])

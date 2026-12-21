@@ -28,7 +28,7 @@ without those names, it is a fact; route it instead:
 
 - Project fact (deploy flags, sync rules, test numbers) - that project's
   code: help text, a refusal, or a spec
-- Skill or process fact (plan format, poster scripts) - that skill's `SKILL.md`,
+- Skill or process fact (project format, poster scripts) - that skill's `SKILL.md`,
   proposed as a diff
 - Tool quirk (nvim, pi, agent-browser, npm) - the skill or notes for that tool
 

@@ -21,7 +21,7 @@ after_each(() => vi.unstubAllGlobals())
 
 const SHARED = [
   {
-    itemid: '/+1628/plans/1',
+    itemid: '/+1628/projects/1',
     path: 'Projects/hosting.md',
     title: 'Hosting',
     area: 'Realness',
@@ -30,7 +30,7 @@ const SHARED = [
     nodes: { open: 2, done: 1, active: [], blocked: [] }
   },
   {
-    itemid: '/+1628/plans/2',
+    itemid: '/+1628/projects/2',
     path: 'Projects/leads.md',
     title: 'Leads',
     area: 'SEEQ',
@@ -77,7 +77,7 @@ describe('@/views/VaultAbout', () => {
       .findAll('nav[aria-label="Vault"] a')
       .map(link => link.attributes('href'))
     expect(hrefs).toEqual(['/vault', '/vault/docs'])
-    expect(wrapper.text()).toContain('Plans people share')
+    expect(wrapper.text()).toContain('Projects people share')
     expect(wrapper.text()).toContain('Hosting')
   })
 
@@ -92,7 +92,7 @@ describe('@/views/VaultAbout', () => {
     )
     const wrapper = mount(VaultAbout, { global: { stubs } })
     await flush_promises()
-    expect(wrapper.text()).not.toContain('Plans people share')
+    expect(wrapper.text()).not.toContain('Projects people share')
     expect(wrapper.text()).toContain('Organizations')
   })
 })

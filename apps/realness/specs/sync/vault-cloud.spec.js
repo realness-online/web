@@ -51,7 +51,7 @@ const call = (method, path, { headers = {}, body } = {}) =>
   fetch(`${base}/${path}`, { method, headers, body })
 
 const plan = (phone, title) =>
-  `---\nitemid: "/${phone}/plans/1"\n---\n\n# ${title}\n`
+  `---\nitemid: "/${phone}/projects/1"\n---\n\n# ${title}\n`
 
 it('a person reads their own uploaded plans from storage', async () => {
   await storage.put(`people/${A}/vault/Projects/a.md`, plan(A, 'Mine'))
@@ -82,7 +82,7 @@ it('a person reads their own uploaded plans from storage', async () => {
 it('a folder plan beside scout.html is listed as a scout', async () => {
   await storage.put(
     `people/${A}/vault/Projects/scout-plan/index.md`,
-    plan(A, 'Scout plan').replace('/plans/1', '/plans/3')
+    plan(A, 'Scout plan').replace('/projects/1', '/projects/3')
   )
   await storage.put(
     `people/${A}/vault/Projects/scout-plan/scout.html`,
@@ -127,7 +127,7 @@ it('a signed-out reader opens no unshared plan, and another person opens nothing
   assert.equal(theirs.status, 404)
   const item = await call(
     'GET',
-    `v1/vault/item?itemid=${encodeURIComponent(`/${B}/plans/1`)}`,
+    `v1/vault/item?itemid=${encodeURIComponent(`/${B}/projects/1`)}`,
     {
       headers: as(A)
     }
@@ -140,7 +140,7 @@ it('a write through sync shows on the next read', async () => {
     (
       await call('PUT', `people/${A}/vault/Projects/c.md`, {
         headers: as(A),
-        body: plan(A, 'Fresh').replace('plans/1', 'plans/2')
+        body: plan(A, 'Fresh').replace('projects/1', 'projects/2')
       })
     ).status,
     200
@@ -196,15 +196,15 @@ it('x4: a member sees the plans of the orgs they are in, named by the org', asyn
   )
   await storage.put(
     'orgs/+team/Projects/shared.md',
-    plan(A, 'Shared').replace('plans/1', 'plans/9')
+    plan(A, 'Shared').replace('projects/1', 'projects/9')
   )
   await storage.put(
     'orgs/+team/Projects/big/index.md',
-    plan(A, 'Folder').replace('plans/1', 'plans/8')
+    plan(A, 'Folder').replace('projects/1', 'projects/8')
   )
   await storage.put(
     'orgs/+team/Archive/Projects/old/index.md',
-    plan(A, 'Old').replace('plans/1', 'plans/7')
+    plan(A, 'Old').replace('projects/1', 'projects/7')
   )
   const theirs = await call('GET', 'v1/vault/projects', { headers: as(B) })
   const plans = read_items(await theirs.text(), 'plan')
@@ -223,7 +223,7 @@ it('x4: a member sees the plans of the orgs they are in, named by the org', asyn
   const seen =
     outside.status === 200 ? read_items(await outside.text(), 'plan') : []
   assert.ok(!seen.some(item => item.area === 'Team'))
-  const id = encodeURIComponent(`/${A}/plans/9`)
+  const id = encodeURIComponent(`/${A}/projects/9`)
   const opened = await call('GET', `v1/vault/item?itemid=${id}`, {
     headers: as(B)
   })
@@ -275,9 +275,9 @@ it('x5: a member opens an org dashboard by its itemid; others do not', async () 
 it('use case 7: an itemid under a phone opens a plan that moved to an org archive', async () => {
   await storage.put(
     'orgs/+team/Archive/Projects/moved/index.md',
-    plan(A, 'Moved').replace('plans/1', 'plans/13')
+    plan(A, 'Moved').replace('projects/1', 'projects/13')
   )
-  const id = encodeURIComponent(`/${A}/plans/13`)
+  const id = encodeURIComponent(`/${A}/projects/13`)
   const opened = await call('GET', `v1/vault/item?itemid=${id}`, {
     headers: as(B)
   })

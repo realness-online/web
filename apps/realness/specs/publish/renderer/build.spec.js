@@ -111,7 +111,7 @@ it('a note names its own layout and the build follows it', async () => {
 })
 
 it('plans mode sorts by modification time and copies the installed Mermaid bundle', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   try {
     for (const [name, time] of [
       ['older', 1000],
@@ -141,7 +141,7 @@ it('plans mode sorts by modification time and copies the installed Mermaid bundl
 })
 
 it('a plan renders the notes it links under its itemid, and no note outside its folder', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   const vault = join(f.root, 'vault')
   try {
     await mkdir(join(vault, 'Scouts/Realness/Leads'), { recursive: true })
@@ -152,7 +152,7 @@ it('a plan renders the notes it links under its itemid, and no note outside its 
     )
     await writeFile(
       join(vault, 'Scouts/index.md'),
-      '---\nitemid: "/+1/plans/3"\n---\n# Scouts\n\n[Leads](Realness/Leads/2026-11-05.md) [Out](../secret.md) [Gone](Realness/none.md)\n'
+      '---\nitemid: "/+1/projects/3"\n---\n# Scouts\n\n[Leads](Realness/Leads/2026-11-05.md) [Out](../secret.md) [Gone](Realness/none.md)\n'
     )
     await symlink(
       join(vault, 'Scouts/index.md'),
@@ -160,19 +160,19 @@ it('a plan renders the notes it links under its itemid, and no note outside its 
     )
     await f.build()
     const plan = await readFile(join(f.root, 'dist/blog/scouts.html'), 'utf8')
-    assert.ok(plan.includes('href="/+1/plans/3/Realness/Leads/2026-11-05"'))
+    assert.ok(plan.includes('href="/+1/projects/3/Realness/Leads/2026-11-05"'))
     const page = await readFile(
-      join(f.root, 'dist/+1/plans/3/Realness/Leads/2026-11-05.html'),
+      join(f.root, 'dist/+1/projects/3/Realness/Leads/2026-11-05.html'),
       'utf8'
     )
     assert.match(page, /<title>Realness leads/)
     assert.match(page, /href="https:\/\/antithesis.com"/)
     assert.equal(
-      existsSync(join(f.root, 'dist/+1/plans/secret.md.html')),
+      existsSync(join(f.root, 'dist/+1/projects/secret.md.html')),
       false
     )
     assert.equal(
-      existsSync(join(f.root, 'dist/+1/plans/3/Realness/none.md.html')),
+      existsSync(join(f.root, 'dist/+1/projects/3/Realness/none.md.html')),
       false
     )
   } finally {
@@ -182,7 +182,7 @@ it('a plan renders the notes it links under its itemid, and no note outside its 
 
 it('a snapshot keeps only the renderer files its type and mode use', async () => {
   const blog = await fixture('blog')
-  const plans = await fixture('plans')
+  const plans = await fixture('projects')
   try {
     for (const f of [blog, plans])
       await writeFile(
@@ -211,7 +211,7 @@ it('a snapshot keeps only the renderer files its type and mode use', async () =>
 })
 
 it('an enabled PWA caches the selected snapshot, fragments, and diagrams', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   try {
     await writeFile(
       join(f.root, 'site.json'),
@@ -223,7 +223,7 @@ it('an enabled PWA caches the selected snapshot, fragments, and diagrams', async
       .toFile(join(f.root, 'static/512.png'))
     await writeFile(
       join(f.root, 'content/articles/note.md'),
-      '---\nitemid: "/+15550001111/plans/1791571682897"\n---\n# Note\n\n```mermaid\nflowchart LR\n a --> b\n```\n'
+      '---\nitemid: "/+15550001111/projects/1791571682897"\n---\n# Note\n\n```mermaid\nflowchart LR\n a --> b\n```\n'
     )
     await f.build()
     const manifest = JSON.parse(
@@ -262,7 +262,7 @@ it('an enabled PWA caches the selected snapshot, fragments, and diagrams', async
       'the build ships the update rule the page imports'
     )
     const index = await readFile(join(f.root, 'dist/index.html'), 'utf8')
-    assert.match(index, /itemid="\/\+15550001111\/plans\/1791571682897"/)
+    assert.match(index, /itemid="\/\+15550001111\/projects\/1791571682897"/)
     assert.match(index, /href="\/manifest.webmanifest"/)
   } finally {
     await rm(f.root, { recursive: true, force: true })
@@ -270,7 +270,7 @@ it('an enabled PWA caches the selected snapshot, fragments, and diagrams', async
 })
 
 it('the renderer header carries the site name and tagline, escaped', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   try {
     await writeFile(
       join(f.root, 'content/articles/note.md'),
@@ -290,11 +290,11 @@ it('the renderer header carries the site name and tagline, escaped', async () =>
 })
 
 it('--only rewrites the named plan and leaves the other pages as built', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   try {
     for (const [name, itemid] of [
-      ['older', '/+1/plans/1'],
-      ['newer', '/+1/plans/2']
+      ['older', '/+1/projects/1'],
+      ['newer', '/+1/projects/2']
     ])
       await writeFile(
         join(f.root, `content/articles/${name}.md`),
@@ -304,12 +304,12 @@ it('--only rewrites the named plan and leaves the other pages as built', async (
     const kept = join(f.root, 'dist/blog/newer.html')
     const before = await readFile(kept, 'utf8')
     const built = await readFile(
-      join(f.root, 'dist/+1/plans/2/index.html'),
+      join(f.root, 'dist/+1/projects/2/index.html'),
       'utf8'
     )
     await writeFile(
       join(f.root, 'content/articles/older.md'),
-      '---\nitemid: "/+1/plans/1"\n---\n# Older changed\n\nA new body.\n'
+      '---\nitemid: "/+1/projects/1"\n---\n# Older changed\n\nA new body.\n'
     )
     const { stdout } = await execute(
       process.execPath,
@@ -323,7 +323,7 @@ it('--only rewrites the named plan and leaves the other pages as built', async (
     )
     assert.equal(await readFile(kept, 'utf8'), before)
     assert.equal(
-      await readFile(join(f.root, 'dist/+1/plans/2/index.html'), 'utf8'),
+      await readFile(join(f.root, 'dist/+1/projects/2/index.html'), 'utf8'),
       built
     )
     const index = await readFile(join(f.root, 'dist/index.html'), 'utf8')
@@ -347,7 +347,7 @@ it('--only rewrites the named plan and leaves the other pages as built', async (
 })
 
 it('--only refuses a tree it cannot rebuild into', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   try {
     await writeFile(join(f.root, 'content/articles/note.md'), '# Note\n')
     await assert.rejects(
@@ -357,7 +357,7 @@ it('--only refuses a tree it cannot rebuild into', async () => {
     await f.build()
     await writeFile(
       join(f.root, 'content/articles/later.md'),
-      '---\nitemid: "/+1/plans/9"\n---\n# Later\n'
+      '---\nitemid: "/+1/projects/9"\n---\n# Later\n'
     )
     await assert.rejects(
       execute(process.execPath, [engine, '--only=later'], { cwd: f.root }),

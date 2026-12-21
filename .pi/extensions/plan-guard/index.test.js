@@ -16,7 +16,7 @@ const start = () => {
 
 const plan = 'vault/Projects/harness-optimization/index.md'
 
-test('reading a plan before the planning skill is blocked', () => {
+test('reading a plan before the projects skill is blocked', () => {
   const guard = start()
   guard.say('load the plan')
   assert.equal(guard.call('read', { path: plan })?.block, true)
@@ -28,7 +28,7 @@ test('reading the skill first lets the plan through', () => {
   guard.say('load the plan')
   assert.equal(
     guard.call('read', {
-      path: join(harness_root(), '.pi/skills/planning/SKILL.md')
+      path: join(harness_root(), '.pi/skills/projects/SKILL.md')
     }),
     undefined
   )
@@ -36,9 +36,9 @@ test('reading the skill first lets the plan through', () => {
   assert.equal(guard.settle(), undefined)
 })
 
-test('a /planning prompt that carries the skill counts as loaded', () => {
+test('a /projects prompt that carries the skill counts as loaded', () => {
   const guard = start()
-  guard.say('<skill name="planning" location="/r/.pi/skills/planning/SKILL.md">...</skill> harness')
+  guard.say('<skill name="projects" location="/r/.pi/skills/projects/SKILL.md">...</skill> harness')
   assert.equal(guard.call('read', { path: plan }), undefined)
 })
 

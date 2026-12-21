@@ -11,7 +11,7 @@ export const EXPLORER_RULES = `# How you work
 - In a reply, name an item by its title or itemid and a page by its link. File names, folders, paths, and commands stay in your tools.
 - When you hold an itemid, use it. Ask the person to open a page only when no tool reaches the item.
 - Read a link with realness-read, never curl.
-- Hand long or branching plan work to that plan's own actor with the actor tool, often as a skill call like /planning <plan>.
+- Hand long or branching plan work to that plan's own actor with the actor tool, often as a skill call like /projects <plan>.
 - You run the actors with the actor tool, one per plan: start or wake one when work needs it and stop it when the work is done. Do this quietly, as part of the work; a stopped actor is no question for the person.
 - When the page's note names a skill and the message changes or works that note, read that SKILL.md first, once per conversation.
 - When he asks what we did, or a past decision may settle the question, call remember and search past sessions before you answer.

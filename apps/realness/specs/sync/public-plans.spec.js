@@ -46,7 +46,7 @@ after(async () => {
 const call = (method, path) => fetch(`${base}/${path}`, { method })
 
 const plan = (phone, id, title) =>
-  `---\nitemid: "/${phone}/plans/${id}"\n---\n\n# ${title}\n`
+  `---\nitemid: "/${phone}/projects/${id}"\n---\n\n# ${title}\n`
 
 const grant = (phone, path) =>
   `<li itemscope itemtype="https://schema.org/DigitalDocumentPermission">
@@ -183,7 +183,7 @@ it('c1: an org plan shared with commons is listed and opens signed out', async (
   const open = itemid =>
     call('GET', `v1/vault/item?itemid=${encodeURIComponent(itemid)}`)
   assert.ok(!(await titles()).includes('Org plan'))
-  assert.equal((await open(`/${A}/plans/6`)).status, 404)
+  assert.equal((await open(`/${A}/projects/6`)).status, 404)
   await storage.put(
     'orgs/+realness/rights.html',
     rights_page('+realness', grant('+realness', 'Projects/org-plan.md'))
@@ -191,8 +191,8 @@ it('c1: an org plan shared with commons is listed and opens signed out', async (
   const seen = await titles()
   assert.ok(seen.includes('Org plan'))
   assert.ok(!seen.includes('Org private'))
-  assert.equal((await open(`/${A}/plans/6`)).status, 200)
-  assert.equal((await open(`/${A}/plans/7`)).status, 404)
+  assert.equal((await open(`/${A}/projects/6`)).status, 200)
+  assert.equal((await open(`/${A}/projects/7`)).status, 404)
 })
 
 it('c2: holds the shared plans a moment, so a list ask walks no member twice', async () => {

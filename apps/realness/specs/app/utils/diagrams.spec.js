@@ -48,6 +48,13 @@ it('draws every readable diagram and leaves a broken one as text', async () => {
   expect(size_diagrams).toHaveBeenCalledWith([blocks[0], blocks[2]])
 })
 
+it('draws each diagram once, however often it is asked', async () => {
+  const page = container('<pre class="mermaid">flowchart LR</pre>')
+  await Promise.all([draw_diagrams(page), draw_diagrams(page)])
+  await draw_diagrams(page)
+  expect(draw).toHaveBeenCalledTimes(1)
+})
+
 it('reads a fenced Mermaid block into a drawable one', () => {
   const page = container(
     '<pre><code class="language-mermaid">flowchart LR</code></pre>'

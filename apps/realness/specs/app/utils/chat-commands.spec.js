@@ -41,11 +41,11 @@ describe('chat commands', () => {
   })
 
   it('adds the commands pi lists, and sends them to pi as text', () => {
-    const from_pi = [{ name: 'planning', description: 'Plan as a DAG' }]
-    expect(matching_commands('/pl', from_pi).map(c => c.name)).toEqual([
-      'planning'
+    const from_pi = [{ name: 'projects', description: 'Plan as a DAG' }]
+    expect(matching_commands('/proj', from_pi).map(c => c.name)).toEqual([
+      'projects'
     ])
-    expect(parse_chat_command('/planning slash', from_pi)).toBeNull()
-    expect(parse_chat_command('/planning slash').unknown).toBe(true)
+    expect(parse_chat_command('/projects slash', from_pi)).toBeNull()
+    expect(parse_chat_command('/projects slash').unknown).toBe(true)
   })
 })

@@ -3,9 +3,9 @@
  * The apps command, from a harness root.
  *
  *   realness-publish items list
- *   realness-publish items mint <vault-file> --type articles|plans|pages|...
+ *   realness-publish items mint <vault-file> --type articles|projects|pages|...
  *   realness-publish items settle      give each copied itemid to its copy
- *   realness-publish app add <name> --type blog|plans [--source <id>=<slug>]...
+ *   realness-publish app add <name> --type blog|projects [--source <id>=<slug>]...
  *   realness-publish app build <name> [--drafts]
  *   realness-publish app serve <name> [--port <n>]
  *   realness-publish app list
@@ -100,9 +100,9 @@ const app_actions = {
     const [name] = words
     if (
       !/^[a-z0-9-]+$/.test(name ?? '') ||
-      !['blog', 'plans'].includes(values.type)
+      !['blog', 'projects'].includes(values.type)
     )
-      throw new Error('app add <name> --type blog|plans')
+      throw new Error('app add <name> --type blog|projects')
     const directory = join(root, 'apps', name)
     if (exists_sync(join(directory, 'app.json')))
       throw new Error(`app already exists: ${name}`)

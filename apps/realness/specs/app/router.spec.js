@@ -16,24 +16,24 @@ describe('@/router', () => {
   const route_for = path => router.options.routes.find(r => r.path === path)
 
   it('opens a vault note at its own path, and moves an old # link there', async () => {
-    await router.push('/vault/+1555/plans/1')
-    expect(router.currentRoute.value.params.itemid).toBe('+1555/plans/1')
-    await router.push('/vault#/+1555/plans/2')
-    expect(router.currentRoute.value.fullPath).toBe('/vault/+1555/plans/2')
+    await router.push('/vault/+1555/projects/1')
+    expect(router.currentRoute.value.params.itemid).toBe('+1555/projects/1')
+    await router.push('/vault#/+1555/projects/2')
+    expect(router.currentRoute.value.fullPath).toBe('/vault/+1555/projects/2')
     await router.push('/vault/docs')
     expect(router.currentRoute.value.params.itemid).toBeUndefined()
   })
 
   it('opens a plan at its bare address, with or without a trailing slash', async () => {
-    await router.push('/+1555/plans/1796018587027/')
+    await router.push('/+1555/projects/1796018587027/')
     expect(router.currentRoute.value.fullPath).toBe(
-      '/vault/+1555/plans/1796018587027'
+      '/vault/+1555/projects/1796018587027'
     )
     expect(router.currentRoute.value.params.itemid).toBe(
-      '+1555/plans/1796018587027'
+      '+1555/projects/1796018587027'
     )
-    await router.push('/+1555/plans/2')
-    expect(router.currentRoute.value.fullPath).toBe('/vault/+1555/plans/2')
+    await router.push('/+1555/projects/2')
+    expect(router.currentRoute.value.fullPath).toBe('/vault/+1555/projects/2')
   })
 
   it('makes /sign-on a page of its own', () => {

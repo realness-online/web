@@ -9,7 +9,7 @@ const declared = [
     parameters: { type: 'object', properties: { query: { type: 'string' } } }
   },
   {
-    extension: '.pi/extensions/plans/index.js',
+    extension: '.pi/extensions/projects/index.js',
     name: 'plans',
     description: 'Read and change plan files.',
     parameters: { type: 'object', properties: {} }

@@ -16,7 +16,7 @@ Guess from the request, then say the layout and why in one line.
 
 | Layout    | Fits                                                    |
 | --------- | ------------------------------------------------------- |
-| `app`     | notes and plans; the default                            |
+| `app`     | notes and projects; the default                         |
 | `article` | prose read top to bottom                                |
 | `canvas`  | the page sets its own frame: dashboard, animation, demo |
 | `deck`    | slides for a talk                                       |
@@ -49,4 +49,4 @@ An HTML page keeps its own head, styles, and scripts, so it needs no layout.
 ## Give the link
 
 Give back the link. An edit shows at the same link, live.
-Publishing to GitHub waits; the plan decides it.
+Publishing to GitHub waits; the project decides it.

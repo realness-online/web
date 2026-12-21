@@ -13,7 +13,7 @@ import {
 const scott = '/+14155550142'
 
 it('h2: plans, articles, diagrams, sources, and pages are items', () => {
-  for (const type of ['plans', 'articles', 'diagrams', 'sources', 'pages']) {
+  for (const type of ['projects', 'articles', 'diagrams', 'sources', 'pages']) {
     const id = mint(scott, type, 1791571682897)
     assert.equal(is_itemid(id), true)
     assert.equal(as_type(id), type)
@@ -30,7 +30,7 @@ it("h2: Realness's posters and thoughts in the vault stay valid", () => {
 it('h2: an unknown type, a missing time, or a missing person is refused', () => {
   assert.equal(is_itemid('/+14155550142/recipes/1791571682897'), false)
   assert.equal(is_itemid('/+14155550142/plans'), false)
-  assert.equal(is_itemid('/plans/1791571682897'), false)
+  assert.equal(is_itemid('/projects/1791571682897'), false)
   assert.throws(() => mint(scott, 'recipes', 1))
 })
 

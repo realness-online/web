@@ -28,11 +28,11 @@ const BARE = [
 const room = actors =>
   JSON.stringify({
     origin: 'https://realness.online',
-    path: '/+16282281824/plans/1795997000000',
+    path: '/+16282281824/projects/1795997000000',
     title: 'Drawing Animator',
     person: '/+16282281824',
     types: { '/thoughts': 1, '/posters': 4 },
-    note: { itemid: '/+16282281824/plans/1795997000000' },
+    note: { itemid: '/+16282281824/projects/1795997000000' },
     actors
   })
 

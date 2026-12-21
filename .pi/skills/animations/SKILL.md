@@ -12,7 +12,7 @@ model call goes to the GPU machine `realness-gpu` through `realness-proxy`,
 and the actor's halo signs the pass.
 
 - From chat: your computer is an actor; run the scripts there.
-- From the Mac terminal: start the plan's actor with
+- From the Mac terminal: start the project's actor with
   `realness task <plan> --start`, then run there.
 
 Each script opens with what it does and how to run it. Read that line
@@ -40,7 +40,7 @@ A drawing skips 6, 8, and 9: no cast shadows, camera, or hidden parts.
 
 ## Our posters
 
-To animate a Realness poster, read the plan `art-poster-decompression`
+To animate a Realness poster, read the project `art-poster-decompression`
 first. It holds what posters 2 and 3 taught:
 
 - **Recipe** - each step's rules: when to reject a guess, which model goes
@@ -70,7 +70,7 @@ mass. Split a drawing by its ink instead:
 to 7): two or more named parts, each holding its own paths, every stroke in
 exactly one part. It does not apply to masked parts from `ink-parts.js`.
 
-The plan `art-poster-decompression/art-drawing-animator` holds a finished
+The project `art-poster-decompression/art-drawing-animator` holds a finished
 drawing run.
 
 Save output beside the note that shows it, and link it by file name.
@@ -81,7 +81,7 @@ Depth Anything, YOLO-World, SAM 2.1, CLIP, and GeoCalib run on the GPU
 machine `realness-gpu` in Iowa, through `realness-proxy` (`scripts/remote.js`).
 The first call wakes it, in about 70 seconds; it stops 8 minutes after the
 last call. `scripts/models.sh` installs the Node packages; no model weights
-live on the Mac. The machine's setup is in the Models Server plan.
+live on the Mac. The machine's setup is in the Models Server project.
 
 Two scripts call paid models through OpenRouter: `shadow-boxes.js`
 (Gemini 2.5 Pro) and `street-paint.js` (Nano Banana, the most costly). Ask

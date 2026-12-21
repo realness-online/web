@@ -9,7 +9,7 @@ import { OG_WIDTH, OG_HEIGHT } from '../og.js'
  * @param {boolean} [watch=false]
  */
 export const shell = (site, title, body, meta = {}, watch = false) => {
-  const plans = site.type === 'plans'
+  const plans = site.type === 'projects'
   const diagrams = body.includes('<pre class="mermaid">')
   const plates = body.includes('class="plates"')
   const full_title = meta.root
@@ -20,7 +20,7 @@ export const shell = (site, title, body, meta = {}, watch = false) => {
   const og_type = meta.type || 'website'
   const og_image = `${site.url}${meta.og_image_path}`
   return `<!doctype html>
-  <html lang="en"${plans ? ' data-site="plans"' : ''}${diagrams ? ' data-diagrams="pending"' : ''}>
+  <html lang="en"${plans ? ' data-site="projects"' : ''}${diagrams ? ' data-diagrams="pending"' : ''}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">${site.head ? `\n  ${site.head}` : ''}

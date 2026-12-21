@@ -47,7 +47,7 @@ test('a plan shows the kept notes that share its rare words', () => {
     [
       {
         ...plan,
-        itemid: '/+1/plans/1',
+        itemid: '/+1/projects/1',
         changed: '2026-12-16T10:00:00Z',
         nodes: { total: 4, open: 3 },
         reading: hits,
@@ -60,7 +60,7 @@ test('a plan shows the kept notes that share its rare words', () => {
             {
               title: 'Hugo theme',
               file: 'vault/Projects/theme.md',
-              itemid: '/+1/plans/2',
+              itemid: '/+1/projects/2',
               shared: 2
             }
           ]
@@ -71,7 +71,7 @@ test('a plan shows the kept notes that share its rare words', () => {
   )
   assert.match(
     html,
-    /itemtype="https:\/\/schema.org\/Plan" itemid="\/\+1\/plans\/1"/
+    /itemtype="https:\/\/schema.org\/Plan" itemid="\/\+1\/projects\/1"/
   )
   assert.match(html, /data-heat="hot"/)
   assert.match(
@@ -83,6 +83,7 @@ test('a plan shows the kept notes that share its rare words', () => {
   assert.match(html, /<small>1 of 4 steps done<\/small>/)
   assert.match(html, /<small>3 sessions in 4 days<\/small>/)
   assert.match(html, /<strong>Next<\/strong> Publish/)
+  assert.equal(html.match(/data-action="discuss"/g).length, 1)
   assert.match(html, /href="\/vault\/\+1\/sources\/1" itemprop="name">Hugo/)
   assert.match(
     html,
@@ -92,7 +93,7 @@ test('a plan shows the kept notes that share its rare words', () => {
   assert.match(html, /<h3>Worked on together<\/h3>/)
   assert.match(
     html,
-    /<a href="\/vault\/\+1\/plans\/2" itemprop="isRelatedTo">Hugo theme<\/a> <small>2 sessions<\/small><\/li>/
+    /<a href="\/vault\/\+1\/projects\/2" itemprop="isRelatedTo">Hugo theme<\/a> <small>2 sessions<\/small><\/li>/
   )
 })
 
@@ -144,7 +145,7 @@ test('finished plans and waiting clippings show as work cards', () => {
     mkdirSync(join(root, 'vault/Projects/graph-memory'), { recursive: true })
     writeFileSync(
       join(root, 'vault/Archive/Projects/a-plan.md'),
-      '---\narchived: 2026-12-14\nitemid: "/+1/plans/1"\n---\n# A Plan\n'
+      '---\narchived: 2026-12-14\nitemid: "/+1/projects/1"\n---\n# A Plan\n'
     )
     writeFileSync(
       join(root, 'vault/Clippings/A Clip.md'),
@@ -156,7 +157,7 @@ test('finished plans and waiting clippings show as work cards', () => {
     )
     assert.deepEqual(
       finished(root).map(plan => [plan.title, plan.archived, plan.itemid]),
-      [['A Plan', '2026-12-14', '/+1/plans/1']]
+      [['A Plan', '2026-12-14', '/+1/projects/1']]
     )
     const waiting = waiting_clippings(root)
     assert.deepEqual(
@@ -178,8 +179,9 @@ test('finished plans and waiting clippings show as work cards', () => {
     assert.match(html, /data-kind="finished"/)
     assert.match(
       html,
-      /<time itemprop="dateCreated" datetime="2026-12-14">2026-12-14<\/time> <a href="\/vault\/\+1\/plans\/1" itemprop="name">A Plan<\/a>/
+      /<time itemprop="dateCreated" datetime="2026-12-14">2026-12-14<\/time> <a href="\/vault\/\+1\/projects\/1" itemprop="name">A Plan<\/a>/
     )
+    assert.equal(html.match(/data-action="discuss"/g).length, 2)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -193,11 +195,11 @@ test('plan cards show graph-linked notes, and a clipping source comes from the g
     'CREATE TABLE graph_node (id, kind, label, file); CREATE TABLE graph_link (from_id, to_id, kind, label, ts)'
   )
   const node = db.prepare('INSERT INTO graph_node VALUES (?, ?, ?, ?)')
-  node.run('/+1/plans/1', 'plan', 'Blog', 'vault/Projects/blog.md')
+  node.run('/+1/projects/1', 'plan', 'Blog', 'vault/Projects/blog.md')
   node.run('/+1/sources/1', 'clipping', 'Hugo', 'vault/Resources/AI/hugo.md')
   node.run('https://gohugo.io', 'source', 'gohugo.io', null)
   db.prepare('INSERT INTO graph_link VALUES (?, ?, ?, ?, ?)').run(
-    '/+1/plans/1',
+    '/+1/projects/1',
     '/+1/sources/1',
     'related',
     'Hugo',
@@ -220,7 +222,7 @@ test('plan cards show graph-linked notes, and a clipping source comes from the g
     [
       {
         title: 'Blog',
-        itemid: '/+1/plans/1',
+        itemid: '/+1/projects/1',
         changed: '2026-12-16T10:00:00Z',
         nodes: { total: 2, open: 1 },
         next: { id: 'b1', goal: 'Publish' },

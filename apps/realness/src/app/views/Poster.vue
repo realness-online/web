@@ -78,7 +78,7 @@
   on_mounted(async () => {
     const { note, name } = wanted()
     if (!note || !name) {
-      message.value = 'That poster has no plan to load it from.'
+      message.value = 'That poster has no project to load it from.'
       return
     }
     const token = await settled_token()

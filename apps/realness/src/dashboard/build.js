@@ -353,6 +353,9 @@ const source_link = source => {
   return ` <small itemprop="isBasedOn">${escape(source)}</small>`
 }
 
+const DISCUSS =
+  '<footer><button type="button" data-action="discuss">Discuss</button></footer>'
+
 const waiting_card = waiting => {
   if (!waiting.length) return ''
   return `<article itemscope itemtype="https://schema.org/ItemList" data-kind="waiting">
@@ -369,6 +372,7 @@ const waiting_card = waiting => {
     .join('')}</ul>
   <p><a href="/vault?dashboard&clippings=1" data-action="file-clippings">File clippings</a></p>
   ${waiting.length > 3 ? `<p data-more><small>and ${waiting.length - 3} more in Clippings</small></p>` : ''}
+  ${DISCUSS}
 </article>`
 }
 
@@ -377,7 +381,7 @@ const finished_card = finished => {
   return `<article itemscope itemtype="https://schema.org/ItemList" data-kind="finished">
   <header>
     <h2>Finished</h2>
-    <small>${count(finished.length, 'plan')} done</small>
+    <small>${count(finished.length, 'project')} done</small>
   </header>
   <ul>${finished
     .map(
@@ -385,6 +389,7 @@ const finished_card = finished => {
         `<li itemprop="itemListElement"><time itemprop="dateCreated" datetime="${escape(plan.archived)}">${escape(plan.archived)}</time> ${plan.itemid ? `<a href="/vault${escape(plan.itemid)}" itemprop="name">${escape(plan.title)}</a>` : `<span itemprop="name">${escape(plan.title)}</span>`}</li>`
     )
     .join('')}</ul>
+  ${DISCUSS}
 </article>`
 }
 
@@ -443,6 +448,7 @@ export const render_dashboard = (
   ${worked(plan.worked)}
   ${links}
   ${reading}
+  ${DISCUSS}
 </article>`
   }
   return `<!doctype html>

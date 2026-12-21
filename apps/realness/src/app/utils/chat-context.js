@@ -90,7 +90,7 @@ const page_note = (route, page) => {
   return {
     itemid,
     ...(file ? { file } : {}),
-    ...(file && PLAN_FILE.test(file) ? { skill: 'planning' } : {})
+    ...(file && PLAN_FILE.test(file) ? { skill: 'projects' } : {})
   }
 }
 

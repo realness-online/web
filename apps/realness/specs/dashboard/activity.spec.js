@@ -42,10 +42,10 @@ test('activity read back from its page matches the query', () => {
   const html = render_activity(
     activity,
     NOW,
-    new Map([['vault/Projects/blog.md', '/+1/plans/1']])
+    new Map([['vault/Projects/blog.md', '/+1/projects/1']])
   )
   assert.deepEqual(read_activity(html, NOW), activity)
-  assert.equal(read_items(html, 'plan-activity')[0].itemid, '/+1/plans/1')
+  assert.equal(read_items(html, 'plan-activity')[0].itemid, '/+1/projects/1')
   assert.equal(read_items(html, 'plan-activity').length, activity.size)
 })
 

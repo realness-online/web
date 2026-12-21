@@ -25,7 +25,7 @@ before(async () => {
     JSON.stringify({
       pages: [
         {
-          id: '/+1555/plans/1/engine.html',
+          id: '/+1555/projects/1/engine.html',
           path: 'engine.html',
           from: 'Projects/deck/engine.html'
         }

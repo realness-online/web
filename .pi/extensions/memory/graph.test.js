@@ -25,7 +25,7 @@ import {
 } from './graph.js'
 import { openIndex, related } from './index-db.js'
 
-const PLAN = '---\nitemid: "/+1/plans/1"\nrelated:\n  - title: Other\n    href: other.md\n---\n# A Plan\n'
+const PLAN = '---\nitemid: "/+1/projects/1"\nrelated:\n  - title: Other\n    href: other.md\n---\n# A Plan\n'
 
 const fixture = () => {
   const root = mkdtempSync(join(tmpdir(), 'graph-memory-'))
@@ -35,8 +35,8 @@ const fixture = () => {
     join(root, 'vault/Projects/a-plan.md'),
     `${PLAN}\n\`\`\`mermaid\nflowchart TD\n  a1["a1 start"] --> G{{"G gate"}}\n\`\`\`\n`
   )
-  writeFileSync(join(root, 'vault/Projects/other.md'), '---\nitemid: "/+1/plans/2"\n---\n# Other\n')
-  writeFileSync(join(root, 'vault/Projects/folder/index.md'), '---\nitemid: "/+1/plans/3"\n---\n# Folder Plan\n')
+  writeFileSync(join(root, 'vault/Projects/other.md'), '---\nitemid: "/+1/projects/2"\n---\n# Other\n')
+  writeFileSync(join(root, 'vault/Projects/folder/index.md'), '---\nitemid: "/+1/projects/3"\n---\n# Folder Plan\n')
   return root
 }
 
@@ -57,7 +57,7 @@ test('a mermaid DAG yields nodes, gates, and chained edges', () => {
 })
 
 test('frontmatter gives the itemid and the related links', () => {
-  assert.deepEqual(front_matter(PLAN), { itemid: '/+1/plans/1', related: [{ title: 'Other', href: 'other.md' }] })
+  assert.deepEqual(front_matter(PLAN), { itemid: '/+1/projects/1', related: [{ title: 'Other', href: 'other.md' }] })
 })
 
 test('a file plan matches by name and a folder plan by folder', () => {
@@ -86,7 +86,7 @@ test('the graph links a plan to its nodes, the plan it names, and the sessions t
     'nothing here'
   )
   build_graph(db, root)
-  const one_hop = neighbours(db, '/+1/plans/1')
+  const one_hop = neighbours(db, '/+1/projects/1')
   assert.deepEqual(
     one_hop
       .filter(n => n.kind === 'node' || n.kind === 'gate')
@@ -94,12 +94,12 @@ test('the graph links a plan to its nodes, the plan it names, and the sessions t
       .sort(),
     ['G gate', 'a1 start']
   )
-  assert.ok(one_hop.some(n => n.rel === 'related' && n.id === '/+1/plans/2'))
+  assert.ok(one_hop.some(n => n.rel === 'related' && n.id === '/+1/projects/2'))
   assert.deepEqual(
     one_hop.filter(n => n.kind === 'session').map(n => n.label),
     ['one.jsonl']
   )
-  assert.equal(find_node(db, 'a-plan')[0]?.id, '/+1/plans/1')
+  assert.equal(find_node(db, 'a-plan')[0]?.id, '/+1/projects/1')
   db.close()
   const found = related('a-plan', { path, root })
   assert.equal(found.node.label, 'A Plan')
@@ -138,7 +138,7 @@ test('a folder plan is found by its folder name', () => {
   const path = join(root, 'memory.db')
   const db = openIndex(path)
   build_graph(db, root)
-  assert.equal(find_node(db, 'folder')[0]?.id, '/+1/plans/3')
+  assert.equal(find_node(db, 'folder')[0]?.id, '/+1/projects/3')
   db.close()
   rmSync(root, { recursive: true, force: true })
 })
@@ -152,11 +152,11 @@ test('a plan links each decision it records', () => {
   const root = fixture()
   writeFileSync(
     join(root, 'vault/Projects/decided.md'),
-    '---\nitemid: "/+1/plans/4"\n---\n# Decided\n\n### Decisions\n\n- Keep the link table.\n'
+    '---\nitemid: "/+1/projects/4"\n---\n# Decided\n\n### Decisions\n\n- Keep the link table.\n'
   )
   const db = openIndex(join(root, 'memory.db'))
   build_graph(db, root)
-  const linked = neighbours(db, '/+1/plans/4')
+  const linked = neighbours(db, '/+1/projects/4')
   assert.deepEqual(
     linked.filter(n => n.kind === 'decision').map(n => [n.label, n.rel]),
     [['Keep the link table.', 'decides']]
@@ -169,7 +169,7 @@ test('an unwritten decision is a decision-like turn the plan records no line for
   const root = fixture()
   writeFileSync(
     join(root, 'vault/Projects/decided.md'),
-    '---\nitemid: "/+1/plans/5"\n---\n# Decided\n\n### Decisions\n\n- Keep the link table for good.\n'
+    '---\nitemid: "/+1/projects/5"\n---\n# Decided\n\n### Decisions\n\n- Keep the link table for good.\n'
   )
   const db = openIndex(join(root, 'memory.db'))
   const add = db.prepare('INSERT INTO turn VALUES (?, ?, ?, ?, ?, ?)')
@@ -190,7 +190,7 @@ test('an unwritten decision is a decision-like turn the plan records no line for
     "we'll drop the cache tomorrow\nedit vault/Projects/decided.md"
   )
   build_graph(db, root)
-  const found = unwritten_decisions(db, '/+1/plans/5')
+  const found = unwritten_decisions(db, '/+1/projects/5')
   assert.deepEqual(
     found.map(c => c.text),
     ["we'll drop the cache tomorrow"],
@@ -204,12 +204,12 @@ test('a related link written as a vault address points at that plan', () => {
   const root = fixture()
   writeFileSync(
     join(root, 'vault/Projects/linker.md'),
-    '---\nitemid: "/+1/plans/7"\nrelated:\n  - title: Other\n    href: /vault#/+1/plans/8\n---\n# Linker\n'
+    '---\nitemid: "/+1/projects/7"\nrelated:\n  - title: Other\n    href: /vault#/+1/projects/8\n---\n# Linker\n'
   )
   const db = openIndex(join(root, 'memory.db'))
   build_graph(db, root)
-  const link = db.prepare("SELECT to_id FROM graph_link WHERE from_id = '/+1/plans/7' AND kind = 'related'").get()
-  assert.equal(link?.to_id, '/+1/plans/8')
+  const link = db.prepare("SELECT to_id FROM graph_link WHERE from_id = '/+1/projects/7' AND kind = 'related'").get()
+  assert.equal(link?.to_id, '/+1/projects/8')
   db.close()
   rmSync(root, { recursive: true, force: true })
 })
@@ -228,7 +228,7 @@ test('a session that touched two plans links to both, once each', () => {
   )
   assert.deepEqual(
     touched.all().map(r => r.to_id),
-    ['/+1/plans/1', '/+1/plans/2']
+    ['/+1/projects/1', '/+1/projects/2']
   )
   db.close()
   rmSync(root, { recursive: true, force: true })
@@ -257,7 +257,7 @@ test('a later build links only the turns that landed since the last one', () => 
   )
   assert.equal(first.nodes, 5)
   assert.deepEqual(
-    neighbours(db, '/+1/plans/1')
+    neighbours(db, '/+1/projects/1')
       .filter(n => n.kind === 'session')
       .map(n => n.label)
       .sort(),

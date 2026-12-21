@@ -1,10 +1,10 @@
 <script setup>
   defineProps({ view: { type: String, default: 'work' } })
   defineEmits(['choose'])
-  const options = ['work', 'story', 'dashboard']
+  const options = ['dashboard', 'work', 'story']
   const href = value => {
     if (value === 'dashboard') return '/vault?dashboard'
-    return value === 'story' ? '/vault?story' : '/vault'
+    return value === 'story' ? '/vault?story' : '/vault?work'
   }
 </script>
 
@@ -37,15 +37,15 @@
     inline-size: 14rem;
     flex: none;
 
-    &[data-view='work'] {
+    &[data-view='dashboard'] {
       --thumb: 0;
     }
 
-    &[data-view='story'] {
+    &[data-view='work'] {
       --thumb: 1;
     }
 
-    &[data-view='dashboard'] {
+    &[data-view='story'] {
       --thumb: 2;
     }
 

@@ -41,8 +41,9 @@ export const use_actor_startup = (
   let stopped = false
   let completed = false
 
-  /** @param {string} [target] */
-  const prepare = target => {
+  /** @param {string} [asked] */
+  const prepare = asked => {
+    let target = asked
     if (stopped)
       return Promise.reject(new DOMException('Startup cancelled', 'AbortError'))
     if (pending) return pending
@@ -99,12 +100,14 @@ export const use_actor_startup = (
         try {
           ready = await request()
         } catch (error) {
+          const gone = Boolean(target) && target === actor.value
           if (
             error.status !== NOT_FOUND ||
-            !startup_id.value ||
+            !(startup_id.value || gone) ||
             observing.signal.aborted
           )
             throw error
+          if (gone) target = undefined
           startup_id.value = null
           progress.value = null
           ready = await request()

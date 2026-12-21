@@ -225,14 +225,14 @@ test('a failed plan load stops the turn before Pi starts', async () => {
 
 test('a skill typed in the chat box runs as the skill; other slashes stay text', async () => {
   const { pi, path, close } = setup()
-  pi.getCommands = () => [{ name: 'skill:planning', source: 'skill' }]
+  pi.getCommands = () => [{ name: 'skill:projects', source: 'skill' }]
   const turn = () => {
     pi.emit('agent_start')
     pi.emit('agent_settled')
   }
-  await ask(path, JSON.stringify({ message: '/planning a garden' }), turn)
+  await ask(path, JSON.stringify({ message: '/projects a garden' }), turn)
   await ask(path, JSON.stringify({ message: '/etc is a folder' }), turn)
-  assert.deepEqual(pi.sent, ['/skill:planning a garden', '/etc is a folder'])
+  assert.deepEqual(pi.sent, ['/skill:projects a garden', '/etc is a folder'])
   assert.deepEqual(pi.options, [{ expandPromptTemplates: true }, {}])
   close()
 })
@@ -520,12 +520,12 @@ test('commands lists what pi offers, skills without their prefix', async () => {
   const { pi, path, close } = setup()
   pi.getCommands = () => [
     { name: 'prewalk', description: 'Route the plan', source: 'extension' },
-    { name: 'skill:planning', description: 'Plan as a DAG', source: 'skill' }
+    { name: 'skill:projects', description: 'Plan as a DAG', source: 'skill' }
   ]
   const replies = await command(path, 'commands')
   close()
   assert.deepEqual(replies.at(-1).commands, [
     { name: 'prewalk', description: 'Route the plan' },
-    { name: 'planning', description: 'Plan as a DAG' }
+    { name: 'projects', description: 'Plan as a DAG' }
   ])
 })

@@ -115,7 +115,7 @@ async function fixture(type = 'blog') {
   }
 }
 
-for (const type of ['blog', 'plans'])
+for (const type of ['blog', 'projects'])
   it(`the public ${type} CLI publishes stable links and private dependencies`, async () => {
     const f = await fixture(type)
     try {
@@ -260,7 +260,7 @@ it('a failed upload preserves the public snapshot; a removed source disappears o
 })
 
 it('a plans publication keeps covers, script paths, and page navigation under its site', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   try {
     await edit_body(
       join(f.vault, 'public.md'),
@@ -297,7 +297,7 @@ it('a plans publication keeps covers, script paths, and page navigation under it
 })
 
 it('vault pages, fragments, and PWA URLs stay under the published site', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   try {
     await writeFile(
       join(f.vault, 'map.html'),
@@ -388,13 +388,13 @@ it('rooted URLs get a site prefix without changing external URLs or double-prefi
 })
 
 it('one snapshot serves an included app under its path', async () => {
-  const f = await fixture('plans')
+  const f = await fixture('projects')
   try {
     await writeFile(join(f.vault, 'side.md'), '# Side\n\nSide body.\n')
     const side = await add(f.vault, 'side.md')
     await write_app(join(f.root, 'apps/side'), {
       id: 'a-111111111111',
-      type: 'plans',
+      type: 'projects',
       vault: '../../vault',
       sources: [{ id: side.id, slug: 'side' }]
     })

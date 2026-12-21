@@ -42,7 +42,7 @@ after(async () => {
 })
 
 const plan = (phone, id, title) =>
-  `---\nitemid: "/${phone}/plans/${id}"\n---\n\n# ${title}\n`
+  `---\nitemid: "/${phone}/projects/${id}"\n---\n\n# ${title}\n`
 
 const grant = (owner, path) =>
   `<li itemscope itemtype="https://schema.org/DigitalDocumentPermission">

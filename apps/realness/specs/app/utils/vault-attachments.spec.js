@@ -28,12 +28,12 @@ it('loads each image beside the note with the token, and leaves the rest', async
   )
   const { html, urls } = await with_attachments(
     '<p><img src="a.jpg" alt="A"><img src="https://x.test/b.png" alt="B"></p>',
-    '/+1555/plans/1',
+    '/+1555/projects/1',
     'token'
   )
   expect(fetch).toHaveBeenCalledOnce()
   expect(fetch).toHaveBeenCalledWith(
-    '/v1/vault/attachment?itemid=%2F%2B1555%2Fplans%2F1&name=a.jpg',
+    '/v1/vault/attachment?itemid=%2F%2B1555%2Fprojects%2F1&name=a.jpg',
     { headers: { authorization: 'Bearer token' } }
   )
   expect(html).toContain('src="blob:one"')
@@ -52,12 +52,12 @@ it('links a poster beside a plan to the page that edits its file', async () => {
   )
   const { html } = await with_attachments(
     '<img src="poster.svg" alt="Poster">',
-    '/+1555/plans/1',
+    '/+1555/projects/1',
     'token',
     'people/+1555/vault/Projects/Haight/index.md'
   )
   expect(html).toContain(
-    'href="/vault/poster?note=%2F%2B1555%2Fplans%2F1&amp;name=poster.svg&amp;path=people%2F%2B1555%2Fvault%2FProjects%2FHaight%2Fposter.svg"'
+    'href="/vault/poster?note=%2F%2B1555%2Fprojects%2F1&amp;name=poster.svg&amp;path=people%2F%2B1555%2Fvault%2FProjects%2FHaight%2Fposter.svg"'
   )
   expect(html).toContain('src="blob:one"')
 })
@@ -73,7 +73,7 @@ it('leaves a poster beside a note unlinked when the note has no path', async () 
   )
   const { html } = await with_attachments(
     '<img src="poster.svg">',
-    '/+1555/plans/1',
+    '/+1555/projects/1',
     'token'
   )
   expect(html).not.toContain('/vault/poster')
