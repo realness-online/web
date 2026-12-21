@@ -217,11 +217,6 @@
     [itemprop='itemListElement'] {
       transition: opacity 0.25s ease-out, translate 0.25s ease-out;
 
-      @starting-style {
-        opacity: 0;
-        translate: 0 calc(var(--base-line) / 2);
-      }
-
       @media (prefers-reduced-motion: reduce) {
         transition: none;
       }
@@ -292,6 +287,13 @@
       flex-direction: column;
       align-items: start;
       gap: 2px;
+    }
+  }
+
+  @starting-style {
+    article[aria-label='Dashboard'] > section > article[data-kind='waiting'] [itemprop='itemListElement'] {
+      opacity: 0;
+      translate: 0 calc(var(--base-line) / 2);
     }
   }
 </style>
