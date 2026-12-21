@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.2.2 - 2026-12-21
+
 - **Dashboard reaches production** - Sync serves the dashboard, gate decisions, and clipping filing from each person's vault, and the dashboard builds on open.
 - **Cards and gates** - Gate cards ask for an explicit approval, Discuss opens chat, and one approval path serves the dashboard and tools. Mobile tables stack as labelled rows.
 - **Chat finds your vault** - Remember and vault searches read the person's cloud vault and index on sync. Chat stops sending duplicate messages.
