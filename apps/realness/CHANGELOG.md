@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.2.3 - 2026-12-22
+
 - **Terminal starts again** - The actor template links the harness to `/apps/realness`, so pi loads its gates extension and the halo warms.
 - **Ready seed on release** - Ship builds and warms the actor seed before it serves; a wake only restores it. A failed rebuild keeps the last good seed, and a halo that never answers health stops the release.
 - **Harness import check** - The template build fails when a harness `realness/...` import does not resolve.
