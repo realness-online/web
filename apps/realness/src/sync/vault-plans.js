@@ -20,6 +20,10 @@ const AREAS = {
 export const PLAN_PATH =
   /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+(?:\/[^/]+)*\/index\.md)$/
 
+/** A real plan path; a nested vault copy inside a project folder is not one. */
+export const is_plan_path = path =>
+  PLAN_PATH.test(path) && !path.includes('/vault/')
+
 /**
  * @typedef {{ itemid: string, path: string, title: string, area: string, topic: string, ongoing: boolean, scout: boolean, archived: boolean, actor: string, created: string, diagram: string | null, story: string, updated?: string, source?: string, commons?: boolean, nodes: { open: number, done: number, active: string[], blocked: string[] } }} PlanSummary
  */
@@ -88,7 +92,7 @@ const in_state = (diagram, state) =>
  * @returns {PlanSummary | null}
  */
 export const plan_summary = (path, raw, scout = false) => {
-  if (!PLAN_PATH.test(path)) return null
+  if (!is_plan_path(path)) return null
   const { data, body } = read_frontmatter(raw)
   const itemid = data.itemid ? String(data.itemid) : ''
   if (!itemid.includes('/projects/')) return null

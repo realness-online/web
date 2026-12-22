@@ -13,6 +13,7 @@
       <Waiting />
       <GateCard />
       <ClippingCard />
+      <ConflictCard />
       <div v-html="html" />
     </section>
   </article>
@@ -21,13 +22,18 @@
 <script setup>
   import icon from '@/components/icon'
   import ClippingCard from '@/components/clipping-card.vue'
+  import ConflictCard from '@/components/conflict-card.vue'
   import GateCard from '@/components/gate-card.vue'
   import Waiting from '@/components/plan/as-waiting.vue'
-  import { onMounted as on_mounted, ref } from 'vue'
+  import { onMounted as on_mounted, ref, watch } from 'vue'
   import { useRouter as use_router } from 'vue-router'
   import { settled_token } from '@/utils/settled-user'
   import { discuss_item, recall_item } from '@/utils/chat-discuss'
   import { use_home_view } from '@/use/home-view'
+
+  const props = defineProps({
+    reload: { type: Number, default: 0 }
+  })
 
   const html = ref('')
   const error = ref('')
@@ -67,7 +73,7 @@
     return Boolean(html.value)
   }
 
-  on_mounted(async () => {
+  const load = async () => {
     try {
       const token = await settled_token()
       const response = await fetch('/v1/dashboard', {
@@ -79,7 +85,10 @@
     } catch {}
     loading.value = false
     error.value = 'Your dashboard could not load.'
-  })
+  }
+
+  on_mounted(load)
+  watch(() => props.reload, load)
 </script>
 
 <style lang="stylus">
@@ -88,6 +97,10 @@
     grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
     gap: var(--base-line);
     padding: calc(var(--base-line) * 2) var(--base-line);
+
+    article > footer {
+      gap: var(--base-line);
+    }
 
     button[data-action='discuss'], button[data-action='recall'] {
       min-block-size: 44px;

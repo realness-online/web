@@ -47,6 +47,9 @@ const plan = (phone, id, title) =>
 const rows = async (graph, owner, cypher) =>
   (await graph.query(owner, cypher)).rows
 
+const session = (itemid, ts, text) =>
+  `<article itemscope itemtype="/sessions/session" itemid="${itemid}"><span itemprop="timestamp">${ts}</span></article><article itemscope itemtype="/sessions/message"><span itemprop="timestamp">${ts}</span><div itemprop="message"><span itemprop="role">user</span><pre itemprop="text">${text}</pre></div></article>`
+
 it('two sync copies see the same plan and note graph after a write', async () => {
   const owner = `people/${A}`
   assert.deepEqual(
@@ -105,5 +108,40 @@ it('vault graphs stay separate per owner and include orgs', async () => {
   assert.deepEqual(
     await rows(g2, `people/${A}`, 'MATCH (n:N {kind: "plan"}) RETURN n.id'),
     [[`/${A}/projects/1`]]
+  )
+})
+it('links related notes and touched plans from session pages', async () => {
+  const owner = `people/${A}`
+  await first.put(
+    `people/${A}/vault/Resources/Design/Cool2.md`,
+    '---\nitemid: "/+15555550140/sources/10"\ntags:\n  - "clippings"\n---\n# Cool Two\n'
+  )
+  await first.put(
+    `people/${A}/vault/Projects/linked.md`,
+    `---\nitemid: "/${A}/projects/3"\nrelated:\n  - title: Cool Two\n    href: ../Resources/Design/Cool2.md\n---\n# Linked Plan\n\n`
+  )
+  await first.put(
+    `people/${A}/vault/Sessions/s-one.html`,
+    session(
+      `/${A}/sessions/s-one`,
+      '2026-12-20T10:00:00.000Z',
+      'worked on Projects/linked.md'
+    )
+  )
+  assert.deepEqual(
+    await rows(
+      g1,
+      owner,
+      'MATCH (p:N {kind: "plan"})-[:RELATED]->(n:N) RETURN p.id, n.id'
+    ),
+    [[`/${A}/projects/3`, '/+15555550140/sources/10']]
+  )
+  assert.deepEqual(
+    await rows(
+      g1,
+      owner,
+      'MATCH (s:N {kind: "session"})-[:TOUCHED]->(p:N {kind: "plan"}) RETURN s.id, s.ts, p.id'
+    ),
+    [[`/${A}/sessions/s-one`, '2026-12-20T10:00:00.000Z', `/${A}/projects/3`]]
   )
 })

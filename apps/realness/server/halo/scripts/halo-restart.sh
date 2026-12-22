@@ -47,5 +47,5 @@ for _ in $(seq 1 90); do
   sleep 2
   curl -sf --max-time 3 http://127.0.0.1:8080/v1/health > /dev/null && break
 done
-curl -sS http://127.0.0.1:8080/v1/health || echo "no health"
+curl -sS http://127.0.0.1:8080/v1/health || { echo "no health" >&2; tail -20 /tmp/orch.log >&2; exit 1; }
 tail -2 /tmp/orch.log

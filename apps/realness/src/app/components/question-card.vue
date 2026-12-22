@@ -23,7 +23,7 @@
       itemprop="itemListElement">
       <slot name="item" :item="current" />
       <h4>{{ question }}</h4>
-      <menu :aria-label="question">
+      <menu v-if="!confirming" :aria-label="question">
         <li v-for="(choice, at) in choices" :key="choice.value">
           <button
             type="button"
@@ -36,6 +36,19 @@
           </button>
         </li>
       </menu>
+      <div v-else class="confirm" role="alert">
+        <p>{{ confirming.message }}</p>
+        <menu>
+          <li>
+            <button type="button" @click="take_confirmed">
+              <strong>{{ confirming.label }}</strong>
+            </button>
+          </li>
+          <li>
+            <button type="button" @click="confirming = null">Cancel</button>
+          </li>
+        </menu>
+      </div>
       <slot name="more" :item="current" :choose="choose" />
       <footer>
         <button type="button" @click="emit('discuss', current)">Discuss</button>
@@ -78,6 +91,7 @@
     answers: { type: Function, required: true },
     send: { type: Function, required: true },
     revert: { type: Function, default: null },
+    confirm: { type: Function, default: null },
     done: { type: Function, required: true },
     left: { type: Function, required: true },
     empty: { type: String, required: true }
@@ -89,6 +103,7 @@
   const answered = ref(0)
   const waiting = ref(null)
   const note = ref('')
+  const confirming = ref(null)
   let timer = null
 
   watch(
@@ -97,6 +112,7 @@
       queue.value = [...items]
       total.value = items.length
       answered.value = 0
+      confirming.value = null
     }
   )
 
@@ -105,9 +121,7 @@
     current.value ? props.answers(current.value) : []
   )
 
-  const choose = async value => {
-    const item = current.value
-    if (!item) return
+  const answer = async (item, value) => {
     note.value = ''
     try {
       await props.send(item, value)
@@ -123,6 +137,25 @@
       waiting.value = null
     }, UNDO_MS)
     emit('answered', item, value)
+  }
+
+  const choose = async value => {
+    const item = current.value
+    if (!item || confirming.value) return
+    const prompt = props.confirm?.(item, value)
+    if (prompt) {
+      confirming.value = { value, ...prompt }
+      return
+    }
+    await answer(item, value)
+  }
+
+  const take_confirmed = async () => {
+    const pending = confirming.value
+    const item = current.value
+    confirming.value = null
+    if (!pending || !item) return
+    await answer(item, pending.value)
   }
 
   const undo = async () => {
@@ -143,7 +176,7 @@
   }
 
   const later = () => {
-    if (queue.value.length < 2) return
+    if (queue.value.length < 2 || confirming.value) return
     note.value = ''
     queue.value = [...queue.value.slice(1), queue.value[0]]
   }
@@ -152,6 +185,13 @@
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (event.target.closest?.('input, textarea, select, [contenteditable]'))
       return
+    if (confirming.value) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        confirming.value = null
+      }
+      return
+    }
     const pick = Number(event.key)
     if (pick >= 1 && pick <= KEYS && choices.value[pick - 1]) {
       event.preventDefault()
@@ -295,6 +335,21 @@
         }
 
         button[data-guess] {
+          border: 2px solid var(--heat);
+          background: unquote('color-mix(in oklab, var(--heat) 22%, var(--surface))');
+        }
+      }
+
+      .confirm {
+        display: grid;
+        gap: calc(var(--base-line) / 2);
+
+        p {
+          margin: 0;
+          font-size: 0.85rem;
+        }
+
+        menu li:first-child button {
           border: 2px solid var(--heat);
           background: unquote('color-mix(in oklab, var(--heat) 22%, var(--surface))');
         }

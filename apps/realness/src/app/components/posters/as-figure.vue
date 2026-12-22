@@ -865,8 +865,11 @@
       border-radius: round((base-line * 0.28), 2);
     }
     &:has(svg[data-aspect]) {
-      grid-column-start: span 3;
+      grid-column-start: span 2;
       grid-row-start: auto;
+    }
+    &:has(svg[data-aspect='1/1']) {
+      grid-column-start: auto;
     }
     output.video-export-progress {
       position: absolute;
@@ -896,15 +899,20 @@
         &:has(svg[data-aspect]) {
           grid-column-start: span 2;
         }
+        &:has(svg[data-aspect='1/1']) {
+          grid-column-start: auto;
+        }
       }
     }
-    @media (min-width: pad-begins) {
+    @media (min-width: pad-begins) and (max-width: page-width-4k) {
       &:has(svg[data-orientation='horizontal']):has(+ figure:has([itemtype$='/posters']):has(svg[data-orientation='horizontal'])) {
         grid-column-start: span 3;
       }
       &:has(svg[data-orientation='horizontal']) + figure:has([itemtype$='/posters']):has(svg[data-orientation='horizontal']) {
         grid-column-start: span 3;
       }
+    }
+    @media (min-width: pad-begins) {
       &.new:not(:has(svg[data-orientation='horizontal'])) {
         grid-column: 2;
         grid-row: 2;

@@ -78,9 +78,10 @@ import {
 import { read_members } from '#root/src/can/members.js'
 import { read_frontmatter } from './frontmatter.js'
 import { itemid_cache } from './vault-itemids.js'
+import { note_cache } from './vault-notes.js'
 import { public_plans } from './public-plans.js'
 import { plan_graph } from './plan-graph.js'
-import { PLAN_PATH, plan_listed, plan_summary } from './vault-plans.js'
+import { is_plan_path, plan_listed, plan_summary } from './vault-plans.js'
 import { admins as admin_list, network_people } from './admins.js'
 import { keeper } from './trash.js'
 import { git_token, GitRefused } from './git.js'
@@ -1021,6 +1022,16 @@ const change_record = async ({
     }
   } catch (error) {
     if (error.code === 'conflict') throw new Status(HTTP.PRECONDITION_FAILED)
+    if (
+      error.status === HTTP.FORBIDDEN &&
+      /belongs to production/.test(error.message)
+    ) {
+      response.writeHead(action === 'write' ? HTTP.OK : HTTP.NO_CONTENT, {
+        'x-production-owned': '1'
+      })
+      response.end()
+      return
+    }
     throw error
   }
 }
@@ -1316,9 +1327,7 @@ const answer_own_vault = async ({
 const org_plan_path = query => {
   const wanted = query.get('path') ?? ''
   const [top, name, ...rest] = wanted.split('/')
-  return top === 'orgs' &&
-    name?.startsWith('+') &&
-    PLAN_PATH.test(rest.join('/'))
+  return top === 'orgs' && name?.startsWith('+') && is_plan_path(rest.join('/'))
     ? wanted
     : null
 }
@@ -1780,7 +1789,8 @@ const vault_doors = (storage, vault) => {
         vault_door({
           source: storage_source(storage, phone),
           owner: phone,
-          cache: itemid_cache({ storage, owner: phone })
+          cache: itemid_cache({ storage, owner: phone }),
+          notes_cache: note_cache({ storage, owner: phone })
         })
       )
     return doors.get(phone)
@@ -1792,13 +1802,13 @@ const vault_doors = (storage, vault) => {
  * `get(key, { raw: true })` hands back the stored bytes and whether they are
  * gzip (`packed`), so a `.gz` file goes out untouched.
  * @typedef {object} SyncStorage
- * @property {(key: string, options?: { raw?: boolean }) => Promise<{ body: Buffer, version: string | null, meta?: Record<string, string>, packed?: boolean } | null>} get
+ * @property {(key: string, options?: { raw?: boolean, fast?: boolean }) => Promise<{ body: Buffer, version: string | null, meta?: Record<string, string>, packed?: boolean } | null>} get
  * @property {(key: string, body: Buffer | string, options?: object) => Promise<string>} put
  * @property {(key: string, sources: string[], options?: object) => Promise<string>} [compose]
  * @property {(key: string, options?: object) => Promise<void>} delete
  * @property {(path: string) => Promise<{ files: string[], folders: string[] }>} list
  * @property {(path: string) => Promise<Record<string, string>>} walk
- * @property {(path: string, options?: { versions?: boolean }) => Promise<Record<string, { version?: string, size: number, updated: string }>>} walk_meta
+ * @property {(path: string, options?: { versions?: boolean, glob?: string }) => Promise<Record<string, { version?: string, size: number, updated: string }>>} walk_meta
  * @property {(scope: string, version: string) => Promise<string[]>} find
  * @property {(key: string) => Promise<string | null>} stat
  */
@@ -1937,7 +1947,7 @@ const answer_memory = async (
   route,
   request,
   response,
-  { storage, who_is, door_for, log }
+  { storage, who_is, door_for, graphs, plans, log }
 ) => {
   if (route === 'POST v1/remember') {
     const who = owner_of(await who_is(request))
@@ -1967,6 +1977,8 @@ const answer_memory = async (
       storage,
       owner: who.phone,
       door,
+      graphs,
+      plans,
       log
     })
     response.writeHead(HTTP.OK, {
@@ -2055,7 +2067,8 @@ const make_dispatch =
     keep,
     on_hold,
     git_app,
-    git_fetch
+    git_fetch,
+    graphs
   }) =>
   async (request, response, path) => {
     const { method } = request
@@ -2139,6 +2152,8 @@ const make_dispatch =
       storage,
       who_is,
       door_for,
+      graphs,
+      plans: graph,
       log
     })
     if (memory_who) return memory_who
@@ -2293,7 +2308,8 @@ export const sync_service = ({
     keep,
     on_hold,
     git_app,
-    git_fetch
+    git_fetch,
+    graphs
   })
 
   const server = create_server((request, response) =>

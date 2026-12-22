@@ -10,6 +10,7 @@ import { out_path } from '#root/lib/output.js'
 import { dev_issuer } from '../../src/sync/dev-token.js'
 import { rights } from '../../src/sync/rights.js'
 import { sync_service } from '../../src/sync/server.js'
+import { vault_graph } from '../../src/sync/vault-graph.js'
 import { members_html } from '#root/src/can/members.js'
 
 const A = '+15555550120'
@@ -18,11 +19,15 @@ const dir = out_path(`dashboard-test-${randomUUID()}`)
 const issuer = dev_issuer()
 const storage = store_of(disk(dir))
 let server
+let graphs
 let base
 
 const PLAN = `---
 description: Test plan.
 itemid: "/+15555550120/projects/1"
+related:
+  - title: Keep
+    href: ../../Resources/AI/Keep.md
 ---
 # Test Plan
 
@@ -49,21 +54,46 @@ flowchart LR
 `
 
 const session = (stamps, text) =>
-  `<!doctype html><article itemscope itemtype="/sessions/message" itemid="/x/1"><span itemprop="timestamp">${stamps}</span><div itemprop="message" itemscope><span itemprop="role">user</span><pre itemprop="content">${text}</pre></div></article>`
+  `<!doctype html><article itemscope itemtype="/sessions/message" itemid="/x/1"><span itemprop="timestamp">${stamps}</span><div itemprop="message" itemscope><span itemprop="role">user</span><ol itemprop="content"><li><div itemscope><span itemprop="type">text</span><pre itemprop="text">${text}</pre></div></li></ol></div></article>`
 
 before(async () => {
   await mkdir(dir, { recursive: true })
   await storage.put(`people/${A}/vault/Projects/test-plan/index.md`, PLAN)
   await storage.put(
     `people/${A}/vault/Resources/AI/Keep.md`,
-    '---\nitemid: "/+15555550120/notes/1"\n---\n# Test Scott decides\n'
+    '---\nitemid: "/+15555550120/notes/1"\nsource: "https://example.com/keep"\n---\n# Test Scott decides\n'
   )
   await storage.put(
-    `people/${A}/vault/Sessions/2026-12-20T10-00-00Z_abc.html.gz`,
+    `people/${A}/vault/Archive/Projects/done-plan.md`,
+    '---\nitemid: "/+15555550120/projects/2"\narchived: 2026-12-19\n---\n# Done Plan\n\n| id | goal | done when |\n| --- | --- | --- |\n| ~~a1~~ ✓ | Done | Done |\n'
+  )
+  await storage.put(
+    `people/${A}/vault/Sessions/2026-12-20T12-00-00Z_done.html`,
+    gzipSync(session('2026-12-20T12:00:00.000Z', 'Projects/done-plan.md'))
+  )
+  await storage.put(
+    `people/${A}/vault/Sessions/2026-12-20T10-00-00Z_abc.html`,
     gzipSync(
       session(
         '2026-12-20T10:00:00.000Z',
         'worked on Projects/test-plan/index.md'
+      )
+    )
+  )
+  for (const sub of ['a', 'b', 'c'])
+    await storage.put(
+      `people/${A}/vault/Projects/test-plan/${sub}/index.md`,
+      PLAN.replace('# Test Plan', `# Sub ${sub}`).replace(
+        'projects/1',
+        `projects/sub-${sub}`
+      )
+    )
+  await storage.put(
+    `people/${A}/vault/Sessions/2026-12-20T11-00-00Z_sub.html`,
+    gzipSync(
+      session(
+        '2026-12-20T11:00:00.000Z',
+        'Projects/test-plan/index.md test-plan/a/index.md test-plan/b/index.md test-plan/c/index.md Projects/other-plan/'
       )
     )
   )
@@ -78,14 +108,28 @@ before(async () => {
   )
   await storage.put(
     'orgs/+team/Projects/shared/index.md',
-    PLAN.replace('# Test Plan', '# Team Plan')
+    PLAN.replace('# Test Plan', '# Team Plan').replace(
+      'projects/1',
+      'projects/team'
+    )
+  )
+  await storage.put(
+    `people/${A}/vault/Sessions/2026-12-20T13-00-00Z_team.html`,
+    gzipSync(
+      session('2026-12-20T13:00:00.000Z', 'worked on Projects/shared/index.md')
+    )
   )
   await storage.put(
     'orgs/+team/Projects/outer/inner/index.md',
-    PLAN.replace('# Test Plan', '# Inner Plan')
+    PLAN.replace('# Test Plan', '# Inner Plan').replace(
+      'projects/1',
+      'projects/inner'
+    )
   )
+  graphs = vault_graph({ storage, log: () => {} })
   server = sync_service({
     storage,
+    graphs,
     rights: rights(storage),
     project: issuer.project,
     certs: issuer.certs,
@@ -98,6 +142,7 @@ before(async () => {
 
 after(async () => {
   server.close()
+  await graphs.close()
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -111,6 +156,19 @@ it('serves the signed-in person a dashboard built from their cloud vault', async
   assert.match(html, /<h2 itemprop="name">.*Test Plan/s)
   assert.match(html, /Scott decides/)
   assert.match(html, /data-heat="hot"/)
+  assert.match(
+    html,
+    /Test Plan[\s\S]*?5 sessions in 14 days[\s\S]*?Inner plans[\s\S]*?Sub a/
+  )
+  assert.doesNotMatch(html, /Recent activity/)
+  assert.doesNotMatch(html, /<h2 itemprop="name">.*Sub a/)
+  assert.match(html, /<h2 itemprop="name">.*Team Plan/s)
+  assert.match(html, /Team Plan[\s\S]*?1 session in 14 days/)
+  assert.match(html, /<h2 itemprop="name">.*Inner Plan/s)
+  assert.match(
+    html,
+    /Linked notes[\s\S]*?Test Scott decides[\s\S]*?example\.com/
+  )
 })
 
 it('lists the person gates, approves one into their plan, and undoes it', async () => {

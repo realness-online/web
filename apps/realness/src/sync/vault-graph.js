@@ -1,7 +1,7 @@
 /**
- * k3: one Relate graph per person vault or org. Sync appends each page change
- * to a shared change log, and each copy applies new entries without a full
- * rebuild.
+ * k3/k4: one Relate graph per person vault or org. Sync appends each page
+ * change to a shared change log, and each copy applies new entries without a
+ * full rebuild. Sessions become nodes with `touched` edges to plans.
  */
 import { spawnSync as spawn_sync } from 'node:child_process'
 import { randomUUID as random_uuid } from 'node:crypto'
@@ -12,14 +12,20 @@ import {
   writeFile as write_file
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join, posix } from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { item_html, read_items } from '#root/lib/items.js'
 import { dag, decisions } from '#root/src/dashboard/graph-text.js'
 import { read_frontmatter } from '#root/src/sync/frontmatter.js'
-import { PLAN_PATH } from '#root/src/sync/vault-plans.js'
-import { text_of } from '#root/src/sync/orgs.js'
+import { is_plan_path } from '#root/src/sync/vault-plans.js'
 import { watch_writes } from '#root/src/sync/plan-graph.js'
+import {
+  plan_patterns,
+  session_hits,
+  session_itemid,
+  session_rows,
+  page_text
+} from './session-store.js'
 
 const HELPER = join(
   dirname(file_url_to_path(import.meta.url)),
@@ -28,9 +34,14 @@ const HELPER = join(
 
 const GRAPH_FILE = 'graph.rl'
 const GRAPH_LOG = 'graph-log.html'
+const GRAPH_VERSION = 2
+const META_TYPE = 'graph-meta'
 const LOG_TYPE = 'graph-change'
 const LOG_TRIES = 8
 const PAUSE_MS = 30
+const SESSION_BATCH = 16
+const HELP_TIMEOUT = 60_000
+const ALL_TIMEOUT = 5_000
 
 /** @param {number} ms */
 const pause = ms =>
@@ -68,6 +79,27 @@ const graph_of_owner = owner => ({
   log: `${owner}/${GRAPH_LOG}`
 })
 
+const meta_key = owner => `indexes/graph/${owner}.html`
+const meta_page = version =>
+  `<!doctype html>
+<html lang="en" itemscope itemtype="https://schema.org/WebPage">
+<head><meta charset="utf-8" /><title>Graph version</title></head>
+<body><main>${item_html(META_TYPE, { version: String(version) })}</main></body>
+</html>
+`
+
+const read_meta = async (storage, owner) => {
+  const file = await storage
+    .get(meta_key(owner), { fast: true })
+    .catch(() => null)
+  if (!file) return 0
+  return Number(read_items(String(file.body), META_TYPE)[0]?.version ?? 0)
+}
+
+const write_meta = async (storage, owner) => {
+  await storage.put(meta_key(owner), meta_page(GRAPH_VERSION)).catch(() => null)
+}
+
 const has_tag = (text, tag) =>
   new RegExp(`^\\s{2}-\\s*"?${tag}"?\\s*$`, 'm').test(text)
 
@@ -86,13 +118,26 @@ const note_source = (data, text) => {
   return github ? `https://github.com/${github}` : ''
 }
 
-const related_address = href => {
+const rel_of = (path, owner) =>
+  owner.startsWith('orgs/')
+    ? path.slice(owner.length + 1)
+    : path.slice(`${owner}/vault/`.length)
+
+const is_note_rel = (rel, owner) =>
+  owner.startsWith('orgs/')
+    ? /^(?:Archive\/)?Projects\//.test(rel)
+    : /^(?:Resources|Clippings|Areas)\//.test(rel) ||
+      /^(?:Archive\/)?Projects\//.test(rel)
+
+const related_address = (href, path, paths) => {
   if (href.includes('#/+')) return href.slice(href.indexOf('#') + 1)
   if (href.startsWith('/+')) return href
-  return ''
+  if (/^https?:/.test(href) || !href || href.startsWith('#')) return ''
+  const target = posix.normalize(posix.join(posix.dirname(path), href))
+  return paths.get(target)?.id ?? ''
 }
 
-const plan_change = (path, rel, text) => {
+const plan_change = (path, rel, text, paths) => {
   const { data } = read_frontmatter(text)
   const itemid =
     typeof data.itemid === 'string' && data.itemid ? data.itemid : path
@@ -102,7 +147,7 @@ const plan_change = (path, rel, text) => {
   const at = id => `${itemid}#${id}`
   const related = Array.isArray(data.related) ? data.related : []
   const linked = related.flatMap(entry => {
-    const address = related_address(String(entry.href ?? ''))
+    const address = related_address(String(entry.href ?? ''), path, paths)
     return address ? [{ from: itemid, to: address, kind: 'related' }] : []
   })
   return {
@@ -163,28 +208,88 @@ const note_change = (path, rel, text, owner) => {
   return { op: 'replace', file: path, nodes, edges, base }
 }
 
-/** Graph operations for one vault page. */
-const page_change = (path, body, owner) => {
-  if (!path.endsWith('.md')) return null
-  const rel = owner.startsWith('orgs/')
-    ? path.slice(owner.length + 1)
-    : path.slice(`${owner}/vault/`.length)
-  const inner = owner.startsWith('orgs/') ? rel : rel
-  const text = text_of(Buffer.from(body))
-  if (PLAN_PATH.test(inner)) return plan_change(path, rel, text)
+const plan_list = (owner, paths) =>
+  [...paths]
+    .filter(([file, node]) => node.kind === 'plan' && file.endsWith('.md'))
+    .map(([file, node]) => ({
+      id: node.id,
+      patterns: plan_patterns(rel_of(file, owner)).map(pattern =>
+        pattern.toLowerCase()
+      )
+    }))
+
+const touched_plans = (hits, plans) => {
+  const matched = new Map()
+  for (const { ts, tokens } of hits)
+    for (const plan of plans) {
+      if (
+        !tokens.some(token =>
+          plan.patterns.some(pattern => token.includes(pattern))
+        )
+      )
+        continue
+      const last = matched.get(plan.id)
+      if (!last || ts > last) matched.set(plan.id, ts)
+    }
+  return matched
+}
+
+const session_matches = (hits, plans) => {
+  const matched = touched_plans(hits, plans)
+  const ts = [...matched.values()].sort().at(-1) ?? ''
+  return { matched, ts }
+}
+
+const session_change = (path, body, owner, plans) => {
+  const html = page_text(Buffer.from(body))
+  const hits = session_hits(html)
+  const { matched, ts } = session_matches(hits, plans)
+  if (!matched.size) return { op: 'replace', file: path, nodes: [], edges: [] }
+  const id = session_itemid(html) || `session:${basename(path, '.html')}`
+  return {
+    op: 'replace',
+    file: path,
+    nodes: [
+      {
+        id,
+        kind: 'session',
+        label: basename(path, '.html'),
+        ts
+      }
+    ],
+    edges: [...matched.keys()].map(plan_id => ({
+      from: id,
+      to: plan_id,
+      kind: 'touched'
+    }))
+  }
+}
+
+const page_change = (path, body, owner, state) => {
+  if (path.endsWith('.md')) {
+    const rel = rel_of(path, owner)
+    const text = page_text(Buffer.from(body))
+    if (is_plan_path(rel)) return plan_change(path, rel, text, state.paths)
+    if (is_note_rel(rel, owner)) return note_change(path, rel, text, owner)
+    return null
+  }
   if (
-    owner.startsWith('orgs/')
-      ? /^Projects\/|^Archive\/Projects\//.test(rel)
-      : /^Projects\/|^Archive\/Projects\//.test(rel) ||
-        /^(?:Resources|Clippings|Areas)\//.test(rel)
+    owner.startsWith('people/') &&
+    /^people\/[^/]+\/vault\/Sessions\/[^/]+\.html$/.test(path)
   )
-    return note_change(path, rel, text, owner)
-  return null
+    return session_change(path, body, owner, plan_list(owner, state.paths))
+}
+
+const update_state = (state, path, op) => {
+  state.paths.delete(path)
+  if (!op || op.op === 'delete' || !op.nodes?.length) return
+  const node = op.nodes.find(entry => entry.kind !== 'session')
+  if (node) state.paths.set(path, { id: node.id, kind: node.kind })
 }
 
 const read_log = async (storage, key) => {
   const page = await storage.get(key)
-  const html = page ? text_of(page.body) : ''
+  const html = page ? page_text(page.body) : ''
   return { page, entries: read_items(html, LOG_TYPE) }
 }
 
@@ -197,7 +302,7 @@ const append_change = async (
 ) => {
   const { page } = await read_log(storage, log)
   const id = random_uuid()
-  const next = `${page ? text_of(page.body) : ''}${item_html(LOG_TYPE, {
+  const next = `${page ? page_text(page.body) : ''}${item_html(LOG_TYPE, {
     id,
     graph,
     path
@@ -226,15 +331,130 @@ const append_change = async (
 }
 
 const run_helper = (helper, command, file, input) => {
+  const timeout = command === 'change' ? HELP_TIMEOUT : ALL_TIMEOUT
   const result = spawn_sync(helper, [command, file], {
     input: JSON.stringify(input),
     encoding: 'utf8',
-    timeout: 5000
+    timeout
   })
   if (result.error) throw result.error
   if (result.status !== 0)
     throw new Error(result.stderr || `vault graph ${command} failed`)
   return command === 'query' ? JSON.parse(result.stdout) : null
+}
+
+const save_graph = async (storage, keys, file) => {
+  const body = await read_file(file)
+  try {
+    const current = await storage.get(keys.graph)
+    await storage
+      .put(
+        keys.graph,
+        body,
+        current ? { if_version: current.version } : { if_absent: true }
+      )
+      .catch(async () => {
+        await storage.put(keys.graph, body)
+      })
+  } catch (error) {
+    if (!/belongs to production/.test(error.message)) throw error
+  }
+}
+
+const load_paths = (helper, file) => {
+  const result = run_helper(helper, 'query', file, {
+    cypher: 'MATCH (n:N) RETURN n.id, n.file, n.kind',
+    params: {}
+  })
+  return new Map(
+    result.rows.map(([id, path, kind]) => [
+      String(path),
+      { id: String(id), kind: String(kind) }
+    ])
+  )
+}
+
+const md_state = async (storage, owner, paths) => {
+  const prefix = owner.startsWith('orgs/') ? `${owner}/` : `${owner}/vault/`
+  const listed = await storage.walk(prefix)
+  const names = Object.keys(listed).filter(name => name.endsWith('.md'))
+  const pages = []
+  for (let at = 0; at < names.length; at += SESSION_BATCH) {
+    const batch = names.slice(at, at + SESSION_BATCH)
+    // eslint-disable-next-line no-await-in-loop -- bounded page reads
+    const found = await Promise.all(
+      batch.map(async name => {
+        const page = await storage.get(`${prefix}${name}`).catch(() => null)
+        return page ? [name, page_text(page.body)] : null
+      })
+    )
+    pages.push(...found.filter(Boolean))
+  }
+  for (const [name, text] of pages) {
+    const path = `${prefix}${name}`
+    const rel = rel_of(path, owner)
+    if (is_plan_path(rel)) {
+      const { data } = read_frontmatter(text)
+      const id =
+        typeof data.itemid === 'string' && data.itemid ? data.itemid : path
+      paths.set(path, { id, kind: 'plan' })
+    } else if (is_note_rel(rel, owner)) {
+      const { data } = read_frontmatter(text)
+      const id =
+        typeof data.itemid === 'string' && data.itemid ? data.itemid : path
+      paths.set(path, { id, kind: note_kind(text, rel) })
+    }
+  }
+  const ops = []
+  for (const [name, text] of pages) {
+    const path = `${prefix}${name}`
+    const rel = rel_of(path, owner)
+    if (is_plan_path(rel)) ops.push(plan_change(path, rel, text, paths))
+    else if (is_note_rel(rel, owner))
+      ops.push(note_change(path, rel, text, owner))
+  }
+  return { ops }
+}
+
+const session_ops = async (storage, owner, paths, log) => {
+  if (!owner.startsWith('people/')) return []
+  const rows = await session_rows({
+    storage,
+    owner: owner.slice('people/'.length),
+    log
+  })
+  const plans = plan_list(owner, paths)
+  const ops = []
+  for (const [name, row] of rows) {
+    const path = `${owner}/vault/Sessions/${name}`
+    const { matched, ts } = session_matches(row.hits, plans)
+    if (!matched.size) continue
+    const id = row.id || `session:${name.replace(/\.html$/, '')}`
+    ops.push({
+      op: 'replace',
+      file: path,
+      nodes: [{ id, kind: 'session', label: name.replace(/\.html$/, ''), ts }],
+      edges: [...matched.keys()].map(plan_id => ({
+        from: id,
+        to: plan_id,
+        kind: 'touched'
+      }))
+    })
+  }
+  return ops
+}
+
+const rebuild = async ({ storage, owner, helper, local, log }) => {
+  run_helper(helper, 'build', local.file, { nodes: [], edges: [] })
+  const state = { paths: new Map() }
+  const { ops } = await md_state(storage, owner, state.paths)
+  const sessions = await session_ops(storage, owner, state.paths, log)
+  const all = [...ops, ...sessions]
+  if (all.length) run_helper(helper, 'change', local.file, { ops: all })
+  local.paths = state.paths
+  const keys = graph_of_owner(owner)
+  await save_graph(storage, keys, local.file)
+  await write_meta(storage, owner)
 }
 
 /**
@@ -243,7 +463,7 @@ const run_helper = (helper, command, file, input) => {
  * @param {{ storage: import('./server.js').SyncStorage, log?: (line: string) => void, helper?: string }} options
  */
 export const vault_graph = ({ storage, log = () => {}, helper = HELPER }) => {
-  /** @type {Map<string, { dir: string, file: string, applied: Set<string> }>} */
+  /** @type {Map<string, { dir: string, file: string, applied: Set<string>, paths: Map<string, { id: string, kind: string }> }>} */
   const locals = new Map()
   let closed = false
   const unwatch = watch_writes(
@@ -263,15 +483,17 @@ export const vault_graph = ({ storage, log = () => {}, helper = HELPER }) => {
     const file = join(dir, GRAPH_FILE)
     const keys = graph_of_owner(owner)
     const saved = await storage.get(keys.graph)
-    local = { dir, file, applied: new Set() }
+    local = { dir, file, applied: new Set(), paths: new Map() }
     locals.set(owner, local)
-    if (saved) {
+    const version = await read_meta(storage, owner)
+    if (saved && version >= GRAPH_VERSION) {
       await write_file(file, saved.body)
-      const { entries } = await read_log(storage, keys.log)
-      for (const entry of entries)
-        if (entry.graph === keys.graph && entry.id) local.applied.add(entry.id)
-    } else run_helper(helper, 'build', file, { nodes: [], edges: [] })
+      local.paths = load_paths(helper, file)
+    } else await rebuild({ storage, owner, helper, local, log })
 
+    const { entries } = await read_log(storage, keys.log)
+    for (const entry of entries)
+      if (entry.graph === keys.graph && entry.id) local.applied.add(entry.id)
     return local
   }
   const sync = async owner_key => {
@@ -285,30 +507,31 @@ export const vault_graph = ({ storage, log = () => {}, helper = HELPER }) => {
         entry.graph === keys.graph && entry.id && !local.applied.has(entry.id)
     )
     if (!fresh.length) return local
-    const ops = (
-      await Promise.all(
-        fresh.map(async entry => {
-          const page = await storage.get(entry.path).catch(() => null)
-          if (!page) return { op: 'delete', file: entry.path }
-          return page_change(entry.path, text_of(page.body), owner)
-        })
-      )
-    ).filter(Boolean)
+    const latest = new Map()
+    for (const entry of fresh) latest.set(entry.path, entry)
+    const ordered = [...latest.values()].sort(
+      (a, b) =>
+        Number(/Sessions\//.test(a.path)) - Number(/Sessions\//.test(b.path))
+    )
+    const pages = await Promise.all(
+      ordered.map(entry => storage.get(entry.path).catch(() => null))
+    )
+    const state = { paths: local.paths }
+    const ops = []
+    for (let i = 0; i < ordered.length; i++) {
+      const entry = ordered[i]
+      const page = pages[i]
+      const op = page
+        ? page_change(entry.path, page.body, owner, state)
+        : { op: 'delete', file: entry.path }
+      if (op) {
+        ops.push(op)
+        update_state(state, entry.path, op)
+      }
+    }
     if (ops.length) run_helper(helper, 'change', local.file, { ops })
     for (const entry of fresh) local.applied.add(entry.id)
-    if (ops.length) {
-      const body = await read_file(local.file)
-      const current = await storage.get(keys.graph)
-      await storage
-        .put(
-          keys.graph,
-          body,
-          current ? { if_version: current.version } : { if_absent: true }
-        )
-        .catch(async () => {
-          await storage.put(keys.graph, body)
-        })
-    }
+    if (ops.length) await save_graph(storage, keys, local.file)
     return local
   }
   return {

@@ -23,6 +23,7 @@ import {
 } from './plans.js'
 import { PREVIEW_LINK } from '../files/preview-styles.js'
 import { plan_activity } from './activity.js'
+import { plan_groups } from '#root/lib/plan-groups.js'
 
 export { plan_activity }
 
@@ -305,7 +306,7 @@ export const dashboard_from = (
   const weight = weights(notes)
   const plans = open_plans_from(entries)
   const itemids = new Map(plans.map(plan => [plan.file, plan.itemid]))
-  return plans
+  const sorted = plans
     .map(plan => {
       const worked = activity.get(plan.file) ?? QUIET
       return {
@@ -329,7 +330,28 @@ export const dashboard_from = (
         b.worked.last.localeCompare(a.worked.last) ||
         b.changed.localeCompare(a.changed)
     )
+  return plan_groups(sorted, plan => plan.file).map(({ plan, nested }) =>
+    nested.length
+      ? { ...plan, worked: merged(plan.worked, nested), nested }
+      : plan
+  )
 }
+
+/** A root plan's activity with its inner plans' sessions added in. */
+const merged = (worked, nested) => ({
+  ...worked,
+  together: worked.together.filter(
+    other => !nested.some(inner => inner.file === other.file)
+  ),
+  sessions: nested.reduce(
+    (sum, inner) => sum + inner.worked.sessions,
+    worked.sessions
+  ),
+  last: [worked.last, ...nested.map(inner => inner.worked.last)].sort().at(-1),
+  days: worked.days.map((n, at) =>
+    nested.reduce((sum, inner) => sum + (inner.worked.days[at] ?? 0), n)
+  )
+})
 
 const disk_entries = root => {
   const files = [
@@ -445,6 +467,19 @@ const worked = ({ together }) => {
   return with_html
 }
 
+const inner_plans = (nested = [], now) =>
+  nested.length
+    ? `<section aria-label="Inner plans">
+    <h3>Inner plans</h3>
+    <ul>${nested
+      .map(
+        inner =>
+          `<li itemprop="hasPart" itemscope itemtype="https://schema.org/Plan" itemid="${escape(inner.itemid)}"><a href="/vault${escape(inner.itemid)}" itemprop="name">${escape(inner.title)}</a> <small>${escape(ago(inner.worked.last, now))}</small> <span itemprop="nextItem">${escape(inner.next.goal)}</span></li>`
+      )
+      .join('')}</ul>
+  </section>`
+    : ''
+
 const kind_label = kind =>
   ({
     star: 'GitHub star',
@@ -555,6 +590,7 @@ export const render_dashboard = (
     </div>
   </figure>
   <p itemprop="nextItem"><strong>Next</strong> ${escape(plan.next.goal)}</p>
+  ${inner_plans(plan.nested, now)}
   ${worked(plan.worked)}
   ${links}
   ${reading}

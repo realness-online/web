@@ -41,7 +41,15 @@ before(async () => {
   await mkdir(state, { recursive: true })
   await write_file(join(root, conflict.file), 'mine\n')
   await write_file(join(root, conflict.copy), 'theirs\n')
-  await write_file(conflicts_path(state), item_html('sync-conflict', conflict))
+  await write_file(
+    conflicts_path(state),
+    item_html('sync-conflict', conflict) +
+      item_html('sync-conflict', {
+        ...conflict,
+        file: '/AGENTS.conflict.md',
+        copy: '/AGENTS.conflict.md'
+      })
+  )
   const storage = store_of(disk(join(dir, 'bucket')))
   server = sync_service({
     storage,

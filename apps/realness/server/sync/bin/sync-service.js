@@ -142,14 +142,24 @@ if (vault_dir && vault_index && vault_owner)
     index: vault_index,
     owner: vault_owner,
     events,
-    on_note: key => graph_ref?.touch(key),
+    on_note: key => {
+      graph_ref?.touch(key)
+      graphs
+        .touch(key)
+        ?.catch(error => console.error(`# vault graph: ${error.message}`))
+    },
     log: line => console.info(`# vault ${line}`)
   })
 
 if (orgs_dir)
   watch_orgs_disk({
     dir: orgs_dir,
-    on_note: key => graph_ref?.touch(key),
+    on_note: key => {
+      graph_ref?.touch(key)
+      graphs
+        .touch(key)
+        ?.catch(error => console.error(`# vault graph: ${error.message}`))
+    },
     log: line => console.info(`# orgs ${line}`)
   })
 

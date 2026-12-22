@@ -9,7 +9,7 @@ import { read_frontmatter } from './frontmatter.js'
 import { artifact_file, artifact_list } from './vault-artifacts.js'
 import { article_summary, newest_first } from './vault-articles.js'
 import { tool_page } from './vault-pages.js'
-import { PLAN_PATH, plan_listed, plan_summary } from './vault-plans.js'
+import { is_plan_path, plan_listed, plan_summary } from './vault-plans.js'
 import { blog_page } from './blog-pages.js'
 import { project_root } from '#root/src/settings/layout.js'
 import { harness_root } from '#root/src/harness/settings.js'
@@ -203,7 +203,7 @@ const plan_list = async source => {
     ...(await Promise.all(PLAN_FOLDERS.map(folder => source.list(folder))))
   )
   return Object.entries(listed)
-    .filter(([path]) => PLAN_PATH.test(path) && !path.includes('/vault/'))
+    .filter(([path]) => is_plan_path(path))
     .sort(([, a], [, b]) => b.updated.localeCompare(a.updated))
     .map(([path, { updated }]) =>
       plan_listed(
@@ -222,7 +222,7 @@ const plan_list = async source => {
  * @param {unknown} path
  */
 const plan_read = async (source, path) => {
-  const clean = typeof path === 'string' && PLAN_PATH.test(path) ? path : null
+  const clean = typeof path === 'string' && is_plan_path(path) ? path : null
   const text = clean ? await source.read(clean) : null
   return clean && text !== null ? plan_summary(clean, text) : null
 }
@@ -251,17 +251,18 @@ const search_notes = (db, match, limit) =>
 
 /**
  * The vault door sync serves at `/v1/vault/`.
- * @param {{ source: import('./vault-source.js').VaultSource | null, owner: string | null, dir?: string | null, artifacts?: string | null, cache?: { read: () => Promise<Map<string, string> | null>, write: (entries: { itemid: string, path: string }[]) => Promise<void>, changed: () => void } | null }} config
+ * @param {{ source: import('./vault-source.js').VaultSource | null, owner: string | null, dir?: string | null, artifacts?: string | null, cache?: { read: () => Promise<Map<string, string> | null>, write: (entries: { itemid: string, path: string }[]) => Promise<void>, changed: () => void } | null, notes_cache?: ReturnType<typeof import('./vault-notes.js').note_cache> | null }} config
  */
 export const vault_door = ({
   source,
   owner,
   dir = null,
   artifacts = null,
-  cache = null
+  cache = null,
+  notes_cache = null
 }) => {
   const ready = Boolean(source && owner)
-  const notes = source ? vault_notes(source) : null
+  const notes = source ? vault_notes(source, { cache: notes_cache }) : null
   const held = source && cache ? held_notes({ source, cache }) : null
   /** The index, up to date, or null for a door with no source. */
   const indexed = async () => {
@@ -355,11 +356,9 @@ export const vault_door = ({
      * @returns {Promise<import('./vault-pages.js').ToolPage[]>}
      */
     async pages() {
-      const index = await indexed()
-      if (!index || !source) return []
-      const paths = Object.keys(index.files()).filter(path =>
-        path.endsWith('.html')
-      )
+      if (!source) return []
+      const listed = await source.list()
+      const paths = Object.keys(listed).filter(path => path.endsWith('.html'))
       const texts = await Promise.all(paths.map(path => source.read(path)))
       return paths
         .map((path, at) =>

@@ -139,7 +139,7 @@ export const gcloud_token = () =>
 
 /**
  * Every page of an object listing, following `nextPageToken`.
- * @param {{ bucket: string, call: Function, fail: Function, fields: string, label: string, scope: string, delimiter?: string }} options
+ * @param {{ bucket: string, call: Function, fail: Function, fields: string, label: string, scope: string, delimiter?: string, match_glob?: string }} options
  */
 const pages = async ({
   bucket,
@@ -148,7 +148,8 @@ const pages = async ({
   fields,
   label,
   scope,
-  delimiter
+  delimiter,
+  match_glob
 }) => {
   const found = []
   const folders = []
@@ -156,6 +157,7 @@ const pages = async ({
   do {
     const query = new URLSearchParams({ prefix: scope, fields })
     if (delimiter) query.set('delimiter', delimiter)
+    if (match_glob) query.set('matchGlob', match_glob)
     if (page) query.set('pageToken', page)
     const response = await call(`${API}/${bucket}/o?${query}`)
     if (!response.ok) await fail(label, response)
@@ -283,8 +285,12 @@ const gcs_listing = ({ bucket, call, fail, prefix }) => ({
     return found
   },
 
-  /** Like walk, with each file's byte size, last update, and meta. */
-  async walk_meta(folder) {
+  /**
+   * Like walk, with each file's byte size, last update, and meta.
+   * @param {string} folder
+   * @param {{ glob?: string }} [options]
+   */
+  async walk_meta(folder, { glob } = {}) {
     const scope = `${prefix}${folder.replace(/\/?$/, '/').replace(/^\/$/, '')}`
     const { items } = await pages({
       bucket,
@@ -292,7 +298,8 @@ const gcs_listing = ({ bucket, call, fail, prefix }) => ({
       fail,
       fields: 'items(name,crc32c,size,updated,metadata),nextPageToken',
       label: `walk ${folder}`,
-      scope
+      scope,
+      match_glob: glob
     })
     const found = {}
     for (const item of items) {
@@ -541,14 +548,16 @@ export const create_gcs = ({
 
     /**
      * @param {string} key
-     * @param {{ raw?: boolean }} [options] raw: a gzip object's stored bytes, marked packed
+     * @param {{ raw?: boolean, fast?: boolean }} [options] raw: packed bytes; fast: skip head
      */
-    async get(key, { raw = false } = {}) {
-      const current = await head(key)
-      if (!current) return null
-      const media = `${API}/${bucket}/o/${object(key)}?alt=media&generation=${encodeURIComponent(current.generation)}`
-      const described = { version: version_of(current), meta: meta_of(current) }
-      if (raw && current.contentEncoding === 'gzip')
+    async get(key, { raw = false, fast = false } = {}) {
+      const current = fast ? null : await head(key)
+      if (!fast && !current) return null
+      const media = `${API}/${bucket}/o/${object(key)}?alt=media${current ? `&generation=${encodeURIComponent(current.generation)}` : ''}`
+      const described = current
+        ? { version: version_of(current), meta: meta_of(current) }
+        : { version: null, meta: {} }
+      if (raw && current?.contentEncoding === 'gzip')
         return packed_get(download, token, media, key, described)
       const response = await call(media)
       if (response.status === HTTP.NOT_FOUND) return null

@@ -13,7 +13,7 @@ import { join, sep } from 'node:path'
 
 /**
  * @typedef {{ version: string, updated: string }} VaultFile
- * @typedef {{ list: (folder?: string) => Promise<Record<string, VaultFile>>, read: (path: string) => Promise<string | null>, bytes: (path: string) => Promise<Buffer | null> }} VaultSource
+ * @typedef {{ list: (folder?: string) => Promise<Record<string, VaultFile>>, list_markdown?: () => Promise<Record<string, VaultFile>>, read: (path: string) => Promise<string | null>, bytes: (path: string) => Promise<Buffer | null> }} VaultSource
  */
 
 /** Folders that hold no pages a reader opens: the session archive, packages. */
@@ -77,6 +77,10 @@ export const disk_source = dir => {
   }
   return {
     list: (folder = '') => walk(dir, folder),
+    list_markdown: async () =>
+      Object.fromEntries(
+        Object.entries(await walk(dir)).filter(([path]) => path.endsWith('.md'))
+      ),
     bytes,
     async read(path) {
       return (await bytes(path))?.toString('utf8') ?? null
@@ -95,7 +99,7 @@ export const storage_source = (storage, phone) => {
   /** @param {string} path */
   const bytes = async path => {
     if (!is_served(path)) return null
-    const file = await storage.get(`${prefix}${path}`)
+    const file = await storage.get(`${prefix}${path}`, { fast: true })
     return file ? file.body : null
   }
   return {
@@ -111,6 +115,15 @@ export const storage_source = (storage, phone) => {
               { version: file.version, updated: file.updated }
             ]
           ]
+        })
+      )
+    },
+    async list_markdown() {
+      const listed = await storage.walk_meta(prefix, { glob: '**.md.gz' })
+      return Object.fromEntries(
+        Object.entries(listed).flatMap(([path, file]) => {
+          if (!file.version || !is_served(path)) return []
+          return [[path, { version: file.version, updated: file.updated }]]
         })
       )
     },

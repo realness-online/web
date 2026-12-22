@@ -37,6 +37,16 @@ const entry = text => ({
   changed: '2026-12-21T00:00:00.000Z'
 })
 
+it('ignores fixture plans inside a nested vault copy', () => {
+  assert.equal(
+    plan_of({
+      ...entry(plan()),
+      path: 'Projects/harness-optimization/tasks/fresh/plan-next/folder/vault/Projects/garden/index.md'
+    }),
+    null
+  )
+})
+
 it('does not pick work after a pending gate as the next step', () => {
   const data = plan_of(entry(plan()))
   assert.equal(data.next.id, 'G')
@@ -64,4 +74,16 @@ it('picks work after a gate once the gate is done', () => {
     classes: '  class a done;\n  class G gate;\n  class G done;'
   })
   assert.equal(plan_of(entry(passed)).next.id, 'b')
+})
+
+it('reads every node table and the active class', () => {
+  const text = `${plan({ classes: '  class a done;\n  class G gate;\n  class c active;' })}
+### Later
+
+| Id | Goal | Effort | Done when |
+| --- | --- | --- | --- |
+| c | Second table | cheap | Spec passes |
+`
+  const data = plan_of(entry(text))
+  assert.equal(data.next.id, 'c')
 })

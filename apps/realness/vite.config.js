@@ -45,6 +45,13 @@ const build_durable = () =>
     cwd: product_root
   }).finally(() => (durable_build = undefined)))
 
+/** The durable bundle's content type by file name. */
+const durable_type = url => {
+  if (url.endsWith('.map')) return 'application/json'
+  if (url.endsWith('.wasm')) return 'application/wasm'
+  return 'text/javascript'
+}
+
 /** The durable bundle is built by `build:durable`; dev serves it from the output folder and rebuilds it when a build removed it. */
 const durable_bundle = () => ({
   name: 'durable-bundle',
@@ -64,15 +71,24 @@ const durable_bundle = () => ({
         return next()
       const file = frontend_out(url.slice(1))
       if (!exists_sync(file)) await build_durable()
-      response.setHeader(
-        'content-type',
-        url.endsWith('.map')
-          ? 'application/json'
-          : url.endsWith('.wasm')
-            ? 'application/wasm'
-            : 'text/javascript'
-      )
+      response.setHeader('content-type', durable_type(url))
       response.end(read_file_sync(file))
+    })
+  }
+})
+
+/** In dev, answer the capabilities probe with the static fallback instead of a 404. */
+const local_capabilities = () => ({
+  name: 'local-capabilities',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      const [url] = (request.url ?? '').split('?')
+      if (url !== '/capabilities') return next()
+      response.setHeader('content-type', 'application/json')
+      response.end(
+        read_file_sync(path.join(product_root, 'public/capabilities.json'))
+      )
     })
   }
 })
@@ -445,6 +461,7 @@ export default define_config(({ mode }) => ({
       }
     }),
     wasm(),
+    local_capabilities(),
     durable_bundle(),
     vault_styles(),
     explorer_brief(),

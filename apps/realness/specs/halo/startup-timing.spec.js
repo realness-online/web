@@ -503,3 +503,34 @@ it('h3: a snapshot that cannot load falls back to booting the actor disk', async
       .find(row => row.event === 'start-fallback' && row.to === 'disk')
   )
 })
+
+it('a failed seed build keeps serving the last good seed', async t => {
+  const store = fixture(t)
+  const old = {
+    built: true,
+    matches: false,
+    mismatches: ['kernel'],
+    record: {}
+  }
+  store.seed_status = () => old
+  store.build_seed = async () => {
+    throw new Error('pi did not echo a key within 300s')
+  }
+  const ensure = ActorStore.prototype.ensure_seed.bind(store)
+  assert.equal(await ensure({ keep: true }), old)
+  await assert.rejects(ensure(), /pi did not echo/)
+  store.seed_status = () => ({ ...old, built: false })
+  await assert.rejects(ensure({ keep: true }), /pi did not echo/)
+})
+
+it('a seed build that fails leaves the old seed files in place', async t => {
+  const store = fixture(t)
+  store.template = join(store.seed_dir, 'rootfs.ext4')
+  writeFileSync(join(store.seed_dir, 'seed.json'), '{}')
+  await assert.rejects(store.build_seed({ built: true, mismatches: [] }))
+  assert.equal(
+    readFileSync(join(store.seed_dir, 'rootfs.ext4'), 'utf8'),
+    'disk'
+  )
+  assert.ok(existsSync(join(store.seed_dir, 'seed.json')))
+})

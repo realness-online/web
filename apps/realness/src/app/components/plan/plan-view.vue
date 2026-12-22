@@ -9,6 +9,7 @@
     return value === 'story' ? '/vault?story' : '/vault?work'
   }
   const on_key = event => {
+    if (event.defaultPrevented) return
     if (event.metaKey || event.ctrlKey || event.altKey) return
     let by = 0
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') by = 1

@@ -25,13 +25,8 @@ finished work, for customers and marketing. Archiving a project runs it too.
 **The story.** <three to five short sentences: the problem a person had, what
 was built, what changed for them. Past tense.>
 
-**Who hears it:** <the readers>.
-
 **Wins:**
 - <result, with its number> (<month day>)
-
-**Shows as:** <a clip or poster idea>.
-**Keeps out:** node ids, specs, and code names.
 ```
 
 ## Rules

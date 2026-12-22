@@ -190,3 +190,15 @@ it('counts the lines only each side holds, and drops a conflict whose copy is go
   assert.equal(sized.mine_only, '1')
   assert.equal(sized.theirs_only, '0')
 })
+
+it('skips a conflict whose path leaves the harness instead of failing the list', async t => {
+  const run = await mac(t)
+  await run.put(conflict.file, 'mine\n')
+  await run.put(conflict.copy, 'theirs\n')
+  const sized = await with_sizes(run.root, [
+    { ...conflict, file: '/AGENTS.conflict.md', copy: '/AGENTS.conflict.md' },
+    conflict
+  ])
+  assert.equal(sized.length, 1)
+  assert.equal(sized[0].file, conflict.file)
+})

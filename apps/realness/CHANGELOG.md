@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Terminal starts again** - The actor template links the harness to `/apps/realness`, so pi loads its gates extension and the halo warms.
+- **Ready seed on release** - Ship builds and warms the actor seed before it serves; a wake only restores it. A failed rebuild keeps the last good seed, and a halo that never answers health stops the release.
+- **Harness import check** - The template build fails when a harness `realness/...` import does not resolve.
+- **Dashboard lists every plan** - Org plans return, the list matches Work, inner plans nest under their root, and Recent activity is gone.
+- **Conflict cards** - Sync conflicts show as cards to resolve.
+
 ## v3.2.2 - 2026-12-21
 
 - **Dashboard reaches production** - Sync serves the dashboard, gate decisions, and clipping filing from each person's vault, and the dashboard builds on open.

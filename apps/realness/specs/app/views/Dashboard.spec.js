@@ -22,6 +22,7 @@ vi.mock('@/utils/diagrams', () => ({
 }))
 
 import Dashboard from '@/views/Dashboard.vue'
+import { item_html } from '#root/lib/items.js'
 import { chat_discuss } from '@/utils/chat-discuss'
 import { use_home_view } from '@/use/home-view'
 
@@ -188,6 +189,30 @@ describe('@/views/Dashboard', () => {
     expect(card().text()).toContain('AI/News')
   })
 
+  it('shows sync conflicts as one card in the dashboard grid', async () => {
+    const conflict = item_html('sync-conflict', {
+      file: 'vault/Waiting.html',
+      copy: 'vault/Waiting.conflict.html',
+      found: '2026-12-19T18:53:00.000Z',
+      mine_size: '20',
+      theirs_size: '20',
+      mine_only: '0',
+      theirs_only: '0'
+    })
+    const fetch = vi.fn(async url => {
+      if (url === '/v1/conflicts')
+        return { ok: true, status: 200, text: async () => conflict }
+      return { ok: true, status: 200, text: async () => PAGE }
+    })
+    vi.stubGlobal('fetch', fetch)
+    const page = at_page()
+    await flush_promises()
+    const cards = page.findAll('article[aria-label="Sync conflicts"]')
+    expect(cards).toHaveLength(1)
+    expect(cards[0].text()).toContain('Both copies hold the same lines.')
+    expect(cards[0].text()).toContain('Remove the duplicate')
+  })
+
   it('loads the dashboard from sync on production', async () => {
     const fetch = vi.fn(async url => {
       if (url === '/v1/dashboard')
@@ -198,6 +223,26 @@ describe('@/views/Dashboard', () => {
     const page = at_page()
     await flush_promises()
     expect(page.get('article[itemtype$="/Plan"] h2').text()).toBe('Blog')
+  })
+
+  it('refreshes when a vault change bumps reload', async () => {
+    let text = PAGE
+    const fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () => text
+    }))
+    vi.stubGlobal('fetch', fetch)
+    const page = at_page()
+    await flush_promises()
+    const dashboard_calls = () =>
+      fetch.mock.calls.filter(([url]) => url === '/v1/dashboard').length
+    expect(dashboard_calls()).toBe(1)
+    text = PAGE.replace('Blog', 'Blog 2')
+    await page.setProps({ reload: 1 })
+    await flush_promises()
+    expect(dashboard_calls()).toBe(2)
+    expect(page.get('article[itemtype$="/Plan"] h2').text()).toBe('Blog 2')
   })
 
   it('says when the dashboard will not load', async () => {

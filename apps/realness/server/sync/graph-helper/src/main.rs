@@ -214,12 +214,13 @@ fn change(path: &str, input: &Json) -> relate::Result<()> {
         )?;
         for n in &nodes {
             conn.query_with_params(
-                "MERGE (n:N {id: $id}) SET n.kind = $kind, n.label = $label, n.file = $file",
+                "MERGE (n:N {id: $id}) SET n.kind = $kind, n.label = $label, n.file = $file, n.ts = $ts",
                 BTreeMap::from([
                     ("id".into(), Value::String(n["id"].as_str().unwrap_or("").into())),
                     ("kind".into(), Value::String(n["kind"].as_str().unwrap_or("").into())),
                     ("label".into(), Value::String(n["label"].as_str().unwrap_or("").into())),
                     ("file".into(), Value::String(file.into())),
+                    ("ts".into(), Value::String(n["ts"].as_str().unwrap_or("").into())),
                 ]),
             )?;
         }

@@ -177,6 +177,7 @@ export const up = async (cloud, config, name, { expire, ...options } = {}) => {
     `sudo bash ${config.root}/server/halo/scripts/halo-bootstrap.sh`
   )
   await ensure_template(cloud, config, name)
+  await ensure_seed(cloud, config, name)
 
   await provision_record_key(cloud, config, name)
   await install_secrets(cloud, config, name)
@@ -270,6 +271,18 @@ const ensure_template = async (cloud, config, name) => {
   await cloud.ssh(
     name,
     `sudo bash ${config.root}/tools/control/scripts/template-ensure.sh`
+  )
+}
+
+/**
+ * Build the actor seed now, with Pi warmed, so a wake only restores it. A seed
+ * that will not build stops the release.
+ */
+const ensure_seed = async (cloud, config, name) => {
+  step('actor seed')
+  await cloud.ssh(
+    name,
+    `cd ${config.root} && sudo node server/halo/main.js seed --volume /opt/fc/actors/mnt`
   )
 }
 
@@ -380,6 +393,7 @@ export const restart = (cloud, config, name) =>
   held(cloud, name, async () => {
     await push(cloud, config, name)
     await ensure_template(cloud, config, name)
+    await ensure_seed(cloud, config, name)
     await provision_record_key(cloud, config, name)
     await install_secrets(cloud, config, name)
     await serve(cloud, config, name)

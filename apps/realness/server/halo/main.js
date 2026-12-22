@@ -132,7 +132,7 @@ if (command === 'seed') {
   process.exit(0)
 }
 
-await store.ensure_seed()
+await store.ensure_seed({ keep: true })
 if (site_sync_url)
   store.sync_sites = new SyncSites({
     url: site_sync_url,

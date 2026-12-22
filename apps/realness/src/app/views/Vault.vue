@@ -1,6 +1,5 @@
 <template>
   <template v-if="!note_wanted">
-    <Waiting />
     <Planning />
   </template>
   <iframe v-else-if="framed" :srcdoc="framed" title="Note" />
@@ -34,7 +33,6 @@
   import { useRoute as use_route } from 'vue-router'
   import NoteArticle from '@/components/note/as-article.vue'
   import Planning from '@/views/Planning.vue'
-  import Waiting from '@/components/plan/as-waiting.vue'
   import { settled_token } from '@/utils/settled-user'
   import { read_note } from '@/utils/vault-items'
   import { highlight_code, markdown_html } from '@/utils/markdown'

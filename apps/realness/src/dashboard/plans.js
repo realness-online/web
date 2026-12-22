@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { join, relative } from 'node:path'
 import { dag, decisions, plan_paths } from '#root/src/dashboard/graph-text.js'
+import { is_plan_path } from '#root/src/sync/vault-plans.js'
 
 /**
  * Bullets under a heading, with wrapped lines joined.
@@ -33,47 +34,58 @@ const bullets = (text, heading) => {
 }
 
 /**
- * Node rows from a plan's markdown table.
+ * Node rows from every node table in a plan's markdown.
  * @param {string} text
  * @returns {{ id: string; goal: string; done: boolean; active: boolean }[]}
  */
 const nodes = text => {
   const lines = text.split('\n')
-  const start = lines.findIndex(line => /^\|\s*(Node|ID)\s*\|/i.test(line))
-  if (start < 0) return []
   const cells = line =>
     line
       .split('|')
       .slice(1, -1)
       .map(cell => cell.trim())
-  const header = cells(lines[start]).map(cell => cell.toLowerCase())
-  const id_at = Math.max(
-    header.findIndex(cell => ['node', 'id'].includes(cell)),
-    0
-  )
-  const goal_at = header.findIndex(
-    cell => cell === 'goal' || cell === 'done when'
-  )
   const table = []
-  for (const line of lines.slice(start + 2)) {
-    if (!line.trimStart().startsWith('|')) break
-    const row = cells(line)
-    const raw = row[id_at] ?? ''
-    const id = raw.replace(/[~~*]/g, '').match(/^([a-zA-Z][a-zA-Z0-9_-]*)/)?.[1]
-    if (!id) continue
-    table.push({
-      id,
-      goal: row[goal_at >= 0 ? goal_at : id_at] ?? '',
-      done: /✓|~~/.test(raw),
-      active: /◐/.test(raw)
-    })
-  }
-  const done_ids = new Set(
-    [...text.matchAll(/^\s*class\s+([a-zA-Z0-9_,]+)\s+done\b/gm)].flatMap(m =>
-      m[1].split(',')
+  lines.forEach((line, start) => {
+    if (!/^\|\s*(Node|ID)\s*\|/i.test(line)) return
+    const header = cells(line).map(cell => cell.toLowerCase())
+    const id_at = Math.max(
+      header.findIndex(cell => ['node', 'id'].includes(cell)),
+      0
     )
-  )
-  for (const node of table) if (done_ids.has(node.id)) node.done = true
+    const goal_at = header.findIndex(
+      cell => cell === 'goal' || cell === 'done when'
+    )
+    for (const row_line of lines.slice(start + 2)) {
+      if (!row_line.trimStart().startsWith('|')) break
+      const row = cells(row_line)
+      const raw = row[id_at] ?? ''
+      const id = raw
+        .replace(/[~~*]/g, '')
+        .match(/^([a-zA-Z][a-zA-Z0-9_-]*)/)?.[1]
+      if (!id) continue
+      table.push({
+        id,
+        goal: row[goal_at >= 0 ? goal_at : id_at] ?? '',
+        done: /✓|~~/.test(raw),
+        active: /◐/.test(raw)
+      })
+    }
+  })
+  const classed = name =>
+    new Set(
+      [
+        ...text.matchAll(
+          new RegExp(`^\\s*class\\s+([a-zA-Z0-9_,]+)\\s+${name}\\b`, 'gm')
+        )
+      ].flatMap(m => m[1].split(','))
+    )
+  const done_ids = classed('done')
+  const active_ids = classed('active')
+  for (const node of table) {
+    if (done_ids.has(node.id)) node.done = true
+    if (active_ids.has(node.id)) node.active = true
+  }
   return table
 }
 
@@ -87,15 +99,12 @@ const plan_goal = text => {
   return changes ?? ''
 }
 
-const PLAN_PATH =
-  /^(?:Archive\/)?Projects\/(?:[^/]+\.md|[^/]+(?:\/[^/]+)*\/index\.md)$/
-
 /**
  * One plan's page data, or null when every node is done.
  * @param {{ path: string, text: string, changed: string }} entry vault-relative path
  */
 export const plan_of = ({ path, text, changed }) => {
-  if (!PLAN_PATH.test(path)) return null
+  if (!is_plan_path(path)) return null
   const rows = nodes(text)
   const open = rows.filter(node => !node.done)
   if (!open.length) return null

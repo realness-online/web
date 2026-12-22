@@ -67,6 +67,19 @@ it('get pins the media read to the generation it read, and 404 is absence', asyn
   assert.equal(await store().get('people/+1/a.md'), null)
 })
 
+it('fast get skips the head and returns the body without metadata', async t => {
+  const calls = routed_fetch(t, () => reply('body-bytes'))
+  const got = await store().get('people/+1/a.md', { fast: true })
+  assert.equal(got.body.toString('utf8'), 'body-bytes')
+  assert.equal(got.version, null)
+  assert.deepEqual(got.meta, {})
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].url, /\?alt=media$/)
+
+  routed_fetch(t, () => reply('gone', { status: 404 }))
+  assert.equal(await store().get('people/+1/a.md', { fast: true }), null)
+})
+
 it('a failed get names the key and carries the status and body', async t => {
   routed_fetch(t, url =>
     url.includes('alt=media')
@@ -300,6 +313,12 @@ it('walk_meta adds size, the last update, and meta', async t => {
       meta: { sold: 'true' }
     }
   })
+})
+
+it('walk_meta with a glob sends matchGlob to the list', async t => {
+  const calls = routed_fetch(t, () => list_page([]))
+  await store({ prefix: 'p/' }).walk_meta('', { glob: '**.md.gz' })
+  assert.match(calls[0].url, /matchGlob=\*\*\.md\.gz/)
 })
 
 it('a failed listing says which folder failed', async t => {

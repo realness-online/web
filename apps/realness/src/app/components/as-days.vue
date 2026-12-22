@@ -462,6 +462,17 @@
       display: flex;
       flex-direction: column;
       gap: base-line;
+      @media (min-width: pad-begins) {
+        standard-grid: hi;
+        & > article:has(figure),
+        & > [data-feed-end] {
+          grid-column: 1 / -1;
+        }
+        & > article:not(:has(figure)),
+        & > article:not(:has(figure)) > section[data-thought-group] {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
     }
     &[role='feed'] > article {
       min-width: 0;
@@ -471,6 +482,7 @@
         flex-direction: column;
         gap: base-line * 2;
       }
+
       & > header {
         @media (min-width: pad-begins) {
           grid-column: 1 / -1;
@@ -504,7 +516,7 @@
         & > section:has(> figure:only-of-type) > figure {
           grid-column: 1 / -1;
           justify-self: center;
-          inline-size: s('calc(66.66% - %s)', base-line / 2);
+          inline-size: s('min(calc(66.66% - %s), calc((100dvh - %s) * 9 / 16))', base-line / 2, base-line * 2);
         }
       }
     }

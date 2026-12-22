@@ -15,7 +15,7 @@ const LABEL_MIN = 20
 const LABEL_HEAD = 40
 const LIMIT = 10
 const PARENT = -2
-const PLAN_PATH = /^(?:Archive\/)?Projects\/.+\.md$/
+import { is_plan_path } from './vault-plans.js'
 const DECISION_WORDS =
   /\b(instead|decided|we'll|we will|let's|lets|drop(ped)?|keep|chose|chosen|switch(ed)?|revert(ed)?|abandon|settle[ds]?|approve[ds]?)\b/i
 const NOTE_BAD = /^\d+\./
@@ -40,7 +40,7 @@ const front_matter = text => {
 
 const plans_from = entries =>
   entries
-    .filter(entry => PLAN_PATH.test(entry.path))
+    .filter(entry => is_plan_path(entry.path))
     .map(entry => {
       const { itemid, related } = front_matter(entry.text)
       const graph = dag(entry.text)

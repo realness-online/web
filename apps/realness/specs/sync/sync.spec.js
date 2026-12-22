@@ -113,6 +113,28 @@ it('an owner writes, reads, lists, and deletes their own files', async () => {
   )
 })
 
+it('a production-owned write on a dev server is dropped without a 403', async () => {
+  const original = storage.put
+  storage.put = async (key, ...rest) => {
+    if (key === `people/${A}/statements/index.html`)
+      throw Object.assign(
+        new Error(`${key} belongs to production; change it on realness.online`),
+        { status: 403 }
+      )
+    return original.call(storage, key, ...rest)
+  }
+  try {
+    const put = await call('PUT', `people/${A}/statements/index.html`, {
+      headers: as(A),
+      body: 'statement'
+    })
+    assert.equal(put.status, 200)
+    assert.equal(put.headers.get('x-production-owned'), '1')
+  } finally {
+    storage.put = original
+  }
+})
+
 it('a deep list maps every file below to its etag', async () => {
   const put = await call('PUT', `people/${A}/deep/x/y.md`, {
     headers: as(A),

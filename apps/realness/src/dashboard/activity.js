@@ -14,8 +14,31 @@ const DAY_MS = 86_400_000
 const WEEK_DAYS = 7
 const WEEK = WEEK_DAYS * DAY_MS
 const DATE_LENGTH = 10
-const FOCUSED =
-  "SELECT from_id FROM graph_link WHERE kind = 'touched' GROUP BY from_id HAVING count(*) <= 3"
+const FOCUSED_MAX = 3
+const FOCUSED = 'SELECT value FROM json_each(?)'
+
+/**
+ * @param {import("node:sqlite").DatabaseSync} db
+ * @returns {string} JSON array of session ids
+ */
+const focused_sessions = db => {
+  const roots = new Map()
+  for (const row of /** @type {{ from_id: string, file: string }[]} */ (
+    db
+      .prepare(
+        "SELECT l.from_id, p.file FROM graph_link l JOIN graph_node p ON p.id = l.to_id WHERE l.kind = 'touched' AND p.kind = 'plan'"
+      )
+      .all()
+  )) {
+    const root =
+      row.file.match(/Projects\/([^/]+?)(?:\.md)?(?:\/|$)/)?.[1] ?? row.file
+    if (!roots.has(row.from_id)) roots.set(row.from_id, new Set())
+    roots.get(row.from_id).add(root)
+  }
+  return JSON.stringify(
+    [...roots].filter(([, set]) => set.size <= FOCUSED_MAX).map(([id]) => id)
+  )
+}
 
 /**
  * What the graph knows of each plan: the sessions that touched it, and the
@@ -28,6 +51,7 @@ const FOCUSED =
  */
 export const plan_activity = (db, now) => {
   const since = new Date(Date.parse(now) - WEEK).toISOString()
+  const focused = focused_sessions(db)
   const touched =
     /** @type {{ file: string, sessions: number, last: string, week: number }[]} */ (
       db
@@ -36,7 +60,7 @@ export const plan_activity = (db, now) => {
       FROM graph_link l JOIN graph_node p ON p.id = l.to_id
       WHERE l.kind = 'touched' AND p.kind = 'plan' AND l.from_id IN (${FOCUSED}) GROUP BY p.id`
         )
-        .all(since)
+        .all(since, focused)
     )
   const pairs = db.prepare(
     `SELECT other.label AS title, other.file, count(DISTINCT a.from_id) AS shared
@@ -55,7 +79,7 @@ export const plan_activity = (db, now) => {
   const days_of = file => {
     const counts = new Map(
       /** @type {{ day: string, n: number }[]} */ (
-        daily.all(file, new Date(start).toISOString())
+        daily.all(file, new Date(start).toISOString(), focused)
       ).map(row => [row.day, row.n])
     )
     return Array.from(
@@ -76,7 +100,7 @@ export const plan_activity = (db, now) => {
         days: days_of(row.file),
         together:
           /** @type {{ title: string, file: string, shared: number }[]} */ (
-            pairs.all(row.file)
+            pairs.all(row.file, focused)
           ).map(pair => ({ ...pair }))
       }
     ])

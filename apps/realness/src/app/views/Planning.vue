@@ -3,7 +3,9 @@
     ref="page_root"
     itemscope
     itemtype="https://schema.org/CollectionPage"
-    aria-label="Plans">
+    aria-label="Plans"
+    @touchstart.passive="on_swipe_start"
+    @touchend.passive="on_swipe_end">
     <header aria-label="Plan navigation">
       <nav
         v-if="areas.length && view !== 'dashboard'"
@@ -67,7 +69,7 @@
       </fieldset>
     </header>
     <template v-if="view === 'dashboard'">
-      <Dashboard />
+      <Dashboard :reload="dashboard_reload" />
     </template>
     <template v-else>
       <p v-if="error" role="status">{{ error }}</p>
@@ -90,6 +92,7 @@
 </template>
 
 <script setup>
+  import { plan_groups } from '#root/lib/plan-groups.js'
   import icon from '@/components/icon'
   import {
     computed,
@@ -139,6 +142,7 @@
     return plan_view.value
   }
   const view = ref(initial_view())
+  const dashboard_reload = ref(0)
   const story = computed(() => view.value === 'story')
 
   /** Last edited first, as sync sends them, or newest first. */
@@ -149,28 +153,12 @@
   )
 
   /** Plans inside a project folder stay on the project's root card. */
-  const groups = computed(() => {
-    const by_path = new Map(ordered.value.map(plan => [plan.path, plan]))
-    const root_of = path => {
-      const match = /^(.*?)(Archive\/)?Projects\/([^/]+)\//.exec(path)
-      if (!match) return ''
-      const root = `${match[1]}${match[2] ?? ''}Projects/${match[3]}/index.md`
-      return root !== path && by_path.has(root) ? root : ''
-    }
-    const nested = new Map()
-    const roots = []
-    for (const plan of ordered.value) {
-      const root = root_of(plan.path)
-      if (!root) roots.push(plan)
-      else nested.set(root, [...(nested.get(root) ?? []), plan])
-    }
-    return roots.map(plan => ({
+  const groups = computed(() =>
+    plan_groups(ordered.value, plan => plan.path).map(({ plan, nested }) => ({
       plan,
-      nested: (nested.get(plan.path) ?? []).toSorted((a, b) =>
-        a.title.localeCompare(b.title)
-      )
+      nested: nested.toSorted((a, b) => a.title.localeCompare(b.title))
     }))
-  })
+  )
 
   const areas = computed(() =>
     plan_filters(
@@ -320,6 +308,69 @@
     return true
   }
 
+  const views = ['dashboard', 'work', 'story']
+  const SWIPE_MIN = 48
+  const SWIPE_SLOPE = 1.5
+  const SWIPE_IGNORE =
+    'input, textarea, select, [contenteditable="true"], dialog, menu[data-preferences-menu]'
+
+  const turn_view = by => {
+    const at = views.indexOf(view.value)
+    set_view(views[(at + by + views.length) % views.length])
+  }
+
+  /** A horizontal swipe turns the view slider, like the arrow keys. */
+  let swipe_from = null
+  const on_swipe_start = event => {
+    const touch = event.touches?.[0]
+    const { target } = event
+    if (
+      !touch ||
+      event.touches.length > 1 ||
+      (target instanceof Element && target.closest(SWIPE_IGNORE))
+    ) {
+      swipe_from = null
+      return
+    }
+    swipe_from = { x: touch.clientX, y: touch.clientY }
+  }
+  const on_swipe_end = event => {
+    if (!swipe_from) return
+    const start = swipe_from
+    swipe_from = null
+    const touch = event.changedTouches?.[0]
+    if (!touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) <= Math.abs(dy) * SWIPE_SLOPE)
+      return
+    turn_view(dx < 0 ? 1 : -1)
+  }
+
+  const on_arrow_key = event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const { target } = event
+    const empty_chat =
+      target?.tagName === 'TEXTAREA' &&
+      target.name === 'message' &&
+      target.value === ''
+    const typing =
+      target instanceof Element &&
+      !empty_chat &&
+      target.closest(
+        'input, textarea, [contenteditable="true"], [data-terminal], canvas'
+      )
+    if (
+      typing ||
+      target?.closest?.('dialog[open], menu[data-preferences-menu]')
+    )
+      return
+    if (document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    turn_view(event.key === 'ArrowRight' ? 1 : -1)
+  }
+
   /** Arrow keys switch the view; Tab starts at the first visible card. */
   const on_page_key = event => {
     if (event.defaultPrevented) return
@@ -337,12 +388,8 @@
       target.matches('textarea[name="message"]')
     if (field && !chat_tab) return
     if (document.querySelector('dialog[open]')) return
-    if (open_card_on_enter(event) || start_at_card(event)) return
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    const at = ['dashboard', 'work', 'story'].indexOf(view.value)
-    const by = event.key === 'ArrowRight' ? 1 : -1
-    set_view(['dashboard', 'work', 'story'][(at + by + 3) % 3])
+    if (open_card_on_enter(event)) return
+    start_at_card(event)
   }
 
   const set_view = async value => {
@@ -350,9 +397,17 @@
     view.value = value
     plan_view.value = value
     write_filters()
-    if (story.value || value === 'dashboard') return
-    await next_tick()
-    await Promise.all([...covers.values()].map(draw_diagrams))
+    if (value === 'dashboard') return
+    const loading_plans = !loaded
+    if (loading_plans) {
+      loading.value = true
+      await load()
+    }
+    if (story.value) return
+    if (!loading_plans) {
+      await next_tick()
+      await Promise.all([...covers.values()].map(draw_diagrams))
+    }
   }
 
   const toggle_archived = () => {
@@ -459,6 +514,7 @@
   }
 
   let loads = 0
+  let loaded = false
 
   const load = async () => {
     const run = ++loads
@@ -473,6 +529,7 @@
       .finally(() => set_working(false))
     step('response')
     loading.value = false
+    loaded = true
     if (!response.ok) {
       error.value = 'Your projects could not load.'
       reveal_diagrams()
@@ -517,14 +574,26 @@
   let stop_watching = () => {}
 
   on_mounted(async () => {
+    window.addEventListener('keydown', on_arrow_key, true)
     window.addEventListener('keydown', on_page_key)
     hide_until_drawn()
-    await load()
-    stop_watching = await watch_vault(() => load(), token_for, {
-      wake: () => load()
+    if (view.value === 'dashboard') {
+      loading.value = false
+      reveal_diagrams()
+    } else await load()
+    const refresh = () => {
+      if (view.value === 'dashboard') {
+        if (!loaded) dashboard_reload.value += 1
+        return
+      }
+      load()
+    }
+    stop_watching = await watch_vault(refresh, token_for, {
+      wake: refresh
     })
   })
   on_unmounted(() => {
+    window.removeEventListener('keydown', on_arrow_key, true)
     window.removeEventListener('keydown', on_page_key)
     stop_watching()
     observer?.disconnect()

@@ -370,7 +370,10 @@ const warm_pi = async (uds, seconds = PI_WARM_SECONDS) => {
         last_key = Date.now()
       }
     }
-    throw new VsockError(`pi did not echo a key within ${seconds}s`)
+    const said = strip_vt(tail).trim().slice(-WARM_TAIL)
+    throw new VsockError(
+      `pi did not echo a key within ${seconds}s${said ? `\n${said}` : ''}`
+    )
   } finally {
     socket.destroy()
   }
@@ -572,20 +575,33 @@ export class ActorStore extends Store {
     return status
   }
 
-  async ensure_seed({ rebuild = false } = {}) {
+  /**
+   * Build the seed when it is missing or stale. With `keep`, a failed build
+   * leaves the last good seed in service.
+   * @param {{ rebuild?: boolean, keep?: boolean }} [options]
+   */
+  async ensure_seed({ rebuild = false, keep = false } = {}) {
     const status = this.seed_status()
     if (status.matches && !rebuild) return status
     if (rebuild && this.live_actors().length)
       throw new Busy(
         'actors are running from this seed; destroy them before --rebuild'
       )
-    await this.build_seed(status)
+    try {
+      await this.build_seed(status)
+    } catch (error) {
+      if (!keep || !status.built) throw error
+      LOG.error(
+        `seed build failed; serving the last good seed: ${error.message}`
+      )
+      return status
+    }
     return this.seed_status()
   }
 
   /** Boot the template once, warm Pi, snapshot, stop (f4, f6). */
   async build_seed(status = this.seed_status()) {
-    const target = this.seed_dir
+    const target = `${this.seed_dir}.next`
     if (status.built)
       LOG.warn(
         `seed does not match the current build: ${status.mismatches.join('; ')}`
@@ -656,7 +672,9 @@ export class ActorStore extends Store {
       boot_id: identity.boot_id
     }
     write_json(join(target, 'seed.json'), record)
-    LOG.info(`seed built: ${target}`)
+    rm_sync(this.seed_dir, { recursive: true, force: true })
+    rename_sync(target, this.seed_dir)
+    LOG.info(`seed built: ${this.seed_dir}`)
     return record
   }
 

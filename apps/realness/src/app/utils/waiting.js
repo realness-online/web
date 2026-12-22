@@ -9,8 +9,22 @@ import { read_items } from '#root/lib/items.js'
 export const WAITING_COUNT = 'realness-waiting-count'
 
 /** Tell the page how many files wait now. */
-export const announce_count = (/** @type {number} */ count) =>
+const announce_count = (/** @type {number} */ count) =>
   globalThis.dispatchEvent(new CustomEvent(WAITING_COUNT, { detail: count }))
+
+/** Sources keep their own count, and the page hears the combined total. */
+const waiting_sources = new Map()
+
+/**
+ * Tell the page how many items one queue waits with; an empty queue stops counting.
+ * @param {string} source
+ * @param {number} count
+ */
+export const announce_source = (source, count) => {
+  if (count) waiting_sources.set(source, count)
+  else waiting_sources.delete(source)
+  announce_count([...waiting_sources.values()].reduce((sum, n) => sum + n, 0))
+}
 
 /**
  * @param {string | null} token

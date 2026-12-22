@@ -85,6 +85,29 @@ describe('@/components/question-card', () => {
     expect(page.get('.item').text()).toBe('One')
   })
 
+  it('asks before a choice that needs confirmation', async () => {
+    const send = vi.fn(async () => {})
+    const page = card_for({
+      send,
+      confirm: (_item, value) =>
+        value === 'b'
+          ? { message: 'This loses data.', label: 'Yes, lose it' }
+          : null
+    })
+    await page
+      .findAll('menu button')
+      .find(button => button.text().includes('Beta'))
+      .trigger('click')
+    expect(send).not.toHaveBeenCalled()
+    expect(page.get('.confirm').text()).toContain('This loses data.')
+    await page
+      .findAll('.confirm button')
+      .find(button => button.text().includes('Yes, lose it'))
+      .trigger('click')
+    await new Promise(resolve => setTimeout(resolve))
+    expect(send).toHaveBeenCalledWith({ id: 1, name: 'One' }, 'b')
+  })
+
   it('later moves the item to the end by key L', async () => {
     const page = card_for()
     expect(page.findAll('.item').map(node => node.text())).toEqual(['One'])

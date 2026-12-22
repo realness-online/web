@@ -255,6 +255,10 @@ tar xzf "$HARNESS_TAR" -C "$TREE/realness"
 mkdir -p "$TREE/usr/local/share/realness-starter"
 tar xzf "$HARNESS_TAR" -C "$TREE/usr/local/share/realness-starter"
 chmod -R a+rX "$TREE/usr/local/share/realness-starter"
+for tree in "$TREE/realness" "$TREE/usr/local/share/realness-starter"; do
+  mkdir -p "$tree/.pi/node_modules"
+  ln -sfn /apps/realness "$tree/.pi/node_modules/realness"
+done
 
 log "code stamp"
 [ -f "$TREE/realness/.code-stamp" ] || { echo "the harness carries no .code-stamp" >&2; exit 1; }
@@ -370,6 +374,11 @@ log "realness starts, and resolves pi without the network"
 chroot "$TREE" env PATH=/usr/local/bin:/usr/bin:/bin HOME=/realness \
   /usr/local/bin/realness --version
 test ! -e "$TREE/realness/node_modules"
+
+log "every realness/ import in the harness resolves"
+chroot "$TREE" env PATH=/usr/local/bin:/usr/bin:/bin HOME=/realness \
+  node /apps/realness/tools/control/scripts/harness-imports.js /realness/.pi \
+  || { echo "the harness imports realness/ code the image does not hold" >&2; exit 1; }
 
 log "warm the extension caches"
 scratch=/realness/artifacts/pi

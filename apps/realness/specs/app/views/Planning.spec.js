@@ -540,9 +540,12 @@ describe('@/views/Planning', () => {
 
   it('opens on the dashboard the first time, with Dashboard first on the slider', async () => {
     at('', 'dashboard')
-    respond(PLACED)
+    const fetch = respond(PLACED)
     const page = at_page()
     await flush_promises()
+    expect(fetch.mock.calls.some(([url]) => url === '/v1/vault/projects')).toBe(
+      false
+    )
     const slider = page.get('fieldset[aria-label="Plan view"]')
     expect(slider.attributes('data-view')).toBe('dashboard')
     expect(slider.findAll('a').map(link => link.text())).toEqual([
@@ -550,6 +553,15 @@ describe('@/views/Planning', () => {
       'Work',
       'Story'
     ])
+  })
+
+  it('reveals the dashboard view instead of leaving the page hidden', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    at_page()
+    await flush_promises()
+    expect(hide_until_drawn).toHaveBeenCalled()
+    expect(reveal_diagrams).toHaveBeenCalled()
   })
 
   it('switches the view and remembers it with arrow keys on the slider', async () => {
@@ -589,6 +601,103 @@ describe('@/views/Planning', () => {
       page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
     ).toBe('dashboard')
     expect(plan_view.value).toBe('dashboard')
+  })
+
+  it('turns the slider even when another listener claims the arrow', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    const claim = event => event.preventDefault()
+    window.addEventListener('keydown', claim, true)
+    const page = at_page()
+    await flush_promises()
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true
+      })
+    )
+    await flush_promises()
+    window.removeEventListener('keydown', claim, true)
+    expect(
+      page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('work')
+  })
+
+  it('turns the slider with arrows while a filter select has focus', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    const select = document.createElement('select')
+    document.body.append(select)
+    select.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true
+      })
+    )
+    await flush_promises()
+    expect(
+      page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('work')
+    select.remove()
+  })
+
+  it('turns the slider with arrows when an empty chat input has focus', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    const input = document.createElement('textarea')
+    input.name = 'message'
+    document.body.append(input)
+    input.focus()
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+    )
+    await flush_promises()
+    expect(
+      page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('work')
+    input.value = 'typing'
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+    )
+    await flush_promises()
+    expect(
+      page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('work')
+    input.remove()
+  })
+
+  it('turns the slider on a horizontal touch swipe', async () => {
+    at('', 'dashboard')
+    respond(PLACED)
+    const page = at_page()
+    await flush_promises()
+    const article = page.get('article[aria-label="Plans"]')
+    await article.trigger('touchstart', {
+      touches: [{ clientX: 200, clientY: 200 }]
+    })
+    await article.trigger('touchend', {
+      changedTouches: [{ clientX: 100, clientY: 202 }]
+    })
+    await flush_promises()
+    expect(
+      page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('work')
+    await article.trigger('touchstart', {
+      touches: [{ clientX: 100, clientY: 200 }]
+    })
+    await article.trigger('touchend', {
+      changedTouches: [{ clientX: 200, clientY: 200 }]
+    })
+    await flush_promises()
+    expect(
+      page.get('fieldset[aria-label="Plan view"]').attributes('data-view')
+    ).toBe('dashboard')
   })
 
   it('sends the first Tab to the first visible card for a view', async () => {

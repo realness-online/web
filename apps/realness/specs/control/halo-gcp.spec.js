@@ -257,3 +257,31 @@ it('a deploy to a running halo does not start it again', async () => {
   assert.equal(await held(cloud, 'h', async () => 'done'), 'done')
   assert.ok(!cloud.asked.some(([kind]) => kind === 'stream'))
 })
+
+it('a deploy builds the seed after the template and before it serves', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const source = await readFile(
+    new URL('../../src/control/halo-gcp.js', import.meta.url),
+    'utf8'
+  )
+  const deploys = source
+    .split(/\n(?=export const |const )/)
+    .filter(part => part.includes('await ensure_template(cloud'))
+  assert.equal(deploys.length, 2)
+  for (const part of deploys) {
+    const template = part.indexOf('await ensure_template(cloud')
+    const seed = part.indexOf('await ensure_seed(cloud')
+    const serve_at = part.indexOf('await serve(cloud')
+    assert.ok(template < seed && seed < serve_at)
+  }
+  assert.match(source, /main\.js seed --volume/)
+})
+
+it('halo-restart fails when the halo never answers health', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const script = await readFile(
+    new URL('../../server/halo/scripts/halo-restart.sh', import.meta.url),
+    'utf8'
+  )
+  assert.match(script, /v1\/health \|\| \{[^}]*exit 1; \}/)
+})

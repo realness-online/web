@@ -62,18 +62,22 @@ export const with_sizes = async (root, conflicts) => {
     read_file(local_path(root, path), 'utf8').catch(() => null)
   const sides = await Promise.all(
     conflicts.map(async conflict => {
-      const [mine, theirs] = await Promise.all([
-        read(conflict.file),
-        read(conflict.copy)
-      ])
-      if (theirs === null) return null
-      const only = only_lines(mine ?? '', theirs)
-      return {
-        ...conflict,
-        mine_size: mine === null ? '' : String(Buffer.byteLength(mine)),
-        theirs_size: String(Buffer.byteLength(theirs)),
-        mine_only: String(only.mine.length),
-        theirs_only: String(only.theirs.length)
+      try {
+        const [mine, theirs] = await Promise.all([
+          read(conflict.file),
+          read(conflict.copy)
+        ])
+        if (theirs === null) return null
+        const only = only_lines(mine ?? '', theirs)
+        return {
+          ...conflict,
+          mine_size: mine === null ? '' : String(Buffer.byteLength(mine)),
+          theirs_size: String(Buffer.byteLength(theirs)),
+          mine_only: String(only.mine.length),
+          theirs_only: String(only.theirs.length)
+        }
+      } catch {
+        return null
       }
     })
   )

@@ -22,15 +22,6 @@ const change = {
   at: '2026-12-08T10:00:00.000Z'
 }
 
-const conflict = {
-  file: 'vault/note.md',
-  copy: 'vault/note.conflict.md',
-  found: '2026-12-16T10:00:00.000Z',
-  was: 'base-version',
-  here: 'mac-version',
-  there: 'cloud-version'
-}
-
 describe('a5: the Waiting list on the Vault page', () => {
   let pages
   before_each(() => {
@@ -41,21 +32,11 @@ describe('a5: the Waiting list on the Vault page', () => {
         path: change.path,
         at: change.at,
         reasons: 'it carries a script'
-      }),
-      conflicts: '',
-      preview: ''
+      })
     }
     globalThis.fetch = vi.fn(async (url, init = {}) => {
       if (url === '/v1/quarantine/approve') {
         pages['Waiting.html'] = ''
-        return new Response('{}', { status: 200 })
-      }
-      if (url === '/v1/conflicts')
-        return new Response(pages.conflicts, { status: 200 })
-      if (url.startsWith('/v1/conflicts/preview'))
-        return new Response(pages.preview, { status: 200 })
-      if (url === '/v1/conflicts/resolve') {
-        pages.conflicts = ''
         return new Response('{}', { status: 200 })
       }
       if (url.endsWith('/vault/Waiting.html'))
@@ -124,7 +105,7 @@ describe('a5: the Waiting list on the Vault page', () => {
     await flush_promises()
     await wrapper.findAll('menu button')[0].trigger('click')
     await flush_promises()
-    expect(counts).toEqual([1, 0])
+    expect(counts.at(-1)).toBe(0)
     globalThis.removeEventListener('realness-waiting-count', listen)
   })
 
@@ -132,144 +113,6 @@ describe('a5: the Waiting list on the Vault page', () => {
     pages['Waiting.html'] = ''
     const wrapper = mount(Waiting)
     await flush_promises()
-    expect(wrapper.find('section').exists()).toBe(false)
-  })
-
-  it('groups conflicts by burst and says what happened to each file', async () => {
-    pages['Waiting.html'] = ''
-    pages.conflicts =
-      item_html('sync-conflict', {
-        ...conflict,
-        mine_size: '20',
-        theirs_size: '10',
-        mine_only: '3',
-        theirs_only: '0'
-      }) +
-      item_html('sync-conflict', {
-        ...conflict,
-        file: 'vault/Projects/seeq-hub/index.md',
-        copy: 'vault/Projects/seeq-hub/index.conflict.md',
-        found: '2026-12-16T10:10:00.000Z',
-        mine_size: '20',
-        theirs_size: '20',
-        mine_only: '2',
-        theirs_only: '1'
-      }) +
-      item_html('sync-conflict', {
-        ...conflict,
-        file: 'vault/old.md',
-        copy: 'vault/old.conflict.md',
-        found: '2026-12-10T10:00:00.000Z',
-        mine_size: '',
-        theirs_size: '5',
-        mine_only: '0',
-        theirs_only: '1'
-      })
-    const wrapper = mount(Waiting)
-    await flush_promises()
-    expect(wrapper.findAll('h3').map(h3 => h3.text())).toEqual([
-      'Note, seeq hub',
-      'Old'
-    ])
-    expect(wrapper.text()).not.toContain('mac-version')
-    expect(wrapper.text()).toContain(
-      'The Mac copy has everything, plus 3 lines more.'
-    )
-    expect(wrapper.text()).toContain(
-      '2 lines only on the Mac, 1 line only in the cloud'
-    )
-    expect(wrapper.text()).toContain('You deleted this on the Mac.')
-    const labels = wrapper.findAll('li li button').map(button => button.text())
-    expect(labels).toEqual([
-      'Keep the Mac copy',
-      'Keep both as two files',
-      'Keep the Mac copy',
-      'Use the cloud copy',
-      'Leave it deleted',
-      'Bring it back'
-    ])
-  })
-
-  it('a safe choice runs at once and says what it did', async () => {
-    pages['Waiting.html'] = ''
-    pages.conflicts = item_html('sync-conflict', {
-      ...conflict,
-      mine_size: '20',
-      theirs_size: '10',
-      mine_only: '3',
-      theirs_only: '0'
-    })
-    const wrapper = mount(Waiting)
-    await flush_promises()
-    await wrapper.find('li li button').trigger('click')
-    await flush_promises()
-    const sent = fetch.mock.calls.find(
-      ([url]) => url === '/v1/conflicts/resolve'
-    )
-    expect(JSON.parse(sent[1].body).choice).toBe('mine')
-    expect(wrapper.find('[role=status]').text()).toBe(
-      'Kept the Mac copy. The cloud now matches it.'
-    )
-  })
-
-  it('a choice that loses lines names the loss before it runs', async () => {
-    pages['Waiting.html'] = ''
-    pages.conflicts = item_html('sync-conflict', {
-      ...conflict,
-      mine_size: '20',
-      theirs_size: '20',
-      mine_only: '2',
-      theirs_only: '1'
-    })
-    const wrapper = mount(Waiting)
-    await flush_promises()
-    await wrapper
-      .findAll('button')
-      .find(button => button.text() === 'Use the cloud copy')
-      .trigger('click')
-    expect(
-      fetch.mock.calls.some(([url]) => url === '/v1/conflicts/resolve')
-    ).toBe(false)
-    await wrapper
-      .findAll('button')
-      .find(
-        button =>
-          button.text() === 'Use the cloud copy, lose 2 lines from the Mac'
-      )
-      .trigger('click')
-    await flush_promises()
-    const sent = fetch.mock.calls.find(
-      ([url]) => url === '/v1/conflicts/resolve'
-    )
-    expect(JSON.parse(sent[1].body)).toEqual({
-      file: conflict.file,
-      copy: conflict.copy,
-      found: conflict.found,
-      choice: 'theirs'
-    })
-    expect(wrapper.text()).toContain('The Mac now has the cloud copy.')
-  })
-
-  it('opening the differing lines shows them as words', async () => {
-    pages['Waiting.html'] = ''
-    pages.conflicts = item_html('sync-conflict', {
-      ...conflict,
-      mine_only: '1',
-      theirs_only: '0',
-      mine_size: '9',
-      theirs_size: '5'
-    })
-    pages.preview =
-      item_html('conflict-side', {
-        side: 'mine',
-        text: 'same\n<b>mine</b>\n'
-      }) + item_html('conflict-side', { side: 'theirs', text: 'same\n' })
-    const wrapper = mount(Waiting)
-    await flush_promises()
-    const details = wrapper.find('details')
-    details.element.open = true
-    await details.trigger('toggle')
-    await flush_promises()
-    expect(wrapper.findAll('details li').map(li => li.text())).toEqual(['mine'])
+    expect(wrapper.find('article').exists()).toBe(false)
   })
 })
