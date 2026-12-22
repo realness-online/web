@@ -54,8 +54,15 @@ it('template-build.sh frees old scratch, then stops when space is low', () => {
 it('template-build.sh links the harness to /apps/realness and checks its imports', () => {
   const script = read('template-build.sh')
   const apps = script.indexOf('tar xzf "$APPS_TAR"')
+  const install = script.indexOf(
+    'npm ci --ignore-scripts --no-fund --no-audit --prefix /realness/.pi'
+  )
   const link = script.indexOf('ln -sfn /apps/realness')
   const check = script.indexOf('harness-imports.js /realness/.pi')
   assert.ok(apps >= 0 && link > apps, 'the link follows the apps unpack')
+  assert.ok(
+    install >= 0 && link > install,
+    'npm ci would replace an earlier link'
+  )
   assert.ok(check > link, 'the import check runs after the link')
 })

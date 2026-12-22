@@ -255,10 +255,6 @@ tar xzf "$HARNESS_TAR" -C "$TREE/realness"
 mkdir -p "$TREE/usr/local/share/realness-starter"
 tar xzf "$HARNESS_TAR" -C "$TREE/usr/local/share/realness-starter"
 chmod -R a+rX "$TREE/usr/local/share/realness-starter"
-for tree in "$TREE/realness" "$TREE/usr/local/share/realness-starter"; do
-  mkdir -p "$tree/.pi/node_modules"
-  ln -sfn /apps/realness "$tree/.pi/node_modules/realness"
-done
 
 log "code stamp"
 [ -f "$TREE/realness/.code-stamp" ] || { echo "the harness carries no .code-stamp" >&2; exit 1; }
@@ -272,6 +268,10 @@ chroot "$TREE" env PATH=/usr/local/bin:/usr/bin:/bin \
 log "harness dependencies"
 chroot "$TREE" env PATH=/usr/local/bin:/usr/bin:/bin \
   npm ci --ignore-scripts --no-fund --no-audit --prefix /realness/.pi
+for tree in "$TREE/realness" "$TREE/usr/local/share/realness-starter"; do
+  mkdir -p "$tree/.pi/node_modules"
+  ln -sfn /apps/realness "$tree/.pi/node_modules/realness"
+done
 
 cat > "$TREE/usr/local/bin/realness" <<'WRAPPER'
 #!/bin/sh
