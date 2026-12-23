@@ -28,6 +28,7 @@ it('a web cache directory is not an actor', t => {
 it('halo directories stay out of the actor list', t => {
   const store = volume_with(t, [
     'seed',
+    'seed.next',
     'apps',
     'traces',
     'exports',

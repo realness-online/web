@@ -107,6 +107,7 @@ const PUBLISHED = 'published'
 const VERSIONS = 'published-versions'
 const NON_ACTOR_DIRS = new Set([
   'seed',
+  'seed.next',
   'apps',
   'web-cache',
   TRACES,
