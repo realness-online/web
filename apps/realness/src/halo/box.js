@@ -39,7 +39,7 @@ import {
   randomUUID as random_uuid,
   createHash as create_hash
 } from 'node:crypto'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { BadRequest, HaloError, NotFound } from './errors.js'
 import * as vsock from './vsock.js'
 import { wait_for_door } from './door.js'
@@ -476,6 +476,23 @@ export const pi_mounts = ({ host_vault, owner }) => {
     source: join(pi, part),
     options: ['rbind', 'ro']
   }))
+}
+
+/**
+ * Host folders the owner box mounts live. Recovery never pulls over them: they
+ * are the main copy, and the live program mount is read-only.
+ * @param {{ host_vault: { owner: string, path: string } | null, owner?: string }} where
+ */
+export const host_keep_local = ({ host_vault, owner }) => {
+  if (!host_vault || owner !== host_vault.owner) return []
+  const mounts = [
+    ...org_mounts({ host_vault, owner }),
+    ...pi_mounts({ host_vault, owner })
+  ]
+  return [
+    ...(exists_sync(host_vault.path) ? ['vault'] : []),
+    ...mounts.map(mount => relative('/realness', mount.destination))
+  ]
 }
 
 /**
@@ -1126,13 +1143,17 @@ export class BoxStore extends Store {
             },
             halo_pass_secret()
           )
+          const keep_local = host_keep_local({
+            host_vault: this.host_vault,
+            owner: record.owner
+          })
           const result = await vsock.exec_in_guest(
             record.vsock_path,
             [
               '/usr/bin/env',
               `REALNESS_RECOVERY_PASS=${pass}`,
-              ...(this.#vault_mounts(record).length
-                ? ['REALNESS_KEEP_LOCAL=vault']
+              ...(keep_local.length
+                ? [`REALNESS_KEEP_LOCAL=${keep_local.join(',')}`]
                 : []),
               '/usr/local/bin/realness-recover',
               sync_url

@@ -19,7 +19,7 @@ const headers = async token => {
 export const vault_tool = token => ({
   name: 'vault',
   description:
-    "Search and read the signed-in person's own vault on the sync server, on the open page or another one, without waking a VM. search finds notes and plans by words, best first, each with its path and a short snippet. read returns one note's full text by a path from search.",
+    "Search and read the signed-in person's vault and the orgs they belong to on the sync server, on the open page or another one, without waking a VM. search finds notes and plans by words, best first, each with its path and a short snippet; org paths start with orgs/+name/. read returns one note's full text by a path from search.",
   parameters: {
     type: 'object',
     properties: {

@@ -78,7 +78,7 @@ export const missing_paths = (skill_dir, harness_root, claims) =>
  * Paths the harness creates at runtime, absent from a fresh build. A skill
  * naming one is correct; there is nothing to check until first use.
  */
-export const DERIVED = ['.pi/agent/memory.db']
+export const DERIVED = ['.pi/agent/sessions']
 
 const is_derived = path => DERIVED.some(derived => path === derived || path.startsWith(`${derived}/`))
 

@@ -155,6 +155,22 @@ describe('page context', () => {
         }
       })
     ).toBe('orgs/+realness/Projects/youtube.md')
+    expect(
+      note_load({
+        note: {
+          itemid: '/+1/projects/4',
+          file: 'people/+16282281824/vault/Projects/terminal-start.md'
+        }
+      })
+    ).toBe('vault/Projects/terminal-start.md')
+    expect(
+      note_load({
+        note: {
+          itemid: '/+1/projects/5',
+          file: 'people/+16282281824/vault/Projects/foo/index.md'
+        }
+      })
+    ).toBe('vault/Projects/foo')
     expect(note_load({ note: { file: 'Notes/todo.md' } })).toBe(null)
     expect(note_load({})).toBe(null)
   })

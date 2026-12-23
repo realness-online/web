@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v3.2.4 - 2026-12-22
+
+- **Feeds on the dashboard** - Vault notes group by topic and site into feed cards.
+- **Suggested links** - The dashboard suggests plans that share sessions and notes; link or skip each pair.
+- **Remember asks sync** - Remember on the Mac asks the sync server, which answers from synced sessions, notes, and the graph. The local index database is gone.
+- **Scout pacing** - A scout run reads three sources at a time and reports progress while it runs.
+
 ## v3.2.3 - 2026-12-22
 
 - **Terminal starts again** - The actor template links the harness to `/apps/realness`, so pi loads its gates extension and the halo warms.

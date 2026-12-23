@@ -34,7 +34,7 @@ const HELPER = join(
 
 const GRAPH_FILE = 'graph.rl'
 const GRAPH_LOG = 'graph-log.html'
-const GRAPH_VERSION = 2
+const GRAPH_VERSION = 5
 const META_TYPE = 'graph-meta'
 const LOG_TYPE = 'graph-change'
 const LOG_TRIES = 8
@@ -42,6 +42,7 @@ const PAUSE_MS = 30
 const SESSION_BATCH = 16
 const HELP_TIMEOUT = 60_000
 const ALL_TIMEOUT = 5_000
+const HELPER_OUTPUT_MAX = 64_000_000
 
 /** @param {number} ms */
 const pause = ms =>
@@ -80,11 +81,14 @@ const graph_of_owner = owner => ({
 })
 
 const meta_key = owner => `indexes/graph/${owner}.html`
-const meta_page = version =>
+const meta_page = (version, applied) =>
   `<!doctype html>
 <html lang="en" itemscope itemtype="https://schema.org/WebPage">
 <head><meta charset="utf-8" /><title>Graph version</title></head>
-<body><main>${item_html(META_TYPE, { version: String(version) })}</main></body>
+<body><main>${item_html(META_TYPE, {
+    version: String(version),
+    applied: String(applied)
+  })}</main></body>
 </html>
 `
 
@@ -92,12 +96,18 @@ const read_meta = async (storage, owner) => {
   const file = await storage
     .get(meta_key(owner), { fast: true })
     .catch(() => null)
-  if (!file) return 0
-  return Number(read_items(String(file.body), META_TYPE)[0]?.version ?? 0)
+  if (!file) return { version: 0, applied: 0 }
+  const [meta] = read_items(String(file.body), META_TYPE)
+  return {
+    version: Number(meta?.version ?? 0),
+    applied: Number(meta?.applied ?? 0)
+  }
 }
 
-const write_meta = async (storage, owner) => {
-  await storage.put(meta_key(owner), meta_page(GRAPH_VERSION)).catch(() => null)
+const write_meta = async (storage, owner, applied) => {
+  await storage
+    .put(meta_key(owner), meta_page(GRAPH_VERSION, applied))
+    .catch(() => null)
 }
 
 const has_tag = (text, tag) =>
@@ -145,7 +155,9 @@ const plan_change = (path, rel, text, paths) => {
   const { nodes, edges } = dag(text)
   const decided = decisions(text)
   const at = id => `${itemid}#${id}`
-  const related = Array.isArray(data.related) ? data.related : []
+  const related = Array.isArray(data.related)
+    ? data.related.filter(entry => typeof entry === 'object')
+    : []
   const linked = related.flatMap(entry => {
     const address = related_address(String(entry.href ?? ''), path, paths)
     return address ? [{ from: itemid, to: address, kind: 'related' }] : []
@@ -191,20 +203,33 @@ const note_change = (path, rel, text, owner) => {
   const { data } = read_frontmatter(text)
   const itemid =
     typeof data.itemid === 'string' && data.itemid ? data.itemid : path
-  const title = text.match(/^# (.+)$/m)?.[1]?.trim() || itemid
+  const title =
+    (typeof data.title === 'string' && data.title.trim()) ||
+    text.match(/^# (.+)$/m)?.[1]?.trim() ||
+    itemid
   const kind = note_kind(text, rel)
   const source = note_source(data, text)
   const base = owner.startsWith('orgs/') ? rel : rel.replace(/^vault\//, '')
-  const nodes = [{ id: itemid, kind, label: title }]
+  const created = typeof data.created === 'string' ? data.created : ''
+  const nodes = [{ id: itemid, kind, label: title, ts: created }]
   const edges = []
   if (source) {
     nodes.push({
       id: source,
       kind: 'source',
-      label: source.match(/^https?:\/\/([^/]+)/)?.[1] ?? source
+      label: source.match(/^https?:\/\/([^/]+)/)?.[1] ?? source,
+      ts: ''
     })
     edges.push({ from: itemid, to: source, kind: 'sourced' })
   }
+  const tags = Array.isArray(data.tags) ? data.tags : []
+  for (const tag of new Set(
+    tags
+      .filter(tag => typeof tag === 'string')
+      .map(tag => tag.replace(/^#/, '').trim().toLowerCase())
+      .filter(Boolean)
+  ))
+    edges.push({ from: itemid, to: `tag:${tag}`, kind: 'tagged' })
   return { op: 'replace', file: path, nodes, edges, base }
 }
 
@@ -240,12 +265,14 @@ const session_matches = (hits, plans) => {
   return { matched, ts }
 }
 
+const session_name = path => basename(path).replace(/\.html(?:\.gz)?$/, '')
+
 const session_change = (path, body, owner, plans) => {
   const html = page_text(Buffer.from(body))
   const hits = session_hits(html)
   const { matched, ts } = session_matches(hits, plans)
   if (!matched.size) return { op: 'replace', file: path, nodes: [], edges: [] }
-  const id = session_itemid(html) || `session:${basename(path, '.html')}`
+  const id = session_itemid(html) || `session:${session_name(path)}`
   return {
     op: 'replace',
     file: path,
@@ -253,7 +280,7 @@ const session_change = (path, body, owner, plans) => {
       {
         id,
         kind: 'session',
-        label: basename(path, '.html'),
+        label: session_name(path),
         ts
       }
     ],
@@ -275,7 +302,7 @@ const page_change = (path, body, owner, state) => {
   }
   if (
     owner.startsWith('people/') &&
-    /^people\/[^/]+\/vault\/Sessions\/[^/]+\.html$/.test(path)
+    /^people\/[^/]+\/vault\/Sessions\/[^/]+\.html(?:\.gz)?$/.test(path)
   )
     return session_change(path, body, owner, plan_list(owner, state.paths))
 }
@@ -335,7 +362,8 @@ const run_helper = (helper, command, file, input) => {
   const result = spawn_sync(helper, [command, file], {
     input: JSON.stringify(input),
     encoding: 'utf8',
-    timeout
+    timeout,
+    maxBuffer: HELPER_OUTPUT_MAX
   })
   if (result.error) throw result.error
   if (result.status !== 0)
@@ -429,11 +457,11 @@ const session_ops = async (storage, owner, paths, log) => {
     const path = `${owner}/vault/Sessions/${name}`
     const { matched, ts } = session_matches(row.hits, plans)
     if (!matched.size) continue
-    const id = row.id || `session:${name.replace(/\.html$/, '')}`
+    const id = row.id || `session:${session_name(name)}`
     ops.push({
       op: 'replace',
       file: path,
-      nodes: [{ id, kind: 'session', label: name.replace(/\.html$/, ''), ts }],
+      nodes: [{ id, kind: 'session', label: session_name(name), ts }],
       edges: [...matched.keys()].map(plan_id => ({
         from: id,
         to: plan_id,
@@ -444,7 +472,7 @@ const session_ops = async (storage, owner, paths, log) => {
   return ops
 }
 
-const rebuild = async ({ storage, owner, helper, local, log }) => {
+const rebuild = async ({ storage, owner, helper, local, log, applied }) => {
   run_helper(helper, 'build', local.file, { nodes: [], edges: [] })
   const state = { paths: new Map() }
   const { ops } = await md_state(storage, owner, state.paths)
@@ -454,7 +482,7 @@ const rebuild = async ({ storage, owner, helper, local, log }) => {
   local.paths = state.paths
   const keys = graph_of_owner(owner)
   await save_graph(storage, keys, local.file)
-  await write_meta(storage, owner)
+  await write_meta(storage, owner, applied)
 }
 
 /**
@@ -463,7 +491,8 @@ const rebuild = async ({ storage, owner, helper, local, log }) => {
  * @param {{ storage: import('./server.js').SyncStorage, log?: (line: string) => void, helper?: string }} options
  */
 export const vault_graph = ({ storage, log = () => {}, helper = HELPER }) => {
-  /** @type {Map<string, { dir: string, file: string, applied: Set<string>, paths: Map<string, { id: string, kind: string }> }>} */
+  /** @typedef {{ dir: string, file: string, applied: Set<string>, paths: Map<string, { id: string, kind: string }> }} LocalGraph */
+  /** @type {Map<string, Promise<LocalGraph>>} */
   const locals = new Map()
   let closed = false
   const unwatch = watch_writes(
@@ -476,25 +505,39 @@ export const vault_graph = ({ storage, log = () => {}, helper = HELPER }) => {
     path => Boolean(vault_graph_path(path)),
     log
   )
-  const local_for = async owner => {
-    let local = locals.get(owner)
-    if (local) return local
+  /** @param {string} owner */
+  const load_local = async owner => {
     const dir = await mkdtemp(join(tmpdir(), 'sync-vault-graph-'))
     const file = join(dir, GRAPH_FILE)
     const keys = graph_of_owner(owner)
-    const saved = await storage.get(keys.graph)
-    local = { dir, file, applied: new Set(), paths: new Map() }
-    locals.set(owner, local)
-    const version = await read_meta(storage, owner)
-    if (saved && version >= GRAPH_VERSION) {
+    const local = { dir, file, applied: new Set(), paths: new Map() }
+    const [saved, meta, { entries }] = await Promise.all([
+      storage.get(keys.graph),
+      read_meta(storage, owner),
+      read_log(storage, keys.log)
+    ])
+    let applied = entries.length
+    if (saved && meta.version >= GRAPH_VERSION) {
+      const { applied: saved_applied } = meta
       await write_file(file, saved.body)
       local.paths = load_paths(helper, file)
-    } else await rebuild({ storage, owner, helper, local, log })
-
-    const { entries } = await read_log(storage, keys.log)
-    for (const entry of entries)
+      applied = saved_applied
+    } else await rebuild({ storage, owner, helper, local, log, applied })
+    for (const entry of entries.slice(0, applied))
       if (entry.graph === keys.graph && entry.id) local.applied.add(entry.id)
     return local
+  }
+  /** @param {string} owner */
+  const local_for = owner => {
+    let pending = locals.get(owner)
+    if (!pending) {
+      pending = load_local(owner).catch(error => {
+        locals.delete(owner)
+        throw error
+      })
+      locals.set(owner, pending)
+    }
+    return pending
   }
   const sync = async owner_key => {
     if (closed) throw new Error('graph closed')
@@ -531,7 +574,10 @@ export const vault_graph = ({ storage, log = () => {}, helper = HELPER }) => {
     }
     if (ops.length) run_helper(helper, 'change', local.file, { ops })
     for (const entry of fresh) local.applied.add(entry.id)
-    if (ops.length) await save_graph(storage, keys, local.file)
+    if (ops.length) {
+      await save_graph(storage, keys, local.file)
+      await write_meta(storage, owner, entries.length)
+    }
     return local
   }
   return {
@@ -548,9 +594,10 @@ export const vault_graph = ({ storage, log = () => {}, helper = HELPER }) => {
       closed = true
       unwatch()
       await Promise.all(
-        [...locals.values()].map(local =>
-          rm(local.dir, { recursive: true, force: true })
-        )
+        [...locals.values()].map(async pending => {
+          const local = await pending.catch(() => null)
+          if (local) await rm(local.dir, { recursive: true, force: true })
+        })
       )
       locals.clear()
     }

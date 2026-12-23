@@ -145,3 +145,72 @@ it('links related notes and touched plans from session pages', async () => {
     [[`/${A}/sessions/s-one`, '2026-12-20T10:00:00.000Z', `/${A}/projects/3`]]
   )
 })
+
+it('f2: notes join their tags, lowercased, and keep their saved date', async () => {
+  const note = (n, created, tags) =>
+    `---\nitemid: "/${B}/sources/${n}"\ncreated: ${created}\ntags:\n${tags.map(tag => `  - "${tag}"`).join('\n')}\n---\n# Note ${n}\n`
+  await first.put(
+    `people/${B}/vault/Resources/Design/n1.md`,
+    note(1, '2020-10-23', ['SVG', 'reference'])
+  )
+  await first.put(
+    `people/${B}/vault/Resources/Design/n2.md`,
+    note(2, '2024-08-23', ['svg'])
+  )
+  const found = await rows(
+    g1,
+    `people/${B}`,
+    'MATCH (n:N)-[:TAGGED]->(t:N) WHERE n.ts <> "" RETURN t.id, n.id, n.ts ORDER BY t.id, n.id'
+  )
+  assert.deepEqual(found, [
+    ['tag:reference', `/${B}/sources/1`, '2020-10-23'],
+    ['tag:svg', `/${B}/sources/1`, '2020-10-23'],
+    ['tag:svg', `/${B}/sources/2`, '2024-08-23']
+  ])
+})
+
+it('a note written after another copy saved the graph still reaches it', async () => {
+  const C = '+15555550142'
+  assert.deepEqual(await rows(g2, `people/${C}`, 'MATCH (n:N) RETURN n.id'), [])
+  await first.put(
+    `people/${C}/vault/Resources/Design/late.md`,
+    `---\nitemid: "/${C}/sources/1"\n---\n# Late\n`
+  )
+  assert.deepEqual(await rows(g1, `people/${C}`, 'MATCH (n:N) RETURN n.id'), [
+    [`/${C}/sources/1`]
+  ])
+})
+
+it('concurrent queries on a cold graph share one build', async () => {
+  const D = '+15555550143'
+  const base = store_of(disk(dir))
+  const file = `people/${D}/vault/Sessions/s-one.html`
+  let reads = 0
+  const storage = {
+    ...base,
+    get: async (key, options) => {
+      if (key === file) reads += 1
+      return base.get(key, options)
+    }
+  }
+  await storage.put(`people/${D}/vault/Projects/one.md`, plan(D, 1, 'One'))
+  await storage.put(
+    file,
+    session(
+      `/${D}/sessions/s-one`,
+      '2026-12-20T10:00:00.000Z',
+      'Projects/one.md'
+    )
+  )
+  const fresh = vault_graph({ storage })
+  try {
+    const [a, b] = await Promise.all([
+      fresh.query(`people/${D}`, 'MATCH (n:N) RETURN count(n)'),
+      fresh.query(`people/${D}`, 'MATCH (n:N) RETURN count(n)')
+    ])
+    assert.deepEqual(a.rows, b.rows)
+    assert.equal(reads, 1)
+  } finally {
+    await fresh.close()
+  }
+})

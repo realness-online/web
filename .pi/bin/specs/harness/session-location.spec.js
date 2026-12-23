@@ -51,20 +51,6 @@ it('launcher preserves old history until configured, then passes the vault locat
       JSON.stringify({ type: 'module', realness: { sessions: 'vault/Private/Sessions' } })
     )
     assert.equal(run().stdout.trim(), join(root, 'vault/Private/Sessions'))
-    const recall = spawn_sync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        `import { SESSIONS_DIR } from ${JSON.stringify(new URL('../../../../.pi/extensions/memory/index-db.js', import.meta.url).href)}; process.stdout.write(SESSIONS_DIR)`
-      ],
-      {
-        env: { ...env, PI_CODING_AGENT_SESSION_DIR: join(root, 'vault/Private/Sessions') },
-        encoding: 'utf8'
-      }
-    )
-    assert.equal(recall.status, 0, recall.stderr)
-    assert.equal(recall.stdout, join(root, 'vault/Private/Sessions'))
     env.PI_CODING_AGENT_SESSION_DIR = join(root, 'trial')
     assert.equal(run().stdout.trim(), join(root, 'trial'))
     env.PI_CODING_AGENT_SESSION_DIR = ''

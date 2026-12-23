@@ -12,6 +12,7 @@
     <NoteArticle
       v-else-if="html"
       :html="html"
+      :headline="headline"
       :related="related"
       :links="links"
       :archived="archived" />
@@ -49,6 +50,7 @@
   const related = ref([])
   const links = ref({})
   const note_path = ref('')
+  const headline = ref('')
   const archived = ref(false)
   const error = ref('')
   const loading = ref(false)
@@ -68,6 +70,7 @@
       framed.value = ''
       related.value = []
       archived.value = false
+      headline.value = ''
     }
     error.value = ''
     if (!value) return
@@ -112,6 +115,7 @@
       image_urls.forEach(url => URL.revokeObjectURL(url))
       image_urls = shown.urls
       html.value = shown.html
+      headline.value = /^\s*#\s/.test(note.text) ? '' : note.title
       related.value = note.related
       links.value = note.links
     } finally {
@@ -195,6 +199,12 @@
     max-inline-size: 72rem;
     margin-inline: auto;
     padding-inline: var(--base-line);
+
+    > h1[itemprop='headline'] {
+      margin: 0;
+      padding-block-start: calc(var(--base-line) * 2);
+      line-height: 1.2;
+    }
 
     > section {
       display: grid;

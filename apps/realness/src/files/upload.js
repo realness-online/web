@@ -7,7 +7,6 @@
 import { lstat, readFile as read_file, readdir } from 'node:fs/promises'
 import { dirname, isAbsolute as is_absolute, join, normalize } from 'node:path'
 import { MAX_BYTES } from '#root/src/files/client.js'
-import { MEMORY_FOLDER, MEMORY_LOCAL } from '#root/src/files/own.js'
 import { skipped } from '#root/src/files/skip.js'
 import { syncs_of } from '#root/src/harness/harness.js'
 import { version_sync } from '#root/src/files/version-node.js'
@@ -55,11 +54,6 @@ export const upload = async ({ root, store, phone }) => {
     for (const path of await local_paths(root, name)) files.push({ path })
   for (const { local, remote } of await work_files(root))
     files.push({ path: remote, from: local })
-  for (const path of await local_paths(root, MEMORY_LOCAL))
-    files.push({
-      path: `${MEMORY_FOLDER}/${path.slice(MEMORY_LOCAL.length + 1)}`,
-      from: path
-    })
   const next = files.values()
   const lane = async () => {
     for (const file of next)

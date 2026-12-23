@@ -80,3 +80,19 @@ it('no verb or no words is the usage', async () => {
   for (const args of [[], ['note'], ['search', '--json'], ['list', 'x']])
     await assert.rejects(ask(args), /usage: realness vault/, args.join(' '))
 })
+
+it('k6: remember posts its params to sync with the harness pass', async () => {
+  const params = { action: 'where', path: 'graph-memory' }
+  const { seen, out } = await ask(
+    ['remember', JSON.stringify(params), '--json'],
+    JSON.stringify({ text: 'Next step: k7', details: { next: 'k7' } })
+  )
+  assert.equal(seen[0].address.pathname, '/v1/remember')
+  assert.equal(seen[0].init.method, 'POST')
+  assert.equal(seen[0].init.headers.authorization, 'Bearer pass')
+  assert.deepEqual(JSON.parse(seen[0].init.body), params)
+  assert.deepEqual(JSON.parse(out), {
+    text: 'Next step: k7',
+    details: { next: 'k7' }
+  })
+})

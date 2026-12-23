@@ -63,7 +63,7 @@ it('stale paths, broken scripts, and long code blocks are reported', async t => 
 it('derived runtime state is not a stale path', async t => {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(join(root, '.pi/agent'), { recursive: true })
-  const dir = skill('derived', 'The index lives at `.pi/agent/memory.db`.')
+  const dir = skill('derived', 'Sessions live at `.pi/agent/sessions`.')
   const { warnings } = await check_skill(dir, root)
   assert.deepEqual(warnings, [])
 })

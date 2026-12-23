@@ -29,14 +29,15 @@ const scalar = text => {
 }
 
 /**
- * The keys a note's frontmatter names, each a string or a list of maps.
+ * The keys a note's frontmatter names, each a string or a list of maps or
+ * plain values.
  * @param {string} front the frontmatter, without its `---` lines
- * @returns {Record<string, string | Record<string, string>[]>}
+ * @returns {Record<string, string | (string | Record<string, string>)[]>}
  */
 export const frontmatter_data = front => {
-  /** @type {Record<string, string | Record<string, string>[]>} */
+  /** @type {Record<string, string | (string | Record<string, string>)[]>} */
   const data = {}
-  /** @type {Record<string, string>[] | null} */
+  /** @type {(string | Record<string, string>)[] | null} */
   let list = null
   for (const line of front.split(/\r?\n/)) {
     if (!line.trim() || line.trim().startsWith('#')) continue
@@ -45,10 +46,15 @@ export const frontmatter_data = front => {
       list.push({ [entry[1]]: scalar(entry[2]) })
       continue
     }
+    const item = /^\s*-\s+(.+)$/.exec(line)
+    if (item && list) {
+      list.push(scalar(item[1]))
+      continue
+    }
     const key = /^\s*([\w-]+):\s*(.*)$/.exec(line)
     if (!key) continue
     const last = list?.at(-1)
-    if (last && /^\s/.test(line)) {
+    if (typeof last === 'object' && /^\s/.test(line)) {
       last[key[1]] = scalar(key[2])
       continue
     }
@@ -66,7 +72,7 @@ export const frontmatter_data = front => {
 /**
  * A note's frontmatter keys and its body, read in one pass.
  * @param {string} raw a note's whole text
- * @returns {{ data: Record<string, string | Record<string, string>[]>, body: string }}
+ * @returns {{ data: Record<string, string | (string | Record<string, string>)[]>, body: string }}
  */
 export const read_frontmatter = raw => {
   const { front, body } = split_frontmatter(raw)

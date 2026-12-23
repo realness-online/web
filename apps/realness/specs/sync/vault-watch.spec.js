@@ -1,11 +1,10 @@
 /**
- * s1: a note saved on disk reaches the index and the open page.
+ * s1: a note saved on disk reaches the open page and the graph.
  */
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import {
   vault_path,
   watch_orgs_disk,
@@ -21,13 +20,7 @@ const make = async () => {
   )
   const vault = join(root, 'vault')
   await mkdir(join(vault, 'Projects'), { recursive: true })
-  const index = join(root, 'memory.db')
-  const db = new DatabaseSync(index)
-  db.exec(
-    'CREATE TABLE note (path TEXT PRIMARY KEY, mtime_ms REAL NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL)'
-  )
-  db.close()
-  return { root, vault, index }
+  return { root, vault }
 }
 
 const heard = (events, ms = 2000) =>
@@ -51,13 +44,12 @@ const armed = async (probe, heard_list) => {
   heard_list.length = 0
 }
 
-it('a note saved on disk is indexed and announced within two seconds', async () => {
-  const { root, vault, index } = await make()
+it('a note saved on disk is announced within two seconds', async () => {
+  const { root, vault } = await make()
   const events = []
   const notes = []
   const watcher = watch_vault_disk({
     dir: vault,
-    index,
     owner: OWNER,
     events: { send: path => events.push(path) },
     on_note: key => notes.push(key)
@@ -71,52 +63,30 @@ it('a note saved on disk is indexed and announced within two seconds', async () 
     assert.deepEqual(notes, [
       `people/${OWNER}/vault/Projects/realness-hosting.md`
     ])
-    const db = new DatabaseSync(index)
-    try {
-      const row = db
-        .prepare('SELECT title, text FROM note WHERE path = ?')
-        .get('Projects/realness-hosting.md')
-      assert.equal(row?.title, 'realness-hosting')
-      assert.equal(row?.text, '# Hosting\n')
-    } finally {
-      db.close()
-    }
   } finally {
     watcher.close()
     await rm(root, { recursive: true, force: true })
   }
 })
 
-it('a folder plan takes its folder for a title, and a deleted note leaves the index', async () => {
-  const { root, vault, index } = await make()
+it('a deleted note is announced', async () => {
+  const { root, vault } = await make()
   await mkdir(join(vault, 'Projects/realness-scouts'), { recursive: true })
   const events = []
   const watcher = watch_vault_disk({
     dir: vault,
-    index,
     owner: OWNER,
     events: { send: path => events.push(path) }
   })
-  const title_of = path => {
-    const db = new DatabaseSync(index)
-    try {
-      return db.prepare('SELECT title FROM note WHERE path = ?').get(path)
-        ?.title
-    } finally {
-      db.close()
-    }
-  }
   try {
     const path = 'Projects/realness-scouts/index.md'
     const file = join(vault, path)
     await armed(join(vault, 'armed.md'), events)
     await writeFile(file, '# Scouts\n')
     await heard(events, 15000)
-    assert.equal(title_of(path), 'realness-scouts')
     events.length = 0
     await rm(file)
-    await heard(events, 15000)
-    assert.equal(title_of(path), undefined)
+    assert.deepEqual(await heard(events, 15000), [vault_path(OWNER, path)])
   } finally {
     watcher.close()
     await rm(root, { recursive: true, force: true })

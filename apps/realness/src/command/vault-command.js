@@ -1,7 +1,8 @@
 /**
  * vlt1: `realness vault search <words> [--limit N] [--json]` and
  * `realness vault note <path> [--json]`. q4: `realness vault sessions <words>`
- * finds sessions other people shared, on the sync server. Inside an actor the vault stays on
+ * finds sessions other people shared, on the sync server. k6:
+ * `realness vault remember <params json>` asks sync's remember. Inside an actor the vault stays on
  * the Mac; this asks the Mac's sync, with the actor's own harness pass.
  */
 import { actor_url } from '#root/src/harness/actor.js'
@@ -11,12 +12,13 @@ import { HTTP } from '#root/lib/http.js'
 import { read_item, read_items } from '#root/lib/items.js'
 
 const USAGE =
-  'usage: realness vault search <words> [--limit N] | sessions <words> [--limit N] | note <path>'
+  'usage: realness vault search <words> [--limit N] | sessions <words> [--limit N] | note <path> | remember <params json>'
 
 const ROUTES = {
   search: 'v1/vault/search',
   sessions: 'v1/sessions',
-  note: 'v1/vault/note'
+  note: 'v1/vault/note',
+  remember: 'v1/remember'
 }
 
 /**
@@ -44,6 +46,22 @@ export const run_vault = async (
   const text = rest.join(' ').trim()
   if (!Object.hasOwn(ROUTES, verb) || !text) throw new Error(USAGE)
   const address = new URL(ROUTES[verb], `${(await url()).replace(/\/$/, '')}/`)
+  if (verb === 'remember') {
+    const answer = await fetcher(address, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${await issue()}`
+      },
+      body: JSON.stringify(JSON.parse(text))
+    })
+    if (!answer.ok) throw new Error(`vault remember: HTTP ${answer.status}`)
+    const { text: said = '', details = {} } = await answer.json()
+    stdout.write(
+      json ? `${JSON.stringify({ text: said, details })}\n` : `${said}\n`
+    )
+    return 0
+  }
   if (verb !== 'note') {
     address.searchParams.set('q', text)
     address.searchParams.set('limit', String(limit))

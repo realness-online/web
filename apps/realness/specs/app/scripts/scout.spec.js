@@ -184,7 +184,7 @@ describe('scout --run', () => {
     }
     const out = lines()
     const rows = await main({
-      args: ['leads', '--run'],
+      args: ['leads', '--run', '--at-once', '3'],
       vault: join(root, 'vault'),
       out,
       err: lines(),
@@ -243,6 +243,65 @@ describe('scout --run', () => {
     expect(spawned).toBe(1)
     expect(rows.filter(row => /skipped/.test(row))).toHaveLength(2)
     expect(err.written.join('')).toMatch(/stopped: the halo issued no model/)
+    process.exitCode = 0
+    await rm(root, { recursive: true })
+  })
+
+  it('runs three sources at a time, and says it is alive while they run', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'scout-run-one-'))
+    const folder = join(root, 'vault/Projects/leads')
+    await mkdir(folder, { recursive: true })
+    await writeFile(
+      join(folder, 'scout.html'),
+      scout_page('leads', {
+        itemid: '/+1/scouts/leads',
+        org: '+1',
+        schedule: 'daily',
+        minutes: 1,
+        per_day: 1,
+        status: 'active'
+      })
+    )
+    await writeFile(join(folder, 'Profile.md'), '# profile\n')
+    await writeFile(
+      join(folder, 'Sources.md'),
+      '# sources\n\n## 1. Alpha\n\nread a https://a.test/\n\n## 2. Beta\n\nread b https://b.test/\n\n## 3. Gamma\n\nread c https://c.test/\n\n## 4. Delta\n\nread d https://d.test/\n\n## 5. Epsilon\n\nread e https://e.test/\n'
+    )
+    await writeFile(
+      join(root, 'package.json'),
+      '{"realness":{"person":"+14155550123"}}'
+    )
+    const out = lines()
+    let live = 0
+    let most = 0
+    let spawned = 0
+    let full = false
+    await main({
+      args: ['leads', '--run'],
+      vault: join(root, 'vault'),
+      out,
+      err: lines(),
+      beat_ms: 5,
+      spawn_pi: async () => {
+        spawned += 1
+        live += 1
+        most = Math.max(most, live)
+        full ||= live === 3
+        while (!full || !/still running/.test(out.written.join('')))
+          await new Promise(done => setTimeout(done, 5))
+        live -= 1
+        return 0
+      },
+      ready: async () => 'box'
+    })
+    expect(spawned).toBe(5)
+    expect(most).toBe(3)
+    expect(out.written.join('')).toMatch(/still running: \d of 5 done/)
+    const runs = await readFile(
+      join(root, 'vault', 'Projects', 'leads', 'Runs', 'runs.html'),
+      'utf8'
+    )
+    expect(runs.match(/itemtype="\/run"/g)).toHaveLength(5)
     process.exitCode = 0
     await rm(root, { recursive: true })
   })
@@ -559,6 +618,19 @@ describe('a run ends on its own events', () => {
     expect(await readFile(join(dir, 'pi.log'), 'utf8')).toMatch(
       /a read was refused: HTTP 403/
     )
+    await rm(dir, { recursive: true })
+  })
+
+  it('logs where pi startup time goes', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pi-timing-'))
+    const bin = join(dir, 'timing-pi.js')
+    await writeFile(
+      bin,
+      `#!/usr/bin/env node\nconsole.error('PI_TIMING=' + process.env.PI_TIMING)\nprocess.exit(0)\n`
+    )
+    await chmod(bin, 0o755)
+    await local_pi(bin)('brief', dir)
+    expect(await readFile(join(dir, 'pi.log'), 'utf8')).toMatch(/PI_TIMING=1/)
     await rm(dir, { recursive: true })
   })
 })

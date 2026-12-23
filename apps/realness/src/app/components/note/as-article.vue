@@ -5,6 +5,7 @@
     :aria-label="label"
     :data-archived="archived ? '' : null"
     @click="open_in_app">
+    <h1 v-if="headline" itemprop="headline">{{ headline }}</h1>
     <nav v-if="related.length" aria-label="Related">
       <a v-for="link in related" :key="link.href" :href="link.href">
         {{ link.title }}
@@ -27,6 +28,7 @@
 
   const props = defineProps({
     html: { type: String, required: true },
+    headline: { type: String, default: '' },
     related: { type: Array, default: () => [] },
     links: { type: Object, default: () => ({}) },
     label: { type: String, default: 'Note' },

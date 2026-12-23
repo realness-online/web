@@ -25,9 +25,8 @@ it before `rg`:
 - `rg` is for raw archaeology: every occurrence, exact strings, and the Cursor
   and Claude Code stores, which the index does not cover.
 
-The store is derived, never synced, and lives at `.pi/agent/memory.db`. If it
-looks empty or stale, `remember` action `index` rebuilds it (about a second for
-400 sessions).
+The sync server answers `remember` from the synced vault; nothing is indexed on
+the device.
 
 ## Where sessions live
 

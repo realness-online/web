@@ -2,6 +2,7 @@ import documentation_md from '@/content/documentation.md?raw'
 import vault_docs_md from '@/content/vault-docs.md?raw'
 import changelog_md from '#root/CHANGELOG.md?raw'
 import icons_svg from '#root/public/icons.svg?raw'
+import { card_html } from '#root/tools/publish/renderer/static/scripts/parts.js'
 import { marked } from 'marked'
 import { gfmHeadingId as gfm_heading_id } from 'marked-gfm-heading-id'
 
@@ -51,13 +52,52 @@ export const documentation_html = (content = documentation_md) =>
 /** @returns {string} */
 export const vault_docs_html = () => documentation_html(vault_docs_md)
 
+const CARD_BLOCK =
+  /<pre><code class="language-cardlink">([\s\S]*?)<\/code><\/pre>/g
+const LONE_IMAGE = /<p>(<img\b[^>]*>)<\/p>/g
+const YOUTUBE =
+  /^https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]+)/
+
+/** The YouTube video id in a saved link, or blank for another address. */
+const youtube_id = src => YOUTUBE.exec(src)?.[1] ?? ''
+
+/** A YouTube watch link saved as an image shows its thumbnail. */
+const image_src = html =>
+  html.replace(/<img\b[^>]*\bsrc="([^"]+)"[^>]*>/g, (tag, src) => {
+    const id = youtube_id(src)
+    return id
+      ? tag.replace(src, `https://i.ytimg.com/vi/${id}/hqdefault.jpg`)
+      : tag
+  })
+
+/** Obsidian cardlink fences become link cards, not code. */
+const link_cards = html =>
+  html.replace(CARD_BLOCK, (block, code) => card_html(plain(code)) ?? block)
+
+/** A paragraph holding only an image becomes a plate, or a video frame. */
+const plates = html =>
+  html.replace(LONE_IMAGE, (_, img) => {
+    const src = /\bsrc="([^"]*)"/.exec(img)?.[1] ?? ''
+    const id = youtube_id(src)
+    if (id) {
+      const alt = /\balt="([^"]*)"/.exec(img)?.[1]
+      const title = alt || 'Video'
+      return `<figure class="plate video"><iframe src="https://www.youtube.com/embed/${id}" title="${title}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></figure>`
+    }
+    const caption = /\btitle="([^"]*)"/.exec(img)?.[1] ?? ''
+    const shown = img.replace(/\s+title="[^"]*"/, '')
+    return `<figure class="plate">${shown}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`
+  })
+
 /**
  * Render our own first-party markdown (legal pages, etc.) to HTML.
  * @param {string} content
  * @returns {string}
  */
 export const markdown_html = content =>
-  open_external_links(documentation_html(content))
+  open_external_links(
+    image_src(plates(link_cards(documentation_html(content))))
+  )
 
 /**
  * @param {string} html

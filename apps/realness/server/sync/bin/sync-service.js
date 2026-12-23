@@ -68,7 +68,6 @@ const open_store = () => {
 }
 
 const vault_dir = process.env.VAULT_DIR ?? null
-const vault_index = process.env.VAULT_INDEX ?? null
 const vault_owner = process.env.VAULT_OWNER ?? null
 const quarantine_dir = process.env.QUARANTINE_DIR ?? null
 const orgs_dir = process.env.ORGS_DIR ?? null
@@ -136,10 +135,9 @@ const graphs = vault_graph({ storage, log: line => console.info(`# ${line}`) })
 /** @type {ReturnType<typeof import('#root/src/sync/plan-graph.js').plan_graph> | null} */
 let graph_ref = null
 
-if (vault_dir && vault_index && vault_owner)
+if (vault_dir && vault_owner)
   watch_vault_disk({
     dir: vault_dir,
-    index: vault_index,
     owner: vault_owner,
     events,
     on_note: key => {

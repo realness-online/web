@@ -14,6 +14,10 @@
       <GateCard />
       <ClippingCard />
       <ConflictCard />
+      <SuggestCard />
+      <FeedCard feed="source" title="More from these sites" />
+      <FeedCard feed="topic" title="Topics" />
+      <FeedCard feed="quiet" title="Gone quiet" />
       <div v-html="html" />
     </section>
   </article>
@@ -24,6 +28,8 @@
   import ClippingCard from '@/components/clipping-card.vue'
   import ConflictCard from '@/components/conflict-card.vue'
   import GateCard from '@/components/gate-card.vue'
+  import SuggestCard from '@/components/suggest-card.vue'
+  import FeedCard from '@/components/feed-card.vue'
   import Waiting from '@/components/plan/as-waiting.vue'
   import { onMounted as on_mounted, ref, watch } from 'vue'
   import { useRouter as use_router } from 'vue-router'
@@ -153,9 +159,13 @@
         --heat: var(--accent);
         display: flex;
         flex-direction: column;
-        block-size: 0;
-        min-block-size: unquote('max(100%, 20rem)');
+        block-size: 20rem;
         overflow: hidden;
+
+        @media (min-width: grid-begins) {
+          block-size: 0;
+          min-block-size: unquote('max(100%, 20rem)');
+        }
 
         > header {
           flex: none;

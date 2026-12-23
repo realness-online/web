@@ -10,6 +10,22 @@ const job = (name, kind = 'scout') => ({
   asked: '2026-11-30T10:00:00.000Z'
 })
 
+/** A streamed exec reply: output lines, then the exit line. */
+const streamed = ({ lines = ['done: 3 leads'], exit = { exit_code: 0 } }) => ({
+  status: 200,
+  text: async () =>
+    [
+      ...lines.map(line => ({
+        type: 'output',
+        stream: 'stdout',
+        data_b64: Buffer.from(`${line}\n`).toString('base64')
+      })),
+      ...(exit ? [{ type: 'exit', ...exit }] : [])
+    ]
+      .map(event => `${JSON.stringify(event)}\n`)
+      .join('')
+})
+
 /** A halo that lists one running box and answers an exec. */
 const fake_halo = (answer = {}) => {
   const calls = []
@@ -27,15 +43,7 @@ const fake_halo = (answer = {}) => {
             ]
           })
         }
-      return {
-        status: 200,
-        json: async () => ({
-          exit_code: 0,
-          stdout_b64: Buffer.from('done: 3 leads').toString('base64'),
-          stderr_b64: '',
-          ...answer
-        })
-      }
+      return streamed(answer)
     }
   }
 }
@@ -56,8 +64,18 @@ it('a scout job runs in the running box through the halo', async () => {
   assert.deepEqual(JSON.parse(exec.options.body), {
     argv: ['/usr/local/bin/realness-scouts', 'Leads/boiler rooms'],
     cwd: '/',
-    timeout: 900
+    timeout: 900,
+    stream: true
   })
+})
+
+it('a stream that ends with no exit line is a failed run', async () => {
+  const run = halo_runner({
+    url: 'http://127.0.0.1:18080',
+    pass: () => 'a-pass',
+    fetcher: fake_halo({ exit: null }).fetcher
+  })
+  await assert.rejects(run(job('Leads/x')), /ended before the scout/)
 })
 
 it('a job kind the halo cannot run is refused before any call', async () => {
@@ -82,11 +100,26 @@ it('a name that could pass a flag is refused', async () => {
   await assert.rejects(run(job('a; rm -rf /')), /not a scout name/)
 })
 
-it('an empty halo says there is no box', async () => {
+it('an empty halo makes a box, then runs the scout in it', async () => {
+  const calls = []
   const run = halo_runner({
     url: 'http://127.0.0.1:18080',
     pass: () => 'a-pass',
-    fetcher: async () => ({ status: 200, json: async () => ({ actors: [] }) })
+    fetcher: async (url, options = {}) => {
+      calls.push(
+        `${options.method} ${url.replace('http://127.0.0.1:18080', '')}`
+      )
+      if (url.endsWith('/v1/actors') && options.method === 'GET')
+        return { status: 200, json: async () => ({ actors: [] }) }
+      if (url.endsWith('/v1/actors'))
+        return { status: 201, json: async () => ({ id: 'new-box' }) }
+      return streamed({})
+    }
   })
-  await assert.rejects(run(job('Leads/x')), /no box/)
+  await run(job('Leads/x'))
+  assert.deepEqual(calls, [
+    'GET /v1/actors',
+    'POST /v1/actors',
+    'POST /v1/actors/new-box/exec'
+  ])
 })

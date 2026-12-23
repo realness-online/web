@@ -17,7 +17,7 @@ import {
 import { item_html } from '#root/lib/items.js'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
-import { ISO_DATE, MS_PER_SECOND } from '#root/lib/units.js'
+import { ISO_DATE, MS_PER_MINUTE, MS_PER_SECOND } from '#root/lib/units.js'
 import { run_scout } from '../src/scouts/run.js'
 import { STAGES_PAGE } from '../src/scouts/stages.js'
 import { gzipSync as gzip_sync } from 'node:zlib'
@@ -46,6 +46,9 @@ const vault_dir = resolve(here, 'vault')
 
 /** The model a run asks for: the house model, through the proxy. */
 const PROXY_MODEL = 'realness/house'
+
+/** Sources a run reads at the same time, unless `--at-once` says otherwise. */
+const AT_ONCE = 3
 
 /** The value after a flag, or empty. */
 const value_of = (args, flag) => {
@@ -176,7 +179,8 @@ export const local_pi =
             ...process.env,
             PATH: `${resolve(dirname(file_url_to_path(import.meta.url)), 'bin')}:${process.env.PATH}`,
             REALNESS_READ_ALLOWED: JSON.stringify(allowed),
-            REALNESS_READ_HOPS_FILE: join(run_dir, 'hops.json')
+            REALNESS_READ_HOPS_FILE: join(run_dir, 'hops.json'),
+            PI_TIMING: '1'
           }
         }
       )
@@ -287,10 +291,10 @@ const keys_of = page => {
   return keys.length ? keys : ['']
 }
 
-/** `--at-once <n>`, or every job at once. */
-const limit_of = (args, jobs) => {
+/** `--at-once <n>`, or three jobs at a time. */
+const limit_of = args => {
   const at = args.indexOf('--at-once')
-  const n = at === -1 ? jobs : Number(args[at + 1])
+  const n = at === -1 ? AT_ONCE : Number(args[at + 1])
   if (!Number.isInteger(n) || n < 1)
     throw new Error('--at-once needs a whole number')
   return n
@@ -331,7 +335,8 @@ export const main = async ({
   out = process.stdout,
   err = process.stderr,
   spawn_pi = null,
-  ready = box_ready
+  ready = box_ready,
+  beat_ms = MS_PER_MINUTE
 } = {}) => {
   if (args.includes('--run')) {
     const where = await ready().catch(error => {
@@ -350,9 +355,23 @@ export const main = async ({
         source
       }))
     )
-    const limit = limit_of(args, jobs.length)
+    const limit = limit_of(args)
     out.write(`starting ${jobs.length} sources, ${limit} at once\n`)
     let stopped = ''
+    let finished = 0
+    const running = new Map()
+    const beat = setInterval(() => {
+      const now = Date.now()
+      const each = [...running]
+        .map(
+          ([name, began]) =>
+            `${name} ${Math.floor((now - began) / MS_PER_MINUTE)}m`
+        )
+        .join(', ')
+      out.write(
+        `still running: ${finished} of ${jobs.length} done${each ? `; ${each}` : ''}\n`
+      )
+    }, beat_ms)
     const results = await at_most(jobs, limit, async ({ scout, source }) => {
       if (!stopped)
         await ready().catch(error => {
@@ -364,6 +383,8 @@ export const main = async ({
         return row
       }
       const started = Date.now()
+      const name = source || scout.path
+      running.set(name, started)
       const line = await run_scout({
         scout: scout.path,
         vault_dir: vault,
@@ -381,11 +402,13 @@ export const main = async ({
         result => `${result.leads.length} leads`,
         error => `failed: ${error.message.split('\n')[0]}`
       )
+      running.delete(name)
       const seconds = Math.round((Date.now() - started) / MS_PER_SECOND)
-      const row = `${source || scout.path}  ${seconds}s  ${line}`
+      const row = `${name}  ${seconds}s  ${line}`
       out.write(`${row}\n`)
+      finished += 1
       return row
-    })
+    }).finally(() => clearInterval(beat))
     if (stopped) {
       err.write(`stopped: ${stopped}\n`)
       process.exitCode = 1

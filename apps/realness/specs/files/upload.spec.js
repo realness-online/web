@@ -109,20 +109,14 @@ it('a skipped name and a missing file stay home', async t => {
   assert.equal(await store.stat(`people/${PHONE}/AGENTS.md`), null)
 })
 
-it('sealed memory uploads to the vault memory folder', async t => {
+it('k6: old sealed memory stays off the store', async t => {
   const { root, store } = await setup(t)
   await mkdir(join(root, '.pi/agent/memory'), { recursive: true })
   await write_file(join(root, '.pi/agent/memory/2026-01.html'), 'sealed\n')
   const report = await upload({ phone: PHONE, root, store })
-  assert.ok(report.pushed.includes('vault/.memory/2026-01.html'))
+  assert.equal(report.pushed.includes('vault/.memory/2026-01.html'), false)
   assert.equal(
-    (
-      await store.get(`people/${PHONE}/vault/.memory/2026-01.html`)
-    ).body.toString(),
-    'sealed\n'
-  )
-  assert.equal(
-    await store.stat(`people/${PHONE}/.pi/agent/memory/2026-01.html`),
+    await store.stat(`people/${PHONE}/vault/.memory/2026-01.html`),
     null
   )
 })

@@ -251,10 +251,10 @@ A **teal** border is different. It sits on a single poster rather than the app f
 
 ### A Realness of your own
 
-The Realness source code is available. This page documents the tool. The repo has setup, deploying your own, and deeper background to explore.
+The Realness source code is open.
 
-- **[README](https://github.com/realness-online/web)** - overview, local dev, Firebase deploy.
-- **[Philosophy](https://github.com/realness-online/web/blob/main/docs/philosophy.md)** - why moderators, small communities, and client-first design.
-- **[Architecture](https://github.com/realness-online/web/blob/main/docs/architecture.md)** - storage, sync, offline-first, serverless stack.
-- **[Contributing](https://github.com/realness-online/web/blob/main/docs/contributing.md)** - branch workflow, tests, pull requests.
-- **[Verify a release](https://github.com/realness-online/web/blob/main/docs/verify-release.md)** - `npm run verify` confirms a live instance matches a GitHub release.
+- **[README](https://github.com/realness-online/web)** - what it is and how to start.
+- **[Philosophy](https://github.com/realness-online/web/blob/main/apps/realness/docs/philosophy.md)** - moderators, small communities, client-first design.
+- **[Architecture](https://github.com/realness-online/web/blob/main/apps/realness/docs/app-architecture.md)** - storage, sync, offline-first.
+- **[Contributing](https://github.com/realness-online/web/blob/main/apps/realness/docs/contributing.md)** - branches, tests, pull requests.
+- **[Verify a release](https://github.com/realness-online/web/blob/main/apps/realness/docs/verify-release.md)** - `npm run verify` checks a live instance against a GitHub release.

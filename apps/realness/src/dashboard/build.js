@@ -1,20 +1,14 @@
-#!/usr/bin/env node
 /**
  * Builds a read-only dashboard of open work: each open plan with its next
  * step, progress, and the vault notes that match it.
- *
- *     node apps/realness/src/dashboard/build.js --out <file>
+
  */
 import {
   existsSync as exists_sync,
   readdirSync as readdir_sync,
-  readFileSync as read_file_sync,
-  statSync as stat_sync,
-  writeFileSync as write_file_sync
+  readFileSync as read_file_sync
 } from 'node:fs'
-import { basename, join, relative, resolve } from 'node:path'
-import { fileURLToPath as file_url_to_path } from 'node:url'
-import { DatabaseSync } from 'node:sqlite'
+import { basename, join, relative } from 'node:path'
 import { parse_sort_page } from '../sync/clipping.js'
 import {
   finished_plans as archived_plans,
@@ -22,10 +16,7 @@ import {
   open_plans_from
 } from './plans.js'
 import { PREVIEW_LINK } from '../files/preview-styles.js'
-import { plan_activity } from './activity.js'
 import { plan_groups } from '#root/lib/plan-groups.js'
-
-export { plan_activity }
 
 const STOP = new Set(
   'a an and are as at be by can do does for from has have how in into is it its more no not of on one or our so that the their them then there these this to up was we what when where which who why will with you your each every plan plans page pages note notes vault realness make makes made new use uses'.split(
@@ -241,54 +232,6 @@ const QUIET = {
 }
 
 /**
- * Notes each plan links to in the graph, by plan file.
- * @param {import('node:sqlite').DatabaseSync} db
- */
-export const plan_notes = db => {
-  const rows =
-    /** @type {{ plan_file: string, id: string, kind: string, label: string, file: string | null }[]} */ (
-      db
-        .prepare(
-          `SELECT p.file AS plan_file, n.id, n.kind, n.label, n.file
-      FROM graph_link l
-      JOIN graph_node p ON p.id = l.from_id AND p.kind = 'plan'
-      JOIN graph_node n ON n.id = l.to_id AND n.kind IN ('note', 'clipping')
-      WHERE l.kind = 'related'`
-        )
-        .all()
-    )
-  const out = new Map()
-  for (const row of rows) {
-    if (!out.has(row.plan_file)) out.set(row.plan_file, [])
-    out.get(row.plan_file).push({
-      itemid: row.id.match(/^\//) ? row.id : '',
-      kind: row.kind,
-      title: row.label,
-      file: row.file ?? '',
-      source: ''
-    })
-  }
-  return out
-}
-
-/**
- * Source URL of each note, from the graph's `sourced` links.
- * @param {import('node:sqlite').DatabaseSync} db
- */
-export const note_sources = db =>
-  new Map(
-    db
-      .prepare(
-        `SELECT n.id, s.id AS source FROM graph_link l
-        JOIN graph_node n ON n.id = l.from_id
-        JOIN graph_node s ON s.id = l.to_id AND s.kind = 'source'
-        WHERE l.kind = 'sourced'`
-      )
-      .all()
-      .map(row => [row.id, row.source])
-  )
-
-/**
  * Open plans, the plan worked on last first, from note entries.
  * @param {{ path: string, text: string, changed: string }[]} entries
  * @param {{ activity?: Map<string, any>, linked?: Map<string, any[]>, sources?: Map<string, string>, now?: string }} [options]
@@ -352,57 +295,6 @@ const merged = (worked, nested) => ({
     nested.reduce((sum, inner) => sum + (inner.worked.days[at] ?? 0), n)
   )
 })
-
-const disk_entries = root => {
-  const files = [
-    ...walk(join(root, 'vault/Projects')),
-    ...walk(join(root, 'vault/Archive/Projects')),
-    ...walk(join(root, 'vault/Resources')),
-    ...walk(join(root, 'vault/Clippings'))
-  ]
-  const entries = files.map(file => ({
-    path: relative(join(root, 'vault'), file).split('\\').join('/'),
-    text: read_file_sync(file, 'utf8'),
-    changed: stat_sync(file).mtime.toISOString()
-  }))
-  const sort_page = join(
-    root,
-    'vault/Projects/graph-memory/clippings-sort.html'
-  )
-  if (exists_sync(sort_page))
-    entries.push({
-      path: 'Projects/graph-memory/clippings-sort.html',
-      text: read_file_sync(sort_page, 'utf8'),
-      changed: stat_sync(sort_page).mtime.toISOString()
-    })
-  const dirs = []
-  const scan = folder => {
-    if (!exists_sync(join(root, 'vault', folder))) return
-    for (const entry of readdir_sync(join(root, 'vault', folder), {
-      withFileTypes: true
-    })) {
-      if (!entry.isDirectory()) continue
-      const path = `${folder}/${entry.name}`
-      dirs.push({ path, text: '', changed: '' })
-      scan(path)
-    }
-  }
-  scan('Resources')
-  return [...entries, ...dirs]
-}
-
-/**
- * Open plans, the plan worked on last first.
- * @param {string} root
- * @param {{ db?: import('node:sqlite').DatabaseSync, now?: string }} [options]
- */
-const dashboard = (root, { db, now = new Date().toISOString() } = {}) =>
-  dashboard_from(disk_entries(root), {
-    activity: db ? plan_activity(db, now) : new Map(),
-    linked: db ? plan_notes(db) : new Map(),
-    sources: db ? note_sources(db) : new Map(),
-    now
-  })
 
 const host = url => {
   const name = URL.canParse(url)
@@ -539,7 +431,7 @@ const finished_card = finished => {
 }
 
 /**
- * @param {ReturnType<typeof dashboard>} plans
+ * @param {ReturnType<typeof dashboard_from>} plans
  * @param {string} [now]
  * @param {{ finished?: Finished, waiting?: ReturnType<typeof waiting_clippings> }} [extras]
  */
@@ -608,41 +500,4 @@ ${[waiting_card(waiting), finished_card(finished), ...plans.map(card)].filter(Bo
 </main></body>
 </html>
 `
-}
-
-/**
- * The dashboard page for a vault root, built fresh.
- * @param {string} root
- * @param {string} [now]
- */
-const build_dashboard = (root, now = new Date().toISOString()) => {
-  const index = join(root, '.pi/agent/memory.db')
-  const db = exists_sync(index)
-    ? new DatabaseSync(index, { readOnly: true })
-    : undefined
-  const sources = db ? note_sources(db) : new Map()
-  return render_dashboard(dashboard(root, { db, now }), now, {
-    finished: finished(root),
-    waiting: waiting_clippings(root).map(clipping => ({
-      ...clipping,
-      source: sources.get(clipping.itemid) ?? clipping.source
-    }))
-  })
-}
-
-if (
-  process.argv[1] &&
-  resolve(process.argv[1]) === file_url_to_path(import.meta.url)
-) {
-  const started = performance.now()
-  const root = resolve(
-    file_url_to_path(new URL('../../../../', import.meta.url))
-  )
-  const out_at = process.argv.indexOf('--out')
-  const html = build_dashboard(root)
-  if (out_at > 0) write_file_sync(resolve(process.argv[out_at + 1]), html)
-  else process.stdout.write(html)
-  process.stderr.write(
-    `dashboard built in ${Math.round(performance.now() - started)} ms\n`
-  )
 }

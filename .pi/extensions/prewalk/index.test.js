@@ -6,6 +6,7 @@ import { product_import } from '../../bin/lib/product.js'
 import prewalk, {
   MAX_SWITCHES,
   asks_test,
+  behind_pace,
   is_spec_run,
   lost,
   own_words,
@@ -764,4 +765,13 @@ test('only a step whose done-when asks for a spec warns about a missing one', ()
   assert.equal(asks_test(plan, 'a2'), false)
   assert.equal(asks_test(plan, 'a3'), true)
   assert.equal(asks_test(plan, 'gone'), true)
+})
+
+test('behind_pace keeps Claude when its weekly meter trails the week', () => {
+  const now = Date.parse('2026-12-18T12:00:00Z')
+  const reset = (now + 3.5 * 86_400_000) / 1000
+  assert.equal(behind_pace({ used: 0.3, reset }, now), true)
+  assert.equal(behind_pace({ used: 0.5, reset }, now), false)
+  assert.equal(behind_pace({ used: 0.47, reset }, now), false)
+  assert.equal(behind_pace(null, now), false)
 })

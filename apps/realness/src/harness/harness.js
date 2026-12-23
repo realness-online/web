@@ -32,11 +32,7 @@ import { STARTER_DIRECTORY, STARTER_FILE } from '#root/src/files/starter.js'
 import { read_skipped } from './light.js'
 import { describe_repos } from './repos.js'
 import { HTTP } from '#root/lib/http.js'
-import {
-  MEMORY_FOLDER,
-  MEMORY_LOCAL as MEMORY,
-  is_own
-} from '#root/src/files/own.js'
+import { MEMORY_FOLDER, is_own } from '#root/src/files/own.js'
 /* eslint-disable no-await-in-loop -- harness paths sync one at a time so a failure stops the rest */
 
 /** Edits a later actor must replay: harness path to base, target, and calls. */
@@ -65,8 +61,6 @@ const INTERNAL = [
 ]
 export { is_own }
 
-/** m0: sealed months of memory, kept beside the index, owner-only in the store. */
-const MEMORY_REMOTE = `${HARNESS}${MEMORY_FOLDER}/`
 /** m0: a session from a month already over, by the month in its name. */
 const SESSION_MONTH = /(?:^|\/)(\d{4}-\d{2})-\d{2}T[^/]*$/
 const MONTH_CHARS = 7
@@ -354,7 +348,7 @@ export const sync_harness = async ({
     sessions,
     sessions_remote: `${HARNESS}${SESSIONS}/`
   }
-  /** m0: a past session not on this device stays in the store; memory has it. */
+  /** m0: a past session not on this device stays in the store; sync's graph has it. */
   const elsewhere = path =>
     is_past_session(path) &&
     !exists_sync(join(sessions, path)) &&
@@ -363,10 +357,6 @@ export const sync_harness = async ({
     ...options,
     exclude: (path, is_dir) =>
       (!is_dir && elsewhere(path)) || exclude(`${SESSIONS}/${path}`, is_dir)
-  })
-  const memory = await store.sync(join(root, MEMORY), MEMORY_REMOTE, {
-    state: sync_state,
-    deletes
   })
   const repos = dry_run ? [] : await describe_repos(root, ['work', 'vault'])
   const state = inside_state(root, sync_state)
@@ -385,7 +375,7 @@ export const sync_harness = async ({
   const applied = await settled(HARNESS_DEFERRED, [['', files]])
   const orgs = await sync_org_folders(root, store, options, exclude)
   return {
-    harness: { sessions: history, files, memory, repos },
+    harness: { sessions: history, files, repos },
     synced: orgs.synced,
     refused: orgs.refused,
     applied: [...new Set(applied)].sort()

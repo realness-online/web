@@ -72,10 +72,11 @@ export const note_load = context => {
     !/(^|\/)Projects\//.test(file)
   )
     return null
+  const relative = file.replace(/^people\/\+\d+\/vault\//, '')
   const target =
-    file.startsWith('orgs/') || file.startsWith('vault/')
-      ? file
-      : `vault/${file}`
+    relative.startsWith('orgs/') || relative.startsWith('vault/')
+      ? relative
+      : `vault/${relative}`
   return target.endsWith('/index.md')
     ? target.slice(0, -'/index.md'.length)
     : target

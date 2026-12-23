@@ -101,7 +101,12 @@ export const use_actor_startup = (
           }
           if (error.status !== UNAVAILABLE || observing.signal.aborted)
             throw error
-          problem.value = readable_error(error.message)
+          progress.value = {
+            source: 'gate',
+            stage: 'starting_halo',
+            state: 'starting',
+            elapsed_ms: progress.value?.elapsed_ms ?? 0
+          }
           await pause(RETRY_MS, observing.signal)
         }
       /* eslint-enable no-await-in-loop */

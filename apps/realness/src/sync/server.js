@@ -70,6 +70,7 @@ import {
   members_key,
   org_note,
   org_plans,
+  orgs_of,
   orgs_with_people,
   read_org,
   read_org_along,
@@ -90,7 +91,7 @@ import { item_html } from '#root/lib/items.js'
 import { MIB } from '#root/lib/units.js'
 import { folder_index, folder_of } from '#root/src/sync/folder-index.js'
 import { LIMIT_DEFAULT, vault_door } from '#root/src/sync/vault.js'
-import { storage_source } from '#root/src/sync/vault-source.js'
+import { org_source, storage_source } from '#root/src/sync/vault-source.js'
 import {
   clippings_html,
   file_clipping,
@@ -105,6 +106,12 @@ import {
   person_undo_gate
 } from '#root/src/sync/dashboard.js'
 import { remember_answer } from '#root/src/sync/remember.js'
+import {
+  person_link,
+  person_skip,
+  person_suggestions
+} from '#root/src/sync/plan-suggest.js'
+import { person_feeds } from '#root/src/sync/feeds.js'
 import {
   articles_html,
   files_html,
@@ -1104,28 +1111,88 @@ const warm_list = async (storage, log) => {
 }
 
 /**
+ * Notes in the orgs this person is in, best first, each readable along its
+ * `members.html` files.
+ * @param {SyncStorage} storage
+ * @param {string} phone
+ * @param {string} q
+ * @param {number} limit
+ * @returns {Promise<{ path: string, title: string, text: string }[]>}
+ */
+const org_hits = async (storage, phone, q, limit) => {
+  if (!q.trim() || !phone) return []
+  const orgs = await orgs_of(storage, phone)
+  const lists = await Promise.all(
+    orgs.map(async name => {
+      const door = vault_door({
+        source: org_source(storage, name),
+        owner: null
+      })
+      if (!door) return []
+      const hits = await door.search(q, limit)
+      const kept = await Promise.all(
+        hits.map(async hit => {
+          if (!/^(Projects|Areas|Resources|Archive)\//.test(hit.path))
+            return null
+          const key = `orgs/${name}/${hit.path}`
+          const along = await read_org_along(storage, key)
+          return along?.members.includes(phone) ? { ...hit, path: key } : null
+        })
+      )
+      return kept.filter(hit => hit !== null)
+    })
+  )
+  return lists.flat().slice(0, limit)
+}
+
+/**
  * vlt1: `v1/vault/search?q=&limit=` ranks notes; `v1/vault/note?path=` reads
  * one. Anything else, or a note that is not there, is a 404.
  * @param {ReturnType<typeof import('./vault.js').vault_door>} vault
+ * @param {{ storage: SyncStorage, owner?: string }} context
  * @param {string} path
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
  */
-const answer_vault = async (vault, path, request, response) => {
+const answer_vault = async (
+  vault,
+  { storage, owner },
+  path,
+  request,
+  response
+) => {
   const query = new URL(request.url ?? '/', 'http://sync').searchParams
   /** @type {string} */
   let page
-  if (path === 'v1/vault/search')
-    page = hits_html(
-      await vault.search(
-        query.get('q') ?? '',
-        Number(query.get('limit') ?? LIMIT_DEFAULT)
-      )
-    )
-  else if (path === 'v1/vault/note') {
-    const text = await vault.note(query.get('path'))
+  if (path === 'v1/vault/search') {
+    const q = query.get('q') ?? ''
+    const limit = Number(query.get('limit') ?? LIMIT_DEFAULT)
+    const [own, orgs] = await Promise.all([
+      vault.search(q, limit),
+      org_hits(storage, owner ?? '', q, limit)
+    ])
+    const merged = []
+    for (
+      let at = 0;
+      merged.length < limit && (at < own.length || at < orgs.length);
+      at++
+    ) {
+      if (at < own.length) merged.push(own[at])
+      if (at < orgs.length && merged.length < limit) merged.push(orgs[at])
+    }
+    page = hits_html(merged)
+  } else if (path === 'v1/vault/note') {
+    const wanted = query.get('path') ?? ''
+    const org_match = /^orgs\/(\+[^/]+)\/(.+)$/.exec(wanted)
+    let text = org_match ? null : await vault.note(wanted)
+    if (org_match && owner) {
+      const along = await read_org_along(storage, wanted)
+      const page_cut = await storage.get(wanted)
+      if (along?.members.includes(owner) && page_cut)
+        text = read_frontmatter(text_of(page_cut.body)).body
+    }
     if (text === null) throw new Status(HTTP.NOT_FOUND)
-    page = note_html({ path: query.get('path') ?? '', text })
+    page = note_html({ path: wanted, text })
   } else if (path === 'v1/vault/projects')
     page = plans_html(await vault.plans())
   else if (path === 'v1/vault/plan') {
@@ -1317,7 +1384,7 @@ const answer_own_vault = async ({
     if (!plan) throw new Status(HTTP.NOT_FOUND)
     response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
     response.end(plans_html([plan]))
-  } else await answer_vault(door, path, request, response)
+  } else await answer_vault(door, { storage, owner }, path, request, response)
 }
 
 /**
@@ -1937,6 +2004,75 @@ const json_body = async request => {
 }
 
 /**
+ * Answer the Dashboard's graph routes: feeds and suggested links; null for any
+ * other.
+ * @param {string} route
+ * @param {import('node:http').IncomingMessage} request
+ * @param {import('node:http').ServerResponse} response
+ * @param {Record<string, any>} context
+ */
+const answer_graph_cards = async (
+  route,
+  request,
+  response,
+  { storage, who_is, door_for, graphs }
+) => {
+  if (route === 'GET v1/vault/feeds') {
+    const who = person_only(await who_is(request))
+    if (!graphs) throw new Status(HTTP.NOT_FOUND)
+    const html = await person_feeds({
+      graphs,
+      owner: who.phone,
+      read_note: async file => {
+        const page = await storage.get(file).catch(() => null)
+        return page ? text_of(page.body) : ''
+      }
+    })
+    response.writeHead(HTTP.OK, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store'
+    })
+    response.end(html)
+    return who
+  }
+  if (route === 'GET v1/vault/suggestions') {
+    const who = person_only(await who_is(request))
+    if (!graphs) throw new Status(HTTP.NOT_FOUND)
+    const html = await person_suggestions({
+      storage,
+      graphs,
+      owner: who.phone
+    })
+    response.writeHead(HTTP.OK, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store'
+    })
+    response.end(html)
+    return who
+  }
+  if (
+    route === 'POST v1/vault/suggestions/link' ||
+    route === 'POST v1/vault/suggestions/skip'
+  ) {
+    const who = person_only(await who_is(request))
+    const door = door_for(who.phone)
+    if (!door?.ready || !graphs) throw new Status(HTTP.NOT_FOUND)
+    const body = await json_body(request)
+    const save = route.endsWith('/link') ? person_link : person_skip
+    try {
+      await save({ storage, graphs, owner: who.phone, door, body })
+    } catch (error) {
+      if (!error.status) throw error
+      throw new Status(error.status)
+    }
+    response.writeHead(HTTP.NO_CONTENT)
+    response.end()
+    return who
+  }
+  return null
+}
+
+/**
  * Answer the remember, dashboard, gate, and clipping routes; null for any other.
  * @param {string} route
  * @param {import('node:http').IncomingMessage} request
@@ -1960,7 +2096,8 @@ const answer_memory = async (
         storage,
         owner,
         door,
-        params: body
+        params: body,
+        graphs
       })
       answer_json(response, answer)
     } catch (error) {
@@ -2157,6 +2294,13 @@ const make_dispatch =
       log
     })
     if (memory_who) return memory_who
+    const card_who = await answer_graph_cards(route, request, response, {
+      storage,
+      who_is,
+      door_for,
+      graphs
+    })
+    if (card_who) return card_who
     if (path.startsWith('v1/vault/') && method === 'GET') {
       const who = await who_is(request)
       await answer_own_vault({

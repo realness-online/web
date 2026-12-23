@@ -53,6 +53,8 @@ flowchart LR
 - 2026-12-01: A first decision.
 `
 
+const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+
 const session = (stamps, text) =>
   `<!doctype html><article itemscope itemtype="/sessions/message" itemid="/x/1"><span itemprop="timestamp">${stamps}</span><div itemprop="message" itemscope><span itemprop="role">user</span><ol itemprop="content"><li><div itemscope><span itemprop="type">text</span><pre itemprop="text">${text}</pre></div></li></ol></div></article>`
 
@@ -68,14 +70,14 @@ before(async () => {
     '---\nitemid: "/+15555550120/projects/2"\narchived: 2026-12-19\n---\n# Done Plan\n\n| id | goal | done when |\n| --- | --- | --- |\n| ~~a1~~ ✓ | Done | Done |\n'
   )
   await storage.put(
-    `people/${A}/vault/Sessions/2026-12-20T12-00-00Z_done.html`,
-    gzipSync(session('2026-12-20T12:00:00.000Z', 'Projects/done-plan.md'))
+    `people/${A}/vault/Sessions/${YESTERDAY}T12-00-00Z_done.html`,
+    gzipSync(session(`${YESTERDAY}T12:00:00.000Z`, 'Projects/done-plan.md'))
   )
   await storage.put(
-    `people/${A}/vault/Sessions/2026-12-20T10-00-00Z_abc.html`,
+    `people/${A}/vault/Sessions/${YESTERDAY}T10-00-00Z_abc.html`,
     gzipSync(
       session(
-        '2026-12-20T10:00:00.000Z',
+        `${YESTERDAY}T10:00:00.000Z`,
         'worked on Projects/test-plan/index.md'
       )
     )
@@ -89,10 +91,10 @@ before(async () => {
       )
     )
   await storage.put(
-    `people/${A}/vault/Sessions/2026-12-20T11-00-00Z_sub.html`,
+    `people/${A}/vault/Sessions/${YESTERDAY}T11-00-00Z_sub.html`,
     gzipSync(
       session(
-        '2026-12-20T11:00:00.000Z',
+        `${YESTERDAY}T11:00:00.000Z`,
         'Projects/test-plan/index.md test-plan/a/index.md test-plan/b/index.md test-plan/c/index.md Projects/other-plan/'
       )
     )
@@ -114,9 +116,12 @@ before(async () => {
     )
   )
   await storage.put(
-    `people/${A}/vault/Sessions/2026-12-20T13-00-00Z_team.html`,
+    `people/${A}/vault/Sessions/${YESTERDAY}T13-00-00Z_team.html`,
     gzipSync(
-      session('2026-12-20T13:00:00.000Z', 'worked on Projects/shared/index.md')
+      session(
+        `${YESTERDAY}T13:00:00.000Z`,
+        'worked on Projects/shared/index.md'
+      )
     )
   )
   await storage.put(

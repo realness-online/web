@@ -99,7 +99,7 @@ describe('@/views/Dashboard', () => {
     await flush_promises()
     await page.get('[data-action="recall"]').trigger('click')
     expect(chat_discuss.value).toBe(
-      `Where did we leave "Blog" (${location.origin}/vault/+1/projects/1)? Search past sessions with remember, then name the next step.`
+      `Where did we leave "Blog" (${location.origin}/vault/+1/projects/1)? Use remember with action where and path set to that plan, then say where it ended and the next step.`
     )
   })
 

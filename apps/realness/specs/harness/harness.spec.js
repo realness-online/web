@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto'
-import { gzipSync } from 'node:zlib'
 /**
  * `realness sync`: plan Syncs sections against a real sync service on disk.
  */
@@ -141,7 +140,7 @@ it('configured vault sessions sync first and stay in task and light policies', a
   )
 })
 
-it('m0: sealed months sync beside the harness; a past session stays in the store', async () => {
+it('m0: a past session stays in the store', async () => {
   const owner = client({
     state: join(root, 'state'),
     trash: join(root, 'trash'),
@@ -154,23 +153,14 @@ it('m0: sealed months sync beside the harness; a past session stays in the store
       realness: { sessions: 'vault/Sessions' }
     }),
     '.ignore': '',
-    [`vault/Sessions/${past}`]: '{"type":"session","id":"old"}\n',
-    '.pi/agent/memory/turns/2020-01.turns.html.gz': gzipSync('sealed')
+    [`vault/Sessions/${past}`]: '{"type":"session","id":"old"}\n'
   })
   const first = await sync_harness({ root: desktop, store: owner })
   assert.deepEqual(first.harness.sessions.pushed, [past])
-  assert.deepEqual(first.harness.memory.pushed, ['turns/2020-01.turns.html'])
   const fresh = await files(join(root, 'm0-fresh'), {
     'package.json': JSON.stringify({ realness: { sessions: 'vault/Sessions' } })
   })
   await sync_harness({ root: fresh, store: owner })
-  assert.equal(
-    await readFile(
-      join(fresh, '.pi/agent/memory/turns/2020-01.turns.html'),
-      'utf8'
-    ),
-    'sealed'
-  )
   await assert.rejects(readFile(join(fresh, `vault/Sessions/${past}`)), {
     code: 'ENOENT'
   })

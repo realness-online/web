@@ -120,3 +120,14 @@ it('your files and the server records stay writable', async () => {
   await storage.put('halos/h1', Buffer.from('c'))
   assert.equal(await text(storage, 'orgs/+sms/Projects/new.md'), 'b')
 })
+
+it('your vault graph and its change log stay writable on the Mac', async () => {
+  const { storage } = await setup()
+  await storage.put(`people/${A}/graph-log.html`, Buffer.from('log'))
+  await storage.put(`people/${A}/graph.rl`, Buffer.from('graph'))
+  assert.equal(await text(storage, `people/${A}/graph-log.html`), 'log')
+  await assert.rejects(
+    storage.put('people/+14155550002/graph-log.html', Buffer.from('x')),
+    { status: 403 }
+  )
+})

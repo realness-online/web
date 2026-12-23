@@ -4,11 +4,10 @@
 import {
   existsSync as exists_sync,
   readdirSync as readdir_sync,
-  readFileSync as read_file_sync,
-  statSync as stat_sync
+  readFileSync as read_file_sync
 } from 'node:fs'
-import { join, relative } from 'node:path'
-import { dag, decisions, plan_paths } from '#root/src/dashboard/graph-text.js'
+import { join } from 'node:path'
+import { dag, decisions } from '#root/src/dashboard/graph-text.js'
 import { is_plan_path } from '#root/src/sync/vault-plans.js'
 
 /**
@@ -167,16 +166,6 @@ export const open_plans_from = entries =>
       (a, b) =>
         b.changed.localeCompare(a.changed) || a.file.localeCompare(b.file)
     )
-
-/** Open plans under a root, newest changed first. @param {string} root */
-export const open_plans = root =>
-  open_plans_from(
-    plan_paths(root).map(file => ({
-      path: relative(join(root, 'vault'), file).split('\\').join('/'),
-      text: read_file_sync(file, 'utf8'),
-      changed: stat_sync(file).mtime.toISOString()
-    }))
-  )
 
 const field = (text, name) =>
   text.match(new RegExp(`^${name}:\\s*"?([^"\\n]+)"?`, 'm'))?.[1]?.trim() ?? ''

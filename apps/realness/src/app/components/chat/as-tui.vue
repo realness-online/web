@@ -437,6 +437,11 @@
     & > section[aria-label='Connection status'] {
       grid-area: 2 / 1;
       z-index: 1;
+      &:not([aria-busy]) {
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
     }
     & > section[data-panes] {
       grid-area: 2 / 1;

@@ -159,8 +159,10 @@ export const mac_owned = ({ storage, owner, vault, quarantine, orgs }) => {
     vault && `people/${owner}/vault/`,
     quarantine && `people/${owner}/quarantine/`
   ].filter(Boolean)
+  const graph = [`people/${owner}/graph.rl`, `people/${owner}/graph-log.html`]
   const owned = key =>
     mine.some(prefix => key.startsWith(prefix)) ||
+    graph.includes(key) ||
     Boolean(orgs && key.startsWith('orgs/') && !SERVER_FILE.test(key))
   return refusing(
     /** @type {[string, string | null | undefined][]} */ ([

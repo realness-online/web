@@ -10,11 +10,13 @@ import { out_path } from '#root/lib/output.js'
 import { dev_issuer } from '../../src/sync/dev-token.js'
 import { rights } from '../../src/sync/rights.js'
 import { sync_service } from '../../src/sync/server.js'
+import { vault_graph } from '../../src/sync/vault-graph.js'
 
 const A = '+15555550130'
 const dir = out_path(`remember-test-${randomUUID()}`)
 const issuer = dev_issuer()
 const storage = store_of(disk(dir))
+const graphs = vault_graph({ storage })
 let server
 let base
 
@@ -69,6 +71,7 @@ before(async () => {
     project: issuer.project,
     certs: issuer.certs,
     origins: ['https://realness.example'],
+    graphs,
     log: () => {}
   })
   await new Promise(done => server.listen(0, '127.0.0.1', done))
@@ -77,6 +80,7 @@ before(async () => {
 
 after(async () => {
   server.close()
+  await graphs.close()
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -135,4 +139,15 @@ it('m1: finds unwritten decision-like turns for a plan', async () => {
   assert.match(answer.text, /Unwritten decisions for Test Plan/)
   assert.equal(answer.details.count, 1)
   assert.match(answer.text, /switch the dashboard/)
+})
+
+it('k4: where walks the graph to the last session and names the next step', async () => {
+  const response = await post({ action: 'where', path: 'test-plan' })
+  assert.equal(response.status, 200)
+  const answer = await response.json()
+  assert.match(answer.text, /Last session: vault\/Sessions\/today\.html\.gz/)
+  assert.match(answer.text, /switch the dashboard/)
+  assert.match(answer.text, /Next step: G2 - Scott decides/)
+  assert.equal(answer.details.session, 'vault/Sessions/today.html.gz')
+  assert.equal(answer.details.next, 'G2')
 })

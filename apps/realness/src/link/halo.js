@@ -26,24 +26,33 @@ export const halo_runner =
         },
         ...(body && { body: JSON.stringify(body) })
       })
-      if (reply.status !== HTTP.OK)
+      if (reply.status !== HTTP.OK && reply.status !== HTTP.CREATED)
         throw new Error(`halo ${path}: ${reply.status}`)
-      return reply.json()
+      return reply
     }
-    const { actors = [] } = await call('/v1/actors')
+    const { actors = [] } = await (await call('/v1/actors')).json()
     const box =
-      actors.find(actor => actor.state === 'running') ?? actors[0] ?? null
-    if (!box) throw new Error('no box to run scouts in')
-    const result = await call(`/v1/actors/${box.id}/exec`, {
+      actors.find(actor => actor.state === 'running') ??
+      actors[0] ??
+      (await (await call('/v1/actors', {})).json())
+    const reply = await call(`/v1/actors/${box.id}/exec`, {
       argv: ['/usr/local/bin/realness-scouts', job.name],
       cwd: '/',
-      timeout: RUN_SECONDS
+      timeout: RUN_SECONDS,
+      stream: true
     })
-    const said =
-      Buffer.from(`${result.stdout_b64 ?? ''}`, 'base64').toString('utf8') +
-      Buffer.from(`${result.stderr_b64 ?? ''}`, 'base64').toString('utf8')
+    const events = (await reply.text())
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+    const said = events
+      .filter(event => event.type === 'output')
+      .map(event => Buffer.from(event.data_b64, 'base64').toString('utf8'))
+      .join('')
+    const exit = events.find(event => event.type === 'exit')
+    if (!exit) throw new Error('halo exec ended before the scout did')
     return {
-      code: result.exit_code ?? 0,
+      code: exit.exit_code ?? 0,
       said: said.trim().split('\n').at(-1) ?? ''
     }
   }

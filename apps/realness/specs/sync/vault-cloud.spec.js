@@ -340,3 +340,38 @@ it('a vault request logs the time its index spent listing and reading', async ()
   const line = logged.findLast(entry => entry.includes('/v1/vault/search'))
   assert.match(line ?? '', / list=\d+ms read\(1\)=\d+ms/)
 })
+
+it('m2: a member searches and reads org notes; a stranger sees none', async () => {
+  const C = '+15555550102'
+  await storage.put(
+    'orgs/+team/Resources/linked.md',
+    `---\nitemid: "/${A}/pages/41"\n---\n\n# Linked note\n\nbackpacks and tent poles\n`
+  )
+  for (let i = 0; i < 12; i++)
+    await storage.put(
+      `people/${B}/vault/Resources/tent-own-${i}.md`,
+      `---\nitemid: "/${B}/pages/${100 + i}"\n---\n\n# Own tent ${i}\n\ntent notes\n`
+    )
+  const mine = await call('GET', 'v1/vault/search?q=tent', { headers: as(B) })
+  assert.equal(mine.status, 200)
+  const hits = read_items(await mine.text(), 'hit')
+  assert.ok(hits.some(hit => hit.path === 'orgs/+team/Resources/linked.md'))
+  const read = await call(
+    'GET',
+    `v1/vault/note?path=${encodeURIComponent('orgs/+team/Resources/linked.md')}`,
+    { headers: as(B) }
+  )
+  assert.equal(read.status, 200)
+  assert.match(await read.text(), /tent poles/)
+  const stranger = await call('GET', 'v1/vault/search?q=tent', {
+    headers: as(C)
+  })
+  const none = read_items(await stranger.text(), 'hit')
+  assert.ok(!none.some(hit => hit.path.includes('+team')))
+  const refused = await call(
+    'GET',
+    `v1/vault/note?path=${encodeURIComponent('orgs/+team/Resources/linked.md')}`,
+    { headers: as(C) }
+  )
+  assert.equal(refused.status, 404)
+})

@@ -80,7 +80,7 @@ const start_of = now =>
  * @param {{ file: string, title: string }[]} plans
  * @param {string} now
  */
-const activity_from = (touches, plans, now) => {
+export const activity_from = (touches, plans, now) => {
   const since = new Date(Date.parse(now) - WEEK).toISOString()
   const start = start_of(now)
   const titles = new Map(plans.map(plan => [plan.file, plan.title]))

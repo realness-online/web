@@ -66,3 +66,7 @@ scripts/service-account*
 fallow-report.json
 
 .actor-code
+
+# Copied from src/app/content by build:icons
+public/documentation.md
+public/vault-docs.md

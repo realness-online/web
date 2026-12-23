@@ -28,6 +28,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { plans_path } from '../../bin/lib/harness-settings.js'
 import { approved, nodes_in } from '../../bin/lib/plan-gates.js'
 import { product_import } from '../../bin/lib/product.js'
+import { meter_of } from '../cap-meter/index.js'
 
 const { item_html, read_items } = await product_import('items')
 const root = resolve(import.meta.dirname, '../../..')
@@ -98,6 +99,21 @@ export const is_spec_run = command =>
  */
 export const route = ({ on, active, escalated, proven = false }) =>
   on && proven && active.length > 0 && !active.some(id => escalated.has(id)) ? 'cheap' : 'frontier'
+
+const WEEK_MS = 7 * 86_400_000
+const PACE_SLACK = 0.05
+
+/**
+ * Whether Claude's weekly meter trails the share of the week gone, so a
+ * handoff to the cheap model waits and Claude keeps the next node.
+ * @param {{ used: number, reset: number } | null} meter `used` 0 to 1, `reset` in Unix seconds
+ * @param {number} now
+ */
+export const behind_pace = (meter, now) => {
+  if (!meter || !Number.isFinite(meter.used) || !meter.reset) return false
+  const gone = 1 - (meter.reset * 1000 - now) / WEEK_MS
+  return meter.used < gone - PACE_SLACK
+}
 
 /** Scott asking for plain words, which brings the frontier model back mid-node. */
 const LOST = new RegExp(
@@ -293,6 +309,8 @@ export default (
   let target = DEFAULT_TARGET
   /** @type {any} */
   let frontier = null
+  /** @type {{ used: number, reset: number } | null} */
+  let meter = null
   /** @type {string | null} */
   let plan = null
   /** True when `/projects` named the plan, which no edit takes over. */
@@ -519,6 +537,10 @@ export default (
     compacted = true
   })
 
+  pi.on('after_provider_response', event => {
+    meter = meter_of(event.headers) ?? meter
+  })
+
   pi.on('tool_result', (event, ctx) => {
     if (!on) return
     const file =
@@ -594,7 +616,7 @@ export default (
         ]
       }
     }
-    if (want === 'cheap' && current !== target) {
+    if (want === 'cheap' && current !== target && !behind_pace(meter, Date.now())) {
       const [provider, ...rest] = target.split('/')
       const model = ctx.modelRegistry.find(provider, rest.join('/'))
       if (!model) {
@@ -700,7 +722,10 @@ export default (
     if (!plan) return ctx.ui.notify('Prewalk: no plan bound; type /projects <name> first', 'warning')
     const want = route({ on, ...state, escalated, proven: proven_plan() })
     const [provider, ...rest] = target.split('/')
-    const model = want === 'cheap' ? ctx.modelRegistry.find(provider, rest.join('/')) : (frontier_of(ctx) ?? ctx.model)
+    const model =
+      want === 'cheap' && !behind_pace(meter, Date.now())
+        ? ctx.modelRegistry.find(provider, rest.join('/'))
+        : (frontier_of(ctx) ?? ctx.model)
     if (model && name_of(model) !== name_of(ctx.model)) await pi.setModel(model)
     const failed = state.active.filter(id => escalated.has(id))
     const kickoff = [

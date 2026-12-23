@@ -1,25 +1,23 @@
 /**
- * s1: a note saved on disk reaches an open view. The watcher re-indexes the
- * changed note, then tells every open page which path changed.
+ * s1: a note saved on disk reaches an open view. The watcher tells every open
+ * page and the graph which path changed.
  */
 import { existsSync as exists_sync, watch } from 'node:fs'
-import { readFile as read_file, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import { drop_note, write_note } from './note-index.js'
 
 const NOTE = '.md'
-/** How long edits settle before one index write. */
+/** How long edits settle before one event. */
 const SETTLE_MS = 300
 
 /**
- * Watch a vault folder. A saved note is indexed within `wait` ms of the edit
- * settling; a deleted note leaves the index. Both send one event.
- * @param {{ dir: string, index: string, owner: string, events: { send: (path: string) => void }, wait?: number, on_note?: (key: string) => void, log?: (line: string) => void }} options
+ * Watch a vault folder. A saved or deleted note sends one event within `wait`
+ * ms of the edit settling.
+ * @param {{ dir: string, owner: string, events: { send: (path: string) => void }, wait?: number, on_note?: (key: string) => void, log?: (line: string) => void }} options
  * @returns {{ close: () => void }}
  */
 export const watch_vault_disk = ({
   dir,
-  index,
   owner,
   events,
   wait = SETTLE_MS,
@@ -30,20 +28,10 @@ export const watch_vault_disk = ({
   const settle = async file => {
     const path = relative(dir, join(dir, file)).split(sep).join('/')
     if (!path.endsWith(NOTE)) return
-    const full = join(dir, path)
-    const info = await stat(full).catch(() => null)
-    if (!info) {
-      drop_note({ index, path })
-      events.send(vault_path(owner, path))
-      on_note(`people/${owner}/vault/${path}`)
-      log(`dropped ${path}`)
-      return
-    }
-    const text = await read_file(full, 'utf8')
-    write_note({ index, path, text, mtime_ms: info.mtimeMs })
+    const info = await stat(join(dir, path)).catch(() => null)
     events.send(vault_path(owner, path))
     on_note(`people/${owner}/vault/${path}`)
-    log(`indexed ${path}`)
+    log(`${info ? 'changed' : 'dropped'} ${path}`)
   }
   const watcher = watch(dir, { recursive: true }, (_, file) => {
     if (!file || !file.endsWith(NOTE) || file.split(sep).includes('Sessions'))
@@ -53,7 +41,7 @@ export const watch_vault_disk = ({
       file,
       setTimeout(() => {
         timers.delete(file)
-        settle(file).catch(error => log(`index failed: ${error.message}`))
+        settle(file).catch(error => log(`watch failed: ${error.message}`))
       }, wait)
     )
   })

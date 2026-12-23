@@ -22,13 +22,7 @@ import { skipped as never_synced } from '#root/src/files/skip.js'
 import { STARTER_DIRECTORY, STARTER_FILE } from '#root/src/files/starter.js'
 import { write_skipped } from './light.js'
 import { HTTP } from '#root/lib/http.js'
-import {
-  MEMORY_FOLDER,
-  MEMORY_LOCAL,
-  holds_synced,
-  in_memory,
-  is_synced
-} from '#root/src/files/own.js'
+import { holds_synced, in_memory, is_synced } from '#root/src/files/own.js'
 /* eslint-disable no-await-in-loop -- paths pull one at a time to bound memory on a small VM */
 
 /** How long a halo door gets to answer before recovery gives up. */
@@ -114,7 +108,7 @@ const starter_files = async starter => {
 
 /**
  * What a whole recovery leaves in the store: anything a harness never wrote,
- * and memory, which lands at its local path on its own.
+ * and old sealed memory.
  * @param {string[]} managed
  */
 const outside_of = managed => {
@@ -137,12 +131,18 @@ const outside_of = managed => {
  * @param {string | null} starter the shipped harness, or null
  * @param {string} root
  */
-const relayout_code = async (starter, root) => {
+const relayout_code = async (starter, root, keep_local = []) => {
   const MODE_BITS = 0o777
   if (!starter) return []
   const relaid = []
   for (const path of await starter_files(starter)) {
-    if (is_own(path) || !limit_path(path) || never_synced(path)) continue
+    if (
+      is_own(path) ||
+      !limit_path(path) ||
+      never_synced(path) ||
+      within(keep_local, path)
+    )
+      continue
     const target = join(root, path)
     if (exists_sync(target)) continue
     const mode = (await stat(join(starter, path))).mode & MODE_BITS
@@ -350,11 +350,10 @@ export const recover = async (
         outside(path, is_dir) ||
         skipped.has(path)
     })
-    await pull(`${saved}${MEMORY_FOLDER}/`, join(root, MEMORY_LOCAL))
     light = { skipped: skips.length }
   }
   await restore_session_times(store, saved, root, session_times)
-  const relaid = await relayout_code(starter, root)
+  const relaid = await relayout_code(starter, root, keep_local)
   await write_start_copy(root, state)
   const applied = await apply_deferred(
     root,

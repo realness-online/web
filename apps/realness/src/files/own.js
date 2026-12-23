@@ -14,7 +14,6 @@ const STATE = [
 
 /** Sealed months of agent memory, synced on their own, and where they sit locally. */
 export const MEMORY_FOLDER = 'vault/.memory'
-export const MEMORY_LOCAL = '.pi/agent/memory'
 
 const under = (path, folder) => path === folder || path.startsWith(`${folder}/`)
 

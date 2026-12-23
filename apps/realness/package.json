@@ -1,6 +1,6 @@
 {
   "name": "realness",
-  "version": "3.2.3",
+  "version": "3.2.4",
   "private": true,
   "type": "module",
   "description": "Realness: sign-on, private sync, hosted VMs, models, and publishing",
@@ -44,10 +44,6 @@
     "./sync/clipping": {
       "browser": null,
       "node": "./src/sync/clipping.js"
-    },
-    "./dashboard/activity": {
-      "browser": null,
-      "node": "./src/dashboard/activity.js"
     },
     "./dashboard/gates": {
       "browser": null,

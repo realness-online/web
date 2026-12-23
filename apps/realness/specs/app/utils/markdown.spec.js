@@ -35,6 +35,31 @@ describe('markdown', () => {
     expect(html).toContain('<a href="/+A/projects/1/">in</a>')
   })
 
+  it('renders a cardlink fence as a link card and a lone image as a plate', () => {
+    const card = markdown_html(
+      '```cardlink\nurl: https://news.ycombinator.com/item?id=1\ntitle: "A title"\nhost: news.ycombinator.com\n```'
+    )
+    expect(card).toContain(
+      '<a itemprop="url" href="https://news.ycombinator.com/item?id=1" target="_blank" rel="noopener">'
+    )
+    expect(card).toContain('<strong itemprop="name">A title</strong>')
+    expect(card).not.toContain('language-cardlink')
+    const plate = markdown_html(
+      '![Photo](https://example.com/a.jpg "A caption")'
+    )
+    expect(plate).toContain('<figure class="plate">')
+    expect(plate).toContain('<figcaption>A caption</figcaption>')
+    expect(plate).not.toContain('title="A caption"')
+    const youtube = markdown_html(
+      '![A talk](https://www.youtube.com/watch?v=abc123)'
+    )
+    expect(youtube).toContain('<figure class="plate video">')
+    expect(youtube).toContain('src="https://www.youtube.com/embed/abc123"')
+    expect(youtube).toContain('title="A talk"')
+    expect(youtube).toContain('allowfullscreen')
+    expect(youtube).not.toContain('i.ytimg.com')
+  })
+
   it('renders arbitrary markdown via markdown_html', () => {
     const html = markdown_html('## Privacy\n\nWe collect little.')
     expect(html).toContain('id="privacy"')

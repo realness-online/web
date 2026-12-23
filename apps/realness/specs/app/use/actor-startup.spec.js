@@ -41,6 +41,22 @@ after_each(() => {
 })
 
 describe('@/use/actor-startup', () => {
+  it('a halo still waking shows as Waking up, with no problem to retry', async () => {
+    vi.useFakeTimers()
+    fetch
+      .mockResolvedValueOnce(new Response('halo sleeping', { status: 503 }))
+      .mockResolvedValueOnce(response(ready))
+    const startup = use_actor_startup(user, { set_working: working })
+    const started = startup.prepare()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(startup.problem.value).toBe('')
+    expect(startup.progress.value.stage).toBe('starting_halo')
+    await vi.advanceTimersByTimeAsync(5000)
+    await started
+    expect(startup.actor.value).toBe('a-one')
+    vi.useRealTimers()
+  })
+
   it('shows the gate wake as progress without taking its correlation', async () => {
     const waking = {
       type: 'startup-stage',

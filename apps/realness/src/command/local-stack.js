@@ -83,13 +83,11 @@ export const refresh_host_name = async (
 const vault_env = () => {
   const home = path.resolve(root, '..', '..')
   const owner = person(home)?.slice(1)
-  const index = path.join(home, '.pi', 'agent', 'memory.db')
-  if (!owner || !exists_sync(index)) return {}
+  if (!owner) return {}
   return {
     VAULT_DIR: path.join(home, 'vault'),
     QUARANTINE_DIR: path.join(home, 'quarantine'),
     ORGS_DIR: path.join(home, 'orgs'),
-    VAULT_INDEX: index,
     VAULT_OWNER: owner
   }
 }

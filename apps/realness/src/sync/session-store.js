@@ -142,7 +142,8 @@ export const session_rows = async ({ storage, owner, log }) => {
   const listed = await storage.walk_meta(prefix).catch(() => ({}))
   const files = Object.entries(listed).filter(
     ([name, info]) =>
-      /^(?!.*\.writer-)(?!.*\.conflict\.).*\.html$/.test(name) && info?.version
+      /^(?!.*\.writer-)(?!.*\.conflict\.).*\.html(?:\.gz)?$/.test(name) &&
+      info?.version
   )
   const cache = cache_for(storage, owner)
   const cached = await cache.read()

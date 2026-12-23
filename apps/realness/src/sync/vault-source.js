@@ -94,8 +94,24 @@ export const disk_source = dir => {
  * @param {string} phone
  * @returns {VaultSource}
  */
-export const storage_source = (storage, phone) => {
-  const prefix = `people/${phone}/vault/`
+export const storage_source = (storage, phone) =>
+  folder_source(storage, `people/${phone}/vault/`)
+
+/**
+ * One org's notes in sync storage, `orgs/<name>/`.
+ * @param {import('./server.js').SyncStorage} storage
+ * @param {string} name as in `+realness`
+ * @returns {VaultSource}
+ */
+export const org_source = (storage, name) =>
+  folder_source(storage, `orgs/${name}/`)
+
+/**
+ * @param {import('./server.js').SyncStorage} storage
+ * @param {string} prefix
+ * @returns {VaultSource}
+ */
+const folder_source = (storage, prefix) => {
   /** @param {string} path */
   const bytes = async path => {
     if (!is_served(path)) return null

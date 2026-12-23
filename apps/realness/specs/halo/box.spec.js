@@ -4,6 +4,7 @@ import {
   BoxStore,
   PI_STATE,
   models_mounts,
+  host_keep_local,
   org_mounts,
   pi_mounts,
   product_mounts
@@ -214,6 +215,27 @@ test('the owner dev box runs the Mac skills and tools, read-only', () => {
   ])
   assert.deepEqual(pi_mounts({ host_vault, owner: '+14155550199' }), [])
   assert.deepEqual(pi_mounts({ host_vault: null, owner: '+16282281824' }), [])
+  rm_sync(root, { recursive: true })
+})
+
+test('the owner box keeps its live host mounts out of recovery', () => {
+  const root = mkdtemp_sync(join(tmpdir(), 'owner-keep-'))
+  mkdir_sync(join(root, 'vault'), { recursive: true })
+  mkdir_sync(join(root, 'orgs/+share-more-stories'), { recursive: true })
+  mkdir_sync(join(root, 'pi/skills'), { recursive: true })
+  mkdir_sync(join(root, 'pi/bin'), { recursive: true })
+  const host_vault = { path: join(root, 'vault'), owner: '+16282281824' }
+  assert.deepEqual(host_keep_local({ host_vault, owner: '+16282281824' }), [
+    'vault',
+    'orgs',
+    '.pi/skills',
+    '.pi/bin'
+  ])
+  assert.deepEqual(host_keep_local({ host_vault, owner: '+14155550199' }), [])
+  assert.deepEqual(
+    host_keep_local({ host_vault: null, owner: '+16282281824' }),
+    []
+  )
   rm_sync(root, { recursive: true })
 })
 

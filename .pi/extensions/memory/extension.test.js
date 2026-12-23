@@ -1,29 +1,40 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const harness = fileURLToPath(new URL('../../..', import.meta.url))
 const base = join(harness, 'artifacts', `memory-extension-test-${process.pid}`)
 const agent = join(base, 'agent')
-const vault = join(base, 'vault')
+const bin = join(base, 'bin')
 
 rmSync(base, { recursive: true, force: true })
-mkdirSync(join(agent, 'sessions'), { recursive: true })
-mkdirSync(join(vault, 'Projects'), { recursive: true })
-writeFileSync(join(vault, 'Projects/Plans.md'), '# Plans\n\nThe poster needs a landscape layout.\n')
-mkdirSync(join(base, 'orgs'), { recursive: true })
-process.env.PI_CODING_AGENT_DIR = agent
-process.env.PI_CODING_AGENT_SESSION_DIR = join(agent, 'sessions')
-process.env.REALNESS_VAULT = vault
+mkdirSync(agent, { recursive: true })
+mkdirSync(bin, { recursive: true })
+writeFileSync(join(bin, 'realness-model-pass'), '#!/bin/sh\necho tok\n')
+chmodSync(join(bin, 'realness-model-pass'), 0o755)
 const fake_cli = join(base, 'realness.js')
-writeFileSync(
-  fake_cli,
-  "process.stdout.write(JSON.stringify({ sessions: process.argv.includes('sessions') ? ['people/+1/vault/Sessions/a.html.gz'] : [] }))"
-)
+writeFileSync(fake_cli, "process.stdout.write(JSON.stringify({ sessions: ['people/+1/vault/Sessions/a.html.gz'] }))")
+process.env.PI_CODING_AGENT_DIR = agent
 process.env.REALNESS_CLI = fake_cli
-process.env.PI_SESSION_READER = resolve(harness, '.pi/runtime/node_modules/.bin/pi-session-read')
+process.env.PATH = `${bin}:${process.env.PATH}`
+
+/** @type {{ auth: string | undefined, body: Record<string, any> }[]} */
+const seen = []
+let status = 200
+const server = createServer((request, response) => {
+  let body = ''
+  request.on('data', chunk => (body += chunk))
+  request.on('end', () => {
+    seen.push({ auth: request.headers.authorization, body: JSON.parse(body) })
+    response.statusCode = status
+    response.end(JSON.stringify({ text: `answer for ${JSON.parse(body).action}`, details: { count: 1 } }))
+  })
+})
+await new Promise(done => server.listen(0, '127.0.0.1', done))
+process.env.REALNESS_URL = `http://127.0.0.1:${server.address().port}`
 
 const { loadExtensions } =
   await import('../../runtime/node_modules/@earendil-works/pi-coding-agent/dist/core/extensions/loader.js')
@@ -33,94 +44,40 @@ const extension = loaded.extensions[0]
 const tool = extension.tools.get('remember').definition
 const command = extension.commands.get('remember')
 
-const write_session = (name, id, text) =>
-  writeFileSync(
-    join(agent, 'sessions', name),
-    [
-      JSON.stringify({ type: 'session', version: 3, id, cwd: '/home/person/realness/work/realness' }),
-      JSON.stringify({
-        type: 'message',
-        id: `u-${id}`,
-        timestamp: '2026-09-18T00:00:01.000Z',
-        message: { role: 'user', content: [{ type: 'text', text }] }
-      }),
-      JSON.stringify({
-        type: 'message',
-        id: `a-${id}`,
-        timestamp: '2026-09-18T00:00:02.000Z',
-        message: { role: 'assistant', content: [{ type: 'text', text: 'The fix is in as-figure.vue.' }] }
-      })
-    ].join('\n')
-  )
+test.after(() => {
+  server.close()
+  rmSync(base, { recursive: true, force: true })
+})
 
-const search = (params, ctx) => tool.execute('call', { action: 'search', ...params }, undefined, undefined, ctx)
-
-test.after(() => rmSync(base, { recursive: true, force: true }))
-
-test('the loaded extension registers its tool and command', () => {
+test('the loaded extension registers its tool and command, and indexes nothing', () => {
   assert.deepEqual(loaded.errors, [])
   assert.equal(tool.name, 'remember')
   assert.equal(command.description.startsWith('Search past sessions'), true)
+  assert.equal(extension.handlers.has('agent_settled'), false)
+  assert.equal(tool.parameters.properties.action.enum.includes('index'), false)
 })
 
-test('search without words is refused', async () => {
-  await assert.rejects(search({}), /query is required/)
-  await assert.rejects(search({ query: '   ' }), /query is required/)
-})
-
-test('index reports progress and the store it wrote', async () => {
-  write_session('2026-09-18T00-00-00-000Z_a.jsonl', 'session-a', 'how do we fix the landscape poster crash')
-  const updates = []
-  const result = await tool.execute('call', { action: 'index' }, undefined, text => updates.push(text), undefined)
-  assert.match(updates[0].content[0].text, /^Indexing sessions\.\.\.$/)
-  assert.match(result.content[0].text, /^Indexed 1 of 1 session file\(s\); \d+ turn\(s\) read\./)
-  assert.match(result.content[0].text, /Store: .*memory\.db - 1 turns across 1 sessions\./)
-  assert.equal(result.details.indexed, 1)
-})
-
-test('stats names the store, its turns, and its size', async () => {
-  const result = await tool.execute('call', { action: 'stats' }, undefined, undefined, undefined)
-  assert.match(result.content[0].text, /memory\.db\n1 turns, 1 sessions, \d+\.\d MB/)
-  assert.equal(result.details.turns, 1)
-})
-
-test('search answers with a match, its project, and the file to reopen', async () => {
-  const result = await search({ query: 'poster' })
-  assert.match(result.content[0].text, /^1 match for "poster"/)
-  assert.match(result.content[0].text, /realness\n {3}how do we fix the landscape poster crash/)
-  assert.match(result.content[0].text, /2026-09-18T00-00-00-000Z_a\.jsonl$/)
-  assert.equal(result.details.count, 1)
-})
-
-test('search leaves out the session it was asked from', async () => {
+test('k5: on the Mac, remember answers from sync with the sign-in pass', async () => {
+  seen.length = 0
   const ctx = { sessionManager: { getSessionId: () => 'session-a' } }
-  const result = await search({ query: 'poster' }, ctx)
-  assert.equal(result.details.count, 0)
-  assert.match(result.content[0].text, /^No past sessions match "poster"\.$/)
+  const result = await tool.execute('call', { action: 'where', path: 'graph-memory' }, undefined, undefined, ctx)
+  assert.equal(result.content[0].text, 'answer for where')
+  assert.equal(result.details.source, 'sync')
+  assert.equal(seen[0].auth, 'Bearer tok')
+  assert.deepEqual(seen[0].body, { action: 'where', path: 'graph-memory', exclude_session: 'session-a' })
 })
 
-test('a settled agent reindexes, and vault notes join the answer', async () => {
-  write_session('2026-09-18T00-00-03-000Z_b.jsonl', 'session-b', 'a second poster note')
-  for (const handler of extension.handlers.get('agent_settled')) await handler({}, undefined)
-  const result = await search({ query: 'poster' })
-  assert.equal(result.details.count, 2)
-  assert.match(result.content[0].text, /Vault notes \(read one with action note\):\n- Projects\/Plans\.md\n/)
-  assert.equal(result.details.notes, 1)
+test('k6: no memory.db is opened or made', async () => {
+  await tool.execute('call', { action: 'search', query: 'poster' }, undefined, undefined)
+  assert.equal(existsSync(join(agent, 'memory.db')), false)
 })
 
-test('the note action reads the note it was given', async () => {
-  const result = await tool.execute('call', { action: 'note', path: 'Projects/Plans.md' }, undefined, undefined)
-  assert.match(result.content[0].text, /^# Plans\n\nThe poster needs a landscape layout\./)
-  assert.equal(result.details.path, 'Projects/Plans.md')
-})
-
-test('the note action refuses anything that is not a plain markdown note', async () => {
-  for (const path of ['../outside.md', 'notes.txt', '.hidden/note.md', '/etc/passwd', '']) {
-    await assert.rejects(
-      tool.execute('call', { action: 'note', path }, undefined, undefined),
-      /path must be a \.md note inside the vault/,
-      `path ${JSON.stringify(path)}`
-    )
+test('k6: a sync failure surfaces', async () => {
+  status = 503
+  try {
+    await assert.rejects(tool.execute('call', { action: 'search', query: 'poster' }, undefined, undefined), /503/)
+  } finally {
+    status = 200
   }
 })
 
@@ -141,7 +98,7 @@ test('q4: searches only your own sessions unless asked to widen', async () => {
   assert.match(wide.content[0].text, /Shared sessions[^\n]*\n- people\/\+1\/vault\/Sessions\/a\.html\.gz/)
 })
 
-test('/remember asks for words when given none', async () => {
+test('/remember asks for words when given none, and asks sync otherwise', async () => {
   const notes = []
   const ctx = {
     ui: { notify: (text, level) => notes.push({ text, level }) },
@@ -149,59 +106,8 @@ test('/remember asks for words when given none', async () => {
   }
   await command.handler('', ctx)
   assert.deepEqual(notes, [{ text: 'remember: usage /remember <words>', level: 'info' }])
-})
-
-test('related follows a plan to its nodes and the sessions that touched it', async () => {
-  write_session('2026-09-18T00-00-03-000Z_b.jsonl', 'session-b', 'edit vault/Projects/Plans.md to fix the poster')
-  await tool.execute('call', { action: 'index' }, undefined, undefined, undefined)
-  const result = await tool.execute('call', { action: 'related', path: 'Plans' }, undefined, undefined, undefined)
-  const text = result.content[0].text
-  assert.match(text, /^Plans \(plan\) vault\/Projects\/Plans\.md/)
-  assert.match(text, /Sessions that touched it \(newest first\):\n- .*_b\.jsonl/)
-})
-
-test('related says so when nothing matches', async () => {
-  const result = await tool.execute(
-    'call',
-    { action: 'related', path: 'no-such-plan' },
-    undefined,
-    undefined,
-    undefined
-  )
-  assert.match(result.content[0].text, /^No plan or node matches "no-such-plan"\.$/)
-})
-
-test('unwritten lists a decision-like turn the plan has no line for', async () => {
-  write_session(
-    '2026-09-18T00-00-04-000Z_c.jsonl',
-    'session-c',
-    "we'll drop the cache tomorrow, edit vault/Projects/Plans.md"
-  )
-  await tool.execute('call', { action: 'index' }, undefined, undefined, undefined)
-  const result = await tool.execute('call', { action: 'unwritten', path: 'Plans' }, undefined, undefined, undefined)
-  assert.match(result.content[0].text, /^Unwritten decisions for Plans:/)
-  assert.match(result.content[0].text, /we'll drop the cache tomorrow/)
-})
-
-test("the settle index runs in its own process, not on pi's event loop", async () => {
-  const { settle } = await import('./settle-run.js')
-  const { EventEmitter } = await import('node:events')
-  let launched
-  const start = (command, args) => {
-    launched = { command, args }
-    const child = new EventEmitter()
-    child.stdout = new EventEmitter()
-    setTimeout(() => {
-      child.stdout.emit('data', '{"scanned":1,"indexed":1,"turns":2}')
-      child.emit('exit', 0)
-    }, 0)
-    return child
-  }
-  const { code, out } = await settle({ json: true }, start)
-  assert.equal(code, 0)
-  assert.deepEqual(JSON.parse(out), { scanned: 1, indexed: 1, turns: 2 })
-  assert.equal(launched.command, process.execPath)
-  assert.match(launched.args[0], /memory\/settle\.js$/)
-  assert.equal(launched.args.includes('--json'), true)
-  assert.equal(launched.args.includes('--sessions-only'), false)
+  seen.length = 0
+  await command.handler('poster', ctx).catch(() => {})
+  assert.equal(seen[0].body.action, 'search')
+  assert.equal(seen[0].body.query, 'poster')
 })

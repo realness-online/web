@@ -430,7 +430,7 @@ for (const [name, gone] of [['a personal file', 'vault/notes/gone.md']])
     )
   })
 
-it('a fresh actor pulls sealed months and only the newest session', async () => {
+it('k6: a fresh actor pulls only the newest session, and no sealed months', async () => {
   const owner = '+14155550132'
   const prefix = `people/${owner}/`
   // Month names come from the clock, so derive them instead of pinning a date.
@@ -456,10 +456,9 @@ it('a fresh actor pulls sealed months and only the newest session', async () => 
   )
   const root = join(dir, 'months')
   await run(root, [issue_recovery_pass({ phone: owner, id }, secret)])
-  assert.equal(
-    await readFile(join(root, '.pi/agent/memory/turns', sealed), 'utf8'),
-    'sealed earlier'
-  )
+  await assert.rejects(readFile(join(root, '.pi/agent/memory/turns', sealed)), {
+    code: 'ENOENT'
+  })
   assert.equal(
     gunzipSync(
       await readFile(join(root, 'vault/Sessions', `${current_session}.gz`))
@@ -500,6 +499,36 @@ it('recovery never writes a path this machine keeps as the main copy', async () 
     await readFile(join(root, 'vault/Areas/garden.md'), 'utf8'),
     'the main copy'
   )
+})
+
+it('recovery does not lay starter program files over a live read-only mount', async () => {
+  const mount_phone = '+14155550142'
+  const root = join(dir, 'keep-live')
+  const starter = join(dir, 'keep-live-distribution')
+  const settings = JSON.stringify({ realness: { plans: 'vault/Projects' } })
+  await mkdir(join(starter, '.pi/bin/plans'), { recursive: true })
+  await writeFile(join(starter, 'package.json'), settings)
+  await writeFile(join(starter, '.pi/bin/plans/suggest-links.js'), '// live')
+  await writeFile(
+    join(starter, '.pi/starter.json'),
+    JSON.stringify({
+      version: hash('starter'),
+      files: {
+        'package.json': hash(settings),
+        '.pi/bin/plans/suggest-links.js': hash('// live')
+      }
+    })
+  )
+  await mkdir(root, { recursive: true })
+  await recover(
+    url,
+    async () => issue_recovery_pass({ phone: mount_phone, id }, secret),
+    root,
+    { starter, keep_local: ['.pi/bin'] }
+  )
+  await assert.rejects(readFile(join(root, '.pi/bin/plans/suggest-links.js')), {
+    code: 'ENOENT'
+  })
 })
 
 it("a fresh actor reads the starter's settings: sessions land packed where package.json says", async () => {

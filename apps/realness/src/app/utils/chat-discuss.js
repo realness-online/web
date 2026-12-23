@@ -12,5 +12,5 @@ export const discuss_item = (title, link = '') => {
 
 /** Ask chat where a plan was left, from past sessions. */
 export const recall_item = (title, link = '') => {
-  chat_discuss.value = `Where did we leave "${title}"${link ? ` (${link})` : ''}? Search past sessions with remember, then name the next step.`
+  chat_discuss.value = `Where did we leave "${title}"${link ? ` (${link})` : ''}? Use remember with action where and path set to that plan, then say where it ended and the next step.`
 }

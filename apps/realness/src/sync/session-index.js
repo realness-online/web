@@ -423,6 +423,17 @@ export const session_index = ({ storage, owner }) => {
           turns: Number(row.turns)
         }))
     },
+    /** The last turns of one session, newest last. */
+    async last_turns(session_file, limit = 3) {
+      await start_full()
+      return db
+        .prepare(
+          `SELECT ts, text FROM turn WHERE session_file = ? ORDER BY ts DESC LIMIT ?`
+        )
+        .all(session_file, limit)
+        .map(row => ({ ts: String(row.ts), text: String(row.text) }))
+        .reverse()
+    },
     /** Decision-like turns from sessions touching a plan. */
     async decision_turns(patterns, words, limit = DECISION_LIMIT) {
       await start_full()

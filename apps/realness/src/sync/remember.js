@@ -4,6 +4,7 @@
  */
 import { posix } from 'node:path'
 import { dag, decisions } from '#root/src/dashboard/graph-text.js'
+import { plan_of } from '#root/src/dashboard/plans.js'
 import { session_index } from '#root/src/sync/session-index.js'
 
 const MINUTE_END = 16
@@ -209,6 +210,74 @@ const related_text = async (door, session, id) => {
   }
 }
 
+const WHERE_SESSIONS = 3
+const WHERE_TURN = 400
+
+/**
+ * k4: walk the graph from a plan to the newest sessions that touched it, read
+ * the last turns of the newest one, and name the plan's next step.
+ */
+const where_text = async ({ door, session, graphs, owner, id }) => {
+  const entries = await door.entries()
+  const found = find_plan(plans_from(entries), id)
+  if (!found) return { text: `No plan matches "${id}".`, details: { id } }
+  const { plan } = found
+  const entry = entries.find(candidate => candidate.path === plan.path)
+  const next = entry ? plan_of({ ...entry, changed: '' })?.next : null
+  const owner_key = `people/${owner}`
+  const { rows } = graphs
+    ? await graphs.query(
+        owner_key,
+        'MATCH (s:N {kind: "session"})-[:TOUCHED]->(p:N {kind: "plan"}) RETURN s.file, s.ts, p.id'
+      )
+    : { rows: [] }
+  const sessions = rows
+    .filter(([file, ts, plan_id]) => file && ts && plan_id === plan.id)
+    .map(([file, ts]) => ({
+      file: String(file).replace(`${owner_key}/`, ''),
+      ts: String(ts)
+    }))
+    .sort((a, b) => b.ts.localeCompare(a.ts))
+    .slice(0, WHERE_SESSIONS)
+  const [last] = sessions
+  const turns = last ? await session.last_turns(last.file) : []
+  const lines = [`${plan.title} (plan) ${plan.file}`]
+  lines.push(
+    last
+      ? `\nLast session: ${last.file} ${last.ts}`
+      : '\nNo session has touched this plan yet.'
+  )
+  if (turns.length)
+    lines.push(
+      `\nWhere it ended:\n${turns
+        .map(
+          turn =>
+            `- ${turn.ts.slice(0, MINUTE_END)} ${turn.text.slice(0, WHERE_TURN).replace(/\s+/g, ' ')}`
+        )
+        .join('\n')}`
+    )
+  if (sessions.length > 1)
+    lines.push(
+      `\nEarlier sessions:\n${sessions
+        .slice(1)
+        .map(entry => `- ${entry.file} ${entry.ts}`)
+        .join('\n')}`
+    )
+  lines.push(
+    next
+      ? `\nNext step: ${next.id} - ${next.goal}`
+      : '\nNext step: every node is done.'
+  )
+  return {
+    text: lines.join('\n'),
+    details: {
+      id: plan.id,
+      session: last?.file ?? null,
+      next: next?.id ?? null
+    }
+  }
+}
+
 const unwritten_text = async (door, session, id, limit) => {
   const plans = plans_from(await door.entries())
   const found = find_plan(plans, id)
@@ -263,9 +332,15 @@ const unwritten_text = async (door, session, id, limit) => {
 
 /**
  * One remember request for a signed-in person.
- * @param {{ storage: object, owner: string, door: ReturnType<typeof import('./vault.js').vault_door>, params: Record<string, any> }} options
+ * @param {{ storage: object, owner: string, door: ReturnType<typeof import('./vault.js').vault_door>, params: Record<string, any>, graphs?: { query: (owner_key: string, cypher: string, params?: object) => Promise<{ rows: any[][] }> } | null }} options
  */
-export const remember_answer = async ({ storage, owner, door, params }) => {
+export const remember_answer = async ({
+  storage,
+  owner,
+  door,
+  params,
+  graphs = null
+}) => {
   const action = String(params.action ?? 'search')
   const session = index_for(storage, owner)
   if (action === 'note') {
@@ -278,6 +353,11 @@ export const remember_answer = async ({ storage, owner, door, params }) => {
     const id = params.path ?? params.query?.trim()
     if (!id) throw new Error('path or query is required for action related')
     return related_text(door, session, id)
+  }
+  if (action === 'where') {
+    const id = params.path ?? params.query?.trim()
+    if (!id) throw new Error('path or query is required for action where')
+    return where_text({ door, session, graphs, owner, id })
   }
   if (action === 'unwritten') {
     const id = params.path ?? params.query?.trim()
