@@ -326,7 +326,7 @@ describe('chat with the real Durable browser bundle', () => {
     )
     expect(terminal.props('finding')).toBe(true)
     expect(terminal.props('actor')).toBe(null)
-    finish_startup(new Response('Warm-up unavailable', { status: 503 }))
+    finish_startup(new Response('Warm-up unavailable', { status: 500 }))
     await wait_for(() =>
       expect(terminal.props('problem')).toContain('Warm-up unavailable')
     )
