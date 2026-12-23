@@ -7,6 +7,7 @@
 - **Feeds on the dashboard** - Vault notes group by topic and site into feed cards.
 - **Suggested links** - The dashboard suggests plans that share sessions and notes; link or skip each pair.
 - **Remember asks sync** - Remember on the Mac asks the sync server, which answers from synced sessions, notes, and the graph. The local index database is gone.
+- **One seed build at a time** - The halo service and a release no longer build the actor seed at the same moment.
 - **Scout pacing** - A scout run reads three sources at a time and reports progress while it runs.
 
 ## v3.2.3 - 2026-12-22

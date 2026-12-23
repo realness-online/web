@@ -120,6 +120,33 @@ const sleep = ms =>
   new Promise(done => {
     setTimeout(done, ms)
   })
+const SEED_LOCK_POLL_MS = 1000
+
+/** @param {number} pid */
+const alive = pid => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
+}
+
+/**
+ * Take the seed build lock, or clear one whose process is gone.
+ * @param {string} path
+ */
+const take_lock = path => {
+  try {
+    write_file_sync(path, String(process.pid), { flag: 'wx' })
+    return true
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    const holder = Number(read_file_sync(path, 'utf8'))
+    if (!alive(holder)) rm_sync(path, { force: true })
+    return false
+  }
+}
 /** MemAvailable in bytes, or null where /proc/meminfo cannot be read. */
 const read_mem_available = () => {
   try {
@@ -580,7 +607,18 @@ export class ActorStore extends Store {
    * leaves the last good seed in service.
    * @param {{ rebuild?: boolean, keep?: boolean }} [options]
    */
-  async ensure_seed({ rebuild = false, keep = false } = {}) {
+  async ensure_seed(options = {}) {
+    const lock = `${this.seed_dir}.lock`
+    while (!take_lock(lock)) await sleep(SEED_LOCK_POLL_MS)
+    try {
+      return await this.ensure_seed_held(options)
+    } finally {
+      rm_sync(lock, { force: true })
+    }
+  }
+
+  /** @param {{ rebuild?: boolean, keep?: boolean }} [options] */
+  async ensure_seed_held({ rebuild = false, keep = false } = {}) {
     const status = this.seed_status()
     if (status.matches && !rebuild) return status
     if (rebuild && this.live_actors().length)

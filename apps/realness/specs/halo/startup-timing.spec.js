@@ -523,6 +523,27 @@ it('a failed seed build keeps serving the last good seed', async t => {
   await assert.rejects(ensure({ keep: true }), /pi did not echo/)
 })
 
+it('two seed builders at once build the seed once', async t => {
+  const store = fixture(t)
+  let built = false
+  let builds = 0
+  store.seed_status = () => ({
+    built,
+    matches: built,
+    mismatches: built ? [] : ['template'],
+    record: {}
+  })
+  store.build_seed = async () => {
+    builds += 1
+    await new Promise(done => setTimeout(done, 20))
+    built = true
+  }
+  const ensure = ActorStore.prototype.ensure_seed.bind(store)
+  await Promise.all([ensure(), ensure()])
+  assert.equal(builds, 1)
+  assert.equal(existsSync(`${store.seed_dir}.lock`), false)
+})
+
 it('a seed build that fails leaves the old seed files in place', async t => {
   const store = fixture(t)
   store.template = join(store.seed_dir, 'rootfs.ext4')
