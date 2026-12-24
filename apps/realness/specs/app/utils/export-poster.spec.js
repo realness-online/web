@@ -110,6 +110,28 @@ describe('@/utils/export-poster', () => {
     })
   })
 
+  it('drops Edges that are turned off and their flow animations', () => {
+    const ns = 'http://www.w3.org/2000/svg'
+    const source = make_svg()
+    const shown = document.createElementNS(ns, 'g')
+    shown.setAttribute('data-edges', '')
+    shown.setAttribute('data-shown', 'true')
+    const hidden = document.createElementNS(ns, 'g')
+    hidden.setAttribute('data-edges', '')
+    hidden.setAttribute('data-shown', 'false')
+    const flow = document.createElementNS(ns, 'animate')
+    flow.setAttribute('itemprop', 'edges')
+    source.append(shown, hidden, flow)
+
+    const result = build_download_svg(source)
+
+    expect(result.querySelectorAll('g[data-edges]')).toHaveLength(1)
+    expect(
+      result.querySelector('g[data-edges]').getAttribute('data-shown')
+    ).toBe('true')
+    expect(result.querySelector('animate[itemprop="edges"]')).toBeNull()
+  })
+
   describe('get_filename_for_poster', () => {
     it('includes creator name when load returns a person', async () => {
       const itemid = /** @type {import('@/types').Id} */ (

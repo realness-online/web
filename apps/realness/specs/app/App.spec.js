@@ -393,6 +393,7 @@ vi.mock('@/utils/preference', async () => {
     shadow: shadow_ref,
     stroke: stroke_ref,
     mosaic: mosaic_ref,
+    edges: ref(false),
     drama: drama_ref,
     drama_back: drama_back_ref,
     drama_front: drama_front_ref,

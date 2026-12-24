@@ -170,6 +170,11 @@ export const build_download_svg = svg_element => {
   vue_components.forEach(component => component.remove())
 
   svg_clone.querySelectorAll('g[data-grid-overlay]').forEach(el => el.remove())
+  svg_clone
+    .querySelectorAll(
+      'g[data-edges][data-shown="false"], animate[itemprop="edges"]'
+    )
+    .forEach(el => el.remove())
 
   svg_clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
 

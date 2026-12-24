@@ -3,6 +3,7 @@
   import AsGradients from '@/components/posters/as-gradients'
   import AsAnimation from '@/components/posters/as-animation'
   import AsMaskPen from '@/components/posters/as-mask-pen'
+  import AsEdges from '@/components/posters/as-edges'
   import { useIntersectionObserver as use_intersect } from '@vueuse/core'
   import {
     watchEffect as watch_effect,
@@ -40,6 +41,7 @@
     medium,
     bold,
     mosaic,
+    edges,
     boulders,
     rocks,
     gravel,
@@ -521,6 +523,34 @@
     geology_layers.filter(layer => layer_data.value[layer].visible)
   )
 
+  const edge_paints = computed(() => {
+    if (!valid_vector.value) return []
+    const at = as_fragment_id(valid_vector.value.id)
+    return [
+      'horizontal-medium',
+      'vertical-medium',
+      'horizontal-bold',
+      'vertical-bold'
+    ].map(name => `url(${at}-${name})`)
+  })
+
+  const edges_seen = ref(edges.value)
+  watch(edges, on => {
+    if (on) edges_seen.value = true
+  })
+
+  const edge_fragments = computed(() => {
+    if (!edges_seen.value || !(intersecting.value || props.pin)) return []
+    const layers = geology_layers.filter(
+      layer => vector.value?.cutouts?.[layer]
+    )
+    const ids = layers.map(layer =>
+      as_layer_id(/** @type {import('@/types').Id} */ (props.itemid), layer)
+    )
+    if (!ids.length || !ids.every(is_symbol_ready)) return []
+    return ids.map(id => as_fragment_id(id))
+  })
+
   /**
    * What the preferences asked for, whether or not it has drawn yet. The
    * build-up below is a reading of the press, so it follows the ask - the
@@ -696,6 +726,12 @@
         width="200%"
         height="200%"
         :style="lightbar_front_style" />
+      <as-edges
+        v-if="edge_fragments.length"
+        :itemid="itemid"
+        :fragments="edge_fragments"
+        :shown="edges"
+        :paints="edge_paints" />
       <as-mask-pen v-if="mask_pen_active && cutouts_mounted" :itemid="itemid" />
       <g
         data-grid-overlay

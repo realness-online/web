@@ -9,6 +9,7 @@
     watchEffect as watch_effect,
     inject,
     nextTick as next_tick,
+    shallowRef as shallow_ref,
     onMounted as mounted,
     onUnmounted as unmounted
   } from 'vue'
@@ -18,7 +19,8 @@
     stroke,
     animation_speed,
     animate as animate_pref,
-    morph as morph_pref
+    morph as morph_pref,
+    edges as edges_pref
   } from '@/utils/preference'
   import { as_key_times, breathing_order } from '@/utils/path-morph'
   import {
@@ -215,6 +217,169 @@
   const static_fill_opacity = '0.90'
   const static_stroke_width = '0.33'
 
+  const EDGE_FLOW_TIERS = [0, 1, 2, 3]
+  const EDGE_FLOW_SECONDS = 24
+
+  /**
+   * Each Edges tier flows only after its CSS draw-in ends - `as-edges`
+   * begins it then. A rebuilt timeline begins them at once.
+   */
+  const begin_edge_flows = () =>
+    timeline.value
+      ?.querySelectorAll('animate[itemprop="edges"]')
+      .forEach(flow => {
+        if (flow instanceof SVGAnimationElement) flow.beginElement()
+      })
+
+  const EASE_TWO = '0.42 0 1 1; 0 0 0.58 1'
+  const EASE_THREE = '0.42 0 1 1; 0.4 0 0.6 1; 0 0 0.58 1'
+  const EASE_FOUR = '0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1'
+
+  const STROKE_LAYERS = [
+    {
+      name: 'light',
+      opacity: '18',
+      width: ['18', '0.1;0.45'],
+      dash: ['18', '-24']
+    },
+    {
+      name: 'regular',
+      opacity: '30',
+      width: ['30', '0.66;0.1'],
+      dash: ['30', '-34']
+    },
+    {
+      name: 'medium',
+      opacity: '30',
+      width: ['30', '0.1;0.77;0.1'],
+      dash: ['30', '-44']
+    },
+    {
+      name: 'bold',
+      opacity: '18',
+      width: ['18', '0.1;0.66;0.1'],
+      dash: ['60', '-56']
+    }
+  ]
+
+  /**
+   * Chromium skips redrawing `<use>` copies when an `<animate href>` changes
+   * the original, but redraws them for an `<animate>` inside it. So the
+   * stroke leaves are teleported into the shadow symbol's paths.
+   * @type {import('vue').ShallowRef<Record<string, Element>>}
+   */
+  const stroke_targets = shallow_ref({})
+
+  const find_stroke_targets = () => {
+    /** @type {Record<string, Element>} */
+    const found = {}
+    const defs = props.svg
+      .closest?.('figure')
+      ?.querySelector('svg[data-poster-symbol-defs]')
+    if (!defs) return found
+    STROKE_LAYERS.forEach(({ name }) => {
+      const target = defs.querySelector(`[id="${fragment(name).slice(1)}"]`)
+      if (target) found[name] = target
+    })
+    return found
+  }
+
+  const refresh_stroke_targets = () => {
+    const found = find_stroke_targets()
+    const held = stroke_targets.value
+    const same = STROKE_LAYERS.every(({ name }) => found[name] === held[name])
+    if (!same) stroke_targets.value = found
+  }
+
+  /** @type {MutationObserver | null} */
+  let stroke_target_observer = null
+
+  const stroke_motion = computed(() =>
+    STROKE_LAYERS.filter(({ name }) => stroke_targets.value[name]).map(
+      ({ name, opacity, width, dash }) => {
+        const two_steps = width[1].split(';').length === 2
+        return {
+          name,
+          target: stroke_targets.value[name],
+          leaves: [
+            {
+              attribute: 'stroke-opacity',
+              dur: duration(Number(opacity)),
+              values: `${static_stroke_opacity};0.1;${static_stroke_opacity}`,
+              key_times: '0;0.5;1',
+              key_splines: EASE_TWO
+            },
+            {
+              attribute: 'stroke-width',
+              dur: duration(Number(width[0])),
+              values: `${static_stroke_width};${width[1]};${static_stroke_width}`,
+              key_times: two_steps ? '0;0.33;0.66;1' : '0;0.25;0.5;0.75;1',
+              key_splines: two_steps ? EASE_THREE : EASE_FOUR
+            },
+            {
+              attribute: 'stroke-dashoffset',
+              dur: duration(Number(dash[0])),
+              values: `0;${dash[1]};0`,
+              key_times: '0;0.5;1',
+              key_splines: EASE_TWO
+            }
+          ]
+        }
+      }
+    )
+  )
+
+  /**
+   * Each mosaic layer breathes its opacity around its resting value, added
+   * on top with `additive="sum"`. The larger the swing, the longer the
+   * cycle, so the boldest change comes least often. Each animates its own `<use>`, so Chromium redraws.
+   */
+  const GEOLOGY_BREATHS = [
+    { name: 'sediment', seconds: 18, swing: '0.005', phase: 1 },
+    { name: 'sand', seconds: 30, swing: '0.0075', phase: 1 },
+    { name: 'gravel', seconds: 30, swing: '0.01', phase: -1 },
+    { name: 'rocks', seconds: 60, swing: '0.0125', phase: 1 }
+  ]
+
+  /** @type {import('vue').ShallowRef<Record<string, Element>>} */
+  const geology_targets = shallow_ref({})
+
+  const refresh_geology_targets = () => {
+    /** @type {Record<string, Element>} */
+    const found = {}
+    GEOLOGY_BREATHS.forEach(({ name }) => {
+      const target = props.svg.querySelector?.(`use[itemprop="${name}"]`)
+      if (target) found[name] = target
+    })
+    const held = geology_targets.value
+    const same = GEOLOGY_BREATHS.every(({ name }) => found[name] === held[name])
+    if (!same) geology_targets.value = found
+  }
+
+  const geology_motion = computed(() =>
+    GEOLOGY_BREATHS.filter(({ name }) => geology_targets.value[name]).map(
+      ({ name, seconds, swing, phase }) => {
+        const peak = phase > 0 ? swing : `-${swing}`
+        return {
+          name,
+          target: geology_targets.value[name],
+          dur: duration(seconds),
+          values: `0;${peak};0`
+        }
+      }
+    )
+  )
+
+  const geology_leaves = () =>
+    Object.values(geology_targets.value).flatMap(target => [
+      ...target.querySelectorAll(':scope > animate[itemprop="geology"]')
+    ])
+
+  const stroke_leaves = () =>
+    Object.values(stroke_targets.value).flatMap(target => [
+      ...target.querySelectorAll(':scope > animate[itemprop="stroke"]')
+    ])
+
   const MAX_STEP_SIZE = 40
   const MAX_MOMENTUM_MULTIPLIER = 5
   const STEP_SIZE_SHIFT = 10
@@ -349,6 +514,7 @@
    * elements are rebuilt - fresh ones re-enter the shared timeline in phase.
    */
   const generation = ref(0)
+  watch(generation, () => next_tick(begin_edge_flows))
   let elements_ended = false
   /** Spliced single-shot legs walking capped animations home (see `settle_leaf`) */
   let settle_legs = []
@@ -389,6 +555,9 @@
   const smil_running = computed(
     () => animate_pref.value === true && watchable.value
   )
+  const strokes_running = computed(
+    () => stroke.value && (smil_running.value || winding_down.value)
+  )
 
   /**
    * Morph's geometry is ready, the reader is actually looking at it, and SMIL
@@ -422,7 +591,10 @@
 
     const leg = document.createElementNS(SVG_NS, 'animate')
     leg.setAttribute('itemprop', 'settle')
-    leg.setAttribute('href', leaf.getAttribute('href'))
+    const href = leaf.getAttribute('href')
+    if (href) leg.setAttribute('href', href)
+    const additive = leaf.getAttribute('additive')
+    if (additive) leg.setAttribute('additive', additive)
     leg.setAttribute('attributeName', leaf.getAttribute('attributeName'))
     leg.setAttribute('dur', `${WIND_DOWN_CAP}s`)
     leg.setAttribute('begin', 'indefinite')
@@ -455,11 +627,16 @@
    */
   const end_at_cycle_boundaries = root => {
     if (!root || typeof props.svg.getCurrentTime !== 'function') return 0
-    const now = props.svg.getCurrentTime()
     let longest = 0
-    root.querySelectorAll('animate[dur]').forEach(leaf => {
+    const leaves = [
+      ...root.querySelectorAll('animate[dur]'),
+      ...stroke_leaves(),
+      ...geology_leaves()
+    ]
+    leaves.forEach(leaf => {
       if (morph_group.value?.contains(leaf)) return
       if (typeof leaf.endElementAt !== 'function') return
+      const now = (leaf.ownerSVGElement ?? props.svg).getCurrentTime()
       const dur = parseFloat(leaf.getAttribute('dur'))
       if (!dur) return
       const remaining = dur - (now % dur)
@@ -653,11 +830,21 @@
     viewport_state?.add_listeners?.()
     window.addEventListener('keydown', handle_keydown)
     window.addEventListener('pageshow', handle_pageshow)
+    const figure = props.svg.closest?.('figure')
+    if (!figure) return
+    stroke_target_observer = new MutationObserver(() => {
+      refresh_stroke_targets()
+      refresh_geology_targets()
+    })
+    stroke_target_observer.observe(figure, { childList: true, subtree: true })
+    refresh_stroke_targets()
+    refresh_geology_targets()
   })
 
   unmounted(() => {
     window.removeEventListener('keydown', handle_keydown)
     window.removeEventListener('pageshow', handle_pageshow)
+    stroke_target_observer?.disconnect()
     if (wind_down_timer) clearTimeout(wind_down_timer)
     if (morph_wind_down_timer) clearTimeout(morph_wind_down_timer)
   })
@@ -682,117 +869,56 @@
         :keySplines="layer.key_splines" />
     </animate>
 
-    <animate v-if="stroke">
-      <animate
-        :href="fragment('light')"
-        attributeName="stroke-opacity"
-        repeatCount="indefinite"
-        :dur="duration(18)"
-        begin="0s"
-        :values="`${static_stroke_opacity};0.1;${static_stroke_opacity}`"
-        keyTimes="0;0.5;1"
-        keySplines="0.42 0 1 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('regular')"
-        attributeName="stroke-opacity"
-        repeatCount="indefinite"
-        :dur="duration(30)"
-        begin="0s"
-        :values="`${static_stroke_opacity};0.1;${static_stroke_opacity}`"
-        keyTimes="0;0.5;1"
-        keySplines="0.42 0 1 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('medium')"
-        attributeName="stroke-opacity"
-        repeatCount="indefinite"
-        :dur="duration(30)"
-        begin="0s"
-        :values="`${static_stroke_opacity};0.1;${static_stroke_opacity}`"
-        keyTimes="0;0.5;1"
-        keySplines="0.42 0 1 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('bold')"
-        attributeName="stroke-opacity"
-        repeatCount="indefinite"
-        :dur="duration(18)"
-        begin="0s"
-        :values="`${static_stroke_opacity};0.1;${static_stroke_opacity}`"
-        keyTimes="0;0.5;1"
-        keySplines="0.42 0 1 1; 0 0 0.58 1" />
+    <template v-if="strokes_running">
+      <Teleport
+        v-for="layer in stroke_motion"
+        :key="layer.name"
+        :to="layer.target">
+        <animate
+          v-for="leaf in layer.leaves"
+          :key="leaf.attribute"
+          itemprop="stroke"
+          :attributeName="leaf.attribute"
+          repeatCount="indefinite"
+          :dur="leaf.dur"
+          begin="0s"
+          :values="leaf.values"
+          :keyTimes="leaf.key_times"
+          :keySplines="leaf.key_splines" />
+      </Teleport>
+    </template>
 
-      <animate
-        :href="fragment('light')"
-        attributeName="stroke-width"
-        repeatCount="indefinite"
-        :dur="duration(18)"
-        begin="0s"
-        :values="`${static_stroke_width};0.1;0.45;${static_stroke_width}`"
-        keyTimes="0;0.33;0.66;1"
-        keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('regular')"
-        attributeName="stroke-width"
-        repeatCount="indefinite"
-        :dur="duration(30)"
-        begin="0s"
-        :values="`${static_stroke_width};0.66;0.1;${static_stroke_width}`"
-        keyTimes="0;0.33;0.66;1"
-        keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('medium')"
-        attributeName="stroke-width"
-        repeatCount="indefinite"
-        :dur="duration(30)"
-        begin="0s"
-        :values="`${static_stroke_width};0.1;0.77;0.1;${static_stroke_width}`"
-        keyTimes="0;0.25;0.5;0.75;1"
-        keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('bold')"
-        attributeName="stroke-width"
-        repeatCount="indefinite"
-        :dur="duration(18)"
-        begin="0s"
-        :values="`${static_stroke_width};0.1;0.66;0.1;${static_stroke_width}`"
-        keyTimes="0;0.25;0.5;0.75;1"
-        keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1" />
+    <template v-if="smil_running || winding_down">
+      <Teleport
+        v-for="layer in geology_motion"
+        :key="layer.name"
+        :to="layer.target">
+        <animate
+          itemprop="geology"
+          attributeName="opacity"
+          additive="sum"
+          repeatCount="indefinite"
+          :dur="layer.dur"
+          begin="0s"
+          :values="layer.values"
+          keyTimes="0;0.5;1"
+          calcMode="spline"
+          :keySplines="EASE_TWO" />
+      </Teleport>
+    </template>
 
+    <animate v-if="edges_pref">
       <animate
-        :href="fragment('light')"
+        v-for="tier in EDGE_FLOW_TIERS"
+        :key="tier"
+        itemprop="edges"
+        :href="fragment_pattern(`edges-${tier}`)"
         attributeName="stroke-dashoffset"
         repeatCount="indefinite"
-        :dur="duration(18)"
-        begin="0s"
-        values="0;-24;0"
-        keyTimes="0;0.5;1"
-        keySplines="0.42 0 1 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('regular')"
-        attributeName="stroke-dashoffset"
-        repeatCount="indefinite"
-        :dur="duration(30)"
-        begin="0s"
-        values="0;-34;0"
-        keyTimes="0;0.5;1"
-        keySplines="0.42 0 1 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('medium')"
-        attributeName="stroke-dashoffset"
-        repeatCount="indefinite"
-        :dur="duration(30)"
-        begin="0s"
-        values="0;-44;0"
-        keyTimes="0;0.5;1"
-        keySplines="0.42 0 1 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('bold')"
-        attributeName="stroke-dashoffset"
-        repeatCount="indefinite"
-        :dur="duration(60)"
-        begin="0s"
-        values="0;-56;0"
-        keyTimes="0;0.5;1"
-        keySplines="0.42 0 1 1; 0 0 0.58 1" />
+        :dur="duration(EDGE_FLOW_SECONDS)"
+        begin="indefinite"
+        values="0;-2"
+        calcMode="linear" />
     </animate>
 
     <animate id="default-animation">

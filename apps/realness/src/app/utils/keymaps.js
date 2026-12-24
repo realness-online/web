@@ -67,6 +67,7 @@ export const default_keymap = [
       D: 'pref::Cycle_Drama',
       f: 'pref::Toggle_Shadow',
       g: 'pref::Toggle_Mosaic',
+      e: 'pref::Toggle_Edges',
       q: 'pref::Toggle_View_3d',
       l: 'pref::Toggle_Morph',
 
@@ -117,6 +118,7 @@ export const default_keymap = [
       'pref::Toggle_Footer': 'Show/hide global footer',
       'pref::Toggle_Stroke': 'Stroke outline on posters',
       'pref::Toggle_Mosaic': 'Mosaic display on posters',
+      'pref::Toggle_Edges': 'Plotter layer on posters',
       'pref::Toggle_View_3d': '3D viewer',
       'pref::Toggle_Morph': 'Lava lamp layer flow',
       'pref::Toggle_Color_Cycle': 'Cycle logo colors (no default key)',
@@ -323,6 +325,7 @@ export const get_command_description = (command, keymap = default_keymap) => {
 /** @type {Record<string, string>} */
 export const preference_command = {
   mosaic: 'pref::Toggle_Mosaic',
+  edges: 'pref::Toggle_Edges',
   shadow: 'pref::Toggle_Shadow',
   stroke: 'pref::Toggle_Stroke',
   bold: 'pref::Toggle_Bold',
@@ -413,6 +416,7 @@ export const get_preference_cycle_hint = name =>
 /** @type {Record<string, string>} */
 const preference_hint = {
   mosaic: 'Tiles defining shape over shadow',
+  edges: 'Lines where tiles meet',
   shadow: 'Value layers, Light -> Bold',
   stroke: 'Outline shadow',
   bold: shadow_value_hint.bold,

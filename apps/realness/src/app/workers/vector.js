@@ -3,6 +3,7 @@ import { as_paths } from '@/potrace/index.js'
 import { rgba_to_hsla } from '@/utils/colors'
 import { normalize_set } from '@/utils/path-morph'
 import { optimize } from 'svgo/browser'
+import { close_edges } from '@/utils/close-edges'
 
 const RGBA_COMPONENTS = 4
 const PERCENTAGE_MAX = 100
@@ -231,6 +232,9 @@ export const route_message = async message => {
       break
     case 'normalize:morph':
       reply = normalize_morph(message)
+      break
+    case 'close:edges':
+      reply = { edges: close_edges(message.data.cells) }
       break
     default:
       console.warn('unknown route', route)

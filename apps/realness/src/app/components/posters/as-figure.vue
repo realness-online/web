@@ -33,6 +33,7 @@
   import {
     mosaic,
     view_3d,
+    edges,
     animate as animate_pref,
     enable_geology_layers
   } from '@/utils/preference'
@@ -436,7 +437,7 @@
     const mosaic_on = mosaic.value
     const vector_id = vector.value?.id
     if (!vector_id) return
-    if ((mosaic_on || view_3d.value) && cutouts_active.value) {
+    if ((mosaic_on || view_3d.value || edges.value) && cutouts_active.value) {
       await load_cutouts()
       return
     }
@@ -671,7 +672,7 @@
       v-if="shown && !use_dom_reference"
       :itemid="itemid"
       :vector="vector"
-      :show_cutout_symbols="cutouts_active && mosaic"
+      :show_cutout_symbols="cutouts_active && (mosaic || edges)"
       :shown="shown" />
     <label
       v-if="haptic_enabled"

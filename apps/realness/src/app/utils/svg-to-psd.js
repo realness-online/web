@@ -33,6 +33,7 @@ const strip_clone_noise = svg_clone => {
   svg_clone
     .querySelectorAll('[id^="lightbar"], rect[fill*="lightbar"]')
     .forEach(el => el.remove())
+  svg_clone.querySelectorAll('g[data-edges]').forEach(el => el.remove())
 }
 
 /**

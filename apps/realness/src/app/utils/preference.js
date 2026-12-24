@@ -29,6 +29,7 @@ export const drama_last = storage('drama_last', 'both')
 export const shadow = storage('shadow', true)
 export const stroke = storage('stroke', true)
 export const mosaic = storage('mosaic', true)
+export const edges = storage('edges', false)
 
 export const bold = storage('bold', true)
 export const medium = storage('medium', true)

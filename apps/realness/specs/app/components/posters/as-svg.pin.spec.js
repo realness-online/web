@@ -78,6 +78,7 @@ vi.mock('@/utils/preference', () => ({
   slice_alignment: mock_slice_alignment,
   aspect_ratio_mode: mock_aspect_ratio_mode,
   mosaic: mock_mosaic,
+  edges: { value: false },
   storytelling: mock_storytelling,
   drama_back: mock_drama_back,
   drama_front: mock_drama_front,

@@ -151,6 +151,25 @@ describe('@/utils/svg-to-psd', () => {
       expect(mock_merge_symbols).toHaveBeenCalled()
     })
 
+    it('keeps Edges out of every raster layer', async () => {
+      const poster = make_poster()
+      poster.appendChild(
+        create('g', { 'data-edges': '', 'data-shown': 'true' })
+      )
+      const seen = []
+      global.XMLSerializer = class {
+        serializeToString(node) {
+          seen.push(node.querySelector?.('g[data-edges]') ?? null)
+          return '<svg></svg>'
+        }
+      }
+
+      await extract_all_layers(poster, poster_id)
+
+      expect(seen.length).toBeGreaterThan(0)
+      expect(seen.every(edges => edges === null)).toBe(true)
+    })
+
     it('scales to the given width and keeps the aspect ratio', async () => {
       const poster = make_poster()
       let seen_width

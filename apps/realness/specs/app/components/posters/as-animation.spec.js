@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import as_animation from '@/components/posters/as-animation.vue'
-import { animate, morph } from '@/utils/preference'
+import { animate, morph, stroke } from '@/utils/preference'
 import { as_layer_id, as_query_id } from '@/utils/itemid'
 
 vi.mock('@/use/poster-morph', async import_original => {
@@ -54,6 +54,9 @@ const as_leaves = wrapper =>
 const attribute_name_of = animation =>
   animation.attributes('attributeName') ?? animation.attributes('attributename')
 
+const attribute_name_of_element = element =>
+  element.getAttribute('attributeName') ?? element.getAttribute('attributename')
+
 /** The real shadow path element morph's SMIL targets by id, for a given layer */
 const as_shadow_path = name => {
   const path = document.createElement('path')
@@ -71,9 +74,87 @@ describe('@/component/posters/as-animation.vue', () => {
   afterEach(() => {
     animate.value = false
     morph.value = false
+    stroke.value = false
+    document.body.innerHTML = ''
     vi.unstubAllGlobals()
     vi.useRealTimers()
     raf_callbacks.clear()
+  })
+
+  it('puts the stroke animations inside each shadow path, so Chromium redraws the <use> copies', async () => {
+    animate.value = true
+    stroke.value = true
+    const ns = 'http://www.w3.org/2000/svg'
+    const figure = document.createElement('figure')
+    const defs = document.createElementNS(ns, 'svg')
+    defs.setAttribute('data-poster-symbol-defs', '')
+    const names = ['light', 'regular', 'medium', 'bold']
+    const paths = names.map(name => {
+      const path = document.createElementNS(ns, 'path')
+      path.id = `${as_query_id(as_layer_id(poster_id, 'shadows'))}-${name}`
+      defs.append(path)
+      return path
+    })
+    const svg = as_svg()
+    figure.append(defs, svg)
+    document.body.append(figure)
+
+    const wrapper = mount(as_animation, {
+      props: { id: poster_id, svg, paused: false },
+      attachTo: svg
+    })
+    await nextTick()
+
+    paths.forEach(path => {
+      const inside = [...path.querySelectorAll(':scope > animate')].map(
+        attribute_name_of_element
+      )
+      expect(inside).toEqual([
+        'stroke-opacity',
+        'stroke-width',
+        'stroke-dashoffset'
+      ])
+    })
+    expect(
+      [...document.querySelectorAll('animate[href]')].filter(animation =>
+        attribute_name_of_element(animation).startsWith('stroke')
+      )
+    ).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('breathes each mosaic layer inside its own <use>, added onto its resting opacity', async () => {
+    animate.value = true
+    const ns = 'http://www.w3.org/2000/svg'
+    const figure = document.createElement('figure')
+    const svg = as_svg()
+    const names = ['sediment', 'sand', 'gravel', 'rocks']
+    const uses = names.map(name => {
+      const use = document.createElementNS(ns, 'use')
+      use.setAttribute('itemprop', name)
+      svg.append(use)
+      return use
+    })
+    figure.append(svg)
+    document.body.append(figure)
+
+    const wrapper = mount(as_animation, {
+      props: { id: poster_id, svg, paused: false, in_view: true },
+      attachTo: svg
+    })
+    await nextTick()
+
+    uses.forEach(use => {
+      const breath = use.querySelector(':scope > animate[itemprop="geology"]')
+      expect(attribute_name_of_element(breath)).toBe('opacity')
+      expect(breath.getAttribute('additive')).toBe('sum')
+      expect(breath.getAttribute('values').split(';').at(-1)).toBe('0')
+    })
+    const durations = uses.map(use =>
+      parseFloat(use.querySelector('animate').getAttribute('dur'))
+    )
+    expect(durations[0]).toBeLessThan(durations.at(-1))
+    wrapper.unmount()
   })
 
   it('starts every SMIL animation immediately (none left as begin="indefinite")', () => {

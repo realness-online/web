@@ -18,6 +18,7 @@ import {
   shadow,
   stroke,
   mosaic,
+  edges,
   drama,
   drama_back,
   drama_front,
@@ -195,6 +196,7 @@ export const use_global_keymap = ({ documentation, preferences }) => {
   })
 
   register_preference('pref::Toggle_Stroke', stroke)
+  register_preference('pref::Toggle_Edges', edges)
   register_preference('pref::Toggle_Animate', animate)
   register_preference('pref::Toggle_Morph', morph)
   register_preference('pref::Toggle_Info', info)

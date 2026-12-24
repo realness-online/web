@@ -204,6 +204,7 @@
     <article>
       <h3 id="preferences-mosaic">Mosaic</h3>
       <preference name="mosaic" />
+      <preference name="edges" label="Plotter layer" />
       <preference name="sediment" />
       <preference name="sand" />
       <preference name="gravel" />
