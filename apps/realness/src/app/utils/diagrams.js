@@ -54,6 +54,7 @@ export const mark_diagrams = container => {
     const pre = code.parentElement
     if (!pre) continue
     pre.className = 'mermaid'
+    pre.dataset.diagram = 'pending'
     pre.textContent = code.textContent
   }
 }

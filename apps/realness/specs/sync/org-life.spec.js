@@ -46,7 +46,8 @@ before(async () => {
 })
 
 after(async () => {
-  server.close()
+  server.closeAllConnections()
+  await new Promise(done => server.close(done))
   await rm(dir, { recursive: true, force: true })
 })
 

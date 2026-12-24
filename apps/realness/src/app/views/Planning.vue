@@ -601,7 +601,7 @@
 </script>
 
 <style lang="stylus">
-  pre.mermaid:not([data-diagram]) {
+  pre.mermaid:not([data-diagram='drawn']):not([data-diagram='failed']) {
     visibility: hidden;
   }
 

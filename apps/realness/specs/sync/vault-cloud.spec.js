@@ -374,4 +374,17 @@ it('m2: a member searches and reads org notes; a stranger sees none', async () =
     { headers: as(C) }
   )
   assert.equal(refused.status, 404)
+  const wrote = await call('PUT', 'orgs/+team/Resources/fresh.md', {
+    headers: as(A),
+    body: `---\nitemid: "/${A}/pages/42"\n---\n\n# Fresh note\n\nfresh pineapples\n`
+  })
+  assert.equal(wrote.status, 200)
+  const later = await call('GET', 'v1/vault/search?q=pineapples', {
+    headers: as(B)
+  })
+  assert.ok(
+    read_items(await later.text(), 'hit').some(
+      hit => hit.path === 'orgs/+team/Resources/fresh.md'
+    )
+  )
 })

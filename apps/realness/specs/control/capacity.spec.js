@@ -344,7 +344,7 @@ it('duration and interruption stop work but still clean known actors', async t =
   for (const interrupted of [false, true]) {
     const { api, state } = await host(t, { hang: true })
     const config = configuration(api)
-    config.duration_ms = 100
+    config.duration_ms = interrupted ? 60_000 : 100
     const controller = new AbortController()
     let samples = 0
     const { report } = await execute(config, {
@@ -356,7 +356,7 @@ it('duration and interruption stop work but still clean known actors', async t =
       }
     })
     assert.equal(report.complete, false)
-    assert.equal(state.deleted.length, 2)
+    assert.deepEqual(state.deleted.toSorted(), state.created.toSorted())
     if (interrupted) assert.match(report.stop, /operator stop/)
   }
 })

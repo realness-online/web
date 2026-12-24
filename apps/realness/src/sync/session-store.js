@@ -11,6 +11,7 @@ const unescape = text =>
   text
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name])
+const own = text => Buffer.from(text).toString('utf8')
 const gzip_magic = Buffer.from('1f8b', 'hex')
 export const page_text = body =>
   (body.subarray(0, 2).equals(gzip_magic) ? gunzip_sync(body) : body).toString(
@@ -38,20 +39,20 @@ const CACHE_TAIL = `</main></body>
 
 /** The itemid of a session page, when it carries one. */
 export const session_itemid = html =>
-  html.match(SESSION_TAG)?.[0]?.match(/itemid="([^"]+)"/)?.[1] ?? ''
+  own(html.match(SESSION_TAG)?.[0]?.match(/itemid="([^"]+)"/)?.[1] ?? '')
 
 /** Plan-name tokens in one session page, with the time of each message. */
 export const session_hits = html =>
   [...html.matchAll(ARTICLE)].flatMap(match => {
-    const ts = match[1].match(TIMESTAMP)?.[1] ?? ''
+    const ts = own(match[1].match(TIMESTAMP)?.[1] ?? '')
     if (!ts || SKIPPED.test(match[1])) return []
     const content = [...match[1].matchAll(CONTENT)]
       .map(part => part[1] ?? part[2])
       .join('\n')
     const tokens = [
       ...new Set(
-        [...unescape(content).toLowerCase().matchAll(PLAN_TOKEN)].map(
-          hit => hit[0]
+        [...unescape(content).toLowerCase().matchAll(PLAN_TOKEN)].map(hit =>
+          own(hit[0])
         )
       )
     ]
@@ -134,7 +135,8 @@ const cache_for = (storage, owner) => {
   return by_owner.get(owner)
 }
 
-const SESSION_BATCH = 16
+const SESSION_BATCH = 2
+const CACHE_SAVE_EVERY = 64
 
 /** All session rows for one person, re-reading only changed pages. */
 export const session_rows = async ({ storage, owner, log }) => {
@@ -155,6 +157,7 @@ export const session_rows = async ({ storage, owner, log }) => {
     if (old && old.version === info.version && old.id) rows.set(name, old)
     else changed.push([name, info.version])
   }
+  let unsaved = 0
   for (let at = 0; at < changed.length; at += SESSION_BATCH) {
     const batch = changed.slice(at, at + SESSION_BATCH)
     // eslint-disable-next-line no-await-in-loop -- one batch in memory at a time
@@ -173,9 +176,15 @@ export const session_rows = async ({ storage, owner, log }) => {
       })
     )
     for (const [name, row] of found) rows.set(name, row)
+    unsaved += found.length
+    if (unsaved >= CACHE_SAVE_EVERY) {
+      // eslint-disable-next-line no-await-in-loop -- keeps partial progress after a restart
+      await cache.write(rows)
+      unsaved = 0
+    }
   }
   const fresh = !cached || (cache.loaded_from_storage() && changed.length > 0)
-  if (fresh) await cache.write(rows)
+  if (fresh || unsaved) await cache.write(rows)
   log?.(`dashboard sessions read: ${changed.length} of ${files.length}`)
   return rows
 }

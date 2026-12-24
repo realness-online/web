@@ -18,6 +18,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { append_handover, handover_receipt, read_handover } from './handover.js'
 import { as_skill_command, skill_names } from '../skill-alias/index.js'
+import { gap_ms, gap_note, idle_ms } from '../session-gap/index.js'
 
 const SOCKET = '/run/realness/pi-chat.sock'
 const CHAT_PROMPT = '/usr/local/share/realness-chat.md'
@@ -417,15 +418,36 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
       }
       active = socket
       failure = null
+      const entries = ctx.sessionManager?.getBranch?.() ?? []
+      const idle = idle_ms(entries)
+      const stale = idle !== null && idle >= gap_ms(ctx.model)
       const begin = () => {
         starting = true
-        try {
-          pi.sendUserMessage(content, options)
-        } catch (error) {
+        const refused = error => {
           active = null
           starting = false
           fail(error instanceof Error ? error.message : 'Pi refused the message')
         }
+        if (!stale) {
+          try {
+            pi.sendUserMessage(content, options)
+          } catch (error) {
+            refused(error)
+          }
+          return
+        }
+        const file = ctx.sessionManager?.getSessionFile?.() ?? null
+        const note = gap_note(entries, file)
+        ctx
+          .newSession({
+            parentSession: file,
+            withSession: async fresh => {
+              await fresh.sendMessage({ customType: 'session-gap', content: note, display: true })
+              broadcast({ type: 'history', messages: [] })
+              await fresh.sendUserMessage(content, options)
+            }
+          })
+          .catch(refused)
       }
       if (!target) return begin()
       loading = true

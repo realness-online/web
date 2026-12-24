@@ -62,6 +62,7 @@ it('reads a fenced Mermaid block into a drawable one', () => {
   mark_diagrams(page)
   const pre = page.querySelector('pre')
   expect(pre?.className).toBe('mermaid')
+  expect(pre?.dataset.diagram).toBe('pending')
   expect(pre?.textContent).toBe('flowchart LR')
 })
 

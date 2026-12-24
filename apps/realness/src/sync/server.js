@@ -1119,15 +1119,12 @@ const warm_list = async (storage, log) => {
  * @param {number} limit
  * @returns {Promise<{ path: string, title: string, text: string }[]>}
  */
-const org_hits = async (storage, phone, q, limit) => {
+const org_hits = async (storage, phone, q, limit, org_doors) => {
   if (!q.trim() || !phone) return []
   const orgs = await orgs_of(storage, phone)
   const lists = await Promise.all(
     orgs.map(async name => {
-      const door = vault_door({
-        source: org_source(storage, name),
-        owner: null
-      })
+      const door = org_doors.for(name)
       if (!door) return []
       const hits = await door.search(q, limit)
       const kept = await Promise.all(
@@ -1149,14 +1146,14 @@ const org_hits = async (storage, phone, q, limit) => {
  * vlt1: `v1/vault/search?q=&limit=` ranks notes; `v1/vault/note?path=` reads
  * one. Anything else, or a note that is not there, is a 404.
  * @param {ReturnType<typeof import('./vault.js').vault_door>} vault
- * @param {{ storage: SyncStorage, owner?: string }} context
+ * @param {{ storage: SyncStorage, owner?: string, org_doors: ReturnType<typeof org_vault_doors> }} context
  * @param {string} path
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
  */
 const answer_vault = async (
   vault,
-  { storage, owner },
+  { storage, owner, org_doors },
   path,
   request,
   response
@@ -1169,7 +1166,7 @@ const answer_vault = async (
     const limit = Number(query.get('limit') ?? LIMIT_DEFAULT)
     const [own, orgs] = await Promise.all([
       vault.search(q, limit),
-      org_hits(storage, owner ?? '', q, limit)
+      org_hits(storage, owner ?? '', q, limit, org_doors)
     ])
     const merged = []
     for (
@@ -1219,10 +1216,11 @@ const answer_vault = async (
 /**
  * A reader's own vault: its pages, or a stream of its changes. Signed out
  * opens only the plans shared with everyone.
- * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, events: import('./vault-events.js').VaultEvents, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, graph: ReturnType<typeof plan_graph>, commons_plans: () => Promise<import('./vault-plans.js').PlanSummary[]>, who: Caller | null, path: string, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, door_own?: boolean, log?: (line: string) => void }} call
+ * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, org_doors: ReturnType<typeof org_vault_doors>, events: import('./vault-events.js').VaultEvents, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, graph: ReturnType<typeof plan_graph>, commons_plans: () => Promise<import('./vault-plans.js').PlanSummary[]>, who: Caller | null, path: string, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, door_own?: boolean, log?: (line: string) => void }} call
  */
 const answer_own_vault = async ({
   door_for,
+  org_doors,
   events,
   storage,
   rights,
@@ -1384,7 +1382,14 @@ const answer_own_vault = async ({
     if (!plan) throw new Status(HTTP.NOT_FOUND)
     response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
     response.end(plans_html([plan]))
-  } else await answer_vault(door, { storage, owner }, path, request, response)
+  } else
+    await answer_vault(
+      door,
+      { storage, owner, org_doors },
+      path,
+      request,
+      response
+    )
 }
 
 /**
@@ -1742,13 +1747,24 @@ const hold_write = async ({ storage, request, action, path, owner, who }) => {
 /**
  * Read, list, write, or delete one stored file, after can() allows it. An
  * anonymous read gets a cache header the CDN may keep.
- * @param {{ storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, admins: { has: (phone: string) => Promise<boolean> }, keep: ReturnType<typeof keeper>, events: ReturnType<typeof vault_events>, found: ReturnType<typeof folder_index>, door_for: ReturnType<typeof vault_doors>, on_hold: (owner: string) => void, graph?: ReturnType<typeof plan_graph> }} sync
+ * @param {{ storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, admins: { has: (phone: string) => Promise<boolean> }, keep: ReturnType<typeof keeper>, events: ReturnType<typeof vault_events>, found: ReturnType<typeof folder_index>, door_for: ReturnType<typeof vault_doors>, org_doors: ReturnType<typeof org_vault_doors>, on_hold: (owner: string) => void, graph?: ReturnType<typeof plan_graph> }} sync
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
  * @param {{ path: string, action: string, caller: Caller | null }} call caller is null when anonymous
  */
 const answer_record = async (
-  { storage, rights, admins, keep, events, door_for, on_hold, found, graph },
+  {
+    storage,
+    rights,
+    admins,
+    keep,
+    events,
+    door_for,
+    org_doors,
+    on_hold,
+    found,
+    graph
+  },
   request,
   response,
   { path, action, caller }
@@ -1833,6 +1849,7 @@ const answer_record = async (
     .catch(error => console.error('folder index', path, error))
   graph?.touch(path)
   response.end()
+  org_doors.changed(path)
   if (!is_vault_note(path)) return
   events.send(path)
   door_for(owner)?.changed()
@@ -1861,6 +1878,35 @@ const vault_doors = (storage, vault) => {
         })
       )
     return doors.get(phone)
+  }
+}
+
+/**
+ * One cached vault door for each org's notes, so a search reads each org index
+ * once until an org file changes.
+ * @param {SyncStorage} storage
+ */
+const org_vault_doors = storage => {
+  const doors = new Map()
+  const open = name => {
+    if (!doors.has(name))
+      doors.set(
+        name,
+        vault_door({ source: org_source(storage, name), owner: null })
+      )
+    return doors.get(name)
+  }
+  return {
+    for: open,
+    /** @param {string} path a stored path, as orgs/+name/Projects/a.md */
+    changed(path) {
+      const name = /^orgs\/(\+[^/]+)\//.exec(path)?.[1]
+      if (name) doors.get(name)?.changed()
+    },
+    /** @param {string} name */
+    drop(name) {
+      doors.delete(name)
+    }
   }
 }
 
@@ -2195,6 +2241,7 @@ const make_dispatch =
     admins,
     graph,
     door_for,
+    org_doors,
     found,
     vault,
     events,
@@ -2253,7 +2300,11 @@ const make_dispatch =
       const caller = await who_is(request)
       const owner = owner_of(caller)
       const who = { ...owner, admin: await admins.has(owner.phone) }
-      await answer_org_call({ request, response, org_call, who, storage })
+      try {
+        await answer_org_call({ request, response, org_call, who, storage })
+      } finally {
+        org_doors.drop(org_call.name)
+      }
       return caller
     }
     if (route === 'POST v1/git-token') {
@@ -2305,6 +2356,7 @@ const make_dispatch =
       const who = await who_is(request)
       await answer_own_vault({
         door_for,
+        org_doors,
         events,
         commons_plans,
         storage,
@@ -2341,6 +2393,7 @@ const make_dispatch =
         keep,
         events,
         door_for,
+        org_doors,
         on_hold,
         found,
         graph
@@ -2407,6 +2460,7 @@ export const sync_service = ({
   const alert_call = alert_caller(alert_token)
   const fenced = fence_reader(storage)
   const [door_for, found] = [vault_doors(storage, vault), folder_index(storage)]
+  const org_doors = org_vault_doors(storage)
   const commons_plans = held_commons(storage, rights, commons_ms)
   const graph = plan_graph({ storage, rights, log })
   on_graph(graph)
@@ -2443,6 +2497,7 @@ export const sync_service = ({
     admins,
     graph,
     door_for,
+    org_doors,
     found,
     vault,
     events,

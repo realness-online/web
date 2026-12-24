@@ -52,6 +52,19 @@ function fake_pi() {
     }
   }
   pi.entries = []
+  pi.notes = []
+  pi.renewals = []
+  pi.session_file = '/sessions/old.jsonl'
+  const fresh = {
+    get sessionManager() {
+      return pi.ctx.sessionManager
+    },
+    sendMessage: async message => pi.notes.push(message),
+    sendUserMessage: async (message, options) => {
+      pi.sent.push(message)
+      pi.options.push(options)
+    }
+  }
   pi.ctx = {
     model: MODELS[0],
     isIdle: () => pi.idle,
@@ -66,19 +79,22 @@ function fake_pi() {
     },
     sessionManager: {
       getBranch: () => pi.entries,
+      getSessionFile: () => pi.session_file,
       appendMessage: message => pi.entries.push({ type: 'message', message }),
       appendCustomEntry: (customType, data) => pi.entries.push({ type: 'custom', customType, data })
-    }
+    },
+    newSession: options => pi.command_ctx.newSession(options)
   }
   pi.command_ctx = {
     ...pi.ctx,
     newSession: async (options = {}) => {
       pi.calls.push(['new'])
+      pi.renewals.push(options)
       if (pi.cancel_new) return { cancelled: true }
       pi.entries = []
       await options.setup?.(pi.ctx.sessionManager)
       pi.emit('session_start')
-      await options.withSession?.(pi.ctx)
+      await options.withSession?.(fresh)
       return { cancelled: false }
     }
   }
@@ -191,6 +207,54 @@ test('a chat message runs in the same Pi and streams back', async () => {
     pi.emit('agent_settled')
   })
   assert.deepEqual(replies, [{ type: 'delta', text: 'Hel' }, { type: 'delta', text: 'lo' }, { type: 'done' }])
+  close()
+})
+
+test('a chat message after an idle hour opens a new session with a pointer note', async () => {
+  const { pi, path, close } = setup()
+  pi.entries = [
+    {
+      type: 'message',
+      message: { role: 'user', content: 'remember cedar' },
+      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+    },
+    {
+      type: 'message',
+      message: { role: 'assistant', content: [{ type: 'text', text: 'cedar noted' }] },
+      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+    }
+  ]
+  const replies = await ask(path, JSON.stringify({ message: 'and the oak?' }), () => {
+    assert.deepEqual(pi.calls, [['new']])
+    assert.equal(pi.renewals[0].parentSession, '/sessions/old.jsonl')
+    assert.equal(pi.notes.length, 1)
+    assert.equal(pi.notes[0].customType, 'session-gap')
+    assert.match(pi.notes[0].content, /sessions\/old\.jsonl/)
+    assert.match(pi.notes[0].content, /remember cedar/)
+    assert.deepEqual(pi.sent, ['and the oak?'])
+    pi.emit('agent_start')
+    pi.emit('agent_settled')
+  })
+  assert.deepEqual(replies, [{ type: 'done' }])
+  close()
+})
+
+test('a chat message after a short pause stays in the same session', async () => {
+  const { pi, path, close } = setup()
+  pi.entries = [
+    {
+      type: 'message',
+      message: { role: 'user', content: 'hi' },
+      timestamp: new Date(Date.now() - 5 * 60 * 1000).toISOString()
+    }
+  ]
+  await ask(path, JSON.stringify({ message: 'still here' }), () => {
+    assert.deepEqual(pi.calls, [])
+    assert.equal(pi.notes.length, 0)
+    assert.deepEqual(pi.sent, ['still here'])
+    pi.emit('agent_start')
+    pi.emit('agent_settled')
+  })
   close()
 })
 
