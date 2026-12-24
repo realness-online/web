@@ -332,13 +332,14 @@
   /**
    * Each mosaic layer breathes its opacity around its resting value, added
    * on top with `additive="sum"`. The larger the swing, the longer the
-   * cycle, so the boldest change comes least often. Each animates its own `<use>`, so Chromium redraws.
+   * cycle, so the boldest change comes least often. Each layer rests for
+   * most of its cycle and lifts away only briefly. Each animates its own `<use>`, so Chromium redraws.
    */
   const GEOLOGY_BREATHS = [
     { name: 'sediment', seconds: 18, swing: '0.005', phase: 1 },
     { name: 'sand', seconds: 30, swing: '0.0075', phase: 1 },
     { name: 'gravel', seconds: 30, swing: '0.01', phase: -1 },
-    { name: 'rocks', seconds: 60, swing: '0.0125', phase: 1 }
+    { name: 'rocks', seconds: 60, swing: '0.01', phase: 1 }
   ]
 
   /** @type {import('vue').ShallowRef<Record<string, Element>>} */
@@ -364,7 +365,7 @@
           name,
           target: geology_targets.value[name],
           dur: duration(seconds),
-          values: `0;${peak};0`
+          values: `0;0;${peak};0;0`
         }
       }
     )
@@ -901,9 +902,9 @@
           :dur="layer.dur"
           begin="0s"
           :values="layer.values"
-          keyTimes="0;0.5;1"
+          keyTimes="0;0.35;0.5;0.65;1"
           calcMode="spline"
-          :keySplines="EASE_TWO" />
+          :keySplines="EASE_FOUR" />
       </Teleport>
     </template>
 
