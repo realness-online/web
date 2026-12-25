@@ -101,6 +101,11 @@
       type: Boolean,
       default: false
     },
+    /** The poster has been centered and is still on screen; Edges and strokes wait for it. */
+    attending: {
+      type: Boolean,
+      default: true
+    },
     tabable: {
       type: Boolean,
       default: false
@@ -540,7 +545,8 @@
   })
 
   const edge_fragments = computed(() => {
-    if (!edges_seen.value || !(intersecting.value || props.pin)) return []
+    if (!edges_seen.value) return []
+    if (!((intersecting.value && props.attending) || props.pin)) return []
     const layers = geology_layers.filter(
       layer => vector.value?.cutouts?.[layer]
     )
@@ -771,6 +777,7 @@
       :id="itemid"
       :vector="vector"
       :in_view="in_view"
+      :attending="attending"
       :paused="paused || as_avatar" />
   </svg>
 </template>

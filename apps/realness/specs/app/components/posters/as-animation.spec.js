@@ -123,6 +123,94 @@ describe('@/component/posters/as-animation.vue', () => {
     wrapper.unmount()
   })
 
+  it('holds the strokes in place before the poster is centered, so starting them adds nothing', async () => {
+    animate.value = true
+    stroke.value = true
+    const ns = 'http://www.w3.org/2000/svg'
+    const figure = document.createElement('figure')
+    const defs = document.createElementNS(ns, 'svg')
+    defs.setAttribute('data-poster-symbol-defs', '')
+    const path = document.createElementNS(ns, 'path')
+    path.id = `${as_query_id(as_layer_id(poster_id, 'shadows'))}-medium`
+    defs.append(path)
+    const svg = as_svg()
+    figure.append(defs, svg)
+    document.body.append(figure)
+
+    const wrapper = mount(as_animation, {
+      props: { id: poster_id, svg, paused: false, attending: false },
+      attachTo: svg
+    })
+    await nextTick()
+    expect(path.querySelectorAll(':scope > animate')).toHaveLength(3)
+
+    await wrapper.setProps({ attending: true })
+    await nextTick()
+    expect(path.querySelectorAll(':scope > animate')).toHaveLength(3)
+    wrapper.unmount()
+  })
+
+  it('starts the strokes on their own resting value once the poster is centered', async () => {
+    animate.value = true
+    stroke.value = true
+    const ns = 'http://www.w3.org/2000/svg'
+    const figure = document.createElement('figure')
+    const defs = document.createElementNS(ns, 'svg')
+    defs.setAttribute('data-poster-symbol-defs', '')
+    const path = document.createElementNS(ns, 'path')
+    path.id = `${as_query_id(as_layer_id(poster_id, 'shadows'))}-medium`
+    defs.append(path)
+    const svg = as_svg()
+    figure.append(defs, svg)
+    document.body.append(figure)
+    const begun = vi.fn()
+    const observer = new MutationObserver(() =>
+      path.querySelectorAll(':scope > animate').forEach(leaf => {
+        leaf.beginElement ??= begun
+      })
+    )
+    observer.observe(path, { childList: true })
+
+    const wrapper = mount(as_animation, {
+      props: { id: poster_id, svg, paused: false, attending: false },
+      attachTo: svg
+    })
+    await flushPromises()
+    expect(begun).not.toHaveBeenCalled()
+    await wrapper.setProps({ attending: true })
+    await flushPromises()
+
+    const leaves = [...path.querySelectorAll(':scope > animate')]
+    leaves.forEach(leaf =>
+      expect(leaf.getAttribute('begin')).toBe('indefinite')
+    )
+    expect(begun).toHaveBeenCalledTimes(leaves.length)
+    observer.disconnect()
+    wrapper.unmount()
+  })
+
+  it('restarts the clock at zero after a wind-down, so nothing opens mid-cycle', async () => {
+    animate.value = true
+    const svg = as_svg()
+    const wrapper = mount(as_animation, {
+      props: { id: poster_id, svg, paused: false }
+    })
+    await nextTick()
+    as_leaves(wrapper)
+    use_fake_timers()
+
+    animate.value = false
+    await nextTick()
+    vi.runAllTimers()
+    await nextTick()
+    svg.setCurrentTime.mockClear()
+
+    animate.value = true
+    await nextTick()
+    expect(svg.setCurrentTime).toHaveBeenCalledWith(0)
+    wrapper.unmount()
+  })
+
   it('breathes each mosaic layer inside its own <use>, added onto its resting opacity', async () => {
     animate.value = true
     const ns = 'http://www.w3.org/2000/svg'

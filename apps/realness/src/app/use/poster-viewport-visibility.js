@@ -19,17 +19,22 @@ import {
 export const use_poster_viewport_visibility = (element_ref, options = {}) => {
   const intersecting = ref(false)
   const in_view = ref(false)
+  /** Turns on once the poster comes to the middle of the viewport, and stays on until it leaves the viewport. */
+  const attending = ref(false)
 
   const sync = () => {
     const el = to_value(element_ref)
     if (!el) {
       intersecting.value = false
       in_view.value = false
+      attending.value = false
       return
     }
     const measured = measure_visibility(el)
     intersecting.value = measured.intersecting
     in_view.value = measured.in_view
+    if (measured.centered) attending.value = true
+    else if (!measured.intersecting) attending.value = false
   }
 
   let raf = 0
@@ -45,8 +50,10 @@ export const use_poster_viewport_visibility = (element_ref, options = {}) => {
     element_ref,
     ([entry]) => {
       intersecting.value = entry.isIntersecting
-      if (!entry.isIntersecting) in_view.value = false
-      else sync()
+      if (!entry.isIntersecting) {
+        in_view.value = false
+        attending.value = false
+      } else sync()
     },
     { threshold: INTERSECTION_THRESHOLDS }
   )
@@ -76,5 +83,5 @@ export const use_poster_viewport_visibility = (element_ref, options = {}) => {
     }
   })
 
-  return { intersecting, in_view, sync }
+  return { intersecting, in_view, attending, sync }
 }

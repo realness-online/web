@@ -191,6 +191,7 @@
   const {
     intersecting: poster_intersecting,
     in_view: poster_in_view,
+    attending: poster_attending,
     sync: sync_poster_visibility
   } = use_poster_viewport_visibility(poster)
 
@@ -664,6 +665,7 @@
       :show_cutout_layers="cutouts_active && mosaic"
       :pin="props.pin"
       :paused="!poster_in_view || canvas_alive"
+      :attending="poster_attending"
       :behind_canvas="canvas_alive"
       :focusable="false"
       @show="on_show"

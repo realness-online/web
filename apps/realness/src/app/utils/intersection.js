@@ -1,6 +1,8 @@
 /** Sub-pixel slack for intersection ratio comparisons. */
 const RATIO_EPSILON = 0.001
 const INTERSECTION_STEPS = 100
+/** How far, as a share of the viewport, a poster's middle may sit above or below the viewport's middle and still count as centered. */
+const CENTER_SLACK = 0.1
 
 /** Fire on each 1% visibility change so scroll-in posters can reach fully visible. */
 export const INTERSECTION_THRESHOLDS = Array.from(
@@ -95,16 +97,22 @@ export const measure_visible_enough = element =>
 
 /**
  * @param {Element} element
- * @returns {{ intersecting: boolean, in_view: boolean }}
+ * @returns {{ intersecting: boolean, in_view: boolean, centered: boolean }}
  */
 export const measure_visibility = element => {
   if (!element?.getBoundingClientRect)
-    return { intersecting: false, in_view: false }
+    return { intersecting: false, in_view: false, centered: false }
   const element_rect = element.getBoundingClientRect()
   const root_rect = viewport_rect()
   const ratio = intersection_ratio(element_rect, root_rect)
   return {
     intersecting: ratio > 0,
-    in_view: is_ratio_visible_enough(ratio, element_rect, root_rect)
+    in_view: is_ratio_visible_enough(ratio, element_rect, root_rect),
+    centered:
+      ratio > 0 &&
+      Math.abs(
+        element_rect.top + element_rect.height / 2 - root_rect.height / 2
+      ) <=
+        root_rect.height * CENTER_SLACK
   }
 }

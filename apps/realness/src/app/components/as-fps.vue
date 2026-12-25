@@ -21,19 +21,15 @@
 
   const FPS_ACCEPTABLE = 24
   const FPS_LOW = 12
-  const FPS_SNAP_THRESHOLD = 59
-  const SMOOTH_ALPHA = 0.35
+  const SMOOTH_ALPHA = 0.2
 
-  const fps_raw = use_fps()
+  const fps_raw = use_fps({ every: 30 })
   const fps = ref(fps_raw.value)
 
   watch(
     fps_raw,
     raw => {
-      fps.value =
-        raw >= FPS_SNAP_THRESHOLD
-          ? raw
-          : SMOOTH_ALPHA * raw + (1 - SMOOTH_ALPHA) * fps.value
+      fps.value = SMOOTH_ALPHA * raw + (1 - SMOOTH_ALPHA) * fps.value
     },
     { immediate: true }
   )

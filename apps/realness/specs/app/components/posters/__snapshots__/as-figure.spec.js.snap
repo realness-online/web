@@ -7,6 +7,7 @@ exports[`@/component/posters/as-figure.vue > Renders > A new poster 1`] = `
   <!--v-if-->
   <as-svg-stub
     as_avatar="false"
+    attending="false"
     behind_canvas="false"
     focusable="false"
     itemid="/+14151234356/posters/1770000000000"
@@ -29,6 +30,7 @@ exports[`@/component/posters/as-figure.vue > Renders > A poster 1`] = `
   <!--v-if-->
   <as-svg-stub
     as_avatar="false"
+    attending="false"
     behind_canvas="false"
     focusable="false"
     itemid="/+14151234356/posters/1770000000000"

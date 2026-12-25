@@ -69,6 +69,10 @@
     in_view: {
       type: Boolean,
       default: false
+    },
+    attending: {
+      type: Boolean,
+      default: true
     }
   })
 
@@ -215,7 +219,7 @@
 
   const static_stroke_opacity = '0.90'
   const static_fill_opacity = '0.90'
-  const static_stroke_width = '0.33'
+  const static_stroke_width = '0.5'
 
   const EDGE_FLOW_TIERS = [0, 1, 2, 3]
   const EDGE_FLOW_SECONDS = 24
@@ -557,7 +561,10 @@
     () => animate_pref.value === true && watchable.value
   )
   const strokes_running = computed(
-    () => stroke.value && (smil_running.value || winding_down.value)
+    () =>
+      stroke.value &&
+      props.attending &&
+      (smil_running.value || winding_down.value)
   )
 
   /**
@@ -640,9 +647,10 @@
       const now = (leaf.ownerSVGElement ?? props.svg).getCurrentTime()
       const dur = parseFloat(leaf.getAttribute('dur'))
       if (!dur) return
-      const remaining = dur - (now % dur)
+      const elapsed = Math.max(0, now - started_at(leaf))
+      const remaining = dur - (elapsed % dur)
       if (remaining > WIND_DOWN_CAP) {
-        settle_leaf(leaf, now % dur)
+        settle_leaf(leaf, elapsed % dur)
         longest = Math.max(longest, WIND_DOWN_CAP)
         return
       }
@@ -730,6 +738,30 @@
     return longest
   }
 
+  /** @param {SVGAnimationElement} leaf */
+  const started_at = leaf => {
+    try {
+      return leaf.getStartTime()
+    } catch {
+      return 0
+    }
+  }
+
+  const begin_stroke_leaves = () =>
+    stroke_leaves().forEach(leaf => {
+      if (typeof leaf.beginElement === 'function') leaf.beginElement()
+    })
+
+  const end_stroke_leaves = () =>
+    stroke_leaves().forEach(leaf => {
+      if (typeof leaf.endElement === 'function') leaf.endElement()
+    })
+
+  watch(
+    () => strokes_running.value && stroke_motion.value.length,
+    running => next_tick(running ? begin_stroke_leaves : end_stroke_leaves)
+  )
+
   const cancel_wind_down = () => {
     if (wind_down_timer) clearTimeout(wind_down_timer)
     wind_down_timer = null
@@ -810,6 +842,7 @@
       if (elements_ended) {
         elements_ended = false
         generation.value += 1
+        props.svg.setCurrentTime(0)
       }
       cancel_wind_down()
       props.svg.unpauseAnimations()
@@ -869,25 +902,6 @@
         calcMode="spline"
         :keySplines="layer.key_splines" />
     </animate>
-
-    <template v-if="strokes_running">
-      <Teleport
-        v-for="layer in stroke_motion"
-        :key="layer.name"
-        :to="layer.target">
-        <animate
-          v-for="leaf in layer.leaves"
-          :key="leaf.attribute"
-          itemprop="stroke"
-          :attributeName="leaf.attribute"
-          repeatCount="indefinite"
-          :dur="leaf.dur"
-          begin="0s"
-          :values="leaf.values"
-          :keyTimes="leaf.key_times"
-          :keySplines="leaf.key_splines" />
-      </Teleport>
-    </template>
 
     <template v-if="smil_running || winding_down">
       <Teleport
@@ -1157,6 +1171,24 @@
         keySplines="0.42 0 1 1; 0 0 0.58 1" />
     </animate>
   </animate>
+  <template v-if="stroke">
+    <Teleport
+      v-for="layer in stroke_motion"
+      :key="layer.name"
+      :to="layer.target">
+      <animate
+        v-for="leaf in layer.leaves"
+        :key="leaf.attribute"
+        itemprop="stroke"
+        :attributeName="leaf.attribute"
+        repeatCount="indefinite"
+        :dur="leaf.dur"
+        begin="indefinite"
+        :values="leaf.values"
+        :keyTimes="leaf.key_times"
+        :keySplines="leaf.key_splines" />
+    </Teleport>
+  </template>
 </template>
 
 <style>

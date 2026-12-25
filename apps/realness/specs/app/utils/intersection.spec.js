@@ -90,15 +90,34 @@ describe('@/utils/intersection', () => {
 
     expect(measure_visibility(null)).toEqual({
       intersecting: false,
-      in_view: false
+      in_view: false,
+      centered: false
     })
     expect(measure_visibility(element(tall))).toEqual({
       intersecting: true,
-      in_view: true
+      in_view: true,
+      centered: false
     })
     expect(measure_visibility(element(offscreen))).toEqual({
       intersecting: false,
-      in_view: false
+      in_view: false,
+      centered: false
     })
+  })
+
+  it('measure_visibility calls a poster centered when its middle is near the middle of the viewport, top to bottom', () => {
+    vi.stubGlobal('innerWidth', 800)
+    vi.stubGlobal('innerHeight', 600)
+    /** @param {Partial<DOMRectReadOnly>} bounds */
+    const element = bounds => ({
+      getBoundingClientRect: () => rect(bounds)
+    })
+    const middle = { left: 200, right: 600, top: 150, bottom: 450 }
+    const low = { left: 200, right: 600, top: 290, bottom: 590 }
+    const left_column = { left: 0, right: 400, top: 150, bottom: 450 }
+
+    expect(measure_visibility(element(middle)).centered).toBe(true)
+    expect(measure_visibility(element(low)).centered).toBe(false)
+    expect(measure_visibility(element(left_column)).centered).toBe(true)
   })
 })
