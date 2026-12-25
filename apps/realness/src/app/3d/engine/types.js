@@ -140,6 +140,8 @@
  * @property {(value: boolean) => void} set_mosaic_visible
  * @property {(value: boolean) => void} set_shadow_visible
  * @property {(value: boolean) => void} set_stroke_visible
+ * @property {(value: boolean) => void} set_edges_visible
+ * @property {(edges: Element) => void} set_edges_source
  * @property {(value: number) => void} set_group_gap
  * @property {(value: number) => void} set_tilt_amount
  * @property {(value: number) => void} set_gyro_amount

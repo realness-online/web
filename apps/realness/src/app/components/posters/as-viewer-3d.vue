@@ -63,6 +63,8 @@
   /** @type {(() => void) | null} */
   let unregister_live_scene = null
   let mount_active = false
+  /** @type {MutationObserver | null} */
+  let edges_observer = null
 
   use_poster_scene_preferences(scene_ref)
 
@@ -95,10 +97,25 @@
       /** @type {Id} */ (props.itemid),
       scene_controller
     )
+
+    let edges_seen = ''
+    const follow_edges = () => {
+      const live = svg_el.querySelector('g[data-edges]')
+      const paths = live?.querySelectorAll('path[d]') ?? []
+      const seen = `${paths.length}:${paths[0]?.getAttribute('d')?.length ?? 0}`
+      if (!live || seen === edges_seen) return
+      edges_seen = seen
+      scene_controller.set_edges_source(live)
+    }
+    follow_edges()
+    edges_observer = new MutationObserver(follow_edges)
+    edges_observer.observe(svg_el, { childList: true, subtree: true })
   })
 
   before_unmount(() => {
     mount_active = false
+    edges_observer?.disconnect()
+    edges_observer = null
     unregister_live_scene?.()
     unregister_live_scene = null
     scene_ref.value = null

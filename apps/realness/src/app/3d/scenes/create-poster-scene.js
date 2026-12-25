@@ -5,6 +5,10 @@ import {
   parse_svg_layers_from_context
 } from '@/3d/utils/load-svg-layers.js'
 import { add_poster_mosaic_layers } from '@/3d/scenes/add-poster-mosaic-layers.js'
+import {
+  add_poster_edge_layers,
+  with_edge_flow
+} from '@/3d/scenes/add-poster-edge-layers.js'
 import { add_poster_scene_lights } from '@/3d/scenes/add-poster-scene-lights.js'
 import { add_poster_shadow_layers } from '@/3d/scenes/add-poster-shadow-layers.js'
 import { add_poster_stroke_layers } from '@/3d/scenes/add-poster-stroke-layers.js'
@@ -276,6 +280,15 @@ export const create_poster_scene = svg_string => {
     mosaic_layer_visible
   })
 
+  const edges = add_poster_edge_layers({
+    root,
+    poster_root: poster_svg.root,
+    width,
+    height,
+    scale,
+    is_moving: () => state.motion_enabled && !get_reduced_motion()
+  })
+
   const state = {
     mosaic_spread: INITIAL_MOSAIC_SPREAD,
     mosaic_opacity: INITIAL_MOSAIC_OPACITY,
@@ -398,8 +411,10 @@ export const create_poster_scene = svg_string => {
     on_resize({ height } = {}) {
       if (height) camera.canvas_height = height
     },
-    update,
+    update: with_edge_flow(update, edges),
     ...settings,
+    set_edges_visible: edges.set_visible,
+    set_edges_source: edges.set_source,
     async wait_for_textures() {
       await Promise.all([
         ...shadow_texture_promises,

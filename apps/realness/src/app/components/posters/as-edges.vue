@@ -24,8 +24,9 @@
 
   const WEAKEST = 0.15
   const TIERS = 4
-  const THICKEST = 2.9
+  const THICKEST = 2.25
   const TIER_MIDDLE = 0.5
+  const STRENGTH_CURVE = 0.6
 
   /** @param {number} strength */
   const tier_of = strength =>
@@ -69,7 +70,9 @@
       }
       const found = (
         await find_edges(cells_of(/** @type {string[]} */ (props.fragments)))
-      ).filter(edge => edge.strength >= WEAKEST)
+      )
+        .filter(edge => edge.strength >= WEAKEST)
+        .map(edge => ({ ...edge, strength: edge.strength ** STRENGTH_CURVE }))
       found_edges.set(key, found)
       if (key === props.fragments.join(' ')) edges.value = found
     },

@@ -10,6 +10,7 @@ vi.mock('@/utils/preference', () => ({
   mosaic: { value: true },
   shadow: { value: false },
   stroke: { value: true },
+  edges: { value: true },
   bold: { value: true },
   medium: { value: true },
   regular: { value: true },
@@ -42,6 +43,7 @@ describe('poster_scene_preferences', () => {
       set_mosaic_visible: vi.fn(),
       set_shadow_visible: vi.fn(),
       set_stroke_visible: vi.fn(),
+      set_edges_visible: vi.fn(),
       set_mosaic_spread: vi.fn(),
       set_mosaic_opacity: vi.fn(),
       set_shadow_spread: vi.fn(),
@@ -66,6 +68,7 @@ describe('poster_scene_preferences', () => {
     expect(scene.set_mosaic_visible).toHaveBeenCalledWith(true)
     expect(scene.set_shadow_visible).toHaveBeenCalledWith(false)
     expect(scene.set_stroke_visible).toHaveBeenCalledWith(true)
+    expect(scene.set_edges_visible).toHaveBeenCalledWith(true)
     expect(scene.set_motion_enabled).toHaveBeenCalledWith(true)
   })
 
@@ -77,6 +80,7 @@ describe('poster_scene_preferences', () => {
       set_mosaic_visible: vi.fn(),
       set_shadow_visible: vi.fn(),
       set_stroke_visible: vi.fn(),
+      set_edges_visible: vi.fn(),
       set_mosaic_spread: vi.fn(),
       set_mosaic_opacity: vi.fn(),
       set_shadow_spread: vi.fn(),
