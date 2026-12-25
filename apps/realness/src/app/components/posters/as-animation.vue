@@ -20,7 +20,8 @@
     animation_speed,
     animate as animate_pref,
     morph as morph_pref,
-    edges as edges_pref
+    edges as edges_pref,
+    shadow as shadow_pref
   } from '@/utils/preference'
   import { as_key_times, breathing_order } from '@/utils/path-morph'
   import {
@@ -937,33 +938,35 @@
     </animate>
 
     <animate id="default-animation">
-      <animate
-        :href="fragment('light')"
-        attributeName="fill-opacity"
-        repeatCount="indefinite"
-        :dur="duration(18)"
-        begin="0s"
-        :values="`${static_fill_opacity};0.75;${static_fill_opacity};0.21;${static_fill_opacity}`"
-        keyTimes="0;0.25;0.5;0.75;1"
-        keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('medium')"
-        attributeName="fill-opacity"
-        repeatCount="indefinite"
-        :dur="duration(18)"
-        begin="0s"
-        :values="`${static_fill_opacity};0.6;${static_fill_opacity};0.5;${static_fill_opacity}`"
-        keyTimes="0;0.25;0.5;0.75;1"
-        keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1" />
-      <animate
-        :href="fragment('bold')"
-        attributeName="fill-opacity"
-        repeatCount="indefinite"
-        :dur="duration(16)"
-        begin="0s"
-        :values="`${static_fill_opacity};0.75;${static_fill_opacity};0.6;0.8;${static_fill_opacity};`"
-        keyTimes="0;0.2;0.4;0.6;0.8;1"
-        keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1" />
+      <template v-if="shadow_pref">
+        <animate
+          :href="fragment('light')"
+          attributeName="fill-opacity"
+          repeatCount="indefinite"
+          :dur="duration(18)"
+          begin="0s"
+          :values="`${static_fill_opacity};0.75;${static_fill_opacity};0.21;${static_fill_opacity}`"
+          keyTimes="0;0.25;0.5;0.75;1"
+          keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1" />
+        <animate
+          :href="fragment('medium')"
+          attributeName="fill-opacity"
+          repeatCount="indefinite"
+          :dur="duration(18)"
+          begin="0s"
+          :values="`${static_fill_opacity};0.6;${static_fill_opacity};0.5;${static_fill_opacity}`"
+          keyTimes="0;0.25;0.5;0.75;1"
+          keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1" />
+        <animate
+          :href="fragment('bold')"
+          attributeName="fill-opacity"
+          repeatCount="indefinite"
+          :dur="duration(16)"
+          begin="0s"
+          :values="`${static_fill_opacity};0.75;${static_fill_opacity};0.6;0.8;${static_fill_opacity};`"
+          keyTimes="0;0.2;0.4;0.6;0.8;1"
+          keySplines="0.42 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0 0 0.58 1" />
+      </template>
 
       <animate
         :href="fragment_pattern('radial-background')"

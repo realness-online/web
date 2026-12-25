@@ -101,7 +101,7 @@
       type: Boolean,
       default: false
     },
-    /** The poster has been centered and is still on screen; Edges and strokes wait for it. */
+    /** The poster is fully in view; Edges and strokes run only then. */
     attending: {
       type: Boolean,
       default: true

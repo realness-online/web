@@ -19,7 +19,7 @@ import {
 export const use_poster_viewport_visibility = (element_ref, options = {}) => {
   const intersecting = ref(false)
   const in_view = ref(false)
-  /** Turns on once the poster comes to the middle of the viewport, and stays on until it leaves the viewport. */
+  /** On only while the poster is fully in view. */
   const attending = ref(false)
 
   const sync = () => {
@@ -33,8 +33,7 @@ export const use_poster_viewport_visibility = (element_ref, options = {}) => {
     const measured = measure_visibility(el)
     intersecting.value = measured.intersecting
     in_view.value = measured.in_view
-    if (measured.centered) attending.value = true
-    else if (!measured.intersecting) attending.value = false
+    attending.value = measured.full
   }
 
   let raf = 0

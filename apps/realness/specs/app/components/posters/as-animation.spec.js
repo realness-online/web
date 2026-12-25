@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import as_animation from '@/components/posters/as-animation.vue'
-import { animate, morph, stroke } from '@/utils/preference'
+import { animate, morph, stroke, shadow } from '@/utils/preference'
 import { as_layer_id, as_query_id } from '@/utils/itemid'
 
 vi.mock('@/use/poster-morph', async import_original => {
@@ -75,6 +75,7 @@ describe('@/component/posters/as-animation.vue', () => {
     animate.value = false
     morph.value = false
     stroke.value = false
+    shadow.value = true
     document.body.innerHTML = ''
     vi.unstubAllGlobals()
     vi.useRealTimers()
@@ -123,7 +124,7 @@ describe('@/component/posters/as-animation.vue', () => {
     wrapper.unmount()
   })
 
-  it('holds the strokes in place before the poster is centered, so starting them adds nothing', async () => {
+  it('holds the strokes in place before the poster is fully in view, so starting them adds nothing', async () => {
     animate.value = true
     stroke.value = true
     const ns = 'http://www.w3.org/2000/svg'
@@ -150,7 +151,7 @@ describe('@/component/posters/as-animation.vue', () => {
     wrapper.unmount()
   })
 
-  it('starts the strokes on their own resting value once the poster is centered', async () => {
+  it('starts the strokes on their own resting value once the poster is fully in view', async () => {
     animate.value = true
     stroke.value = true
     const ns = 'http://www.w3.org/2000/svg'
@@ -208,6 +209,19 @@ describe('@/component/posters/as-animation.vue', () => {
     animate.value = true
     await nextTick()
     expect(svg.setCurrentTime).toHaveBeenCalledWith(0)
+    wrapper.unmount()
+  })
+
+  it('leaves the shadow fills alone while shadow is off, so turning animation on shows no fills', () => {
+    shadow.value = false
+    const wrapper = mount(as_animation, {
+      props: { id: poster_id, svg: as_svg(), paused: false }
+    })
+    const fills = wrapper
+      .findAll('animate')
+      .filter(animation => attribute_name_of(animation) === 'fill-opacity')
+      .filter(animation => animation.attributes('href')?.includes('shadows'))
+    expect(fills).toHaveLength(0)
     wrapper.unmount()
   })
 

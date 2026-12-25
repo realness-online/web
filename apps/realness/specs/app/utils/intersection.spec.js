@@ -91,33 +91,48 @@ describe('@/utils/intersection', () => {
     expect(measure_visibility(null)).toEqual({
       intersecting: false,
       in_view: false,
-      centered: false
+      full: false
     })
     expect(measure_visibility(element(tall))).toEqual({
       intersecting: true,
       in_view: true,
-      centered: false
+      full: true
     })
     expect(measure_visibility(element(offscreen))).toEqual({
       intersecting: false,
       in_view: false,
-      centered: false
+      full: false
     })
   })
 
-  it('measure_visibility calls a poster centered when its middle is near the middle of the viewport, top to bottom', () => {
+  it('measure_visibility calls a poster full only when none of it is cut off', () => {
     vi.stubGlobal('innerWidth', 800)
     vi.stubGlobal('innerHeight', 600)
     /** @param {Partial<DOMRectReadOnly>} bounds */
     const element = bounds => ({
       getBoundingClientRect: () => rect(bounds)
     })
-    const middle = { left: 200, right: 600, top: 150, bottom: 450 }
-    const low = { left: 200, right: 600, top: 290, bottom: 590 }
-    const left_column = { left: 0, right: 400, top: 150, bottom: 450 }
+    const inside = {
+      left: 200,
+      right: 600,
+      top: 100,
+      bottom: 500,
+      y: 100,
+      height: 400
+    }
+    const cut_off = {
+      left: 200,
+      right: 600,
+      top: 300,
+      bottom: 700,
+      y: 300,
+      height: 400
+    }
 
-    expect(measure_visibility(element(middle)).centered).toBe(true)
-    expect(measure_visibility(element(low)).centered).toBe(false)
-    expect(measure_visibility(element(left_column)).centered).toBe(true)
+    expect(measure_visibility(element(inside)).full).toBe(true)
+    expect(measure_visibility(element(cut_off))).toMatchObject({
+      in_view: true,
+      full: false
+    })
   })
 })
