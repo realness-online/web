@@ -225,7 +225,7 @@ describe('@/component/posters/as-animation.vue', () => {
     wrapper.unmount()
   })
 
-  it('breathes each mosaic layer inside its own <use>, added onto its resting opacity', async () => {
+  it('leaves each mosaic layer still', async () => {
     animate.value = true
     const ns = 'http://www.w3.org/2000/svg'
     const figure = document.createElement('figure')
@@ -246,16 +246,7 @@ describe('@/component/posters/as-animation.vue', () => {
     })
     await nextTick()
 
-    uses.forEach(use => {
-      const breath = use.querySelector(':scope > animate[itemprop="geology"]')
-      expect(attribute_name_of_element(breath)).toBe('opacity')
-      expect(breath.getAttribute('additive')).toBe('sum')
-      expect(breath.getAttribute('values').split(';').at(-1)).toBe('0')
-    })
-    const durations = uses.map(use =>
-      parseFloat(use.querySelector('animate').getAttribute('dur'))
-    )
-    expect(durations[0]).toBeLessThan(durations.at(-1))
+    uses.forEach(use => expect(use.querySelector('animate')).toBeNull())
     wrapper.unmount()
   })
 

@@ -4,7 +4,6 @@ import {
   intersection_ratio,
   is_ratio_visible_enough,
   axis_visibility,
-  measure_visible_enough,
   measure_visibility
 } from '@/utils/intersection'
 
@@ -62,10 +61,6 @@ describe('@/utils/intersection', () => {
     expect(
       is_ratio_visible_enough(intersection_ratio(third, root), third, root)
     ).toBe(true)
-  })
-
-  it('measure_visible_enough returns false without an element', () => {
-    expect(measure_visible_enough(null)).toBe(false)
   })
 
   it('axis_visibility normalizes by what can fit in the root', () => {

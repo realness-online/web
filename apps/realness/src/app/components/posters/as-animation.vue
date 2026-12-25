@@ -334,53 +334,6 @@
     )
   )
 
-  /**
-   * Each mosaic layer breathes its opacity around its resting value, added
-   * on top with `additive="sum"`. The larger the swing, the longer the
-   * cycle, so the boldest change comes least often. Each layer rests for
-   * most of its cycle and lifts away only briefly. Each animates its own `<use>`, so Chromium redraws.
-   */
-  const GEOLOGY_BREATHS = [
-    { name: 'sediment', seconds: 18, swing: '0.005', phase: 1 },
-    { name: 'sand', seconds: 30, swing: '0.0075', phase: 1 },
-    { name: 'gravel', seconds: 30, swing: '0.01', phase: -1 },
-    { name: 'rocks', seconds: 60, swing: '0.01', phase: 1 }
-  ]
-
-  /** @type {import('vue').ShallowRef<Record<string, Element>>} */
-  const geology_targets = shallow_ref({})
-
-  const refresh_geology_targets = () => {
-    /** @type {Record<string, Element>} */
-    const found = {}
-    GEOLOGY_BREATHS.forEach(({ name }) => {
-      const target = props.svg.querySelector?.(`use[itemprop="${name}"]`)
-      if (target) found[name] = target
-    })
-    const held = geology_targets.value
-    const same = GEOLOGY_BREATHS.every(({ name }) => found[name] === held[name])
-    if (!same) geology_targets.value = found
-  }
-
-  const geology_motion = computed(() =>
-    GEOLOGY_BREATHS.filter(({ name }) => geology_targets.value[name]).map(
-      ({ name, seconds, swing, phase }) => {
-        const peak = phase > 0 ? swing : `-${swing}`
-        return {
-          name,
-          target: geology_targets.value[name],
-          dur: duration(seconds),
-          values: `0;0;${peak};0;0`
-        }
-      }
-    )
-  )
-
-  const geology_leaves = () =>
-    Object.values(geology_targets.value).flatMap(target => [
-      ...target.querySelectorAll(':scope > animate[itemprop="geology"]')
-    ])
-
   const stroke_leaves = () =>
     Object.values(stroke_targets.value).flatMap(target => [
       ...target.querySelectorAll(':scope > animate[itemprop="stroke"]')
@@ -639,8 +592,7 @@
     let longest = 0
     const leaves = [
       ...root.querySelectorAll('animate[dur]'),
-      ...stroke_leaves(),
-      ...geology_leaves()
+      ...stroke_leaves()
     ]
     leaves.forEach(leaf => {
       if (morph_group.value?.contains(leaf)) return
@@ -867,13 +819,9 @@
     window.addEventListener('pageshow', handle_pageshow)
     const figure = props.svg.closest?.('figure')
     if (!figure) return
-    stroke_target_observer = new MutationObserver(() => {
-      refresh_stroke_targets()
-      refresh_geology_targets()
-    })
+    stroke_target_observer = new MutationObserver(refresh_stroke_targets)
     stroke_target_observer.observe(figure, { childList: true, subtree: true })
     refresh_stroke_targets()
-    refresh_geology_targets()
   })
 
   unmounted(() => {
@@ -903,25 +851,6 @@
         calcMode="spline"
         :keySplines="layer.key_splines" />
     </animate>
-
-    <template v-if="smil_running || winding_down">
-      <Teleport
-        v-for="layer in geology_motion"
-        :key="layer.name"
-        :to="layer.target">
-        <animate
-          itemprop="geology"
-          attributeName="opacity"
-          additive="sum"
-          repeatCount="indefinite"
-          :dur="layer.dur"
-          begin="0s"
-          :values="layer.values"
-          keyTimes="0;0.35;0.5;0.65;1"
-          calcMode="spline"
-          :keySplines="EASE_FOUR" />
-      </Teleport>
-    </template>
 
     <animate v-if="edges_pref">
       <animate

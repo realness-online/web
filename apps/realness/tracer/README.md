@@ -1,32 +1,28 @@
-# Tracer WASM Module
+# Tracer
 
-This module provides vector tracing functionality via WebAssembly.
+The poster tracer, built to WebAssembly. It runs the
+[vtracer](https://github.com/visioncortex/vtracer) 1.0 mosaic: cells meet
+edge to edge, and each shared border is traced once.
 
-## Build Process
-
-1. Build WASM:
-
-```bash
-cd web/tracer
-wasm-pack build --target web
-```
-
-2. Build Workers:
+## Build
 
 ```bash
-cd web
+npm run build:wasm
 npm run build:workers
 ```
 
-The WASM files will be copied to `public/wasm/` during worker build.
+`build:wasm` writes the package to the output folder; `build:workers` copies
+`tracer_bg.wasm` to `public/wasm/`.
 
-## Development
+## Files
 
-- WASM source: `web/tracer/src/lib.rs`
-- Worker: `web/src/workers/tracer.js`
-- Build config: `web/workers.config.js`
+- Rust source: `tracer/src/color_image.rs`
+- Worker and settings: `src/app/workers/tracer.js`
+- Layer sorting: `src/app/utils/layer-by-size.js`
+- Build config: `workers.config.js`
 
-## Dependencies
+## Settings
 
-- `wasm-pack` for WASM compilation
-- `rollup-plugin-copy` for WASM file copying
+Speckle 13, color precision 8, gradient step 13, simplify 2, optimize 1,
+path precision 0. The worker sends one cell per tick; progress reads 40 after
+the colors are grouped, 50 after the cells are traced, then climbs to 100.

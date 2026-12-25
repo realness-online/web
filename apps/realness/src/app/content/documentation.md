@@ -183,7 +183,7 @@ A **laser printer** suits the film best: sharp vector edges, opaque color where 
 
 No AI. Classical computer vision, on your device, rather than machine learning or generative models. Realness doesn't do the hard part of tracing itself. It stands on two open-source projects that have spent years getting it right, and owes them the credit.
 
-- **[vtracer](https://github.com/visioncortex/vtracer)**, by the [visioncortex](https://www.visioncortex.org/) team, turns photo contrast into the **mosaic** cutouts. The five mosaic layers are vtracer's color-region tracing, tuned for the look Realness is after. It does the work that makes the stained-glass quality of a poster possible.
+- **[vtracer](https://github.com/visioncortex/vtracer)**, by the [visioncortex](https://www.visioncortex.org/) team, turns photo contrast into the **mosaic** cutouts. The five mosaic layers are vtracer's color-region tracing, tuned for the look Realness is after. It does the work that makes the stained-glass quality of a poster possible. Since vtracer 1.0 the cells meet edge to edge, like a seam-free mosaic, and each poster sorts them into layers by size.
 - **[potrace](http://potrace.sourceforge.net/)**, by Peter Selinger, is the starting point for the **shadow** layers. The tonal bands (Light, Regular, Medium, Bold) and the strokes along them began as potrace and have since been heavily rewritten. Turning a bitmap into clean, hand-inked curves is Selinger's foundation. What grew from it is its own thing. Realness is GPL-2.0 because potrace is; the [license](/license) has the required notices and source.
 
 Both are the real engine of a poster. Realness is the darkroom around them: capture, layering, color, and export.

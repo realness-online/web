@@ -9,6 +9,8 @@ import {
   make_cutout_path,
   clone_tracer_path,
   sort_cutouts_into_layers,
+  cutout_area,
+  layer_by_size,
   resize_to_blob,
   save_poster
 } from '@/use/vectorize'
@@ -1011,34 +1013,58 @@ describe('exported utilities', () => {
   })
 
   describe('sort_cutouts_into_layers', () => {
-    it('sorts cutouts by progress into correct layers', () => {
-      const cutout_50 = document.createElementNS(
+    /**
+     * @param {number} side
+     * @param {number} [x]
+     * @returns {SVGPathElement}
+     */
+    const square = (side, x = 0) => {
+      const path = document.createElementNS(
         'http://www.w3.org/2000/svg',
         'path'
       )
-      cutout_50.setAttribute('data-progress', '50')
-      const cutout_65 = document.createElementNS(
-        'http://www.w3.org/2000/svg',
-        'path'
-      )
-      cutout_65.setAttribute('data-progress', '65')
-      const cutout_75 = document.createElementNS(
-        'http://www.w3.org/2000/svg',
-        'path'
-      )
-      cutout_75.setAttribute('data-progress', '75')
+      path.setAttribute('d', `M${x} 0h${side}v${side}h-${side}z`)
+      return path
+    }
 
-      const vector = {
-        width: 100,
-        height: 100,
-        cutout: [cutout_50, cutout_65, cutout_75]
+    it('measures a cell by its area', () => {
+      expect(cutout_area(square(10))).toBe(100)
+    })
+
+    it('puts the largest cells in boulders and the smallest in sediment', () => {
+      const cells = [40, 10, 30, 50, 20].map(side => square(side))
+      const result = sort_cutouts_into_layers(
+        { width: 100, height: 100, cutout: cells },
+        '/user/posters/123'
+      )
+      const side = layer => cutout_area(result[layer].firstChild) ** 0.5
+      expect(side('sediment')).toBe(10)
+      expect(side('sand')).toBe(20)
+      expect(side('gravel')).toBe(30)
+      expect(side('rocks')).toBe(40)
+      expect(side('boulders')).toBe(50)
+    })
+
+    it('gives each layer an even share of the area', () => {
+      const cells = Array.from({ length: 50 }, (_, i) => square(i + 1, i))
+      const layers = layer_by_size(cells)
+      const total = (50 * 51 * 101) / 6
+      for (const layer of Object.values(layers)) {
+        const area = layer.reduce((sum, cell) => sum + cutout_area(cell), 0)
+        expect(Math.abs(area - total / 5)).toBeLessThan(50 * 50)
       }
+      expect(layers.boulders.length).toBeLessThan(layers.sediment.length)
+    })
 
-      const result = sort_cutouts_into_layers(vector, '/user/posters/123')
-
-      expect(result.sediment.tagName).toBe('symbol')
-      expect(result.sand.tagName).toBe('symbol')
-      expect(result.gravel.tagName).toBe('symbol')
+    it('lets one giant cell fill boulders alone', () => {
+      const giant = square(1000)
+      giant.setAttribute('d', `M0 0${'h1'.repeat(400)}v1000h-1000z`)
+      const layers = layer_by_size([
+        giant,
+        ...Array.from({ length: 8 }, (_, i) => square(i + 1, i))
+      ])
+      expect(layers.boulders).toEqual([giant])
+      expect(layers.sediment.length).toBeGreaterThan(0)
     })
 
     it('keeps one cutout as a single element and folds the deepest layer in', () => {
@@ -1046,7 +1072,6 @@ describe('exported utilities', () => {
         'http://www.w3.org/2000/svg',
         'path'
       )
-      only.setAttribute('data-progress', '95')
 
       const single = sort_cutouts_into_layers(
         { width: 10, height: 10, cutout: only },

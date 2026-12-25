@@ -100,10 +100,6 @@ export const axis_visibility = (visible_span, element_span, root_span) => {
   return visible_span / fit
 }
 
-/** True when enough of the element is visible to treat it as being watched. */
-export const measure_visible_enough = element =>
-  measure_visibility(element).in_view
-
 /**
  * @param {Element} element
  * @returns {{ intersecting: boolean, in_view: boolean, full: boolean }}

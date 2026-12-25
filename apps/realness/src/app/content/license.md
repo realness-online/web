@@ -21,10 +21,9 @@ by Peter Selinger, derived from
 [node-potrace](https://github.com/tooolbox/node-potrace)
 by mattmc. Both remain GPL-2.0.
 
-Mosaic layers use [visioncortex](https://github.com/visioncortex/visioncortex)
-by Chris Tsang, the library behind
-[vtracer](https://github.com/visioncortex/vtracer). Copyright (c) 2024 TSANG,
-Hao Fung. Licensed under MIT.
+Mosaic layers use [vtracer](https://github.com/visioncortex/vtracer) 1.0
+and [visioncortex](https://github.com/visioncortex/visioncortex) by Chris
+Tsang. Copyright (c) 2024 TSANG, Hao Fung. Licensed under MIT.
 
 The Realness name and logos are trademarks of Scott Fryxell and are not
 licensed under the GPL.

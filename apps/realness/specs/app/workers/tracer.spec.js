@@ -127,6 +127,30 @@ describe('tracer worker', () => {
       expect(mock_converter.init).toHaveBeenCalledWith(valid_image_data)
     })
 
+    it('asks for the mosaic at speckle 13', async () => {
+      const { ColorImageConverter } = await import('@/wasm/tracer.js')
+      tracer.make_trace({
+        data: {
+          image_data: {
+            width: 1,
+            height: 1,
+            data: new Uint8ClampedArray(4)
+          }
+        }
+      })
+      const params = JSON.parse(
+        vi.mocked(ColorImageConverter.new_with_string).mock.calls.at(-1)[0]
+      )
+      expect(params).toEqual({
+        filter_speckle: 13,
+        color_precision: 8,
+        layer_difference: 13,
+        simplify: 2,
+        optimize: 1,
+        path_precision: 0
+      })
+    })
+
     it('frees a previous live converter before allocating a new one', () => {
       const valid_image_data = {
         width: 100,

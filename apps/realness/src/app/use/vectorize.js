@@ -22,6 +22,7 @@ import { IMAGE } from '@/utils/numbers'
 import { as_query_id, as_layer_id, as_created_at } from '@/utils/itemid'
 import { as_directory_id } from '@/persistence/Directory'
 import { get_item } from '@/utils/item'
+import { LAYERS, layer_by_size } from '@/utils/layer-by-size'
 
 import * as Queue from '@/persistence/Queue'
 import { Poster, Cutout, Shadow } from '@/persistence/Storage'
@@ -228,47 +229,36 @@ export const resize_to_blob = async file => {
 }
 
 /**
- * Sort cutout elements into geology layers based on progress
+ * Sort cutout elements into geology layers by size
  * @param {Object} vector
  * @param {Id} id
  * @returns {Cutout_Layers} Cutouts organized by geology layer
  */
-export const sort_cutouts_into_layers = (vector, id) => {
-  /** @type {{sediment: Element[], sand: Element[], gravel: Element[], rocks: Element[], boulders: Element[]}} */
-  const cutouts = {
-    sediment: [],
-    sand: [],
-    gravel: [],
-    rocks: [],
-    boulders: []
-  }
+export { cutout_area, layer_by_size } from '@/utils/layer-by-size'
 
+export const sort_cutouts_into_layers = (vector, id) => {
   let cutout_list
   if (Array.isArray(vector.cutout)) cutout_list = vector.cutout
   else if (vector.cutout !== null && vector.cutout !== undefined)
     cutout_list = [vector.cutout]
   else cutout_list = []
-  cutout_list.forEach(cutout => {
-    if (!(cutout instanceof Element)) return
+  const elements = cutout_list.filter(cutout => cutout instanceof Element)
+  elements.forEach(cutout => {
     cutout.removeAttribute('itemprop')
     cutout.removeAttribute('tabindex')
-    const progress_val = parseInt(cutout.getAttribute('data-progress') || '0')
-
-    if (progress_val < 60) cutouts.sediment.push(cutout)
-    else if (progress_val < 70) cutouts.sand.push(cutout)
-    else if (progress_val < 80) cutouts.gravel.push(cutout)
-    else if (progress_val < 90) cutouts.rocks.push(cutout)
-    else cutouts.boulders.push(cutout)
   })
+  const layers = layer_by_size(elements)
+  /** @type {Record<string, Element>} */
+  const cutouts = {}
 
-  Object.keys(cutouts).forEach(layer => {
-    if (cutouts[layer].length > 0) {
+  LAYERS.forEach(layer => {
+    if (layers[layer].length > 0) {
       const symbol = document.createElementNS(
         'http://www.w3.org/2000/svg',
         'symbol'
       )
       symbol.setAttribute('viewBox', `0 0 ${vector.width} ${vector.height}`)
-      cutouts[layer].forEach(cutout => symbol.appendChild(cutout))
+      layers[layer].forEach(cutout => symbol.appendChild(cutout))
 
       const layer_id = as_layer_id(id, layer)
       symbol.setAttribute('id', as_query_id(layer_id))
@@ -277,7 +267,7 @@ export const sort_cutouts_into_layers = (vector, id) => {
       symbol.setAttribute('itemtype', 'https://realness.online/cutouts')
 
       cutouts[layer] = symbol
-    } else delete cutouts[layer]
+    }
   })
 
   return /** @type {Cutout_Layers} */ (/** @type {unknown} */ (cutouts))

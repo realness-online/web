@@ -7,31 +7,22 @@ let converter
 let is_processing = false
 let generation = 0
 
-const DEGREES_IN_CIRCLE = 180
-const CORNER_DEG = 30
-const SPLICE_DEG = 5
 const CHUNK_ITER = 10
 
-const deg2rad = deg => (deg / DEGREES_IN_CIRCLE) * Math.PI
+const PARAMS = {
+  filter_speckle: 13,
+  color_precision: 8,
+  layer_difference: 13,
+  simplify: 2,
+  optimize: 1,
+  path_precision: 0
+}
 
 const init_tracer = async () => {
   await init_tracer_wasm({ module_or_path: '/wasm/tracer_bg.wasm' })
   init_panic_hook()
 
-  const params = {
-    mode: 'polygon',
-    hierarchical: 'cutout',
-    corner_threshold: deg2rad(CORNER_DEG),
-    length_threshold: 61,
-    max_iterations: 10,
-    splice_threshold: deg2rad(SPLICE_DEG),
-    filter_speckle: 54,
-    color_precision: 0,
-    layer_difference: 13,
-    path_precision: 3
-  }
-
-  converter = ColorImageConverter.new_with_string(JSON.stringify(params))
+  converter = ColorImageConverter.new_with_string(JSON.stringify(PARAMS))
 }
 
 export const make_trace = message => {
@@ -54,20 +45,7 @@ export const make_trace = message => {
       `Invalid image data size: ${image_data.data.length} !== ${image_data.width * image_data.height * BYTES_PER_PIXEL}`
     )
 
-  const params = {
-    mode: 'polygon',
-    hierarchical: 'cutout',
-    corner_threshold: deg2rad(CORNER_DEG),
-    length_threshold: 61,
-    max_iterations: 10,
-    splice_threshold: deg2rad(SPLICE_DEG),
-    filter_speckle: 54,
-    color_precision: 0,
-    layer_difference: 13,
-    path_precision: 3
-  }
-
-  converter = ColorImageConverter.new_with_string(JSON.stringify(params))
+  converter = ColorImageConverter.new_with_string(JSON.stringify(PARAMS))
   converter.init(image_data)
 
   is_processing = true
