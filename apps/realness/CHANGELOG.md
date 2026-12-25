@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.2.5 - 2026-12-25
+
 - **Seam-free mosaic** - The poster tracer runs on vtracer 1.0. Cells meet edge to edge, a poster traces about 1.6 times faster with a third of the cells, and each layer holds an equal share of the poster's area, largest cells at the bottom.
 
 ## v3.2.4 - 2026-12-22
