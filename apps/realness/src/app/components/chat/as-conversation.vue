@@ -33,6 +33,10 @@
     const messages = props.chat.messages.value
     return expanded.value ? messages : messages.slice(-WINDOW)
   })
+  /** Each message's HTML, parsed when messages change, never on a key press. */
+  const html = computed(() =>
+    visible.value.map(message => message_html(message.text))
+  )
 
   const to_end = async () => {
     await next_tick()
@@ -222,7 +226,7 @@
         <summary>Thinking</summary>
         <p>{{ message.thinking }}</p>
       </details>
-      <section itemprop="text" v-html="message_html(message.text)" />
+      <section itemprop="text" v-html="html[index]" />
     </li>
   </ol>
   <form

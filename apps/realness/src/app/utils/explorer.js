@@ -32,6 +32,8 @@ import {
 } from './explorer-provider.js'
 
 const DB_NAME = 'realness-explorer'
+/** Quiet time that starts a new session, as in the terminal. */
+const GAP_MS = 3_600_000
 const BRANCH = 'realness.branch'
 const UPSTREAM = 'realness.upstream'
 /** This tab's name as a writer on every device. */
@@ -553,13 +555,51 @@ const owned = async work => {
   }
 }
 
+/**
+ * Start a new session when the last message is older than the gap. The old
+ * session stays in `vault/Sessions/`, where `remember` reads.
+ * @param {Explorer} session
+ * @param {number} [now]
+ */
+const start_fresh = async (
+  { pi, root, storage, database },
+  now = Date.now()
+) => {
+  const context = pi.BACKGROUND_CONTEXT
+  const last = (await pi.readTranscript(storage, context))
+    .map(message => message.timestamp)
+    .filter(time => typeof time === 'number')
+    .at(-1)
+  if (last === undefined || now - last < GAP_MS) return false
+  await root.reset(undefined, context)
+  await root.waitForIdle(context)
+  new_chat_session(database)
+  return true
+}
+
+/**
+ * True when the chat sat quiet past the gap and now starts a new session.
+ * @param {{ token: () => Promise<string>, user_id: string }} person
+ */
+export const fresh = person =>
+  owned(async () => {
+    const started = await start_fresh(
+      await explorer(person.token, person.user_id)
+    )
+    if (started) share()
+    return started
+  })
+
 /** @param {{ token: () => Promise<string>, user_id: string }} person */
 export const history = person => owned(() => read_history(person))
 
 /** @param {{ token: () => Promise<string>, user_id: string }} person */
 const read_history = async ({ token, user_id }) => {
-  const { pi, storage } = await explorer(token, user_id)
-  return to_lines(await read_log(storage, pi.BACKGROUND_CONTEXT))
+  const session = await explorer(token, user_id)
+  if (await start_fresh(session)) share()
+  return to_lines(
+    await read_log(session.storage, session.pi.BACKGROUND_CONTEXT)
+  )
 }
 
 /**

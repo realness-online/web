@@ -1,6 +1,7 @@
 import { current_user } from '@/utils/serverless'
 import {
   ask,
+  fresh,
   history as explorer_history,
   stop as stop_explorer,
   command as explorer_command,
@@ -31,6 +32,8 @@ const RECONNECT_MS = 2000
 /** A stream that keeps failing backs off, so a dead tab cannot poll forever. */
 const RECONNECT_MAX_MS = 60_000
 const GONE = 404
+/** A turn on screen: the person's message and the reply. */
+const TURN = 2
 const START_TIMEOUT_MS = 60_000
 const STARTUP_EVENT_LIMIT = 100
 const PI_NOT_READY = 'Pi is not running in the terminal'
@@ -317,7 +320,9 @@ const explorer_turn = async ({
   draft.value = ''
   messages.value.push({ sender: 'Realness', text: '' })
   const reply = messages.value.at(-1)
+  const person = { user_id: user.uid, token: () => user.getIdToken() }
   try {
+    if (await fresh(person)) messages.value = messages.value.slice(-TURN)
     const outcome = await ask({
       text: contextual_message(message, context),
       load,
@@ -449,7 +454,13 @@ const create_message_preparer =
     const page = get_context()
     const browser = in_browser()
     const load = note_load(page)
-    const context = browser ? await with_actors(page, current_user.value) : page
+    if (browser) working.value = true
+    const context = browser
+      ? await with_actors(page, current_user.value).catch(error => {
+          working.value = false
+          throw error
+        })
+      : page
     const sent_message = contextual_message(message, context)
     if (browser)
       return explorer_turn({

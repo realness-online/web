@@ -31,6 +31,7 @@ vi.mock('@/utils/serverless', () => ({
   me: { value: { name: 'Scott' } }
 }))
 vi.mock('@/utils/explorer', () => ({
+  fresh: vi.fn(async () => false),
   ask: vi.fn(),
   history: vi.fn(async () => []),
   stop: vi.fn(async () => {}),

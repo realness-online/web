@@ -2,8 +2,13 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import AsConversation from '@/components/chat/as-conversation.vue'
+import { message_html } from '@/utils/message-markdown'
 
 vi.mock('@/utils/chat-parts', () => ({ create_parts: () => () => {} }))
+vi.mock('@/utils/message-markdown', async real => {
+  const actual = await real()
+  return { ...actual, message_html: vi.fn(actual.message_html) }
+})
 
 const fake_chat = (overrides = {}) => ({
   messages: ref([]),
@@ -240,5 +245,21 @@ describe('conversation input', () => {
     expect(send).not.toHaveBeenCalled()
     await box.trigger('keydown', { key: 'Enter' })
     expect(send).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('typing', () => {
+  it('parses no message again on a key press', async () => {
+    const chat = fake_chat({
+      messages: ref([
+        { sender: 'You', text: 'hi' },
+        { sender: 'Realness', text: 'hello' }
+      ])
+    })
+    const wrapper = mount(AsConversation, { props: { chat } })
+    message_html.mockClear()
+    await wrapper.get('textarea').setValue('a')
+    await wrapper.get('textarea').setValue('ab')
+    expect(message_html).not.toHaveBeenCalled()
   })
 })

@@ -7,13 +7,14 @@ import {
 } from 'vite-plus/test'
 import { ref } from 'vue'
 import { use_chat } from '@/use/chat'
-import { ask, history, stop, command } from '@/utils/explorer'
+import { ask, fresh, history, stop, command } from '@/utils/explorer'
 import { send_chat, watch_chat } from '@/utils/chat'
 
 vi.mock('@/utils/serverless', () => ({
   current_user: { value: { uid: 'person-1', getIdToken: async () => 'bearer' } }
 }))
 vi.mock('@/utils/explorer', () => ({
+  fresh: vi.fn(async () => false),
   ask: vi.fn(),
   history: vi.fn(async () => []),
   stop: vi.fn(async () => {}),
@@ -82,6 +83,30 @@ describe('browser chat during actor startup', () => {
     expect(chat.draft.value).toBe('')
     await chat.stop()
     expect(stop).toHaveBeenCalled()
+  })
+
+  it('shows working the moment a message is sent', async () => {
+    ask.mockResolvedValueOnce({ text: 'Hello' })
+    const chat = use_chat(ref(null))
+    chat.draft.value = 'Hi'
+    const sending = chat.send()
+    expect(chat.working.value).toBe(true)
+    await sending
+    await chat.stop()
+  })
+
+  it('clears the old conversation when the chat starts a new session', async () => {
+    fresh.mockResolvedValueOnce(true)
+    ask.mockResolvedValueOnce({ text: 'Hello' })
+    const chat = use_chat(ref(null))
+    chat.messages.value = [{ sender: 'You', text: 'old' }]
+    chat.draft.value = 'Hi'
+    await chat.send()
+    expect(chat.messages.value.map(message => message.text)).toEqual([
+      'Hi',
+      'Hello'
+    ])
+    await chat.stop()
   })
 
   it('sends a draft once when Enter and blur both fire before it clears', async () => {

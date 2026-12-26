@@ -25,6 +25,7 @@ import { wide } from '@/use/home-view'
 import { ask } from '@/utils/explorer'
 
 vi.mock('@/utils/explorer', () => ({
+  fresh: vi.fn(async () => false),
   ask: vi.fn(async () => ({ text: 'Answer' })),
   history: vi.fn(async () => []),
   stop: vi.fn(async () => {}),
