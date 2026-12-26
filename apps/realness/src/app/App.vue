@@ -7,9 +7,6 @@
   const AsDialogDocumentation = define_async_component(
     () => import('@/components/as-dialog-documentation.vue')
   )
-  const AsNotificationPrompt = define_async_component(
-    () => import('@/components/profile/as-notification-prompt.vue')
-  )
   import WorkingBorder from '@/components/working-border.vue'
   import KeyPanel from '@/components/key-panel.vue'
   import SupportLayout from '@/components/support-layout'
@@ -370,7 +367,6 @@
   </footer>
 
   <as-dialog-documentation ref="documentation" />
-  <as-notification-prompt />
   <input
     ref="image_picker"
     v-vectorizer
