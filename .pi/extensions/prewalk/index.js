@@ -23,7 +23,7 @@
  * /prewalk off | on     - stop or resume routing this session
  */
 /** @typedef {import("@earendil-works/pi-coding-agent").ExtensionAPI} ExtensionAPI */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { plans_path } from '../../bin/lib/harness-settings.js'
 import { approved, nodes_in } from '../../bin/lib/plan-gates.js'
@@ -220,12 +220,40 @@ export const plan_of = (path, cwd, plans) => {
  * @param {string | string[]} plans
  */
 export const plan_named = (prompt, plans) => {
-  const match = /^(?:<skill name="projects"[\s\S]*?<\/skill>\n\n|\/(?:plan\w*|projects)\s+)(\S+)(.*)/s.exec(
-    prompt ?? ''
-  )
+  const match =
+    /^(?:<skill name="projects"[\s\S]*?<\/skill>\n\n|\/(?:plan\w*|projects|skill:projects)\s+)(\S+)(.*)/s.exec(
+      prompt ?? ''
+    )
   if (!match) return null
   return find_plan(match[1].replace(/\.md$/, '').replace(/\/$/, ''), plans, !!match[2].trim())
 }
+
+const LOAD = /\bload\s+(?:up\s+)?(?:the\s+|my\s+|this\s+|that\s+)?(?:([\w -]+?)\s+)?(?:project|plan)\b/i
+
+/**
+ * Whether a person asks to load a project, as in "load the project" or "load
+ * the blog plan". The name is the words before "project" or "plan", as a slug.
+ * @param {string | undefined} text
+ * @returns {{ name: string } | null}
+ */
+export const load_request = text => {
+  if (/^\s*[/<]/.test(text ?? '')) return null
+  const match = LOAD.exec(text ?? '')
+  if (!match) return null
+  return { name: (match[1] ?? '').trim().toLowerCase().replace(/\s+/g, '-') }
+}
+
+/**
+ * The plan changed last in the folders.
+ * @param {string[]} folders
+ */
+export const newest_plan = folders =>
+  folders
+    .filter(existsSync)
+    .flatMap(folder => readdirSync(folder).map(entry => find_plan(entry, folder, true)))
+    .filter(Boolean)
+    .map(file => ({ file, at: statSync(file).mtimeMs }))
+    .sort((a, b) => b.at - a.at)[0]?.file ?? null
 
 /**
  * The plan a name points to: `<name>/index.md` or `<name>.md` in a folder,
@@ -531,6 +559,24 @@ export default (
       }
     }
     if (remind) return { message: { customType: 'prewalk', display: false, content: remind } }
+  })
+
+  pi.on('input', (event, ctx) => {
+    const text = event.text ?? ''
+    const file = plan_named(text, folders()) ?? plan_named(text, parked_folders(plans))
+    if (file) {
+      named = true
+      bind(file, ctx)
+      return
+    }
+    const load = load_request(text)
+    if (!load) return
+    const active = plan && existsSync(plan) && plan_of(plan, root, folders()) ? plan : null
+    const target = (load.name && find_plan(load.name, folders())) || active || newest_plan(folders())
+    if (!target) return
+    named = true
+    bind(target, ctx)
+    return { action: 'transform', text: `/skill:projects ${basename(plan_name(target))}` }
   })
 
   pi.on('session_compact', () => {

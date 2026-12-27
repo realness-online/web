@@ -18,14 +18,14 @@ const plan = 'vault/Projects/harness-optimization/index.md'
 
 test('reading a plan before the projects skill is blocked', () => {
   const guard = start()
-  guard.say('load the plan')
+  guard.say('what is in the plan')
   assert.equal(guard.call('read', { path: plan })?.block, true)
   assert.equal(guard.call('edit', { path: 'orgs/+realness/Projects/x.md' })?.block, true)
 })
 
 test('reading the skill first lets the plan through', () => {
   const guard = start()
-  guard.say('load the plan')
+  guard.say('what is in the plan')
   assert.equal(
     guard.call('read', {
       path: join(harness_root(), '.pi/skills/projects/SKILL.md')
@@ -60,8 +60,16 @@ test('a message with no plan settles untouched', () => {
 
 test('an aborted run and extension input are left alone', () => {
   const guard = start()
-  guard.say('load the plan')
+  guard.say('what is in the plan')
   assert.equal(guard.settle('aborted'), undefined)
   guard.say('continue', 'extension')
   assert.equal(guard.settle()?.continue, true)
+})
+
+test('load words and /skill:projects count as loaded; prewalk turns them into the skill', () => {
+  for (const text of ['load the project', 'follow protocal. load the plan!!!', '/skill:projects blog']) {
+    const guard = start()
+    guard.say(text)
+    assert.equal(guard.call('read', { path: plan }), undefined, text)
+  }
 })

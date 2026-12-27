@@ -1,6 +1,8 @@
+import { load_request } from '../prewalk/index.js'
+
 const mentions = /\bplans?\b|^\s*\/projects\b/i
 const skill_path = /(^|\/)skills\/projects\/SKILL\.md$/
-const skill_text = /skills\/projects\/SKILL\.md|<skill name="projects"/
+const skill_text = /skills\/projects\/SKILL\.md|<skill name="projects"|^\s*\/skill:projects\b/
 const plan_path = /(^|\/)(vault|orgs\/\+[^/]+)\/Projects\/.+\.md$/
 
 export const REASON =
@@ -28,7 +30,7 @@ export default function (pi) {
   pi.on('input', event => {
     if (event.source === 'extension') return
     const text = event.text ?? ''
-    if (skill_text.test(text)) loaded = true
+    if (skill_text.test(text) || load_request(text)) loaded = true
     named = names_plan(text)
     nudged = false
   })

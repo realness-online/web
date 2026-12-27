@@ -775,3 +775,46 @@ test('behind_pace keeps Claude when its weekly meter trails the week', () => {
   assert.equal(behind_pace({ used: 0.47, reset }, now), false)
   assert.equal(behind_pace(null, now), false)
 })
+
+test('a queued /skill:projects <name> binds on input, which pi runs for queued messages', async () => {
+  const h = harness('queued')
+  h.seed({})
+  await h.planning('p')
+  const fresh = join(dir, 'queued', 'plans', 'thoughts-in-the-vault.md')
+  writeFileSync(fresh, plan_text({}))
+  await h.handlers.input({ text: '/skill:projects thoughts-in-the-vault', source: 'interactive' }, h.ctx)
+  assert.equal(h.statuses.plan, 'thoughts-in-the-vault')
+})
+
+test('"load the project" becomes the projects command for the newest active project, and binds it', async () => {
+  const h = harness('load-words')
+  h.seed({})
+  await h.planning('p')
+  const archived = join(dir, 'load-words', 'Archive', 'Projects', 'p.md')
+  mkdirSync(dirname(archived), { recursive: true })
+  renameSync(join(dir, 'load-words', 'plans', 'p.md'), archived)
+  writeFileSync(join(dir, 'load-words', 'plans', 'thoughts-in-the-vault.md'), plan_text({}))
+  const out = await h.handlers.input({ text: 'follow protocal. load the project!!!', source: 'interactive' }, h.ctx)
+  assert.deepEqual(out, { action: 'transform', text: '/skill:projects thoughts-in-the-vault' })
+  assert.equal(h.statuses.plan, 'thoughts-in-the-vault')
+})
+
+test('"load the plan" keeps the bound active project; "load the other plan" picks by name', async () => {
+  const h = harness('load-bound')
+  h.seed({})
+  await h.planning('p')
+  writeFileSync(join(dir, 'load-bound', 'plans', 'other.md'), plan_text({}))
+  assert.equal(
+    (await h.handlers.input({ text: 'load the plan', source: 'interactive' }, h.ctx)).text,
+    '/skill:projects p'
+  )
+  assert.equal(
+    (await h.handlers.input({ text: 'load the other plan', source: 'interactive' }, h.ctx)).text,
+    '/skill:projects other'
+  )
+  assert.equal(h.statuses.plan, 'other')
+  assert.equal(
+    await h.handlers.input({ text: 'how do I load the page faster', source: 'interactive' }, h.ctx),
+    undefined
+  )
+})
