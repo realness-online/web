@@ -81,6 +81,15 @@ it('s2: a cleaned session is left alone the next time', () => {
   assert.deepEqual(readFileSync(file), bytes)
 })
 
+it('h3: an author item path stays readable in a cleaned session', () => {
+  const root = mkdtempSync(join(tmpdir(), 'share-clean-'))
+  mkdir(join(root, 'apps/realness'), { recursive: true })
+  write(join(root, 'apps/realness/.env.production'), 'PRINTS_AUTHOR=/+16282281824\nGOOGLE_AUTH=auth-value-123456\n')
+  const secrets = known_secrets(root)
+  assert.equal(secrets.includes('/+16282281824'), false)
+  assert.equal(secrets.includes('auth-value-123456'), true)
+})
+
 it('s1: an ordinary .env value stays readable in a cleaned session', () => {
   const root = mkdtempSync(join(tmpdir(), 'share-clean-'))
   mkdir(join(root, 'apps/realness'), { recursive: true })

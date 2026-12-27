@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
-import { load_plan } from '@/utils/explorer'
+import { lazy_load, load_plan } from '@/utils/explorer'
 
 describe('explorer plan load', () => {
   it('c2: loads a plan folder, or fetches a single plan file, on the actor', async () => {
@@ -38,6 +38,21 @@ describe('explorer plan load', () => {
       {},
       {}
     )
+  })
+
+  it('d1: a deferred plan runs no command until the turn needs one', async () => {
+    const exec = vi.fn(async () => ({ ok: true, value: { exitCode: 0 } }))
+    const remote = lazy_load({ exec })
+    remote.defer('vault/Projects/foo')
+    expect(exec).not.toHaveBeenCalled()
+    await Promise.all([remote.exec('ls', {}, {}), remote.exec('pwd', {}, {})])
+    expect(exec.mock.calls.map(([command]) => command)).toEqual([
+      ['/usr/local/bin/realness', 'load', 'vault/Projects/foo'],
+      'ls',
+      'pwd'
+    ])
+    await remote.exec('date', {}, {})
+    expect(exec).toHaveBeenCalledTimes(4)
   })
 
   it('c2: a failed load stops the turn', async () => {

@@ -6,6 +6,7 @@ import {
   stop as stop_explorer,
   command as explorer_command,
   take_back as take_back_explorer,
+  take_fresh_note,
   watch_owner,
   follow
 } from '@/utils/explorer'
@@ -19,9 +20,8 @@ import {
 } from '@/utils/chat'
 import { chat_commands, parse_chat_command } from '@/utils/chat-commands'
 import { answer_page_request } from '@/utils/chat-page'
-import { with_actors } from '@/utils/room-actors'
 import { commands } from '@/utils/explorer-brief'
-import { computed, ref } from 'vue'
+import { computed, ref, watch as watch_ref } from 'vue'
 import {
   contextual_message,
   note_load,
@@ -180,7 +180,7 @@ const make_waiting = ({
 }
 
 /** Keep initial bridge readiness separate from failures after Pi has started. */
-const create_startup_status = (status, set_working, get_startup_id) => {
+const create_startup_status = (status, get_startup_id) => {
   const starting = ref(false)
   const events = ref(
     /** @type {import('../../harness/startup.js').StartupEvent[]} */ ([])
@@ -203,7 +203,6 @@ const create_startup_status = (status, set_working, get_startup_id) => {
   const set_starting = active => {
     if (starting.value === active) return
     starting.value = active
-    set_working(active)
   }
   return {
     starting,
@@ -305,26 +304,31 @@ const explorer_turn = async ({
   status,
   working,
   on_change,
-  context = null,
-  load = /** @type {string | null} */ (null)
+  context = /** @type {Record<string, unknown> | null} */ (null),
+  load = /** @type {string | null} */ (null),
+  shown = false
 }) => {
   const user = current_user.value
   if (!user) return null
-  working.value = true
-  status.value = ''
-  messages.value.push({
-    sender: 'You',
-    text: message,
-    ...(context ? { context } : {})
-  })
-  draft.value = ''
-  messages.value.push({ sender: 'Realness', text: '' })
+  if (!shown) {
+    working.value = true
+    status.value = ''
+    messages.value.push({
+      sender: 'You',
+      text: message,
+      ...(context ? { context } : {})
+    })
+    draft.value = ''
+    messages.value.push({ sender: 'Realness', text: '', thinking: '' })
+  }
   const reply = messages.value.at(-1)
   const person = { user_id: user.uid, token: () => user.getIdToken() }
   try {
     if (await fresh(person)) messages.value = messages.value.slice(-TURN)
+    const note = take_fresh_note()
+    const asked = note ? { ...context, gap: note } : context
     const outcome = await ask({
-      text: contextual_message(message, context),
+      text: contextual_message(message, asked),
       load,
       user_id: user.uid,
       token: () => user.getIdToken(),
@@ -346,6 +350,7 @@ const explorer_turn = async ({
     if (!draft.value) draft.value = message
     return null
   } finally {
+    if (!reply.thinking?.trim()) delete reply.thinking
     working.value = false
     on_change()
   }
@@ -398,6 +403,13 @@ const make_record_handler =
         sender: 'You',
         ...read_contextual_message(record.text)
       })
+    if (record.type === 'thinking') {
+      if (!reply) {
+        messages.value.push({ sender: 'Realness', text: '' })
+        reply = messages.value.at(-1)
+      }
+      reply.thinking = (reply.thinking ?? '') + record.text
+    }
     if (record.type === 'delta') {
       if (!reply) {
         messages.value.push({ sender: 'Realness', text: '' })
@@ -407,9 +419,18 @@ const make_record_handler =
     }
     if (record.type === 'assistant_end') {
       if (!record.text.trim()) {
-        if (reply) messages.value.splice(messages.value.indexOf(reply), 1)
-      } else if (reply) reply.text = record.text
-      else messages.value.push({ sender: 'Realness', text: record.text })
+        if (reply && !reply.thinking?.trim())
+          messages.value.splice(messages.value.indexOf(reply), 1)
+      } else if (reply) {
+        reply.text = record.text
+        if (record.thinking) reply.thinking = record.thinking
+      } else
+        messages.value.push({
+          sender: 'Realness',
+          text: record.text,
+          ...(record.thinking ? { thinking: record.thinking } : {})
+        })
+
       if (record.error) status.value = readable_error(record.error)
       else check_limit(actor, status)
       return null
@@ -454,13 +475,18 @@ const create_message_preparer =
     const page = get_context()
     const browser = in_browser()
     const load = note_load(page)
-    if (browser) working.value = true
-    const context = browser
-      ? await with_actors(page, current_user.value).catch(error => {
-          working.value = false
-          throw error
-        })
-      : page
+    if (browser) {
+      working.value = true
+      status.value = ''
+      draft.value = ''
+      messages.value.push({
+        sender: 'You',
+        text: message,
+        ...(page ? { context: page } : {})
+      })
+      messages.value.push({ sender: 'Realness', text: '', thinking: '' })
+    }
+    const context = page
     const sent_message = contextual_message(message, context)
     if (browser)
       return explorer_turn({
@@ -471,7 +497,8 @@ const create_message_preparer =
         draft,
         status,
         working,
-        on_change
+        on_change,
+        shown: true
       })
     if (actor.value && startup.ready_now()) return { text: sent_message, load }
     waiting_state.hold(message, context)
@@ -579,6 +606,14 @@ const make_watch = ({
   }
 }
 
+/** The app's busy count covers every chat turn, so an update waits for it. */
+const hold_working = (working, startup, set_working) =>
+  watch_ref(
+    () => working.value || startup.starting.value,
+    active => set_working(active),
+    { flush: 'sync' }
+  )
+
 export const use_chat = (
   actor,
   {
@@ -611,9 +646,9 @@ export const use_chat = (
     messages.value = to_view(history)
     on_change()
   })
-  const startup = create_startup_status(status, set_working, get_startup_id)
-  /** @type {ReturnType<typeof make_watch> | null} */
-  let watcher = null
+  const startup = create_startup_status(status, get_startup_id)
+  hold_working(working, startup, set_working)
+  /** @type {ReturnType<typeof make_watch> | null} */ let watcher = null
   const waiting_state = make_waiting({
     actor,
     draft,

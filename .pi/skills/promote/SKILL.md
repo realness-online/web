@@ -11,12 +11,12 @@ metadata:
 
 Four jobs, one tool:
 
-| Job                    | Output                             | Start from                                                                                         |
-| ---------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Tell a project's story | The project's `## Promote` story   | `/promote <plan>`, or a project archived; see [references/plan-story.md](references/plan-story.md) |
-| Show a feature         | Clip with title, captions, voice   | A verified project node                                                                            |
-| Animate a poster       | Layers rise in earth-tone order    | `.pi/bin/graphics/make-animation.js`                                                               |
-| Explain a design       | A diagram that builds step by step | The project's explanatory graphic                                                                  |
+| Job                    | Output                                                        | Start from                                                                                         |
+| ---------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Tell a project's story | A short `## Promote` abstract, a chart only when it earns one | `/promote <plan>`, or a project archived; see [references/plan-story.md](references/plan-story.md) |
+| Show a feature         | Clip with title, captions, voice                              | A verified project node                                                                            |
+| Animate a poster       | Layers rise in earth-tone order                               | `.pi/bin/graphics/make-animation.js`                                                               |
+| Explain a design       | A diagram that builds step by step                            | The project's explanatory graphic                                                                  |
 
 For Realness work, `apps/realness/docs/motion-graphics.md` is the design
 system. Read it first and use its exact values; skip the stock palettes and

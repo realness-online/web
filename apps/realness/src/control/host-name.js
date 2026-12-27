@@ -48,7 +48,7 @@ export const host_label = (env = process.env) => {
 }
 
 /** The host's LAN IPv4: the first non-internal address, preferring en0. */
-const lan_address = (interfaces = network_interfaces()) => {
+export const lan_address = (interfaces = network_interfaces()) => {
   const rest = Object.keys(interfaces)
     .filter(name => name !== 'en0')
     .sort()

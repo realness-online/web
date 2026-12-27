@@ -96,6 +96,16 @@ describe('chat watch', () => {
     chat.stop()
   })
 
+  it('d4: marks the app busy while a browser turn works, so an update waits', () => {
+    const set_working = vi.fn()
+    const chat = use_chat(ref('actor-1'), { set_working })
+    chat.working.value = true
+    expect(set_working).toHaveBeenLastCalledWith(true)
+    chat.working.value = false
+    expect(set_working).toHaveBeenLastCalledWith(false)
+    chat.stop()
+  })
+
   it('bounds browser startup events across repeated failed attempts', async () => {
     const chat = use_chat(ref('actor-1'))
     for (let attempt = 0; attempt < 51; attempt++) {

@@ -31,8 +31,8 @@
     return node.$el ?? node
   })
   const intersecting = ref(false)
-  use_intersect(el, ([entry]) => {
-    intersecting.value = entry?.isIntersecting ?? false
+  use_intersect(el, entries => {
+    intersecting.value = entries.at(-1)?.isIntersecting ?? false
   })
 
   const { use_reference } = use_poster_instance(() => props.itemid, {

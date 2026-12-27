@@ -69,6 +69,20 @@ const {
   }
 })
 
+const { mock_route } = vi.hoisted(() => ({
+  mock_route: { query: {} }
+}))
+
+const mock_wide = vi.hoisted(() => ({ value: true, __v_isRef: true }))
+vi.mock('@vueuse/core', async original => ({
+  ...(await original()),
+  useMediaQuery: () => mock_wide
+}))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => mock_route
+}))
+
 const { mock_network_ids } = vi.hoisted(() => ({
   mock_network_ids: vi.fn(() => Promise.resolve([]))
 }))
@@ -263,7 +277,7 @@ const stubs = {
   },
   'router-link': {
     props: ['to'],
-    template: '<a :href="to"><slot /></a>'
+    template: '<a :data-to="JSON.stringify(to)"><slot /></a>'
   }
 }
 
@@ -293,6 +307,7 @@ const settled = async wrapper => {
 describe('Thoughts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mock_route.query = {}
     document.body.innerHTML = ''
     mock_current_user_ref.value = { uid: 'test-user' }
     mock_statements.value = []
@@ -819,6 +834,48 @@ describe('Thoughts', () => {
       posting.value = true
       await nextTick()
       expect(wrapper.find('.poster-stub').exists()).toBe(false)
+      wrapper.unmount()
+    })
+  })
+
+  describe('poster wall', () => {
+    it('titles the page Thoughts and links to the posters view', async () => {
+      const wrapper = await settled(mount())
+      const link = wrapper.find('#thoughts > h1 > a')
+      expect(link.text()).toBe('Thoughts')
+      expect(JSON.parse(link.attributes('data-to'))).toEqual({
+        query: { posters: null }
+      })
+      expect(wrapper.findComponent({ name: 'as-poster-wall' }).exists()).toBe(
+        false
+      )
+      wrapper.unmount()
+    })
+
+    it('shows the wall under ?posters and links back to Thoughts', async () => {
+      mock_route.query = { posters: null, other: 'kept' }
+      const wrapper = await settled(mount())
+      const link = wrapper.find('#thoughts > h1 > a')
+      expect(link.text()).toBe('Posters')
+      expect(JSON.parse(link.attributes('data-to'))).toEqual({
+        query: { other: 'kept' }
+      })
+      expect(wrapper.findComponent({ name: 'as-poster-wall' }).exists()).toBe(
+        true
+      )
+      wrapper.unmount()
+    })
+
+    it('keeps the feed and a plain title on a small screen', async () => {
+      mock_wide.value = false
+      mock_route.query = { posters: null }
+      const wrapper = await settled(mount())
+      expect(wrapper.find('#thoughts > h1 > a').exists()).toBe(false)
+      expect(wrapper.find('#thoughts > h1').text()).toBe('Thoughts')
+      expect(wrapper.findComponent({ name: 'as-poster-wall' }).exists()).toBe(
+        false
+      )
+      mock_wide.value = true
       wrapper.unmount()
     })
   })

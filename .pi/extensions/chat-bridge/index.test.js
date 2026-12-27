@@ -206,7 +206,12 @@ test('a chat message runs in the same Pi and streams back', async () => {
     pi.emit('message_update', { assistantMessageEvent: { type: 'text_delta', delta: 'lo' } })
     pi.emit('agent_settled')
   })
-  assert.deepEqual(replies, [{ type: 'delta', text: 'Hel' }, { type: 'delta', text: 'lo' }, { type: 'done' }])
+  assert.deepEqual(replies, [
+    { type: 'thinking', text: 'hmm' },
+    { type: 'delta', text: 'Hel' },
+    { type: 'delta', text: 'lo' },
+    { type: 'done' }
+  ])
   close()
 })
 
@@ -237,6 +242,44 @@ test('a chat message after an idle hour opens a new session with a pointer note'
   })
   assert.deepEqual(replies, [{ type: 'done' }])
   close()
+})
+
+test('a watcher opening after an idle hour starts a new session', async () => {
+  const { pi, path, close } = setup()
+  const old = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+  pi.entries = [
+    { type: 'message', message: { role: 'user', content: 'remember cedar' }, timestamp: old },
+    {
+      type: 'message',
+      message: { role: 'assistant', content: [{ type: 'text', text: 'cedar noted' }] },
+      timestamp: old
+    }
+  ]
+  const replies = await new Promise(resolve => {
+    const got = []
+    let buffer = ''
+    const socket = connect(path, () => socket.write(JSON.stringify({ watch: true }) + '\n'))
+    socket.setEncoding('utf8')
+    socket.on('data', chunk => {
+      buffer += chunk
+      const lines = buffer.split('\n')
+      buffer = lines.pop()
+      got.push(...lines.map(line => JSON.parse(line)))
+      if (got.some(record => record.type === 'history')) {
+        socket.destroy()
+        resolve(got)
+      }
+    })
+  })
+  try {
+    assert.deepEqual(pi.calls, [['new']])
+    assert.equal(pi.notes.length, 1)
+    assert.equal(pi.notes[0].customType, 'session-gap')
+    assert.match(pi.notes[0].content, /remember cedar/)
+    assert.deepEqual(replies, [{ type: 'history', messages: [] }])
+  } finally {
+    close()
+  }
 })
 
 test('a chat message after a short pause stays in the same session', async () => {
@@ -486,7 +529,7 @@ test('a model error reaches chat instead of an empty reply', async () => {
   close()
 })
 
-test('history keeps user and assistant text only', () => {
+test('history keeps user and assistant text and thinking', () => {
   const entries = [
     { type: 'model_change' },
     { type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'hi' }] } },
@@ -499,6 +542,7 @@ test('history keeps user and assistant text only', () => {
   ]
   assert.deepEqual(history_of(entries), [
     { role: 'user', text: 'hi' },
+    { role: 'assistant', text: '', thinking: 'hm' },
     { role: 'assistant', text: 'Hello' }
   ])
 })
@@ -592,4 +636,48 @@ test('commands lists what pi offers, skills without their prefix', async () => {
     { name: 'prewalk', description: 'Route the plan' },
     { name: 'projects', description: 'Plan as a DAG' }
   ])
+})
+
+test('thinking streams to a watcher and stays in history', () => {
+  const entries = [
+    {
+      type: 'message',
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: 'weigh it' },
+          { type: 'text', text: 'Answer' }
+        ]
+      }
+    }
+  ]
+  assert.deepEqual(history_of(entries), [{ role: 'assistant', text: 'Answer', thinking: 'weigh it' }])
+})
+
+test('a thinking delta reaches a watcher before any reply text', async () => {
+  const { pi, path, close } = setup()
+  const got = []
+  let buffer = ''
+  const socket = connect(path, () => socket.write(JSON.stringify({ watch: true }) + '\n'))
+  socket.setEncoding('utf8')
+  socket.on('data', chunk => {
+    buffer += chunk
+    const lines = buffer.split('\n')
+    buffer = lines.pop()
+    got.push(...lines.map(line => JSON.parse(line)))
+  })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  pi.emit('agent_start')
+  pi.emit('message_update', { assistantMessageEvent: { type: 'thinking_delta', delta: 'weigh' } })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  socket.destroy()
+  try {
+    assert.deepEqual(got, [
+      { type: 'history', messages: [] },
+      { type: 'working', on: true },
+      { type: 'thinking', text: 'weigh' }
+    ])
+  } finally {
+    close()
+  }
 })

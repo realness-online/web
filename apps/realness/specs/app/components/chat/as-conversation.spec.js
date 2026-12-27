@@ -20,6 +20,18 @@ const fake_chat = (overrides = {}) => ({
 })
 
 describe('thinking text', () => {
+  it('shows the Thinking block as soon as a turn starts', () => {
+    const chat = fake_chat({
+      messages: ref([{ sender: 'Realness', text: '', thinking: '' }]),
+      working: ref(true)
+    })
+    const wrapper = mount(AsConversation, { props: { chat } })
+    expect(wrapper.find('details[data-thinking]').exists()).toBe(true)
+    expect(wrapper.get('details[data-thinking] summary').text()).toBe(
+      'Thinking'
+    )
+    wrapper.unmount()
+  })
   it('shows and hides every thinking block from one key command', async () => {
     const commands = new Map()
     const key_commands = {
@@ -261,5 +273,22 @@ describe('typing', () => {
     await wrapper.get('textarea').setValue('a')
     await wrapper.get('textarea').setValue('ab')
     expect(message_html).not.toHaveBeenCalled()
+  })
+})
+
+describe('streaming', () => {
+  it('keeps one parsed copy per turn, not one per partial reply', async () => {
+    const messages = ref([{ sender: 'Realness', text: 'a' }])
+    const wrapper = mount(AsConversation, {
+      props: { chat: fake_chat({ messages }) }
+    })
+    for (const text of ['ab', 'abc']) {
+      messages.value = [{ sender: 'Realness', text }]
+      await wrapper.vm.$nextTick()
+    }
+    message_html.mockClear()
+    messages.value = [{ sender: 'Realness', text: 'a' }]
+    await wrapper.vm.$nextTick()
+    expect(message_html).toHaveBeenCalledWith('a')
   })
 })

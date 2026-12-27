@@ -127,7 +127,7 @@ const ATTACHMENTS = {
  * @param {unknown} name the image's path, relative to the note
  * @returns {{ path: string, type: string } | null}
  */
-const attachment_path = (note, name) => {
+export const attachment_path = (note, name) => {
   const type =
     ATTACHMENTS[
       /** @type {keyof typeof ATTACHMENTS} */ (

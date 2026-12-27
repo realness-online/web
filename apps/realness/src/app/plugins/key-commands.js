@@ -1,6 +1,7 @@
 import { use_key_commands } from '@/use/key-commands'
 import { useMagicKeys as use_magic_keys } from '@vueuse/core'
 import { watch } from 'vue'
+import { drop_dead_key_text } from '@/utils/dead-key'
 
 export const key_commands_plugin = {
   install(app) {
@@ -88,6 +89,7 @@ export const key_commands_plugin = {
     const claim = event => {
       event.preventDefault()
       event.stopImmediatePropagation()
+      if (event.key === 'Dead') drop_dead_key_text()
     }
 
     /** Shift+Option+Space keeps the panel open across keys until Escape. */

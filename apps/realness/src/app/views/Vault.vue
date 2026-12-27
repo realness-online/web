@@ -39,7 +39,6 @@
   import { highlight_code, markdown_html } from '@/utils/markdown'
   import { with_attachments } from '@/utils/vault-attachments'
   import { vault_file_path } from '@/utils/poster-plan'
-  import { opens_on_story, plan_story } from '@/utils/plan-story'
   import { watch_vault } from '@/utils/vault-events'
   import '@/style/mermaid.css'
   import '#root/tools/publish/renderer/static/scripts/diagrams.css'
@@ -104,10 +103,8 @@
         return
       }
       framed.value = ''
-      const story = plan_story(note.text)
-      const on_story = story !== null && opens_on_story(route.query.view)
       const shown = await with_attachments(
-        await highlight_code(markdown_html(on_story ? story : note.text)),
+        await highlight_code(markdown_html(note.text)),
         value,
         token,
         vault_file_path(`/${String(value).split('/')[1] ?? ''}`, note.path)

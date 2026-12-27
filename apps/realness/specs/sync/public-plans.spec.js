@@ -195,6 +195,25 @@ it('c1: an org plan shared with commons is listed and opens signed out', async (
   assert.equal((await open(`/${A}/projects/7`)).status, 404)
 })
 
+it('c1: an org plan shows the image beside it', async () => {
+  await storage.put('orgs/+realness/Projects/chart.svg', '<svg/>')
+  await storage.put(
+    'orgs/+realness/rights.html',
+    rights_page(
+      '+realness',
+      grant('+realness', 'Projects/org-plan.md'),
+      grant('+realness', 'Projects/chart.svg')
+    )
+  )
+  const image = await call(
+    'GET',
+    `v1/vault/attachment?itemid=${encodeURIComponent(`/${A}/projects/6`)}&name=chart.svg`
+  )
+  assert.equal(image.status, 200)
+  assert.equal(image.headers.get('content-type'), 'image/svg+xml')
+  assert.equal(await image.text(), '<svg/>')
+})
+
 it('c2: holds the shared plans a moment, so a list ask walks no member twice', async () => {
   let walks = 0
   const counting = {

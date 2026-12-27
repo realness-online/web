@@ -14,6 +14,7 @@ vi.mock('@/utils/serverless', () => ({
   current_user: { value: { uid: 'person-1', getIdToken: async () => 'bearer' } }
 }))
 vi.mock('@/utils/explorer', () => ({
+  take_fresh_note: () => null,
   fresh: vi.fn(async () => false),
   ask: vi.fn(),
   history: vi.fn(async () => []),

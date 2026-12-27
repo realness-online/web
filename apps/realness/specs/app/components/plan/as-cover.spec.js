@@ -32,13 +32,11 @@ describe('a plan cover', () => {
     expect(wrapper.get('h3 a').attributes('href')).toBe('/vault/+1/projects/1')
   })
 
-  it('shows the story in place of the diagram in the story view', () => {
+  it('shows the story in place of the diagram, linked to the full plan', () => {
     const wrapper = cover(true)
     expect(wrapper.get('[itemprop="abstract"]').text()).toBe('Wins so far.')
     expect(wrapper.find('pre.mermaid').exists()).toBe(false)
-    expect(wrapper.get('h3 a').attributes('href')).toBe(
-      '/vault/+1/projects/1?view=story'
-    )
+    expect(wrapper.get('h3 a').attributes('href')).toBe('/vault/+1/projects/1')
   })
   it('loads story images beside the plan through the vault', async () => {
     const fetch = vi.fn(async () => new Response(new Blob(['x'])))

@@ -216,7 +216,8 @@
       vector.value = props.sync_poster
       emit('show', vector.value)
     } else {
-      use_intersect(trigger, ([{ isIntersecting }]) => {
+      use_intersect(trigger, entries => {
+        const { isIntersecting } = entries.at(-1)
         intersecting.value = isIntersecting
         emit('intersecting', isIntersecting)
         if (isIntersecting) show()

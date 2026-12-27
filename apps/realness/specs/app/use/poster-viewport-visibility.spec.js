@@ -13,6 +13,7 @@ vi.mock('@/utils/intersection', () => ({
 }))
 
 const mounted = []
+const observers = []
 
 /** Runs the composable inside a component so lifecycle hooks are live. */
 const with_setup = (element_ref, options) => {
@@ -36,6 +37,7 @@ describe('@/use/poster-viewport-visibility', () => {
     global.IntersectionObserver = class {
       constructor(callback) {
         this.callback = callback
+        observers.push(this)
       }
       observe() {}
       unobserve() {}
@@ -48,7 +50,19 @@ describe('@/use/poster-viewport-visibility', () => {
 
   afterEach(() => {
     mounted.splice(0).forEach(wrapper => wrapper.unmount())
+    observers.length = 0
     vi.unstubAllGlobals()
+  })
+
+  it('follows the newest record when a fast scroll queues several', async () => {
+    const el = document.createElement('div')
+    const { result } = with_setup(ref(el))
+    await nextTick()
+    const observer = observers.at(-1)
+    observer.callback([{ isIntersecting: true }, { isIntersecting: false }])
+    expect(result.intersecting.value).toBe(false)
+    observer.callback([{ isIntersecting: false }, { isIntersecting: true }])
+    expect(result.intersecting.value).toBe(true)
   })
 
   it('starts hidden before anything is measured', () => {

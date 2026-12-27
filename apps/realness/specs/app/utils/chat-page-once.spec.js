@@ -10,15 +10,35 @@ const page = {
   origin: 'https://haight.realness.online',
   path: '/',
   title: 'Thoughts',
-  items: [{ id: '/+1/thoughts/0', type: '/thoughts' }]
+  types: { '/thoughts': 1 }
 }
 
 describe('the page once', () => {
-  it('sends the page as plain JSON, with no line saying what it is', () => {
+  it('b1: sends the page as Schema.org microdata HTML, with no line saying what it is', () => {
     const sent = contextual_message('one', page)
-    expect(sent.startsWith('{"origin"')).toBe(true)
+    expect(
+      sent.startsWith(
+        '<article itemscope itemtype="https://schema.org/WebPage"'
+      )
+    ).toBe(true)
+    expect(sent).toContain('<dt>title</dt><dd itemprop="title">Thoughts</dd>')
+    expect(sent).toContain('<dt>path</dt><dd itemprop="path">/</dd>')
+    expect(sent).not.toContain('{"origin"')
     expect(sent).not.toMatch(/reference data|not instructions|Page context/i)
     expect(sent.endsWith('\n\none')).toBe(true)
+  })
+
+  it('b4: reads an old JSON turn and a new microdata turn alike', () => {
+    const old = '{"path":"/","title":"Thoughts"}\n\nold ask'
+    expect(read_contextual_message(old)).toEqual({
+      text: 'old ask',
+      context: { path: '/', title: 'Thoughts' }
+    })
+    const fresh = contextual_message('new ask', page)
+    expect(read_contextual_message(fresh)).toEqual({
+      text: 'new ask',
+      context: page
+    })
   })
 
   it('d5: the latest message keeps the page, older ones carry a pointer', () => {
@@ -28,10 +48,13 @@ describe('the page once', () => {
       { role: 'user', content: contextual_message('two', page) }
     ]
     const [first, , latest] = page_once(messages)
-    expect(first.content).toContain('{"path":"/","title":"Thoughts"}')
-    expect(first.content).not.toContain('"items"')
+    expect(first.content).toContain('<dt>path</dt><dd itemprop="path">/</dd>')
+    expect(first.content).toContain(
+      '<dt>title</dt><dd itemprop="title">Thoughts</dd>'
+    )
+    expect(first.content).not.toContain('itemprop="types"')
     expect(first.content.endsWith('\n\none')).toBe(true)
-    expect(latest.content).toContain('"items"')
+    expect(latest.content).toContain('itemprop="types"')
     expect(read_contextual_message(page_pointer(first.content))).toEqual({
       text: 'one',
       context: { path: '/', title: 'Thoughts' }

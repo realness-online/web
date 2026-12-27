@@ -19,6 +19,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() })
 }))
 vi.mock('@/utils/explorer', () => ({
+  take_fresh_note: () => null,
   fresh: vi.fn(async () => false),
   ask: vi.fn(async () => ({ text: 'Batman lives in Gotham' })),
   history: vi.fn(async () => []),

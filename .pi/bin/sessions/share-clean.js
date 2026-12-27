@@ -46,7 +46,7 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
 const PHONE = /\+1[2-9]\d{9}\b/g
 
 /** A variable name that holds a secret, as `.secrets.zsh` and `.env` files name them. */
-const SECRET_NAME = /KEY|TOKEN|SECRET|PASS|CREDENTIAL|PRIVATE|AUTH/
+const SECRET_NAME = /KEY|TOKEN|SECRET|PASS|CREDENTIAL|PRIVATE|AUTH(?!OR)/
 
 /** Scott's own contacts, which a shared session keeps. */
 export const OWN = {

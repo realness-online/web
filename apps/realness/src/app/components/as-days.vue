@@ -1,9 +1,15 @@
 <script setup>
   import icon from '@/components/icon'
   import { recent_date_first } from '@/utils/sorting'
-  import { as_author, as_created_at, feed_slot_itemid } from '@/utils/itemid'
+  import {
+    as_author,
+    as_created_at,
+    as_type,
+    feed_slot_itemid
+  } from '@/utils/itemid'
   import { id_as_day, as_day, is_today } from '@/utils/date'
   import { thoughts_for_author, thought_feed_slots } from '@/utils/thoughts'
+  import { use_row_window } from '@/use/row-window'
   import {
     ref,
     computed,
@@ -41,69 +47,113 @@
     }
   })
 
-  const DEFAULT_SLOT_BATCH = 12
-  const MIN_SLOT_COUNT = 6
-
   const days = ref(new Map())
-  const visible_slot_count = ref(0)
-  const viewport_slot_batch = ref(DEFAULT_SLOT_BATCH)
-  const observer = ref(null)
-  const last_day_sentinel = ref(/** @type {Element | null} */ (null))
-
-  const set_feed_end_ref = el => {
-    last_day_sentinel.value = el
-  }
+  const section_ref = ref(/** @type {HTMLElement | null} */ (null))
+  const columns = ref(1)
+  const ESTIMATE_CARD_HEIGHT = 360
+  const ESTIMATE_TEXT_HEIGHT = 140
+  const ESTIMATE_HEADER_HEIGHT = 48
+  const ESTIMATE_DEFAULT_WIDTH = 1024
+  const BASE_LINE_REMS = 1.333
+  const FALLBACK_BASE_LINE = 21.328
+  const PAGE_WIDTH_LARGE_REMS = 32
+  const MIN_CARD_WIDTH = 420
+  const MIN_CARD_WIDTH_SMALL = 325
+  const ROWS_PER_BAND = 2
 
   const sorted_days_entries = computed(() => [...days.value])
+  const virtual = computed(
+    () => props.paginate && !props.storytelling && !props.working
+  )
 
-  const estimate_viewport_slot_batch = () => {
-    if (typeof window === 'undefined') return DEFAULT_SLOT_BATCH
-    const min_card_width = 420
-    const estimated_card_height = 360
-    const columns = Math.max(1, Math.floor(window.innerWidth / min_card_width))
-    const rows = Math.max(
-      1,
-      Math.ceil(window.innerHeight / estimated_card_height) + 1
+  const number_of = value => {
+    const number = parseFloat(value)
+    return Number.isFinite(number) ? number : 0
+  }
+
+  const measure_columns = () => {
+    if (typeof window === 'undefined') return
+    const section = section_ref.value
+    const root_size = number_of(
+      getComputedStyle(document.documentElement).fontSize
     )
-    return Math.max(MIN_SLOT_COUNT, columns * rows)
+    const base = root_size ? root_size * BASE_LINE_REMS : FALLBACK_BASE_LINE
+    const style = section ? getComputedStyle(section) : null
+    const width = section
+      ? section.clientWidth -
+        number_of(style?.paddingLeft) -
+        number_of(style?.paddingRight)
+      : ESTIMATE_DEFAULT_WIDTH
+    const min_width =
+      window.innerWidth >= base * PAGE_WIDTH_LARGE_REMS
+        ? MIN_CARD_WIDTH
+        : MIN_CARD_WIDTH_SMALL
+    columns.value = Math.max(1, Math.floor((width + base) / (min_width + base)))
   }
 
-  const update_viewport_slot_batch = () => {
-    viewport_slot_batch.value = estimate_viewport_slot_batch()
-    if (!props.paginate) return
-    if (visible_slot_count.value < viewport_slot_batch.value)
-      visible_slot_count.value = viewport_slot_batch.value
+  const slot_is_poster = slot => {
+    if (Array.isArray(slot)) return false
+    const id = feed_slot_itemid(/** @type {any} */ (slot))
+    return slot.type === 'posters' || as_type(id) === 'posters'
   }
 
-  const flattened_day_slots = computed(() => {
-    const slots = []
-    for (const [date, day] of sorted_days_entries.value)
-      for (const item of day) slots.push({ date, item })
-    return slots
-  })
+  const day_has_poster = day => day.some(slot_is_poster)
 
-  const visible_day_slots = computed(() => {
-    if (!props.paginate) return flattened_day_slots.value
-    const limit = Math.max(viewport_slot_batch.value, visible_slot_count.value)
-    return flattened_day_slots.value.slice(0, limit)
-  })
-
-  const filtered_days_list = computed(() => {
-    if (!props.paginate) return sorted_days_entries.value
-
-    /** @type {Map<string, unknown[]>} */
-    const grouped_days = new Map()
-    const ordered_days = []
-    for (const { date, item } of visible_day_slots.value) {
-      if (!grouped_days.has(date)) {
-        grouped_days.set(date, [])
-        ordered_days.push(date)
-      }
-      grouped_days.get(date)?.push(item)
+  const feed_rows = computed(() => {
+    const rows = []
+    let text_days = []
+    const flush = () => {
+      if (!text_days.length) return
+      rows.push({ key: text_days[0][0], days: text_days, poster: false })
+      text_days = []
     }
-    return ordered_days
-      .map(date => [date, grouped_days.get(date)])
-      .filter(([, day]) => day?.length)
+    for (const entry of sorted_days_entries.value) {
+      const [, day] = entry
+      if (day_has_poster(day)) {
+        flush()
+        rows.push({ key: entry[0], days: [entry], poster: true })
+        continue
+      }
+      text_days.push(entry)
+      if (text_days.length >= columns.value * ROWS_PER_BAND) flush()
+    }
+    flush()
+    return rows
+  })
+
+  const estimate_row = index => {
+    const row = feed_rows.value[index]
+    if (!row) return ESTIMATE_HEADER_HEIGHT
+    if (row.poster) {
+      const slots = row.days[0][1].length
+      const rows = Math.max(1, Math.ceil(slots / columns.value))
+      return ESTIMATE_HEADER_HEIGHT + rows * ESTIMATE_CARD_HEIGHT
+    }
+    let height = 0
+    for (let i = 0; i < row.days.length; i += columns.value) {
+      const chunk = row.days.slice(i, i + columns.value)
+      let tallest = ESTIMATE_HEADER_HEIGHT
+      for (const [, day] of chunk)
+        tallest = Math.max(
+          tallest,
+          ESTIMATE_HEADER_HEIGHT + day.length * ESTIMATE_TEXT_HEIGHT
+        )
+      height += tallest
+    }
+    return height
+  }
+
+  const win = use_row_window(section_ref, {
+    count: () => (virtual.value ? feed_rows.value.length : 0),
+    estimate: estimate_row,
+    page: true
+  })
+
+  const drawn_rows = computed(() => {
+    const { start, end } = win.range.value
+    return feed_rows.value
+      .slice(start, end)
+      .map((row, offset) => ({ row, index: start + offset }))
   })
 
   /**
@@ -127,10 +177,7 @@
   const flattened_items = computed(() => {
     if (!props.storytelling) return []
     const items = []
-    const days_to_use = props.paginate
-      ? filtered_days_list.value
-      : sorted_days_entries.value
-    for (const [date, day] of days_to_use)
+    for (const [date, day] of sorted_days_entries.value)
       for (const item of day) {
         if (Array.isArray(item)) continue
         items.push({ item, date })
@@ -192,19 +239,6 @@
     return slots
   })
 
-  const check_intersection = entries => {
-    entries.forEach(entry => {
-      if (!entry.isIntersecting) return
-      if (!props.paginate) return
-      const max_slots = flattened_day_slots.value.length
-      if (visible_slot_count.value >= max_slots) return
-      visible_slot_count.value = Math.min(
-        max_slots,
-        visible_slot_count.value + viewport_slot_batch.value
-      )
-    })
-  }
-
   const refill_days = () => {
     const new_days = new Map()
     new_days[Symbol.iterator] = function* () {
@@ -217,16 +251,7 @@
         day_name,
         /** @type {unknown[]} */ (new_days.get(day_name))
       )
-    let max_slots = 0
-    for (const day of new_days.values()) max_slots += day.length
     days.value = new_days
-    if (!props.paginate) return
-    const current = visible_slot_count.value
-    const batch = viewport_slot_batch.value
-    if (max_slots > current)
-      visible_slot_count.value = Math.min(current + batch, max_slots)
-    else
-      visible_slot_count.value = Math.min(Math.max(current, batch), max_slots)
   }
 
   /**
@@ -328,34 +353,31 @@
   watch(feed_source_signature, () => refill_days(), { immediate: true })
 
   mounted(() => {
-    update_viewport_slot_batch()
-    observer.value = new IntersectionObserver(check_intersection, {
-      root: null,
-      rootMargin: '256px',
-      threshold: 0
-    })
-    window.addEventListener('resize', update_viewport_slot_batch)
+    measure_columns()
+    window.addEventListener('resize', measure_columns)
   })
 
   before_unmount(() => {
-    observer.value?.disconnect()
     if (typeof window !== 'undefined')
-      window.removeEventListener('resize', update_viewport_slot_batch)
+      window.removeEventListener('resize', measure_columns)
   })
-
-  watch(
-    [last_day_sentinel, observer, () => props.paginate],
-    ([el, io, paginate], [was_el]) => {
-      if (was_el && io) io.unobserve(was_el)
-      if (!paginate || !io || !el) return
-      io.observe(el)
-    },
-    { flush: 'post' }
-  )
 </script>
 
 <template>
-  <section data-days :role="!working && !storytelling ? 'feed' : undefined">
+  <section
+    ref="section_ref"
+    data-days
+    :data-window="virtual ? '' : undefined"
+    :style="
+      virtual
+        ? {
+            '--rows-above': `${win.range.value.top}px`,
+            '--rows-below': `${win.range.value.bottom}px`,
+            '--feed-columns': columns
+          }
+        : undefined
+    "
+    :role="!working && !storytelling ? 'feed' : undefined">
     <header v-if="working"><icon name="working" /></header>
     <template v-else-if="storytelling">
       <article @focusin="$emit('focusin', $event)">
@@ -370,17 +392,29 @@
       </article>
     </template>
     <template v-else>
-      <article v-for="[date, day] in filtered_days_list" :key="date">
-        <header v-if="!is_today(date)">
-          <h4 role="heading" aria-level="2">{{ as_day(date) }}</h4>
-        </header>
-        <slot :day="day" :date="date" :thoughts="thoughts_in(day)" />
-      </article>
-      <div
-        v-if="paginate"
-        :ref="set_feed_end_ref"
-        data-feed-end
-        aria-hidden="true" />
+      <template v-if="virtual">
+        <div
+          v-for="{ row, index } in drawn_rows"
+          :key="row.key"
+          data-band
+          :data-poster="row.poster ? '' : undefined"
+          :data-index="index">
+          <article v-for="[date, day] in row.days" :key="date">
+            <header v-if="!is_today(date)">
+              <h4 role="heading" aria-level="2">{{ as_day(date) }}</h4>
+            </header>
+            <slot :day="day" :date="date" :thoughts="thoughts_in(day)" />
+          </article>
+        </div>
+      </template>
+      <template v-else>
+        <article v-for="[date, day] in sorted_days_entries" :key="date">
+          <header v-if="!is_today(date)">
+            <h4 role="heading" aria-level="2">{{ as_day(date) }}</h4>
+          </header>
+          <slot :day="day" :date="date" :thoughts="thoughts_in(day)" />
+        </article>
+      </template>
     </template>
   </section>
 </template>
@@ -463,60 +497,85 @@
       flex-direction: column;
       gap: base-line;
       @media (min-width: pad-begins) {
-        standard-grid: hi;
-        & > article:has(figure),
-        & > [data-feed-end] {
-          grid-column: 1 / -1;
-        }
         & > article:not(:has(figure)),
-        & > article:not(:has(figure)) > section[data-thought-group] {
+        & [data-band] > article:not(:has(figure)),
+        & > article:not(:has(figure)) > section[data-thought-group],
+        & [data-band] > article:not(:has(figure)) > section[data-thought-group] {
           grid-template-columns: minmax(0, 1fr);
         }
       }
-    }
-    &[role='feed'] > article {
-      min-width: 0;
-      standard-grid: hi;
-      &:has(> section[data-thought-group]) {
-        display: flex;
-        flex-direction: column;
-        gap: base-line * 2;
-      }
-
-      & > header {
-        @media (min-width: pad-begins) {
-          grid-column: 1 / -1;
+      &[data-window] {
+        gap: 0;
+        &::before,
+        &::after {
+          content: '';
+          flex-shrink: 0;
+        }
+        &::before {
+          block-size: var(--rows-above, 0);
+        }
+        &::after {
+          block-size: var(--rows-below, 0);
+        }
+        & > [data-band] {
+          display: grid;
+          grid-template-columns: repeat(var(--feed-columns, 1), minmax(0, 1fr));
+          column-gap: base-line;
+          row-gap: base-line;
+          padding-block-start: base-line;
+        }
+        & > [data-band][data-index='0'] {
+          padding-block-start: 0;
+        }
+        & > [data-band][data-poster] {
+          display: block;
         }
       }
-      @media (min-width: page-width-4k) {
-        &:not(:has(> section[data-thought-group])) {
-          grid-template-columns: repeat(auto-fit, minmax(poster-wide-min, 1fr));
-        }
-      }
-      &:focus {
-        outline: none;
-      }
-      & > header > h4 {
-        margin-top: 0;
-      }
-      & > section[data-thought-group] {
+      & > article,
+      & [data-band] > article {
+        min-width: 0;
         standard-grid: hi;
+        &:has(> section[data-thought-group]) {
+          display: flex;
+          flex-direction: column;
+          gap: base-line * 2;
+        }
+
         & > header {
-          grid-column: 1 / -1;
-          & > time {
-            color: var(--accent);
+          @media (min-width: pad-begins) {
+            grid-column: 1 / -1;
           }
         }
         @media (min-width: page-width-4k) {
-          grid-template-columns: repeat(auto-fit, minmax(poster-wide-min, 1fr));
+          &:not(:has(> section[data-thought-group])) {
+            grid-template-columns: repeat(auto-fit, minmax(poster-wide-min, 1fr));
+          }
         }
-      }
-      @media (min-width: page-width) {
-        &:has(> figure):not(:has(> figure:nth-of-type(2))) > figure,
-        & > section:has(> figure:only-of-type) > figure {
-          grid-column: 1 / -1;
-          justify-self: center;
-          inline-size: s('min(calc(66.66% - %s), calc((100dvh - %s) * 9 / 16))', base-line / 2, base-line * 2);
+        &:focus {
+          outline: none;
+        }
+        & > header > h4 {
+          margin-top: 0;
+        }
+        & > section[data-thought-group] {
+          standard-grid: hi;
+          & > header {
+            grid-column: 1 / -1;
+            & > time {
+              color: var(--accent);
+            }
+          }
+          @media (min-width: page-width-4k) {
+            grid-template-columns: repeat(auto-fit, minmax(poster-wide-min, 1fr));
+          }
+        }
+        @media (min-width: page-width) {
+          &:has(> figure):not(:has(> figure:nth-of-type(2))) > figure,
+          & > section:has(> figure:only-of-type) > figure {
+            grid-column: 1 / -1;
+            justify-self: center;
+            inline-size: s('min(calc(66.66% - %s), calc((100dvh - %s) * 9 / 16))', base-line / 2, base-line * 2);
+          }
         }
       }
     }

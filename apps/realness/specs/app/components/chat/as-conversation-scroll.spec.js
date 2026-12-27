@@ -1,19 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import AsConversation from '@/components/chat/as-conversation.vue'
 
 vi.mock('@/utils/chat-parts', () => ({ create_parts: () => () => {} }))
 
+/** Each scroll the conversation writes, from the turn window's jumps. */
 const scroll_spy = vi.fn()
-const original = HTMLElement.prototype.scrollIntoView
-
-beforeAll(() => {
-  HTMLElement.prototype.scrollIntoView = scroll_spy
-})
-afterAll(() => {
-  HTMLElement.prototype.scrollIntoView = original
-})
 
 const fake_chat = messages => ({
   messages: ref(messages),
@@ -33,10 +26,14 @@ const place_scroll = async (
   const list = wrapper.get('ol[data-chat]').element
   for (const [name, value] of Object.entries({
     scrollHeight: scroll_height,
-    clientHeight: client_height,
-    scrollTop: scroll_top
+    clientHeight: client_height
   }))
     Object.defineProperty(list, name, { value, configurable: true })
+  Object.defineProperty(list, 'scrollTop', {
+    configurable: true,
+    get: () => scroll_top,
+    set: scroll_spy
+  })
   await wrapper.get('ol[data-chat]').trigger('scroll')
 }
 
@@ -44,7 +41,7 @@ const mount_with = async messages => {
   const wrapper = mount(AsConversation, {
     props: { chat: fake_chat(messages) }
   })
-  await wrapper.vm.$nextTick()
+  await wrapper.vm.to_end()
   scroll_spy.mockClear()
   return wrapper
 }

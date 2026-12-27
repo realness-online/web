@@ -90,7 +90,11 @@ import { HTTP } from '#root/lib/http.js'
 import { item_html } from '#root/lib/items.js'
 import { MIB } from '#root/lib/units.js'
 import { folder_index, folder_of } from '#root/src/sync/folder-index.js'
-import { LIMIT_DEFAULT, vault_door } from '#root/src/sync/vault.js'
+import {
+  LIMIT_DEFAULT,
+  attachment_path,
+  vault_door
+} from '#root/src/sync/vault.js'
 import { org_source, storage_source } from '#root/src/sync/vault-source.js'
 import {
   clippings_html,
@@ -1564,6 +1568,24 @@ const answer_item = async ({
  * allows the image's own path.
  * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, who: Caller | null }} call
  */
+/**
+ * An image beside an org note, as `vault.attachment` gives one beside a vault note.
+ * @param {SyncStorage} storage
+ * @param {string | undefined} phone
+ * @param {string | null} itemid
+ * @param {string | null} name
+ * @param {{ grants: (owner: string) => Promise<{ grants: object[] }> }} rights
+ * @returns {Promise<{ storage: string, type: string, body: Buffer } | null>}
+ */
+const org_attachment = async (storage, phone, itemid, name, rights) => {
+  const note = await org_note(storage, phone, itemid, rights)
+  const place = note ? attachment_path(note.path, name) : null
+  const page = place ? await storage.get(place.path) : null
+  return page && place
+    ? { storage: place.path, type: place.type, body: page.body }
+    : null
+}
+
 const answer_attachment = async ({
   door_for,
   storage,
@@ -1575,9 +1597,16 @@ const answer_attachment = async ({
   const query = new URL(request.url ?? '/', 'http://sync').searchParams
   const itemid = query.get('itemid')
   const vault = door_for(/^\/(\+\d+)\//.exec(itemid ?? '')?.[1])
-  const found = vault
-    ? await vault.attachment({ itemid, name: query.get('name') })
-    : null
+  const name = query.get('name')
+  const found =
+    (vault ? await vault.attachment({ itemid, name }) : null) ??
+    (await org_attachment(
+      storage,
+      who?.harness ?? who?.phone,
+      itemid,
+      name,
+      rights
+    ))
   if (!found) throw new Status(HTTP.NOT_FOUND)
   const [, owner] = found.storage.split('/')
   const { grants, member_of } = await caller_grants(

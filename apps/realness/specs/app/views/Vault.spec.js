@@ -126,7 +126,7 @@ describe('@/views/Vault', () => {
     expect(page.get('section[itemprop="articleBody"] h1').text()).toBe('Plan')
   })
 
-  it('opens a plan on its story when the link asks for it', async () => {
+  it('opens an old story link on the full plan', async () => {
     at('/vault/+16282281824/projects/1785887078791?view=story')
     respond({
       path: 'Projects/realness.md',
@@ -136,7 +136,7 @@ describe('@/views/Vault', () => {
     await flush_promises()
     const shown = page.get('section[itemprop="articleBody"]').text()
     expect(shown).toContain('Wins.')
-    expect(shown).not.toContain('Steps.')
+    expect(shown).toContain('Steps.')
   })
 
   it('opens an archived plan on its work by default', async () => {

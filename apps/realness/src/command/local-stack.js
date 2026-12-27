@@ -20,7 +20,8 @@ import {
   cert_paths,
   host_label,
   host_names,
-  keep_host_name
+  keep_host_name,
+  lan_address
 } from '#root/src/control/host-name.js'
 import { halo_current } from '#root/src/control/local-runtime.js'
 import { actor_code } from '#root/lib/code-stamp.js'
@@ -77,6 +78,47 @@ export const refresh_host_name = async (
     note(`host name not refreshed: ${error.message}`)
     return null
   }
+}
+
+/** How often the stack reads its LAN address. */
+const ADDRESS_CHECK_MS = 300_000
+
+/**
+ * lc3: the names follow the address while the stack runs. Each check reads the
+ * LAN address and refreshes only when it changed; a failed refresh retries on
+ * the next check.
+ * @param {{ signal?: AbortSignal, every_ms?: number, address?: () => string, refresh?: typeof refresh_host_name, env?: NodeJS.ProcessEnv }} [options]
+ */
+export const follow_host_name = ({
+  signal,
+  every_ms = ADDRESS_CHECK_MS,
+  address = lan_address,
+  refresh = refresh_host_name,
+  env = process.env
+} = {}) => {
+  const read = () => {
+    try {
+      return address()
+    } catch {
+      return null
+    }
+  }
+  let last = read()
+  let busy = false
+  const check = async () => {
+    const now = read()
+    if (busy || !now || now === last) return false
+    busy = true
+    const kept = await refresh(console.warn, env)
+    busy = false
+    if (kept) last = now
+    return Boolean(kept)
+  }
+  if (env.REALNESS_HOST_REFRESH === 'off') return { check }
+  const timer = setInterval(check, every_ms)
+  timer.unref()
+  signal?.addEventListener('abort', () => clearInterval(timer), { once: true })
+  return { check }
 }
 
 /** vlt1: sync answers the owner's actors from this Mac's vault index. */

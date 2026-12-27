@@ -6,6 +6,7 @@ import {
 import path from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { item_html, read_items } from '../lib/items.js'
+import { contextual_message } from '../src/app/utils/chat-context.js'
 import { EXPLORER_ROOM } from '../src/app/utils/explorer-room.js'
 import { EXPLORER_RULES } from '../src/app/utils/explorer-rules.js'
 import { pi, pooled } from './chat-parts-eval.js'
@@ -26,7 +27,7 @@ const BARE = [
 ]
 
 const room = actors =>
-  JSON.stringify({
+  contextual_message('', {
     origin: 'https://realness.online',
     path: '/+16282281824/projects/1795997000000',
     title: 'Drawing Animator',
@@ -34,7 +35,7 @@ const room = actors =>
     types: { '/thoughts': 1, '/posters': 4 },
     note: { itemid: '/+16282281824/projects/1795997000000' },
     actors
-  })
+  }).trimEnd()
 
 /** The room lines each question is asked in: the saved chats' running actor, then every actor stopped. */
 export const rooms = [

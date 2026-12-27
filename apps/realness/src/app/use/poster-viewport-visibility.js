@@ -47,9 +47,10 @@ export const use_poster_viewport_visibility = (element_ref, options = {}) => {
 
   use_intersect(
     element_ref,
-    ([entry]) => {
-      intersecting.value = entry.isIntersecting
-      if (!entry.isIntersecting) {
+    entries => {
+      const visible = Boolean(entries.at(-1)?.isIntersecting)
+      intersecting.value = visible
+      if (!visible) {
         in_view.value = false
         attending.value = false
       } else sync()

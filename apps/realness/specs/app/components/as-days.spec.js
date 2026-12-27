@@ -62,10 +62,10 @@ describe('@/components/as-days', () => {
       expect(wrapper.find('section[data-days]').exists()).toBe(true)
     })
 
-    it('hides the pagination sentinel from the accessibility tree', () => {
-      const sentinel = wrapper.find('[data-feed-end]')
-      expect(sentinel.exists()).toBe(true)
-      expect(sentinel.attributes('aria-hidden')).toBe('true')
+    it('marks the feed as windowed when paginating', () => {
+      expect(wrapper.find('section[data-days]').attributes('data-window')).toBe(
+        ''
+      )
     })
   })
 
@@ -102,8 +102,8 @@ describe('@/components/as-days', () => {
   })
 
   describe('Computed Properties', () => {
-    it('has filtered_days computed property', () => {
-      expect(wrapper.vm.filtered_days_list).toBeDefined()
+    it('has drawn_rows computed property', () => {
+      expect(wrapper.vm.drawn_rows).toBeDefined()
     })
 
     it('has thought_feed_slots_list computed property', () => {

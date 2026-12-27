@@ -44,6 +44,16 @@ export function text_of(message) {
     .join('')
 }
 
+/** The thinking text of a message, if it has any. */
+export function thinking_of(message) {
+  const content = message?.content
+  if (!Array.isArray(content)) return ''
+  return content
+    .filter(part => part?.type === 'thinking')
+    .map(part => part.thinking ?? part.text ?? '')
+    .join('')
+}
+
 /** The conversation as a GUI shows it: user and assistant text, in order. */
 export function history_of(entries) {
   const out = []
@@ -51,7 +61,8 @@ export function history_of(entries) {
     const role = entry?.type === 'message' ? entry.message?.role : null
     if (role !== 'user' && role !== 'assistant') continue
     const text = text_of(entry.message)
-    if (text.trim()) out.push({ role, text })
+    const thinking = role === 'assistant' ? thinking_of(entry.message) : ''
+    if (text.trim() || thinking.trim()) out.push({ role, text, ...(thinking.trim() ? { thinking } : {}) })
   }
   return out
 }
@@ -329,12 +340,23 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
     const message = /** @type {any} */ (event.message)
     if (message?.role !== 'assistant') return
     const error = message.stopReason === 'error' ? message.errorMessage || 'Pi could not reply' : null
-    broadcast({ type: 'assistant_end', text: text_of(message), ...(error ? { error } : {}) })
+    const thinking = thinking_of(message)
+    broadcast({
+      type: 'assistant_end',
+      text: text_of(message),
+      ...(thinking ? { thinking } : {}),
+      ...(error ? { error } : {})
+    })
     if (active && error) failure = error
   })
 
   pi.on('message_update', event => {
     const update = event.assistantMessageEvent
+    if (update?.type === 'thinking_delta') {
+      if (active) send(active, { type: 'thinking', text: update.delta })
+      broadcast({ type: 'thinking', text: update.delta })
+      return
+    }
     if (update?.type !== 'text_delta') return
     if (active) send(active, { type: 'delta', text: update.delta })
     broadcast({ type: 'delta', text: update.delta })
@@ -376,10 +398,36 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
       }
       if (request?.watch === true) {
         if (!ctx) return fail('Pi is still starting')
-        send(socket, { type: 'history', messages: history_of(ctx.sessionManager?.getBranch?.()) })
-        if (!ctx.isIdle()) send(socket, { type: 'working', on: true })
-        if (footer) send(socket, footer)
+        const show = () => {
+          send(socket, { type: 'history', messages: history_of(ctx.sessionManager?.getBranch?.()) })
+          if (!ctx.isIdle()) send(socket, { type: 'working', on: true })
+          if (footer) send(socket, footer)
+        }
         watchers.add(socket)
+        const entries = ctx.sessionManager?.getBranch?.() ?? []
+        const idle = idle_ms(entries)
+        if (!active && !starting && !loading && ctx.isIdle() && idle !== null && idle >= gap_ms(ctx.model)) {
+          const file = ctx.sessionManager?.getSessionFile?.() ?? null
+          const note = gap_note(entries, file)
+          starting = true
+          ctx
+            .newSession({
+              parentSession: file,
+              withSession: async fresh => {
+                await fresh.sendMessage({ customType: 'session-gap', content: note, display: true })
+              }
+            })
+            .then(() => {
+              starting = false
+              broadcast({ type: 'history', messages: [] })
+            })
+            .catch(() => {
+              starting = false
+              show()
+            })
+          return
+        }
+        show()
         return
       }
       if (typeof request?.command === 'string') {

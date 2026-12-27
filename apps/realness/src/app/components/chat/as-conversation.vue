@@ -5,6 +5,7 @@
   import { create_parts } from '@/utils/chat-parts'
   import { matching_commands } from '@/utils/chat-commands'
   import { is_at_end, is_far_from_end } from '@/utils/chat-scroll'
+  import { use_row_window } from '@/use/row-window'
   import {
     computed,
     inject,
@@ -26,30 +27,62 @@
   /** A screen or more above the newest message: show the jump. */
   const far = ref(false)
 
-  /** First draw holds the newest turns only; reaching the top brings the rest. */
-  const WINDOW = 40
-  const expanded = ref(false)
-  const visible = computed(() => {
-    const messages = props.chat.messages.value
-    return expanded.value ? messages : messages.slice(-WINDOW)
+  const LINE = 24
+  const LINE_CHARS = 70
+  const CODE_BLOCK = 110
+  /** A turn's height before it is drawn, guessed from its text. */
+  const estimate = index => {
+    const text = props.chat.messages.value[index]?.text ?? ''
+    const fences = text.match(/```/g)?.length ?? 0
+    return (
+      LINE * (2 + Math.ceil(text.length / LINE_CHARS)) +
+      CODE_BLOCK * Math.floor(fences / 2)
+    )
+  }
+  const win = use_row_window(list, {
+    count: () => props.chat.messages.value.length,
+    estimate
   })
-  /** Each message's HTML, parsed when messages change, never on a key press. */
-  const html = computed(() =>
-    visible.value.map(message => message_html(message.text))
-  )
+
+  /**
+   * Each turn's HTML, parsed once per text, never on a key press; a streamed
+   * reply replaces its own entry.
+   * @type {Map<number, { text: string, html: string }>}
+   */
+  const parsed = new Map()
+  const html_of = (index, text) => {
+    const cached = parsed.get(index)
+    if (cached?.text === text) return cached.html
+    const html = message_html(text)
+    parsed.set(index, { text, html })
+    return html
+  }
+  const drawn = computed(() => {
+    const { start, end } = win.range.value
+    const messages = props.chat.messages.value
+    const rows = []
+    for (let index = start; index < end; index++)
+      rows.push({
+        index,
+        message: messages[index],
+        html: html_of(index, messages[index].text)
+      })
+    return rows
+  })
 
   const to_end = async () => {
     await next_tick()
-    list.value?.lastElementChild?.scrollIntoView({ block: 'end' })
     at_end.value = true
     far.value = false
+    await win.scroll_to_index(props.chat.messages.value.length - 1, {
+      align: 'end'
+    })
   }
 
   const on_scroll = () => {
     if (!list.value) return
     at_end.value = is_at_end(list.value)
     far.value = is_far_from_end(list.value)
-    if (list.value.scrollTop < 1) expanded.value = true
   }
 
   const send = () => {
@@ -71,6 +104,9 @@
     },
     { flush: 'post' }
   )
+  watch(win.range, () => list.value && draw_parts(list.value), {
+    flush: 'post'
+  })
   on_mounted(() => {
     draw_parts(list.value)
     void to_end()
@@ -211,22 +247,27 @@
     data-chat
     aria-label="Conversation"
     aria-live="polite"
+    :style="{
+      '--rows-above': `${win.range.value.top}px`,
+      '--rows-below': `${win.range.value.bottom}px`
+    }"
     @scroll.passive="on_scroll">
     <li
-      v-for="(message, index) in visible"
+      v-for="{ index, message, html } in drawn"
       :key="index"
+      :data-index="index"
       itemscope
       itemtype="https://schema.org/Message">
       <meta itemprop="sender" :content="message.sender" />
       <details
-        v-if="message.thinking"
+        v-if="message.thinking !== undefined"
         data-thinking
         :open="thinking_open"
         @toggle="thinking_open = $event.target.open">
         <summary>Thinking</summary>
         <p>{{ message.thinking }}</p>
       </details>
-      <section itemprop="text" v-html="html[index]" />
+      <section itemprop="text" v-html="html" />
     </li>
   </ol>
   <form
@@ -287,13 +328,26 @@
     overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
-    gap: base-line;
+    &::before,
+    &::after {
+      content: '';
+      flex-shrink: 0;
+    }
+    &::before {
+      block-size: var(--rows-above, 0);
+    }
+    &::after {
+      block-size: var(--rows-below, 0);
+    }
     & > li {
       flex-shrink: 0;
       min-inline-size: 0;
       overflow-wrap: anywhere;
     }
-    & > li:first-child {
+    & > li:not([data-index='0']) {
+      padding-block-start: base-line;
+    }
+    & > li[data-index='0'] {
       margin-block-start: auto;
     }
     & > li:has(> meta[itemprop='sender'][content='You']) > section[itemprop='text'] {

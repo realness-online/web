@@ -211,7 +211,7 @@ One order, every time. Text above the nodes does not get read.
 <for a reader outside the plan>
 
 ## Promote
-<the story, written as the work goes>
+<a short abstract: status while open, a promo line when done>
 
 ## Nodes
 <table>
@@ -391,11 +391,16 @@ After each node, read `soundness` (its critique part) and verify before marking 
 Every project carries its story in `## Promote` from the start, in the shape of
 [`../promote/references/plan-story.md`](../promote/references/plan-story.md). A new project writes the
 problem a person has as `**The story.**`, and the open work as no wins yet.
-When a node is done, before the next one starts:
 
-- Add one plain win to `**Wins:**`, with its number and the date.
-- Rewrite `**The story.**` so it ends where the work stands now.
+A story is short, like an abstract. While open, it is a quick status; when
+finished, a promotional line. When a node is done, before the next one starts:
+
+- Rewrite `**The story.**` as two lines: the result so far, then "Next:".
+- Keep three wins: swap one in only when it beats the weakest.
 - Change `**One line:**` when the biggest result changes.
+- Graphic: often none; at most one SVG chart of a result, in numbers, beside
+  the project. Vary its kind from the stories next to it in the Story list.
+  Never a DAG, flow, or mermaid; the Story view draws no mermaid.
 
 The project index Story view and a project's Story view show this section, so it
 stays readable to someone outside the project.

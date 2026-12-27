@@ -43,29 +43,6 @@ const mount_days = props =>
 const settle = () => flushPromises()
 
 describe('@/components/as-days feed assembly', () => {
-  let observers
-
-  beforeEach(() => {
-    observers = []
-    global.IntersectionObserver = class {
-      constructor(callback, options) {
-        this.callback = callback
-        this.options = options
-        this.observed = []
-        observers.push(this)
-      }
-      observe(el) {
-        this.observed.push(el)
-      }
-      unobserve(el) {
-        this.observed = this.observed.filter(entry => entry !== el)
-      }
-      disconnect() {
-        this.observed = []
-      }
-    }
-  })
-
   afterEach(() => {
     document.body.innerHTML = ''
   })
@@ -112,11 +89,13 @@ describe('@/components/as-days feed assembly', () => {
     await settle()
 
     expect(wrapper.findAll('[data-day-item]').length).toBe(20)
-    expect(wrapper.find('[data-feed-end]').exists()).toBe(false)
+    expect(
+      wrapper.find('section[data-days]').attributes('data-window')
+    ).toBeUndefined()
   })
 
-  it('shows only the first batch while paginating', async () => {
-    const posters = Array.from({ length: 40 }, (_, index) =>
+  it('draws only nearby days of sixty while windowing', async () => {
+    const posters = Array.from({ length: 60 }, (_, index) =>
       item('posters', index)
     )
     const wrapper = mount_days({ posters })
@@ -124,75 +103,47 @@ describe('@/components/as-days feed assembly', () => {
 
     const shown = wrapper.findAll('[data-day-item]').length
     expect(shown).toBeGreaterThan(0)
-    expect(shown).toBeLessThan(40)
+    expect(shown).toBeLessThan(20)
+    expect(wrapper.findAll('article')).toHaveLength(shown)
+    expect(wrapper.find('section[data-days]').attributes('data-window')).toBe(
+      ''
+    )
   })
 
-  it('loads more slots when the end sentinel is reached', async () => {
+  it('gives each drawn day its position and leaves space around the window', async () => {
     const posters = Array.from({ length: 60 }, (_, index) =>
       item('posters', index)
     )
     const wrapper = mount_days({ posters })
     await settle()
-    const first = wrapper.findAll('[data-day-item]').length
 
-    observers.at(-1).callback([
-      {
-        isIntersecting: true,
-        target: wrapper.find('[data-feed-end]').element
-      }
-    ])
-    await settle()
-
-    expect(wrapper.findAll('[data-day-item]').length).toBeGreaterThan(first)
+    const first = wrapper.find('[data-band]')
+    expect(first.attributes('data-index')).toBe('0')
+    expect(wrapper.find('section[data-days]').attributes('style')).toMatch(
+      /--rows-below/
+    )
   })
 
-  it('stops growing once every slot is shown', async () => {
+  it('groups text-only days into a band and keeps poster days wide alone', async () => {
+    const statements = Array.from({ length: 4 }, (_, index) =>
+      item('statements', index)
+    )
     const wrapper = mount_days({
-      posters: [item('posters', 0)]
-    })
-    await settle()
-    const total = wrapper.findAll('[data-day-item]').length
-
-    observers.at(-1).callback([{ isIntersecting: true, target: null }])
-    await settle()
-
-    expect(wrapper.findAll('[data-day-item]').length).toBe(total)
-  })
-
-  it('ignores a sentinel entry that is not on screen', async () => {
-    const wrapper = mount_days({
-      posters: [item('posters', 0)]
-    })
-    await settle()
-    const before = wrapper.findAll('[data-day-item]').length
-
-    observers.at(-1).callback([{ isIntersecting: false, target: null }])
-    await settle()
-
-    expect(wrapper.findAll('[data-day-item]').length).toBe(before)
-  })
-
-  it('observes the sentinel and releases it on unmount', async () => {
-    const wrapper = mount_days({ posters: [item('posters', 0)] })
-    await settle()
-
-    const observer = observers.at(-1)
-    expect(observer.observed.length).toBeLessThanOrEqual(1)
-
-    wrapper.unmount()
-
-    expect(observer.observed).toHaveLength(0)
-  })
-
-  it('does not watch a sentinel while pagination is off', async () => {
-    const wrapper = mount_days({
-      paginate: false,
-      posters: [item('posters', 0)]
+      statements,
+      posters: [item('posters', 10)]
     })
     await settle()
 
-    expect(wrapper.find('[data-feed-end]').exists()).toBe(false)
-    expect(observers.at(-1).observed).toHaveLength(0)
+    const bands = wrapper.findAll('[data-band]')
+    expect(bands.length).toBeGreaterThan(0)
+    const text_band = bands.find(band => !band.attributes('data-poster'))
+    expect(text_band).toBeDefined()
+    expect(text_band.findAll(':scope > article').length).toBeGreaterThan(1)
+    const poster_band = bands.find(
+      band => band.attributes('data-poster') !== undefined
+    )
+    expect(poster_band).toBeDefined()
+    expect(poster_band.findAll(':scope > article')).toHaveLength(1)
   })
 
   it('refills when a statement keeps its id but changes text', async () => {
@@ -208,7 +159,7 @@ describe('@/components/as-days feed assembly', () => {
     expect(wrapper.findAll('[data-day-item]').length).toBeGreaterThan(0)
   })
 
-  it('recomputes the batch when the window resizes', async () => {
+  it('keeps the drawn rows after a window resize', async () => {
     const wrapper = mount_days({
       posters: Array.from({ length: 30 }, (_, index) => item('posters', index))
     })

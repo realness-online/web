@@ -119,3 +119,25 @@ describe('a chat left idle', () => {
     expect(calls).toEqual([['reset', undefined], ['new']])
   })
 })
+
+describe('a fresh session note', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    calls.length = 0
+  })
+
+  it('carries the old request, reply, and the remember clause', async () => {
+    vi.stubGlobal('fetch', async () => null)
+    vi.stubGlobal('WebAssembly', { compileStreaming: async () => null })
+    const { fresh, take_fresh_note } = await import('@/utils/explorer')
+    const person = { token: async () => 'token', user_id: 'person' }
+    transcript = said('2026-12-09T10:00:00Z')
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T11:01:00Z') })
+    await fresh(person)
+    const note = take_fresh_note()
+    expect(note).toMatch(/remember tool first/)
+    expect(note).toMatch(/Last request: My dog is named Pepper\./)
+    expect(note).toMatch(/Last reply: Noted\./)
+    expect(take_fresh_note()).toBe(null)
+  })
+})

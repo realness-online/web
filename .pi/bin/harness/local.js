@@ -2,7 +2,8 @@
 import { spawn, spawnSync as spawn_sync } from 'node:child_process'
 import { product_import } from '../lib/product.js'
 
-const { local_plan, start_local, refresh_host_name, sweep_leftovers } = await product_import('local/stack')
+const { local_plan, start_local, refresh_host_name, follow_host_name, sweep_leftovers } =
+  await product_import('local/stack')
 
 /** Draw the watch screen until it quits or the run is stopped. */
 const watch_screen = (cwd, signal) =>
@@ -113,6 +114,7 @@ if (args[0] === '--help') {
   const plan = local_plan()
   const controller = new AbortController()
   const abort = () => controller.abort()
+  follow_host_name({ signal: controller.signal })
   process.on('SIGINT', abort)
   process.on('SIGTERM', abort)
   process.on('SIGHUP', abort)

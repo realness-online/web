@@ -43,13 +43,15 @@ describe('explorer-brief', () => {
     expect(brief()).not.toContain('anything on the open page')
   })
 
-  it('r4: the room section says how to read the room line', () => {
+  it('b3, r4: the room section says each message starts with the open page as microdata', () => {
     const room = explorer_sections().find(({ key }) => key === 'room').text
-    for (const part of ['person:', 'note:', 'names:', 'actors:'])
+    expect(room).toContain('Each message starts with one HTML article')
+    expect(room).toContain('Schema.org WebPage microdata')
+    for (const part of ['person:', 'note:', 'names:'])
       expect(room).toContain(`- ${part}`)
     expect(room).toContain('You work in two places.')
     expect(room).toContain('Most work uses both')
-    expect(room).toContain('Answer from this line first')
+    expect(room).toContain('Answer from that article first')
     expect(room).toContain('shows an image that sits in its own folder')
   })
 

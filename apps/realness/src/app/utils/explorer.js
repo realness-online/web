@@ -255,7 +255,7 @@ const durable = () =>
 const open_explorer = async (token, database, owner) => {
   const pi = await durable()
   const storage = await pi.BrowserHtmlStorage.open(database, database, owner)
-  const remote = create_vm_env({ getIdToken: token })
+  const remote = lazy_load(create_vm_env({ getIdToken: token }))
   let harness
   try {
     const models = pi.createModels()
@@ -382,6 +382,33 @@ export const load_plan = async (remote, target) => {
     throw new Error(`Could not load ${target}`)
 }
 
+/**
+ * The plan loads before the turn's first command, so a question that runs no
+ * command answers from the model and the page with no actor.
+ * @template {{ exec: Function }} T
+ * @param {T} remote
+ * @returns {T & { defer: (target: string) => void }}
+ */
+export const lazy_load = remote => {
+  const run = remote.exec
+  let pending = /** @type {string | null} */ (null)
+  let loaded = Promise.resolve()
+  const lazy = /** @type {T & { defer: (target: string) => void }} */ (remote)
+  lazy.defer = target => {
+    pending = target
+  }
+  lazy.exec = async (command, options, context) => {
+    if (pending) {
+      const loading = load_plan({ exec: run }, pending)
+      pending = null
+      loaded = loading.catch(() => {})
+      await loading
+    } else await loaded
+    return run(command, options, context)
+  }
+  return lazy
+}
+
 /** @param {{ text: string, load?: string | null, token: () => Promise<string>, user_id: string, on_delta?: (text: string) => void, on_thinking?: (text: string) => void }} turn */
 export const ask = async turn => {
   const reply = await owned(() => answer(turn))
@@ -484,7 +511,7 @@ const answer = async ({
 }) => {
   const session = await explorer(token, user_id)
   const { pi, root } = session
-  if (load) await load_plan(session.remote, load)
+  if (load) session.remote.defer(load)
   const stream = await root.watch(pi.BACKGROUND_CONTEXT)
   stream.start(stream_partials(on_delta, on_thinking))
   try {
@@ -555,6 +582,29 @@ const owned = async work => {
   }
 }
 
+/** @type {string | null} */
+let fresh_note = null
+const NOTE_CLIP = 400
+const clip = text =>
+  text.length > NOTE_CLIP ? `${text.slice(0, NOTE_CLIP)}…` : text
+
+/** The pointer a fresh session starts with: where the old one lives and how it ended. */
+const gap_note = (messages, at) => {
+  const last_user = messages.findLast(message => message.role === 'user')
+  const last_reply = messages.findLast(
+    message => message.role === 'assistant' && parts(message.content, 'text')
+  )
+  const lines = [
+    `This session continues the previous chat, last active ${new Date(at).toISOString()}.`,
+    'Use the remember tool first to find where the work stands: search the last request, or the project it names.'
+  ]
+  if (last_user)
+    lines.push(`Last request: ${clip(parts(last_user.content, 'text'))}`)
+  if (last_reply)
+    lines.push(`Last reply: ${clip(parts(last_reply.content, 'text'))}`)
+  return lines.join('\n')
+}
+
 /**
  * Start a new session when the last message is older than the gap. The old
  * session stays in `vault/Sessions/`, where `remember` reads.
@@ -566,15 +616,24 @@ const start_fresh = async (
   now = Date.now()
 ) => {
   const context = pi.BACKGROUND_CONTEXT
-  const last = (await pi.readTranscript(storage, context))
+  const transcript = await pi.readTranscript(storage, context)
+  const last = transcript
     .map(message => message.timestamp)
     .filter(time => typeof time === 'number')
     .at(-1)
   if (last === undefined || now - last < GAP_MS) return false
+  fresh_note = gap_note(transcript, last)
   await root.reset(undefined, context)
   await root.waitForIdle(context)
   new_chat_session(database)
   return true
+}
+
+/** The recall note for a fresh session's first turn, or null. */
+export const take_fresh_note = () => {
+  const note = fresh_note
+  fresh_note = null
+  return note
 }
 
 /**

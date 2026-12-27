@@ -1,5 +1,62 @@
-/** What separates the page from the ask: the page is plain JSON on its own line. */
+/** What separates the open page from the ask. */
 const CONTEXT_SEP = '\n\n'
+
+/** The open page block: Schema.org microdata HTML, one item per message. */
+const PAGE_OPEN = '<article itemscope itemtype="https://schema.org/WebPage"'
+const PAGE_CLOSE = '</article>'
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
+const escape = value =>
+  String(value ?? '').replace(/[&<>"]/g, char => ENTITIES[char])
+
+const page_row = (name, value) => {
+  if (Array.isArray(value))
+    return `<dt>${name}</dt><dd itemprop="${name}" data-list>${value.map(each => `<span>${escape(each)}</span>`).join('')}</dd>`
+  if (value && typeof value === 'object')
+    return `<dt>${name}</dt><dd itemprop="${name}" itemscope><dl>${Object.entries(
+      value
+    )
+      .map(([key, each]) => page_row(key, each))
+      .join('')}</dl></dd>`
+  if (value === null)
+    return `<dt>${name}</dt><dd itemprop="${name}" data-null></dd>`
+  if (typeof value === 'number')
+    return `<dt>${name}</dt><dd itemprop="${name}" data-number>${value}</dd>`
+  return `<dt>${name}</dt><dd itemprop="${name}">${escape(value)}</dd>`
+}
+
+/** The page as one schema.org WebPage item: title, path, and what it shows. */
+const page_html = context =>
+  `${PAGE_OPEN}><dl>${Object.entries(context)
+    .map(([name, value]) => page_row(name, value))
+    .join('')}</dl>${PAGE_CLOSE}`
+
+/** The page block read back from its markup, or null when it is not one. */
+const read_page_html = html => {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const article = doc.querySelector('article[itemscope]')
+  const rows = dl => {
+    const out = {}
+    const nodes = [...dl.children]
+    for (let index = 0; index < nodes.length; index++) {
+      if (nodes[index].tagName !== 'DT') continue
+      const name = nodes[index].textContent.trim()
+      const dd = nodes[index + 1]
+      if (dd?.tagName === 'DD') out[name] = read_dd(dd)
+    }
+    return out
+  }
+  const read_dd = dd => {
+    if (dd.hasAttribute('data-null')) return null
+    if (dd.hasAttribute('data-list'))
+      return [...dd.children].map(element => element.textContent)
+    if (dd.hasAttribute('itemscope'))
+      return rows(dd.querySelector('dl') ?? doc.createElement('dl'))
+    if (dd.hasAttribute('data-number')) return Number(dd.textContent)
+    return dd.textContent
+  }
+  const dl = article?.querySelector('dl')
+  return dl ? rows(dl) : null
+}
 
 /** The page's own name: its article's label, then the note's heading. */
 const outside_dialog = (page, selector) =>
@@ -138,7 +195,7 @@ export const page_context = (route, { on_screen = in_window } = {}) => {
 
 /** Context travels in the saved user turn, so replay keeps its original page. */
 export const contextual_message = (text, context) =>
-  context ? `${JSON.stringify(context)}${CONTEXT_SEP}${text}` : text
+  context ? `${page_html(context)}${CONTEXT_SEP}${text}` : text
 
 /**
  * d5: a message from before now, as a one-line pointer to its page: the saved
@@ -169,16 +226,34 @@ export const page_once = messages => {
   )
 }
 
-/** Old messages remain plain text; malformed envelopes remain visible. */
+/** Old JSON and malformed envelopes remain visible; plain messages stay whole. */
 export const read_contextual_message = text => {
-  if (!text.startsWith('{')) return { text }
-  const end = text.indexOf(CONTEXT_SEP)
-  if (end < 0) return { text }
-  try {
-    const context = JSON.parse(text.slice(0, end))
-    if (typeof context.path !== 'string' || typeof context.title !== 'string')
+  if (text.startsWith('{')) {
+    const end = text.indexOf(CONTEXT_SEP)
+    if (end < 0) return { text }
+    try {
+      const context = JSON.parse(text.slice(0, end))
+      if (typeof context.path !== 'string' || typeof context.title !== 'string')
+        return { text }
+      return { text: text.slice(end + CONTEXT_SEP.length), context }
+    } catch {
       return { text }
-    return { text: text.slice(end + CONTEXT_SEP.length), context }
+    }
+  }
+  if (!text.startsWith(PAGE_OPEN)) return { text }
+  const end = text.indexOf(PAGE_CLOSE)
+  if (end < 0) return { text }
+  const rest = text.slice(end + PAGE_CLOSE.length)
+  if (!rest.startsWith(CONTEXT_SEP)) return { text }
+  try {
+    const context = read_page_html(text.slice(0, end + PAGE_CLOSE.length))
+    if (
+      !context ||
+      typeof context.path !== 'string' ||
+      typeof context.title !== 'string'
+    )
+      return { text }
+    return { text: rest.slice(CONTEXT_SEP.length), context }
   } catch {
     return { text }
   }

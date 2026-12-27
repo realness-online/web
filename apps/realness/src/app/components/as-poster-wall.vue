@@ -1,0 +1,330 @@
+<script setup>
+  import {
+    ref,
+    shallowRef as shallow_ref,
+    computed,
+    watch,
+    onMounted as mounted,
+    onBeforeUnmount as before_unmount
+  } from 'vue'
+  import { as_author, as_created_at } from '@/utils/itemid'
+  import { thoughts_for_author } from '@/utils/thoughts'
+
+  const props = defineProps({
+    posters: {
+      type: Array,
+      required: false,
+      default: () => []
+    },
+    statements: {
+      type: Array,
+      required: false,
+      default: () => []
+    }
+  })
+
+  const OVERSCROLL = 1000
+  const ASPECT = 1.7778
+  const FULL_LANE_RATIO = 0.75
+  const MIN_LANE_WIDTH = 325
+  const MIN_LANE_WIDTH_LARGE = 420
+  const LARGE_BEGINS = 1024
+  const GAPS_PER_BASE_LINE = 12
+  const DEFAULT_VIEW_HEIGHT = 800
+  const SAME_RATIO = 0.01
+  const DEFAULT_WIDTH = 1024
+  const TALL = 1
+
+  const wall_ref = ref(/** @type {HTMLElement | null} */ (null))
+  const width = ref(DEFAULT_WIDTH)
+  const scroll_top = ref(0)
+  const view_height = ref(
+    typeof window === 'undefined' ? DEFAULT_VIEW_HEIGHT : innerHeight
+  )
+  const wall_top = ref(0)
+  const ratios = shallow_ref(new Map())
+
+  const newest = items =>
+    Math.max(0, ...items.map(item => as_created_at(item.id) ?? 0))
+
+  /** Each thought's posters, oldest first; the newest thought first. */
+  const groups = computed(() => {
+    const by_author = new Map()
+    for (const item of [
+      ...(props.posters ?? []),
+      ...(props.statements ?? [])
+    ]) {
+      const author = as_author(item.id)
+      const items = by_author.get(author) ?? []
+      items.push(item)
+      by_author.set(author, items)
+    }
+    const found = []
+    for (const items of by_author.values())
+      for (const thought of thoughts_for_author(items)) {
+        const posters = [...(thought.posters ?? [])].sort(
+          (a, b) => (as_created_at(a.id) ?? 0) - (as_created_at(b.id) ?? 0)
+        )
+        if (posters.length) found.push(posters)
+      }
+    return found.sort((a, b) => newest(b) - newest(a))
+  })
+
+  const gap = ref(0)
+
+  const lanes = computed(() => {
+    const min =
+      typeof window !== 'undefined' && innerWidth >= LARGE_BEGINS
+        ? MIN_LANE_WIDTH_LARGE
+        : MIN_LANE_WIDTH
+    return Math.max(
+      1,
+      Math.floor((width.value + gap.value) / (min + gap.value))
+    )
+  })
+
+  const lane_width = computed(
+    () => (width.value - gap.value * (lanes.value - 1)) / lanes.value
+  )
+
+  /**
+   * Every poster gets the same area, so no shape looks more important; a
+   * 4:3 landscape poster fills the lane.
+   * @param {number} ratio height over width
+   */
+  const opened = ref('')
+
+  /**
+   * A click on a paired poster opens it to the full column and goes no
+   * further, so its menu waits for the next click.
+   * @param {{ poster: { id: string }, paired?: boolean }} place
+   * @param {Event} event
+   */
+  const open_paired = (place, event) => {
+    if (!place.paired) return
+    event.stopPropagation()
+    const { id } = place.poster
+    const before = place.top - scroll_top.value
+    opened.value = id
+    const after = layout.value.places.find(p => p.poster.id === id)
+    if (after) scrollBy({ top: after.top - scroll_top.value - before })
+  }
+
+  const size_of = ratio => {
+    const area = lane_width.value ** 2 * FULL_LANE_RATIO
+    const width = Math.min(lane_width.value, Math.sqrt(area / ratio))
+    return { width, height: width * ratio }
+  }
+
+  /**
+   * @param {{ id: string }} poster
+   * @param {number} lane
+   * @param {number[]} bottoms
+   * @param {boolean} [full] fill the column width at the poster's own shape
+   */
+  const place = (poster, lane, bottoms, full = false) => {
+    const ratio = ratios.value.get(poster.id) ?? ASPECT
+    const { width, height } =
+      full || poster.id === opened.value
+        ? { width: lane_width.value, height: lane_width.value * ratio }
+        : size_of(ratio)
+    const top = bottoms[lane]
+    bottoms[lane] = top + height + gap.value
+    const left =
+      lane * (lane_width.value + gap.value) + (lane_width.value - width) / 2
+    return { poster, lane, top, left, width, height }
+  }
+
+  /** @param {{ id: string }} poster */
+  const is_tall = poster => (ratios.value.get(poster.id) ?? ASPECT) > TALL
+
+  /**
+   * @param {number[]} bottoms
+   */
+  const shortest = bottoms => {
+    let lane = 0
+    for (let i = 1; i < bottoms.length; i++)
+      if (bottoms[i] < bottoms[lane]) lane = i
+    return lane
+  }
+
+  /**
+   * Two tall posters side by side in one lane, each half its width.
+   * @param {{ id: string }[]} pair
+   * @param {number} lane
+   * @param {number[]} bottoms
+   */
+  const place_pair = (pair, lane, bottoms) => {
+    const width = (lane_width.value - gap.value) / 2
+    const top = bottoms[lane]
+    const placed = pair.map((poster, i) => ({
+      poster,
+      lane,
+      top,
+      left: lane * (lane_width.value + gap.value) + i * (width + gap.value),
+      width,
+      height: width * (ratios.value.get(poster.id) ?? ASPECT),
+      paired: true
+    }))
+    bottoms[lane] = top + Math.max(...placed.map(p => p.height)) + gap.value
+    return placed
+  }
+
+  /** @param {number[]} bottoms */
+  const in_pairs = bottoms => {
+    const all = groups.value.flat()
+    const places = []
+    for (let i = 0; i < all.length; i++) {
+      const lane = shortest(bottoms)
+      const next = all[i + 1]
+      const pairs =
+        next &&
+        is_tall(all[i]) &&
+        is_tall(next) &&
+        ![all[i].id, next.id].includes(opened.value)
+      if (pairs) {
+        places.push(...place_pair([all[i], next], lane, bottoms))
+        i++
+      } else places.push(place(all[i], lane, bottoms, is_tall(all[i])))
+    }
+    return places
+  }
+
+  const layout = computed(() => {
+    const bottoms = Array.from({ length: lanes.value }, () => 0)
+    const places = in_pairs(bottoms)
+    return { places, height: Math.max(0, ...bottoms) }
+  })
+
+  const drawn = computed(() => {
+    const from = scroll_top.value - wall_top.value - OVERSCROLL
+    const to = from + view_height.value + OVERSCROLL * 2
+    return layout.value.places.filter(
+      place => place.top + place.height > from && place.top < to
+    )
+  })
+
+  const read_gap = () => {
+    const root = getComputedStyle(document.documentElement)
+    const base_line =
+      parseFloat(root.getPropertyValue('--base-line')) *
+      parseFloat(root.fontSize)
+    gap.value = (base_line || 0) / GAPS_PER_BASE_LINE
+  }
+
+  const wall_size = new ResizeObserver(() => read_page())
+
+  const read_page = () => {
+    read_gap()
+    const wall = wall_ref.value
+    if (!wall) return
+    width.value = wall.clientWidth || DEFAULT_WIDTH
+    wall_top.value = wall.getBoundingClientRect().top + scrollY
+    scroll_top.value = scrollY
+    view_height.value = innerHeight
+  }
+
+  const on_scroll = () => {
+    scroll_top.value = scrollY
+  }
+
+  const resized = new ResizeObserver(entries => {
+    let changed = false
+    const next = new Map(ratios.value)
+    for (const entry of entries) {
+      const id = /** @type {HTMLElement | null} */ (
+        entry.target.closest('[data-poster]')
+      )?.dataset.poster
+      const box = entry.borderBoxSize?.[0]
+      if (!id || !box?.blockSize || !box.inlineSize) continue
+      const ratio = box.blockSize / box.inlineSize
+      const known = next.get(id)
+      if (known && Math.abs(known - ratio) < SAME_RATIO) continue
+      next.set(id, ratio)
+      changed = true
+    }
+    if (changed) ratios.value = next
+  })
+
+  const watched = new Set()
+  /** @param {Element | null} element */
+  const watch_size = element => {
+    if (!element || watched.has(element)) return
+    watched.add(element)
+    resized.observe(element)
+  }
+
+  watch(drawn, () => {
+    for (const element of watched)
+      if (!element.isConnected) {
+        resized.unobserve(element)
+        watched.delete(element)
+      }
+  })
+
+  mounted(() => {
+    read_page()
+    addEventListener('scroll', on_scroll, { passive: true })
+    addEventListener('resize', read_page)
+    wall_size.observe(/** @type {HTMLElement} */ (wall_ref.value))
+  })
+
+  before_unmount(() => {
+    removeEventListener('scroll', on_scroll)
+    removeEventListener('resize', read_page)
+    resized.disconnect()
+    wall_size.disconnect()
+  })
+
+  defineExpose({ layout, drawn, lanes })
+</script>
+
+<template>
+  <section
+    ref="wall_ref"
+    data-poster-wall
+    :data-opened="opened || undefined"
+    :style="{ blockSize: `${layout.height}px` }">
+    <div
+      v-for="place in drawn"
+      :key="place.poster.id"
+      :data-poster="place.poster.id"
+      :style="{
+        insetBlockStart: `${place.top}px`,
+        insetInlineStart: `${place.left}px`,
+        inlineSize: `${place.width}px`
+      }"
+      @click.capture="open_paired(place, $event)">
+      <div :ref="watch_size">
+        <slot :poster="place.poster" :paired="Boolean(place.paired)" />
+      </div>
+    </div>
+  </section>
+</template>
+
+<style lang="stylus">
+  section[data-poster-wall] {
+    position: relative;
+    margin-inline: base-line;
+    &[data-opened] > div {
+      transition-property: inset-block-start, inset-inline-start, inline-size;
+      transition-duration: 0.3s;
+      transition-timing-function: ease-out;
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+    & > div {
+      position: absolute;
+      & > div > * {
+        margin: 0;
+      }
+      & figure:has([itemtype$='/posters']):not([itemtype]),
+      & figure svg[itemtype$='/posters'],
+      & figure:has([itemtype$='/posters']) > svg[itemid] {
+        min-height: 0;
+        height: auto;
+      }
+    }
+  }
+</style>

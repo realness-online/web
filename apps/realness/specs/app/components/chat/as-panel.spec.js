@@ -13,6 +13,7 @@ import {
 } from '@vue/test-utils'
 
 vi.mock('@/utils/explorer', () => ({
+  take_fresh_note: () => null,
   fresh: vi.fn(async () => false),
   ask: vi.fn(async () => ({ text: 'Hello' })),
   history: vi.fn(async () => []),

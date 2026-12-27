@@ -28,7 +28,8 @@ import {
   stop_holder,
   sweep_leftovers,
   local_artifacts,
-  refresh_host_name
+  refresh_host_name,
+  follow_host_name
 } from '../../src/command/local-stack.js'
 
 /**
@@ -451,6 +452,40 @@ it('lc3: REALNESS_HOST_REFRESH=off never reaches DNS or certificates', async () 
     null
   )
   assert.deepEqual(notes, [])
+})
+
+it('lc3: the host name follows a changed address, and retries a failed refresh', async () => {
+  let address = '192.168.1.25'
+  const refreshed = []
+  let answer = null
+  const follower = follow_host_name({
+    address: () => address,
+    refresh: async () => {
+      refreshed.push(address)
+      return answer
+    },
+    env: { REALNESS_HOST_REFRESH: 'off' }
+  })
+  assert.equal(await follower.check(), false)
+  address = '192.168.1.46'
+  assert.equal(await follower.check(), false)
+  answer = { address }
+  assert.equal(await follower.check(), true)
+  assert.equal(await follower.check(), false)
+  assert.deepEqual(refreshed, ['192.168.1.46', '192.168.1.46'])
+})
+
+it('lc3: no address, no refresh', async () => {
+  let calls = 0
+  const follower = follow_host_name({
+    address: () => {
+      throw new Error('no LAN address')
+    },
+    refresh: async () => ++calls,
+    env: { REALNESS_HOST_REFRESH: 'off' }
+  })
+  assert.equal(await follower.check(), false)
+  assert.equal(calls, 0)
 })
 
 const KEEP_ALIVE = 'setInterval(() => {}, 1000)'

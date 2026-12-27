@@ -1,4 +1,5 @@
 <script setup>
+  import { useMediaQuery as use_media_query } from '@vueuse/core'
   /** @typedef {import('@/types').Id} Id */
   import {
     ref,
@@ -47,8 +48,18 @@
   import { after_layout } from '@/utils/after-layout'
   import { poster_delete_log } from '@/utils/poster-delete-log'
   import AsTextarea from '@/components/thoughts/as-textarea.vue'
+  import AsPosterWall from '@/components/as-poster-wall.vue'
+  import { useRoute as use_route } from 'vue-router'
   import { use_home_view } from '@/use/home-view'
   import { network_ids } from '@/utils/network'
+
+  const route = use_route()
+  const wide = use_media_query('(min-width: 768px)')
+  const wall = computed(() => wide.value && 'posters' in route.query)
+  const wall_toggle = computed(() => {
+    const { posters: _, ...query } = route.query
+    return { query: wall.value ? query : { ...query, posters: null } }
+  })
 
   const on_toggle_keyboard = active => {
     posting.value = active ?? !posting.value
@@ -548,7 +559,12 @@
     :data-slice="aspect_ratio_mode !== 'auto' || undefined"
     :data-chat="home_view === 'chat-thoughts' || undefined"
     :inert="!shows.thoughts || undefined">
-    <h1>Thoughts</h1>
+    <h1>
+      <router-link v-if="wide" :to="wall_toggle">{{
+        wall ? 'Posters' : 'Thoughts'
+      }}</router-link>
+      <template v-else>Thoughts</template>
+    </h1>
     <as-textarea
       @toggle-keyboard="on_toggle_keyboard"
       @tab-next="focus_first_poster" />
@@ -559,7 +575,23 @@
         :queue_item="item" />
     </section>
 
+    <as-poster-wall
+      v-if="wall && !storytelling"
+      v-slot="{ poster, paired }"
+      :posters="posters"
+      :statements="statements"
+      @focusin="on_focus">
+      <poster-as-figure
+        :itemid="poster.id"
+        :menu="menu && !paired"
+        :slice="aspect_ratio_mode !== 'auto'"
+        tabindex="0"
+        @show="poster_shown"
+        @remove="on_remove_poster"
+        @missing="on_remove_missing_poster" />
+    </as-poster-wall>
     <as-days
+      v-else
       v-slot="{ day, thoughts }"
       :working="working"
       :posters="posters"
@@ -647,7 +679,9 @@
       padding-left: 0;
       padding-right: 0;
       &[role='feed'] > article > section[data-thought-group] > header,
-      &[role='feed'] > article > header {
+      &[role='feed'] > article > header,
+      &[role='feed'] [data-band] > article > section[data-thought-group] > header,
+      &[role='feed'] [data-band] > article > header {
         padding-left: base-line;
         padding-right: base-line;
       }
@@ -661,10 +695,12 @@
         padding-left: base-line;
         padding-right: base-line;
       }
-      &[role='feed'] > article figure:has([itemtype$='/posters']) {
+      &[role='feed'] > article figure:has([itemtype$='/posters']),
+      &[role='feed'] [data-band] > article figure:has([itemtype$='/posters']) {
         border-radius: 0;
       }
-      &[role='feed'] > article {
+      &[role='feed'] > article,
+      &[role='feed'] [data-band] > article {
         @media (prefers-color-scheme: dark) {
           & > header h4, figure:has([itemtype$='/posters']) > svg[data-icon='background'] {
             color: var(--accent);
@@ -674,10 +710,15 @@
       & h4 {
         margin: base-line 0 0 0;
       }
-      &[role='feed'] > article p[itemprop='statement']:focus {
+      &[role='feed'] > article p[itemprop='statement']:focus,
+      &[role='feed'] [data-band] > article p[itemprop='statement']:focus {
         font-weight: bolder;
         outline: 0;
       }
+    }
+    & > h1 > a {
+      color: inherit;
+      text-decoration: none;
     }
     &[data-storytelling] {
       flex: 1;

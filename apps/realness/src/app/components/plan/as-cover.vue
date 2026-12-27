@@ -11,7 +11,7 @@
           <router-link
             v-if="plan.itemid"
             itemprop="url"
-            :to="`/vault${plan.itemid}${story ? '?view=story' : ''}`"
+            :to="`/vault${plan.itemid}`"
             >{{ plan.title }}</router-link
           >
           <template v-else>{{ plan.title }}</template>
@@ -54,7 +54,7 @@
       <a
         v-for="inner in nested"
         :key="inner.path"
-        :href="`/vault${inner.itemid}${story ? '?view=story' : ''}`"
+        :href="`/vault${inner.itemid}`"
         >{{ inner.title }}</a
       >
     </nav>
@@ -139,5 +139,11 @@
     max-block-size: 9rem;
     inline-size: auto;
     block-size: auto;
+  }
+
+  section[itemprop='abstract'] figure:only-of-type img {
+    max-inline-size: 100%;
+    max-block-size: none;
+    inline-size: 100%;
   }
 </style>
