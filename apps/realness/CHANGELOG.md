@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Poster wall** - On a wide screen, the Thoughts title opens a wall of posters only. Two tall posters share a column; a click opens one to the full column, the next opens its menu. A lone tall poster fills its column.
+- **Smooth feed** - The feed of days draws only the days near the screen. Fast paging no longer leaves posters blank.
+- **Chat starts fresh** - Chat starts a new session after an hour quiet, and its first turn recalls where the last one ended. Chat on a project's computer does the same.
+- **Chat knows the page** - Chat answers about the open page without starting a computer; the page goes to the model as microdata.
+- **No stray marks** - Option+` toggles chat without typing a mark into the open input.
+
 ## v3.2.5 - 2026-12-25
 
 - **Seam-free mosaic** - The poster tracer runs on vtracer 1.0. Cells meet edge to edge, a poster traces about 1.6 times faster with a third of the cells, and each layer holds an equal share of the poster's area, largest cells at the bottom.
