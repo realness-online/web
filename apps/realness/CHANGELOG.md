@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.2.6 - 2026-12-27
+
 - **Poster wall** - On a wide screen, the Thoughts title opens a wall of posters only. Two tall posters share a column; a click opens one to the full column, the next opens its menu. A lone tall poster fills its column.
 - **Smooth feed** - The feed of days draws only the days near the screen. Fast paging no longer leaves posters blank.
 - **Chat starts fresh** - Chat starts a new session after an hour quiet, and its first turn recalls where the last one ended. Chat on a project's computer does the same.
