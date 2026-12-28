@@ -303,6 +303,22 @@ describe('chat watch', () => {
     chat.stop()
   })
 
+  it('drops a draft of only tildes and backticks, and sends the rest', async () => {
+    const chat = use_chat(ref('actor-1'))
+    watch_chat.mockResolvedValueOnce([{ type: 'history', messages: [] }])
+    await chat.watch()
+    for (const stray of ['~', '`', ' ~`~ ', '~~\n`']) {
+      chat.draft.value = stray
+      await chat.send()
+      expect(chat.draft.value).toBe('')
+    }
+    expect(send_chat).not.toHaveBeenCalled()
+    chat.draft.value = '~/notes'
+    await chat.send()
+    expect(send_chat).toHaveBeenCalledTimes(1)
+    chat.stop()
+  })
+
   it('restores a message when submission fails before Pi accepts it', async () => {
     send_chat.mockRejectedValueOnce(new Error('Connection failed'))
     const chat = use_chat(ref('actor-1'))

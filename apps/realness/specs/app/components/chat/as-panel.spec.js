@@ -187,44 +187,66 @@ describe('@/components/chat/as-panel', () => {
     ).toBe('You')
   })
 
-  it('focuses the message when the opening transition starts', async () => {
+  const enter = (init = {}) =>
+    new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      ...init
+    })
+
+  const open_unfocused = async () => {
     home_view.value = 'thoughts'
     const panel = mount(AsPanel, {
       attachTo: document.body,
       props: { actor: null },
       global: { stubs: { RouterLink: true } }
     })
+    await flush_promises()
     home_view.value = 'chat'
     await flush_promises()
-    panel.find('textarea').element.blur()
-    await panel.find('#chat-panel').trigger('transitionstart', {
-      propertyName: 'visibility'
-    })
-    expect(document.activeElement).toBe(panel.find('textarea').element)
-
-    home_view.value = 'thoughts'
-    await flush_promises()
-    panel.find('textarea').element.blur()
-    await panel.find('#chat-panel').trigger('transitionstart', {
-      propertyName: 'visibility'
-    })
-    expect(document.activeElement).not.toBe(panel.find('textarea').element)
-  })
-
-  it('focuses the message again once the opening transition ends', async () => {
-    home_view.value = 'thoughts'
-    const panel = mount(AsPanel, {
-      attachTo: document.body,
-      props: { actor: null },
-      global: { stubs: { RouterLink: true } }
-    })
-    home_view.value = 'chat'
-    await flush_promises()
-    panel.find('textarea').element.blur()
     await panel.find('#chat-panel').trigger('transitionend', {
       propertyName: 'visibility'
     })
+    return panel
+  }
+
+  it('opens chat without focusing the message', async () => {
+    const panel = await open_unfocused()
+    expect(document.activeElement).not.toBe(panel.find('textarea').element)
+    panel.unmount()
+  })
+
+  it('focuses the message on an Enter right after opening, and sends nothing', async () => {
+    const panel = await open_unfocused()
+    const press = enter()
+    document.body.dispatchEvent(press)
+    await flush_promises()
     expect(document.activeElement).toBe(panel.find('textarea').element)
+    expect(press.defaultPrevented).toBe(true)
+    expect(panel.findAll('ol > li')).toHaveLength(0)
+    panel.unmount()
+  })
+
+  it('leaves focus alone when another key or a click comes first', async () => {
+    const panel = await open_unfocused()
+    document.body.dispatchEvent(enter({ key: 'a' }))
+    document.body.dispatchEvent(enter())
+    expect(document.activeElement).not.toBe(panel.find('textarea').element)
+    home_view.value = 'thoughts'
+    await flush_promises()
+    home_view.value = 'chat'
+    await flush_promises()
+    window.dispatchEvent(new Event('pointerdown'))
+    document.body.dispatchEvent(enter())
+    expect(document.activeElement).not.toBe(panel.find('textarea').element)
+    panel.unmount()
+  })
+
+  it('leaves Option+Enter and Shift+Enter alone', async () => {
+    const panel = await open_unfocused()
+    document.body.dispatchEvent(enter({ shiftKey: true }))
+    expect(document.activeElement).not.toBe(panel.find('textarea').element)
     panel.unmount()
   })
 

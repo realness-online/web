@@ -236,6 +236,9 @@ export const use_global_keymap = ({ documentation, preferences }) => {
   register('nav::Go_Home', () => router.push('/'))
   register('nav::Go_Statements', () => router.push('/'))
   register('nav::Go_Thoughts', () => router.push('/'))
+  register('nav::Go_Posters', () =>
+    router.push({ path: '/', query: { posters: null } })
+  )
   register('nav::Go_Vault', () => router.push('/vault'))
   register('nav::Go_Terminal', () => router.push('/terminal'))
   register('nav::Go_Account', () => router.push('/account'))

@@ -34,6 +34,8 @@
   const SAME_RATIO = 0.01
   const DEFAULT_WIDTH = 1024
   const TALL = 1
+  const MAX_SLICES = 5
+  const UNLOADED = '0 0 16 16'
 
   const wall_ref = ref(/** @type {HTMLElement | null} */ (null))
   const width = ref(DEFAULT_WIDTH)
@@ -93,6 +95,43 @@
    * @param {number} ratio height over width
    */
   const opened = ref('')
+  const unstacked = ref(/** @type {Set<string>} */ (new Set()))
+
+  /**
+   * A click on a stack opens its thought all the way: every poster at the
+   * full column width.
+   * @param {{ poster: { id: string }, stack?: number }} place
+   * @param {Event} event
+   */
+  /**
+   * Shift-click on an opened thought stacks it again.
+   * @param {{ poster: { id: string }, stack?: number, from?: string }} place
+   * @param {MouseEvent} event
+   */
+  const close_stack = (place, event) => {
+    event.stopPropagation()
+    event.preventDefault()
+    const next = new Set(unstacked.value)
+    next.delete(/** @type {string} */ (place.from))
+    unstacked.value = next
+  }
+
+  /**
+   * @param {any} place
+   * @param {MouseEvent} event
+   */
+  const on_place_click = (place, event) => {
+    if (place.stack) open_stack(place, event)
+    else if (place.from && event.shiftKey) close_stack(place, event)
+    else open_paired(place, event)
+  }
+
+  const open_stack = (place, event) => {
+    if (!place.stack) return
+    event.stopPropagation()
+    event.preventDefault()
+    unstacked.value = new Set([...unstacked.value, place.poster.id])
+  }
 
   /**
    * A click on a paired poster opens it to the full column and goes no
@@ -170,9 +209,11 @@
     return placed
   }
 
-  /** @param {number[]} bottoms */
-  const in_pairs = bottoms => {
-    const all = groups.value.flat()
+  /**
+   * @param {number[]} bottoms
+   * @param {{ id: string }[]} [all]
+   */
+  const in_pairs = (bottoms, all = groups.value.flat()) => {
     const places = []
     for (let i = 0; i < all.length; i++) {
       const lane = shortest(bottoms)
@@ -190,9 +231,31 @@
     return places
   }
 
+  /** @param {number[]} bottoms */
+  const in_stacks = bottoms => {
+    const stacks = new Map()
+    const opened_from = new Map()
+    const all = groups.value.flatMap(group => {
+      const [top] = group
+      if (group.length < 2) return group
+      if (unstacked.value.has(top.id)) {
+        for (const poster of group) opened_from.set(poster.id, top.id)
+        return group
+      }
+      stacks.set(top.id, group)
+      return [top]
+    })
+    return in_pairs(bottoms, all).map(place => {
+      const group = stacks.get(place.poster.id)
+      if (group) return { ...place, stack: group.length, group }
+      const from = opened_from.get(place.poster.id)
+      return from ? { ...place, from } : place
+    })
+  }
+
   const layout = computed(() => {
     const bottoms = Array.from({ length: lanes.value }, () => 0)
-    const places = in_pairs(bottoms)
+    const places = in_stacks(bottoms)
     return { places, height: Math.max(0, ...bottoms) }
   })
 
@@ -237,6 +300,7 @@
       )?.dataset.poster
       const box = entry.borderBoxSize?.[0]
       if (!id || !box?.blockSize || !box.inlineSize) continue
+      if (entry.target.querySelector(`svg[viewBox="${UNLOADED}"]`)) continue
       const ratio = box.blockSize / box.inlineSize
       const known = next.get(id)
       if (known && Math.abs(known - ratio) < SAME_RATIO) continue
@@ -254,7 +318,48 @@
     resized.observe(element)
   }
 
+  /**
+   * A stack takes the shape of its first poster, read from that poster's
+   * viewBox once it loads; its columns are cropped, so their size can't say.
+   * @param {Element} split
+   * @param {string} id
+   */
+  const read_split = (split, id) => {
+    const box = split.firstElementChild
+      ?.querySelector('svg[viewBox]')
+      ?.getAttribute('viewBox')
+    if (!id || !box || box === UNLOADED) return
+    const [, , width, height] = box.split(' ').map(Number)
+    if (!width || !height) return
+    const ratio = height / width
+    const known = ratios.value.get(id)
+    if (known && Math.abs(known - ratio) < SAME_RATIO) return
+    ratios.value = new Map(ratios.value).set(id, ratio)
+  }
+
+  const splits = new Map()
+  /**
+   * @param {Element | null} element
+   * @param {string} id
+   */
+  const watch_split = (element, id) => {
+    if (!element || splits.has(element)) return
+    const observer = new MutationObserver(() => read_split(element, id))
+    observer.observe(element, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['viewBox']
+    })
+    splits.set(element, observer)
+    read_split(element, id)
+  }
+
   watch(drawn, () => {
+    for (const [element, observer] of splits)
+      if (!element.isConnected) {
+        observer.disconnect()
+        splits.delete(element)
+      }
     for (const element of watched)
       if (!element.isConnected) {
         resized.unobserve(element)
@@ -273,6 +378,7 @@
     removeEventListener('scroll', on_scroll)
     removeEventListener('resize', read_page)
     resized.disconnect()
+    for (const observer of splits.values()) observer.disconnect()
     wall_size.disconnect()
   })
 
@@ -294,8 +400,21 @@
         insetInlineStart: `${place.left}px`,
         inlineSize: `${place.width}px`
       }"
-      @click.capture="open_paired(place, $event)">
-      <div :ref="watch_size">
+      :data-stack="place.stack"
+      @mousedown="place.from && $event.shiftKey && $event.preventDefault()"
+      @click.capture="on_place_click(place, $event)">
+      <div
+        v-if="place.group"
+        :ref="element => watch_split(element, place.poster.id)"
+        data-split
+        :style="{ blockSize: `${place.height}px` }">
+        <div
+          v-for="poster in place.group.slice(0, MAX_SLICES)"
+          :key="poster.id">
+          <slot :poster="poster" :paired="true" :stacked="true" />
+        </div>
+      </div>
+      <div v-else :ref="watch_size">
         <slot :poster="place.poster" :paired="Boolean(place.paired)" />
       </div>
     </div>
@@ -316,6 +435,27 @@
     }
     & > div {
       position: absolute;
+      &[data-stack] {
+        cursor: pointer;
+        & > div[data-split] {
+          & g[data-edges] {
+            display: none;
+          }
+          display: flex;
+          overflow: hidden;
+          & > div {
+            flex: 1;
+            min-inline-size: 0;
+            pointer-events: none;
+            & figure,
+            & figure svg {
+              inline-size: 100%;
+              block-size: 100%;
+              margin: 0;
+            }
+          }
+        }
+      }
       & > div > * {
         margin: 0;
       }

@@ -54,14 +54,43 @@ export function thinking_of(message) {
     .join('')
 }
 
-/** The conversation as a GUI shows it: user and assistant text, in order. */
+const ARGS_LIMIT = 160
+
+/** One tool call as a Thinking line: `→ page {"action":"read"}`. */
+export function tool_start_line(name, args) {
+  const json = args === undefined ? '' : JSON.stringify(args)
+  const shown = json.length > ARGS_LIMIT ? `${json.slice(0, ARGS_LIMIT)}…` : json
+  return `→ ${name}${shown ? ` ${shown}` : ''}\n`
+}
+
+/** A finished tool call as a Thinking line, with its time or failure. */
+export function tool_end_line(name, duration_ms, is_error) {
+  const time = typeof duration_ms === 'number' ? ` ${(duration_ms / 1000).toFixed(1)} s` : ''
+  return `← ${name}${time}${is_error ? ' failed' : ''}\n`
+}
+
+/** The conversation as a GUI shows it: user and assistant text, in order, tool calls in Thinking. */
 export function history_of(entries) {
   const out = []
+  const calls = new Map()
+  let trace = ''
   for (const entry of entries ?? []) {
-    const role = entry?.type === 'message' ? entry.message?.role : null
+    const message = entry?.type === 'message' ? entry.message : null
+    const role = message?.role
+    if (role === 'toolResult') {
+      const name = message.toolName ?? calls.get(message.toolCallId)?.name ?? 'tool'
+      trace += tool_start_line(name, calls.get(message.toolCallId)?.arguments)
+      trace += tool_end_line(name, undefined, message.isError)
+      continue
+    }
     if (role !== 'user' && role !== 'assistant') continue
-    const text = text_of(entry.message)
-    const thinking = role === 'assistant' ? thinking_of(entry.message) : ''
+    if (role === 'user') trace = ''
+    const text = text_of(message)
+    const thinking = role === 'assistant' ? trace + thinking_of(message) : ''
+    if (role === 'assistant') {
+      trace = ''
+      for (const part of message.content ?? []) if (part?.type === 'toolCall') calls.set(part.id, part)
+    }
     if (text.trim() || thinking.trim()) out.push({ role, text, ...(thinking.trim() ? { thinking } : {}) })
   }
   return out
@@ -142,6 +171,7 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
   let loading = false
   /** The last model error in the current chat turn, e.g. a spent quota. */
   let failure = null
+  let trace = ''
   /** Sockets viewing the session. */
   const watchers = new Set()
   const broadcast = value => {
@@ -340,7 +370,8 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
     const message = /** @type {any} */ (event.message)
     if (message?.role !== 'assistant') return
     const error = message.stopReason === 'error' ? message.errorMessage || 'Pi could not reply' : null
-    const thinking = thinking_of(message)
+    const thinking = trace + thinking_of(message)
+    trace = ''
     broadcast({
       type: 'assistant_end',
       text: text_of(message),
@@ -349,6 +380,16 @@ export function bridge(pi, { socket_path, chat_prompt = null, handover_path = HA
     })
     if (active && error) failure = error
   })
+
+  const trace_line = line => {
+    trace += line
+    if (active) send(active, { type: 'thinking', text: line })
+    broadcast({ type: 'thinking', text: line })
+  }
+
+  pi.on('tool_execution_start', event => trace_line(tool_start_line(event.toolName, event.args)))
+
+  pi.on('tool_execution_end', event => trace_line(tool_end_line(event.toolName, event.durationMs, event.isError)))
 
   pi.on('message_update', event => {
     const update = event.assistantMessageEvent

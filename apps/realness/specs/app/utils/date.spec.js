@@ -5,7 +5,8 @@ import {
   as_day_time_year,
   as_day,
   as_time,
-  id_as_day
+  id_as_day,
+  as_ago
 } from '@/utils/date'
 
 vi.mock('@/utils/itemid', () => ({
@@ -48,5 +49,20 @@ describe('@/utils/date', () => {
 
   it('id_as_day formats created_at from itemid', () => {
     expect(id_as_day('/+1/posters/1720119797893')).toMatch(/2020/)
+  })
+})
+
+describe('as_ago', () => {
+  it('says how long ago in the largest whole unit', () => {
+    const now = Date.parse('2026-12-27T15:00:00Z')
+    const ago = minutes => as_ago(now - minutes * 60_000, now)
+    expect([ago(0), ago(1), ago(15), ago(59), ago(61), ago(60 * 24)]).toEqual([
+      'this minute',
+      '1 minute ago',
+      '15 minutes ago',
+      '59 minutes ago',
+      '1 hour ago',
+      'yesterday'
+    ])
   })
 })

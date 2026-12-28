@@ -49,6 +49,97 @@ describe('poster wall', () => {
     expect(drawn.length).toBeLessThan(60)
   })
 
+  describe('stacked', () => {
+    const thought = (n, name) => ({ ...poster(n), thought: name })
+    const stacked = () =>
+      mount(AsPosterWall, {
+        props: {
+          posters: [
+            thought(0, 'a'),
+            thought(1, 'a'),
+            thought(2, 'a'),
+            poster(3)
+          ]
+        },
+        slots: { default: '<i />' }
+      })
+
+    it('shows each thought as one stack of its posters', () => {
+      const places = stacked().vm.layout.places
+      expect(places).toHaveLength(2)
+      const stack = places.find(place => place.stack)
+      expect(stack?.stack).toBe(3)
+      expect(stack?.poster.id).toBe(poster(0).id)
+    })
+
+    it('pairs tall posters side by side, as the plain wall does', () => {
+      const places = stacked().vm.layout.places
+      expect(places.every(place => place.paired)).toBe(true)
+      expect(new Set(places.map(place => place.lane)).size).toBe(1)
+    })
+
+    it('shapes a stack like its first poster once it loads', async () => {
+      const wall = mount(AsPosterWall, {
+        props: { posters: [thought(0, 'a'), thought(1, 'a')] },
+        slots: { default: '<svg viewBox="0 0 100 200" />' }
+      })
+      await nextTick()
+      const [place] = wall.vm.layout.places
+      expect(place.height / place.width).toBeCloseTo(2)
+    })
+
+    it('stacks an opened thought again on Shift-click', async () => {
+      const wall = stacked()
+      await wall.find('[data-stack]').trigger('click')
+      await wall
+        .find(`[data-poster="${poster(1).id}"]`)
+        .trigger('click', { shiftKey: true })
+      expect(wall.vm.layout.places).toHaveLength(2)
+      expect(wall.find('[data-stack]').exists()).toBe(true)
+    })
+
+    it('cuts a stack into five slices at most', () => {
+      const wall = mount(AsPosterWall, {
+        props: {
+          posters: Array.from({ length: 8 }, (_, n) => thought(n, 'a'))
+        },
+        slots: { default: '<i />' }
+      })
+      expect(wall.findAll('[data-split] > div')).toHaveLength(5)
+      expect(wall.vm.layout.places[0].stack).toBe(8)
+    })
+
+    it('splits a stack into one column per poster', () => {
+      const wall = stacked()
+      expect(wall.findAll('[data-split] > div')).toHaveLength(3)
+    })
+
+    it('tells stacked posters to hold still until opened', async () => {
+      const wall = mount(AsPosterWall, {
+        props: {
+          posters: [thought(0, 'a'), thought(1, 'a')]
+        },
+        slots: {
+          default:
+            '<template #default="{ stacked }"><i :data-still="stacked" /></template>'
+        }
+      })
+      const still = () => wall.findAll('[data-split] i[data-still="true"]')
+      expect(still()).toHaveLength(2)
+      await wall.find('[data-stack]').trigger('click')
+      expect(wall.findAll('i[data-still="true"]')).toHaveLength(0)
+    })
+
+    it('opens a clicked stack all the way', async () => {
+      const wall = stacked()
+      await wall.find('[data-stack]').trigger('click')
+      const places = wall.vm.layout.places
+      expect(places).toHaveLength(4)
+      expect(places.some(place => place.stack)).toBe(false)
+      expect(wall.find('[data-stack]').exists()).toBe(false)
+    })
+  })
+
   it('opens before the statements arrive', () => {
     const wall = mount(AsPosterWall, {
       props: { posters: [poster(0)], statements: null },
@@ -83,6 +174,19 @@ describe('poster wall', () => {
     }
 
     afterEach(() => vi.unstubAllGlobals())
+
+    it('waits for a poster to load before it reads the shape', async () => {
+      stub()
+      const wall = mount(AsPosterWall, {
+        props: { posters: [poster(0)] },
+        slots: { default: '<svg viewBox="0 0 16 16" />' }
+      })
+      report(wall, poster(0).id, 300, 300)
+      await nextTick()
+      expect(wall.vm.layout.places[0].height).not.toBe(
+        wall.vm.layout.places[0].width
+      )
+    })
 
     it('fills the column with a measured portrait poster at its shape', async () => {
       stub()

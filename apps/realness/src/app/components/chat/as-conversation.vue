@@ -1,5 +1,6 @@
 <script setup>
   import Icon from '@/components/icon.vue'
+  import AsAgo from '@/components/chat/as-ago.vue'
   import WorkingBorder from '@/components/working-border.vue'
   import { message_html } from '@/utils/message-markdown'
   import { create_parts } from '@/utils/chat-parts'
@@ -268,6 +269,9 @@
         <p>{{ message.thinking }}</p>
       </details>
       <section itemprop="text" v-html="html" />
+      <as-ago
+        v-if="message.at && index === chat.messages.value.length - 1"
+        :at="message.at" />
     </li>
   </ol>
   <form
@@ -399,6 +403,11 @@
         block-size: auto;
         max-inline-size: none;
       }
+    }
+    & > li > time[itemprop='dateCreated'] {
+      display: block;
+      font-size: smaller;
+      color: var(--muted-text);
     }
     & > li > section[itemprop='text'] {
       display: grid;

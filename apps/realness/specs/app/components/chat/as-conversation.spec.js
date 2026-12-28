@@ -292,3 +292,24 @@ describe('streaming', () => {
     expect(message_html).toHaveBeenCalledWith('a')
   })
 })
+
+describe('last reply time', () => {
+  it('shows how long ago the last reply came, and on no other', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-27T15:00:00Z') })
+    const at = Date.parse('2026-12-27T14:45:00Z')
+    const chat = fake_chat({
+      messages: ref([
+        { sender: 'Realness', text: 'Old', at: at - 60_000 },
+        { sender: 'You', text: 'Hi' },
+        { sender: 'Realness', text: 'Hello', at }
+      ])
+    })
+    const wrapper = mount(AsConversation, { props: { chat } })
+    const times = wrapper.findAll('time[itemprop="dateCreated"]')
+    expect(times).toHaveLength(1)
+    expect(times[0].text()).toBe('15 minutes ago')
+    expect(times[0].attributes('datetime')).toBe('2026-12-27T14:45:00.000Z')
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+})

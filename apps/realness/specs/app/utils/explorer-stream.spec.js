@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { return_turn, stream_partials } from '@/utils/explorer'
+import { return_turn, stream_partials, to_lines } from '@/utils/explorer'
 
 const partial = content => ({
   kind: 'value',
@@ -18,6 +18,48 @@ const streamed = async calls => {
   for (const call of calls) await listener(call)
   return { deltas, thoughts }
 }
+
+describe('tool calls in Thinking', () => {
+  it('streams a tool call as a Thinking line', async () => {
+    const call = {
+      type: 'toolCall',
+      name: 'page',
+      arguments: { action: 'read' }
+    }
+    expect(
+      await streamed([
+        partial([{ type: 'thinking', thinking: 'Look.' }]),
+        partial([{ type: 'thinking', thinking: 'Look.' }, call])
+      ])
+    ).toEqual({
+      deltas: [],
+      thoughts: ['Look.', '\n→ page {"action":"read"}\n']
+    })
+  })
+
+  it('keeps calls and results in the reply a reload shows', () => {
+    expect(
+      to_lines([
+        { role: 'user', content: 'hi' },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'toolCall', name: 'bash', arguments: { command: 'ls' } }
+          ]
+        },
+        { role: 'toolResult', toolName: 'bash', isError: true, content: [] },
+        { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] }
+      ])
+    ).toEqual([
+      { role: 'user', text: 'hi' },
+      {
+        role: 'assistant',
+        text: 'Done.',
+        thinking: '\n→ bash {"command":"ls"}\n← bash failed\n'
+      }
+    ])
+  })
+})
 
 describe('stream_partials', () => {
   it('hands on only what each partial adds, text and thinking apart', async () => {

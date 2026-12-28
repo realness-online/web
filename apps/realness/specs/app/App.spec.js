@@ -1010,6 +1010,14 @@ describe('App.vue', () => {
       expect(mock_router_push).toHaveBeenCalledWith('/docs')
     })
 
+    it('navigates to posters', () => {
+      registered_handlers['nav::Go_Posters']()
+      expect(mock_router_push).toHaveBeenCalledWith({
+        path: '/',
+        query: { posters: null }
+      })
+    })
+
     it('navigates to vault', () => {
       const handler = registered_handlers['nav::Go_Vault']
       handler()

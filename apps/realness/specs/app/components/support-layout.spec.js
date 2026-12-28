@@ -194,7 +194,7 @@ describe('app-wide chat', () => {
     ).toHaveLength(0)
   })
 
-  it('opens with Option+` while typing, then restores focus when closed', async () => {
+  it('opens with Option+` while typing, focuses on Enter, then restores focus when closed', async () => {
     const { page, router } = await open()
     const previous = page.get('input')
     previous.element.focus()
@@ -208,6 +208,10 @@ describe('app-wide chat', () => {
     )
     await flush_promises()
     expect(router.currentRoute.value.path).toBe('/docs')
+    expect(document.activeElement).not.toBe(page.get('textarea').element)
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+    )
     expect(document.activeElement).toBe(page.get('textarea').element)
     await page.get('textarea').trigger('keydown', { key: 'Escape' })
     await flush_promises()

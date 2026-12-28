@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 const calls = []
+const vm_args = []
 let transcript = []
+let logged = []
 
 const any = name =>
   new Proxy(function () {}, {
@@ -59,9 +61,14 @@ vi.mock('/pi-durable.browser.js', () => {
   }
   return pi
 })
-vi.mock('@/utils/durable-read', () => ({ read_history: async () => [] }))
+vi.mock('@/utils/durable-read', () => ({ read_history: async () => logged }))
 vi.mock('@/utils/serverless', () => ({ current_user: { value: null } }))
-vi.mock('@/utils/vm-env', () => ({ create_vm_env: () => any('remote') }))
+vi.mock('@/utils/vm-env', () => ({
+  create_vm_env: (...args) => {
+    vm_args.push(args)
+    return any('remote')
+  }
+}))
 vi.mock('@/utils/explorer-view', () => ({
   claim_view: async () => {},
   compare_tails: () => ({}),
@@ -107,6 +114,10 @@ describe('a chat left idle', () => {
     ])
   })
 
+  it('hands the actor-starting notice to the command runner', () => {
+    expect(typeof vm_args[0]?.[1]?.on_starting).toBe('function')
+  })
+
   it('starts a new session after an hour of quiet', async () => {
     const { fresh, history } = await import('@/utils/explorer')
     const person = { token: async () => 'token', user_id: 'person' }
@@ -117,6 +128,58 @@ describe('a chat left idle', () => {
     calls.length = 0
     await history(person)
     expect(calls).toEqual([['reset', undefined], ['new']])
+  })
+})
+
+describe('a reload', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    logged = []
+    transcript = []
+    calls.length = 0
+  })
+
+  it('shows an empty chat an hour after the last message', async () => {
+    const { history } = await import('@/utils/explorer')
+    const person = { token: async () => 'token', user_id: 'person' }
+    logged = said('2026-12-09T10:00:00Z')
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T11:01:00Z') })
+    expect(await history(person)).toEqual([])
+  })
+
+  it('dates each reply', async () => {
+    const { history } = await import('@/utils/explorer')
+    const person = { token: async () => 'token', user_id: 'person' }
+    logged = said('2026-12-09T10:00:00Z')
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T10:15:00Z') })
+    expect((await history(person)).at(-1)).toEqual({
+      role: 'assistant',
+      text: 'Noted.',
+      at: Date.parse('2026-12-09T10:00:00Z')
+    })
+  })
+
+  it('shows only the chat since the last hour of quiet', async () => {
+    const { history } = await import('@/utils/explorer')
+    const person = { token: async () => 'token', user_id: 'person' }
+    logged = [
+      ...said('2026-12-09T08:00:00Z'),
+      {
+        role: 'user',
+        content: 'Hi',
+        timestamp: Date.parse('2026-12-09T10:00:00Z')
+      },
+      {
+        role: 'assistant',
+        content: 'Hello.',
+        timestamp: Date.parse('2026-12-09T10:00:05Z')
+      }
+    ]
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T10:30:00Z') })
+    expect((await history(person)).map(line => line.text)).toEqual([
+      'Hi',
+      'Hello.'
+    ])
   })
 })
 

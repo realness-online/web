@@ -49,17 +49,18 @@
   import { poster_delete_log } from '@/utils/poster-delete-log'
   import AsTextarea from '@/components/thoughts/as-textarea.vue'
   import AsPosterWall from '@/components/as-poster-wall.vue'
-  import { useRoute as use_route } from 'vue-router'
+  import { useRoute as use_route, useRouter as use_router } from 'vue-router'
   import { use_home_view } from '@/use/home-view'
   import { network_ids } from '@/utils/network'
 
   const route = use_route()
   const wide = use_media_query('(min-width: 768px)')
   const wall = computed(() => wide.value && 'posters' in route.query)
-  const wall_toggle = computed(() => {
+  const router = use_router()
+  const on_wall_click = () => {
     const { posters: _, ...query } = route.query
-    return { query: wall.value ? query : { ...query, posters: null } }
-  })
+    router.push({ query: wall.value ? query : { ...query, posters: null } })
+  }
 
   const on_toggle_keyboard = active => {
     posting.value = active ?? !posting.value
@@ -560,9 +561,9 @@
     :data-chat="home_view === 'chat-thoughts' || undefined"
     :inert="!shows.thoughts || undefined">
     <h1>
-      <router-link v-if="wide" :to="wall_toggle">{{
-        wall ? 'Posters' : 'Thoughts'
-      }}</router-link>
+      <button v-if="wide" type="button" @click="on_wall_click">
+        {{ wall ? 'Posters' : 'Thoughts' }}
+      </button>
       <template v-else>Thoughts</template>
     </h1>
     <as-textarea
@@ -577,13 +578,14 @@
 
     <as-poster-wall
       v-if="wall && !storytelling"
-      v-slot="{ poster, paired }"
+      v-slot="{ poster, paired, stacked: in_stack }"
       :posters="posters"
       :statements="statements"
       @focusin="on_focus">
       <poster-as-figure
         :itemid="poster.id"
         :menu="menu && !paired"
+        :still="in_stack"
         :slice="aspect_ratio_mode !== 'auto'"
         tabindex="0"
         @show="poster_shown"
@@ -716,9 +718,10 @@
         outline: 0;
       }
     }
-    & > h1 > a {
-      color: inherit;
-      text-decoration: none;
+    & > h1 > button {
+      all: unset;
+      cursor: pointer;
+      user-select: none;
     }
     &[data-storytelling] {
       flex: 1;

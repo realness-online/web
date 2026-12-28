@@ -357,7 +357,7 @@ line arms prewalk, which routes only the project this session is bound to and ha
 to the cheap model once one of its nodes has finished with a passing spec.
 Until then the frontier model works the nodes, which sets the pattern. After
 that, active nodes run cheap, in this session and in later ones, because the
-passing spec is read back from `orgs/+realness/Projects/planning-performance/escalations.html`. A session
+passing spec is read back from `orgs/+realness/Projects/project-performance/escalations.html`. A session
 on the cheap model never switches back on its own. A failed spec, a cheap-model
 error, or a gate stops the work; Scott types `/prewalk next` for a fresh session
 on the right model, which reads the project and asks `remember` for the old
@@ -401,6 +401,14 @@ finished, a promotional line. When a node is done, before the next one starts:
 - Graphic: often none; at most one SVG chart of a result, in numbers, beside
   the project. Vary its kind from the stories next to it in the Story list.
   Never a DAG, flow, or mermaid; the Story view draws no mermaid.
+- Gain over a baseline gets a gain chart: `.pi/bin/graphics/gain-chart.js`,
+  drawn by the project's own script from its data, never typed by hand.
+  Project performance's `weeks.js` is the example. The chart's rules:
+  - Gray below 1x; only the gain above it takes color.
+  - Unused headroom: a dashed outline on top, unused over used.
+  - Cost hangs from the top edge and pushes back.
+  - A one-word key; numbers inside bars, small and white.
+  - The story says what the chart says, cost and waste included.
 
 The project index Story view and a project's Story view show this section, so it
 stays readable to someone outside the project.

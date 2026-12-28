@@ -47,6 +47,19 @@ vi.mock('@/use/sync-folder', () => ({
   ])
 }))
 
+const saved_statements = vi.hoisted(() => [])
+vi.mock('@/persistence/Storage', async original => {
+  const real = await original()
+  return {
+    ...real,
+    Statements: class {
+      async save(section) {
+        saved_statements.push(section.outerHTML)
+      }
+    }
+  }
+})
+
 const THOUGHT = '/+1/thoughts/1795991898382'
 const POSTER = '/+1/posters/1795991898382'
 
@@ -177,6 +190,35 @@ describe('chat page', () => {
       id: '4',
       error: '/+1/thoughts/9 is not on the page'
     })
+  })
+})
+
+describe('s2: remove', () => {
+  const page =
+    '<section itemscope itemid="/+1/statements"><div itemscope itemid="/+1/statements/1" itemprop="statements"><p itemprop="statement">`</p></div><div itemscope itemid="/+1/statements/2" itemprop="statements"><p itemprop="statement">Cafe</p></div></section>'
+
+  it('removes one of my statements and keeps the rest', async () => {
+    localStorage.me = '/+1'
+    localStorage.setItem('/+1/statements', page)
+    const answer = JSON.parse(
+      await answer_page_request(
+        { id: '1', action: 'remove', itemid: '/+1/statements/1' },
+        '/+1'
+      )
+    )
+    expect(answer.result).toEqual({ removed: '/+1/statements/1' })
+    expect(saved_statements.at(-1)).not.toContain('/+1/statements/1"')
+    expect(saved_statements.at(-1)).toContain('Cafe')
+  })
+
+  it("refuses someone else's statement", async () => {
+    const answer = JSON.parse(
+      await answer_page_request(
+        { id: '1', action: 'remove', itemid: '/+2/statements/1' },
+        '/+1'
+      )
+    )
+    expect(answer.error).toContain('your own statements')
   })
 })
 

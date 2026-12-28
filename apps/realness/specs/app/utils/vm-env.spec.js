@@ -6,7 +6,7 @@ import {
   it,
   vi
 } from 'vite-plus/test'
-import { create_vm_env } from '@/utils/vm-env'
+import { START_LIMIT_MS, create_vm_env } from '@/utils/vm-env'
 
 const user = { getIdToken: vi.fn(async () => 'person-token') }
 const context = {}
@@ -237,6 +237,30 @@ describe('the browser VM environment', () => {
       error: { code: 'unknown', message: 'unavailable' }
     })
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives up on an actor that is not ready in 20 seconds', async () => {
+    vi.useFakeTimers()
+    fetch.mockImplementationOnce(
+      async (url, { signal }) =>
+        new Response(
+          new ReadableStream({
+            start(stream) {
+              signal.addEventListener('abort', () =>
+                stream.error(signal.reason)
+              )
+            }
+          })
+        )
+    )
+    const running = create_vm_env(user).exec('rg tilde', {}, context)
+    await vi.advanceTimersByTimeAsync(START_LIMIT_MS)
+    expect(await running).toMatchObject({
+      ok: false,
+      error: { code: 'no_computer', message: 'No computer available' }
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 
   it('refuses an actor change before executing', async () => {

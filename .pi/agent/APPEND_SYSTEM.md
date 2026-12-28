@@ -110,7 +110,7 @@ order and stop at the first that fits:
 - The project this session is bound to, from its "Prewalk: bound to" notice.
 - A project whose file name or title holds the words; ask only on an even tie.
 - The project bound last, the newest `prewalk/bind` item in
-  `orgs/+realness/Projects/planning-performance/escalations.html`.
+  `orgs/+realness/Projects/project-performance/escalations.html`.
 - The project changed last in the projects folder.
 
 Name the project you loaded. The `projects` skill owns the project file's shape.
@@ -139,6 +139,8 @@ code.
 - Use the scripts each project defines, such as `npm run check` and `npm test`.
 - Write unit tests that fit the feature touched.
 - `console.log` while debugging is fine; strip it before commit.
+- A commit takes every change in the tree, other sessions' work included,
+  unless the person names the files.
 - Commit messages carry no agent credit. Claude Code and Cursor append
   `Co-Authored-By` and `Claude-Session` trailers on their own; the `commit-msg`
   hook strips them, and human co-authors stay.

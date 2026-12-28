@@ -102,6 +102,10 @@
     pin: {
       type: Boolean,
       default: false
+    },
+    still: {
+      type: Boolean,
+      default: false
     }
   })
   const emit = defineEmits({
@@ -664,7 +668,7 @@
       :sync_poster="sync_poster_for_svg"
       :show_cutout_layers="cutouts_active && mosaic"
       :pin="props.pin"
-      :paused="!poster_in_view || canvas_alive"
+      :paused="still || !poster_in_view || canvas_alive"
       :attending="poster_attending"
       :behind_canvas="canvas_alive"
       :focusable="false"

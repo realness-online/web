@@ -54,6 +54,25 @@ const update_single_statement = async (statement_id, new_content) => {
 }
 
 /**
+ * Remove one of the signed-in person's statements from their current page.
+ * @param {import('@/types').Id} statement_id
+ * @returns {Promise<boolean>} false when the statement is not on that page
+ */
+export const remove_statement = async statement_id => {
+  const stored = localStorage.getItem(`${localStorage.me}/statements`)
+  const fragment = stored ? hydrate(stored) : null
+  const statement_el = fragment?.querySelector(`[itemid="${statement_id}"]`)
+  const section = fragment?.firstElementChild
+  if (!statement_el || !section) return false
+  statement_el.remove()
+  await new statements_storage().save(section)
+  const kept = s => s.id !== statement_id
+  my_statements.value = my_statements.value.filter(kept)
+  if (statements.value) statements.value = statements.value.filter(kept)
+  return true
+}
+
+/**
  * A thought is a train of statements, and which end of it arrives first is
  * not something this needs to know. Matching one exact id against one exact
  * id meant a thought could show, be the oldest thing loaded, and still not

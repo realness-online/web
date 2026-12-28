@@ -134,7 +134,6 @@
         })
       }
       await next_tick()
-      talk.value?.focus()
       talk.value?.to_end()
     },
     { immediate: true }
@@ -146,9 +145,34 @@
     chat_discuss.value = ''
   })
 
-  const on_reveal = event => {
-    if (event.propertyName === 'visibility' && shows.value.chat)
-      talk.value?.focus()
+  /** Chat opens unfocused; an Enter pressed right after focuses the message. */
+  let enter_focuses = false
+  watch(
+    () => shows.value.chat,
+    open => {
+      enter_focuses = open
+    }
+  )
+
+  /** @param {KeyboardEvent} event */
+  const on_first_key = event => {
+    if (!enter_focuses) return
+    enter_focuses = false
+    const plain =
+      event.key === 'Enter' &&
+      !event.isComposing &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey
+    if (!plain) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    talk.value?.focus()
+  }
+
+  const on_first_click = () => {
+    enter_focuses = false
   }
 
   /** Escape leaves chat; Cmd+K clears its view, as in the TUI. */
@@ -195,9 +219,17 @@
       shows.value.chat && view.value !== 'chat'
     )
   }
-  on_mounted(mark_chat)
+  on_mounted(() => {
+    mark_chat()
+    window.addEventListener('keydown', on_first_key, { capture: true })
+    window.addEventListener('pointerdown', on_first_click, { capture: true })
+  })
   watch(() => [shows.value.chat, view.value], mark_chat)
   on_before_unmount(() => {
+    window.removeEventListener('keydown', on_first_key, { capture: true })
+    window.removeEventListener('pointerdown', on_first_click, {
+      capture: true
+    })
     chat.stop()
     document.documentElement.removeAttribute('data-chat-open')
     document.documentElement.removeAttribute('data-chat-beside')
@@ -212,9 +244,7 @@
     :data-open="shows.chat || undefined"
     :data-alone="view === 'chat' || undefined"
     :inert="!shows.chat || undefined"
-    @keydown="on_key"
-    @transitionstart.self="on_reveal"
-    @transitionend.self="on_reveal">
+    @keydown="on_key">
     <header>
       <h1>Chat</h1>
       <slot />

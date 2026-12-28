@@ -75,7 +75,7 @@ describe('browser chat during actor startup', () => {
     )
     expect(chat.messages.value).toEqual([
       { sender: 'You', text: 'how is it going' },
-      { sender: 'Realness', text: 'Hello' }
+      { sender: 'Realness', text: 'Hello', at: expect.any(Number) }
     ])
     expect(send_chat).not.toHaveBeenCalled()
     expect(changed).toHaveBeenCalled()

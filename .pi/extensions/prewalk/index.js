@@ -15,7 +15,7 @@
  * sessions until it finishes. Scott saying he is lost or confused brings the
  * frontier model back at once, mid-node. Each node entering and leaving
  * `active` through this session's own change, and each escalation, is an item in
- * `orgs/+realness/Projects/planning-performance/escalations.html`.
+ * `orgs/+realness/Projects/project-performance/escalations.html`.
  *
  * /prewalk              - status
  * /prewalk next         - fresh session on the model the plan needs
@@ -135,7 +135,7 @@ const LOST = new RegExp(
   'i'
 )
 
-/** Jev's probability above which a message reads as Scott upset; fit to `upset-labels.html` beside the planning-performance plan. */
+/** Jev's probability above which a message reads as Scott upset; fit to `upset-labels.html` beside the project-performance plan. */
 export const UPSET = 0.45
 
 export const UPSET_QUESTION = {
@@ -329,7 +329,7 @@ export default (
   {
     plans = join(root, plans_path(root)),
     orgs = join(root, 'orgs'),
-    log = join(root, 'orgs/+realness/Projects/planning-performance/escalations.html')
+    log = join(root, 'orgs/+realness/Projects/project-performance/escalations.html')
   } = {}
 ) => {
   const folders = () => plan_folders(plans, orgs)

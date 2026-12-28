@@ -69,6 +69,31 @@ export const as_day = date => {
   return day
 }
 
+const MINUTE_MS = 60_000
+const HOUR_MS = MINUTE_MS * 60
+const HOURS_A_DAY = 24
+const DAY_MS = HOUR_MS * HOURS_A_DAY
+const SPANS = /** @type {const} */ ([
+  ['day', DAY_MS],
+  ['hour', HOUR_MS],
+  ['minute', MINUTE_MS]
+])
+const relative = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' })
+
+/**
+ * How long ago, in the largest whole unit: "15 minutes ago", "yesterday".
+ * @param {number} at
+ * @param {number} [now]
+ */
+export const as_ago = (at, now = Date.now()) => {
+  const passed = Math.max(0, now - at)
+  const [unit, size] = SPANS.find(([, size]) => passed >= size) ?? [
+    'minute',
+    MINUTE_MS
+  ]
+  return relative.format(-Math.floor(passed / size), unit)
+}
+
 export const as_day_time_year = date => as_time(date, format_as_day_time_year)
 
 const day_name = date => {

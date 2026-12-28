@@ -543,7 +543,7 @@ test('history keeps user and assistant text and thinking', () => {
   assert.deepEqual(history_of(entries), [
     { role: 'user', text: 'hi' },
     { role: 'assistant', text: '', thinking: 'hm' },
-    { role: 'assistant', text: 'Hello' }
+    { role: 'assistant', text: 'Hello', thinking: '→ tool\n← tool\n' }
   ])
 })
 
@@ -652,6 +652,57 @@ test('thinking streams to a watcher and stays in history', () => {
     }
   ]
   assert.deepEqual(history_of(entries), [{ role: 'assistant', text: 'Answer', thinking: 'weigh it' }])
+})
+
+test('tool calls show in history Thinking before the next reply', () => {
+  const entries = [
+    { type: 'message', message: { role: 'user', content: 'remove it' } },
+    {
+      type: 'message',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'toolCall', id: 't1', name: 'page', arguments: { action: 'read' } }]
+      }
+    },
+    {
+      type: 'message',
+      message: { role: 'toolResult', toolCallId: 't1', toolName: 'page', isError: true, content: [] }
+    },
+    { type: 'message', message: { role: 'assistant', content: [{ type: 'text', text: 'Done' }] } }
+  ]
+  assert.deepEqual(history_of(entries), [
+    { role: 'user', text: 'remove it' },
+    { role: 'assistant', text: 'Done', thinking: '→ page {"action":"read"}\n← page failed\n' }
+  ])
+})
+
+test('a tool call streams to a watcher with its time', async () => {
+  const { pi, path, close } = setup()
+  const got = []
+  let buffer = ''
+  const socket = connect(path, () => socket.write(JSON.stringify({ watch: true }) + '\n'))
+  socket.setEncoding('utf8')
+  socket.on('data', chunk => {
+    buffer += chunk
+    const lines = buffer.split('\n')
+    buffer = lines.pop()
+    got.push(...lines.map(line => JSON.parse(line)))
+  })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  pi.emit('tool_execution_start', { toolCallId: 't1', toolName: 'bash', args: { command: 'ls' } })
+  pi.emit('tool_execution_end', { toolCallId: 't1', toolName: 'bash', durationMs: 2100, isError: false })
+  pi.emit('message_end', { message: { role: 'assistant', content: [{ type: 'text', text: 'ok' }] } })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  socket.destroy()
+  try {
+    assert.deepEqual(got.slice(1), [
+      { type: 'thinking', text: '→ bash {"command":"ls"}\n' },
+      { type: 'thinking', text: '← bash 2.1 s\n' },
+      { type: 'assistant_end', text: 'ok', thinking: '→ bash {"command":"ls"}\n← bash 2.1 s\n' }
+    ])
+  } finally {
+    close()
+  }
 })
 
 test('a thinking delta reaches a watcher before any reply text', async () => {

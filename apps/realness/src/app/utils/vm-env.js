@@ -10,6 +10,32 @@ const failure = (code, cause, spill_path = undefined) => ({
   })
 })
 
+/** How long a command waits for its actor before it gives up. */
+export const START_LIMIT_MS = 20_000
+
+/**
+ * Start the actor, or fail with "No computer available" after START_LIMIT_MS.
+ * @param {Parameters<typeof start_actor>[0]} user
+ * @param {NonNullable<Parameters<typeof start_actor>[1]>} options
+ */
+const start_in_time = async (user, { signal, ...options }) => {
+  const limit = new AbortController()
+  const timer = setTimeout(() => limit.abort(), START_LIMIT_MS)
+  try {
+    return await start_actor(user, {
+      ...options,
+      signal: signal ? AbortSignal.any([signal, limit.signal]) : limit.signal
+    })
+  } catch (cause) {
+    if (!limit.signal.aborted || signal?.aborted) throw cause
+    throw Object.assign(new Error('No computer available', { cause }), {
+      code: 'no_computer'
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const output_bytes = data =>
   Uint8Array.from(atob(data), character => character.charCodeAt(0))
 
@@ -48,11 +74,16 @@ const command_output = (options, context) => {
 
 /**
  * @param {{ getIdToken: () => Promise<string> }} user
- * @param {{ actor?: string, cwd?: string, on_progress?: (event: any) => void }} [settings]
+ * @param {{ actor?: string, cwd?: string, on_progress?: (event: any) => void, on_starting?: () => void }} [settings]
  */
 export const create_vm_env = (
   user,
-  { actor, cwd = '/realness', on_progress = () => {} } = {}
+  {
+    actor,
+    cwd = '/realness',
+    on_progress = () => {},
+    on_starting = () => {}
+  } = {}
 ) => {
   const running = new Map()
   let target = actor
@@ -76,7 +107,8 @@ export const create_vm_env = (
       )
       try {
         signal.throwIfAborted()
-        const ready = await start_actor(user, {
+        if (!target) on_starting()
+        const ready = await start_in_time(user, {
           actor: target,
           signal,
           on_progress

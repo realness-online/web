@@ -1,182 +1,272 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test'
-import { shallowMount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import as_fps from '@/components/as-fps'
 import {
   BASE_DURATION,
   ANIMATION_SPEED_MULTIPLIERS
 } from '@/utils/animation-config'
 
-const {
-  mock_fps,
-  mock_animate,
-  mock_speed,
-  mock_aspect,
-  mock_drama_front,
-  mock_drama_back
-} = vi.hoisted(() => {
+const { prefs, meter } = vi.hoisted(() => {
   const watchable = value => ({ value, __v_isRef: true })
   return {
-    mock_fps: watchable(60),
-    mock_animate: watchable(false),
-    mock_speed: watchable('stroll'),
-    mock_aspect: watchable('auto'),
-    mock_drama_front: watchable(false),
-    mock_drama_back: watchable(false)
+    prefs: {
+      animate: watchable(false),
+      animation_speed: watchable('stroll'),
+      aspect_ratio_mode: watchable('auto'),
+      drama_front: watchable(false),
+      drama_back: watchable(false)
+    },
+    meter: { show: null }
   }
 })
 
-vi.mock('@vueuse/core', () => ({
-  useFps: () => mock_fps
+vi.mock('@/use/frame-meter', async real => ({
+  ...(await real()),
+  use_frame_meter: show => {
+    meter.show = show
+    return { seconds: [], top: 0 }
+  }
 }))
 
-vi.mock('@/utils/preference', () => ({
-  animate: mock_animate,
-  animation_speed: mock_speed,
-  aspect_ratio_mode: mock_aspect,
-  drama_front: mock_drama_front,
-  drama_back: mock_drama_back
-}))
+vi.mock('@/utils/preference', () => prefs)
 
-const raf_callbacks = []
-let next_frame_id = 1
+const smooth = fps => ({
+  fps,
+  dropped: 0,
+  worst: 8.4,
+  refresh: 120,
+  cause: null
+})
 
 describe('@/components/as-fps.vue', () => {
   let wrapper
+  let pen
+  let seen
 
   beforeEach(() => {
-    mock_fps.value = 60
-    mock_animate.value = false
-    mock_speed.value = 'stroll'
-    mock_aspect.value = 'auto'
-    mock_drama_front.value = false
-    mock_drama_back.value = false
-    raf_callbacks.length = 0
-    next_frame_id = 1
-    global.requestAnimationFrame = cb => {
-      raf_callbacks.push(cb)
-      return next_frame_id++
-    }
-    global.cancelAnimationFrame = vi.fn()
+    prefs.animate.value = false
+    prefs.animation_speed.value = 'stroll'
+    prefs.aspect_ratio_mode.value = 'auto'
+    seen = new Set()
+    pen = { clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: '' }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen)
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback) {
+          this.callback = callback
+        }
+        observe(target) {
+          if (target.dataset.shown !== undefined)
+            this.callback([{ target, isIntersecting: true }])
+          seen.add(target)
+        }
+        disconnect() {}
+      }
+    )
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    )
   })
 
   afterEach(() => {
     wrapper?.unmount()
-    delete global.requestAnimationFrame
-    delete global.cancelAnimationFrame
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
   })
 
   const mount_comp = () => {
-    wrapper = shallowMount(as_fps)
+    wrapper = mount(as_fps, { attachTo: document.body })
     return wrapper
   }
 
-  describe('fps_color', () => {
-    it('is accent at or above the acceptable threshold', () => {
-      mock_fps.value = 24
-      expect(mount_comp().vm.fps_color).toBe('var(--accent)')
+  const second = (seconds, top = 120) => meter.show({ seconds, top })
+
+  describe('frame rate', () => {
+    it('shows a share of the screen, three digits wide', () => {
+      const comp = mount_comp()
+      const number = comp.find('output[data-fps] > span').element
+      expect(comp.find('output[data-fps]').text()).toBe('0%')
+      second([smooth(60)], 120)
+      expect(number.textContent).toBe(' 50')
+      second([smooth(9)], 120)
+      expect(number.textContent).toBe('  8')
+      second([smooth(60)], 60)
+      expect(number.textContent).toBe('100')
     })
 
-    it('is warning between the acceptable and low thresholds', () => {
-      mock_fps.value = 20
-      expect(mount_comp().vm.fps_color).toBe('var(--warning)')
+    it('holds at 100 from 97 percent, a dropped frame or two included', () => {
+      const comp = mount_comp()
+      const number = comp.find('output[data-fps] > span').element
+      const fill = comp.find('span[data-bar] > span').element
+      second([{ ...smooth(117), dropped: 2 }], 120)
+      expect(number.textContent).toBe('100')
+      expect(fill.style.transform).toBe('scaleX(1.00)')
+      second([{ ...smooth(115), dropped: 4 }], 120)
+      expect(number.textContent).toBe(' 96')
     })
 
-    it('is emphasis below the low threshold', () => {
-      mock_fps.value = 8
-      expect(mount_comp().vm.fps_color).toBe('var(--emphasis)')
+    it('colors by level without touching the panel style', () => {
+      const comp = mount_comp()
+      const number = comp.find('output[data-fps] > span').element
+      const style = comp.find('aside').attributes('style')
+      second([smooth(18)])
+      expect(number.dataset.level).toBe('warning')
+      second([smooth(8)])
+      expect(number.dataset.level).toBe('low')
+      second([smooth(30)])
+      expect(number.dataset.level).toBe('good')
+      expect(comp.find('aside').attributes('style')).toBe(style)
+    })
+
+    it('fills the bar against the display top rate', () => {
+      const fill = mount_comp().find('span[data-bar] > span').element
+      second([smooth(60)], 120)
+      expect(fill.style.transform).toBe('scaleX(0.50)')
+    })
+
+    it('leaves the page alone when a number holds still', () => {
+      const comp = mount_comp()
+      const fill = comp.find('span[data-bar] > span').element
+      const number = comp.find('output[data-fps] > span').element
+      second([smooth(60)], 120)
+      fill.style.transform = 'scaleX(0.4)'
+      const text = vi.spyOn(number, 'textContent', 'set')
+      second([smooth(60)], 120)
+      expect(fill.style.transform).toBe('scaleX(0.4)')
+      expect(text).not.toHaveBeenCalled()
+    })
+
+    it('updates without a Vue redraw', async () => {
+      const comp = mount_comp()
+      const render = vi.spyOn(comp.vm.$, 'render')
+      second([smooth(60)])
+      second([
+        { fps: 50, dropped: 2, worst: 30, cause: { name: 'itemid', ms: 30 } }
+      ])
+      await nextTick()
+      expect(render).not.toHaveBeenCalled()
     })
   })
 
-  describe('animation_status', () => {
-    it('reports off when animate is disabled', () => {
-      mock_animate.value = false
-      expect(mount_comp().vm.animation_status).toBe('anim:off')
+  describe('strip', () => {
+    it('names the cause for three seconds, then clears', () => {
+      const cause = mount_comp().find('output[data-cause]').element
+      const drop = {
+        ...smooth(100),
+        dropped: 1,
+        worst: 30,
+        cause: { name: 'itemid', ms: 30 }
+      }
+      second([drop, smooth(120), smooth(120)])
+      expect(cause.hidden).toBe(false)
+      second([drop, smooth(120), smooth(120), smooth(120)])
+      expect(cause.hidden).toBe(true)
     })
 
-    it('reports the current speed when animate is enabled', () => {
-      mock_animate.value = true
-      mock_speed.value = 'drift'
-      expect(mount_comp().vm.animation_status).toBe('anim:drift')
+    it('draws nothing again while every second is smooth', () => {
+      mount_comp()
+      second([smooth(120)])
+      second([smooth(120), smooth(119)])
+      second([smooth(120), smooth(119), smooth(117)])
+      expect(pen.clearRect).toHaveBeenCalledTimes(1)
+    })
+
+    it('draws thirty bars, red for a drop', () => {
+      const colors_of = { '--gravel': 'gray', '--emphasis': 'red' }
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+        getPropertyValue: name => colors_of[name]
+      })
+      mount_comp()
+      const colors = []
+      Object.defineProperty(pen, 'fillStyle', { set: c => colors.push(c) })
+      second([smooth(120), { ...smooth(110), dropped: 2, worst: 30 }])
+      expect(pen.fillRect).toHaveBeenCalledTimes(30)
+      expect(colors.at(-1)).toBe('red')
+      expect(new Set(colors.slice(0, -1))).toEqual(new Set(['gray']))
+    })
+
+    it('names the last cause, and lists each drop on hover', async () => {
+      const comp = mount_comp()
+      const cause = comp.find('output[data-cause]').element
+      second([smooth(120)])
+      expect(cause.hidden).toBe(true)
+      second([
+        {
+          fps: 110,
+          dropped: 2,
+          worst: 30.4,
+          cause: { name: 'itemid', ms: 30 }
+        },
+        smooth(120)
+      ])
+      expect(cause.hidden).toBe(false)
+      expect(cause.textContent).toBe('itemid')
+      await comp.find('canvas').trigger('pointerenter')
+      expect(comp.find('canvas').element.title).toBe(
+        '1 s ago: 2 dropped, worst 30 ms, itemid'
+      )
     })
   })
 
-  describe('aspect_ratio', () => {
-    it('defaults to auto when the mode is falsy', () => {
-      mock_aspect.value = ''
-      expect(mount_comp().vm.aspect_ratio).toBe('auto')
+  describe('animation bar', () => {
+    const poster = (time, shown) => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      svg.setAttribute('itemtype', '/posters')
+      svg.setAttribute('data-animate', '')
+      if (shown) svg.dataset.shown = ''
+      svg.getCurrentTime = () => time
+      document.body.appendChild(svg)
+      return svg
+    }
+
+    it('syncs a CSS animation to the poster on screen, once', () => {
+      const layout = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+      poster(0, false)
+      poster(45, true)
+      const { style } = mount_comp().find('span[data-animation] > span').element
+      second([smooth(120)])
+      expect(style.animationDuration).toBe('90s')
+      expect(style.animationDelay).toBe('-45.00s')
+      style.animationDelay = '-1s'
+      second([smooth(120)])
+      expect(style.animationDelay).toBe('-1s')
+      expect(seen.size).toBe(2)
+      expect(layout).not.toHaveBeenCalled()
     })
 
-    it('uses the configured mode when set', () => {
-      mock_aspect.value = 'tall'
-      expect(mount_comp().vm.aspect_ratio).toBe('tall')
+    it('stops with no poster', () => {
+      const { style } = mount_comp().find('span[data-animation] > span').element
+      second([smooth(120)])
+      expect(style.animationName).toBe('none')
     })
   })
 
-  describe('max_cycle_time', () => {
-    it('scales the base duration by the speed multiplier', () => {
-      mock_speed.value = 'sprint'
+  describe('settings', () => {
+    it('shows off, or the speed', () => {
+      expect(mount_comp().find('output[data-animation]').text()).toBe('off')
+      wrapper.unmount()
+      prefs.animate.value = true
+      prefs.animation_speed.value = 'drift'
+      expect(mount_comp().find('output[data-animation]').text()).toBe('drift')
+    })
+
+    it('shows the aspect, auto by default', () => {
+      prefs.aspect_ratio_mode.value = ''
+      expect(mount_comp().find('output[data-aspect]').text()).toBe('auto')
+    })
+
+    it('scales the cycle by the speed', () => {
+      prefs.animation_speed.value = 'sprint'
       expect(mount_comp().vm.max_cycle_time).toBe(
         BASE_DURATION * ANIMATION_SPEED_MULTIPLIERS.sprint
       )
-    })
-
-    it('falls back to a 1x multiplier for an unknown speed', () => {
-      mock_speed.value = 'not-a-speed'
-      expect(mount_comp().vm.max_cycle_time).toBe(BASE_DURATION)
-    })
-  })
-
-  describe('fps_style', () => {
-    it('reflects animate and slice toggles', () => {
-      mock_animate.value = true
-      mock_aspect.value = 'wide'
-      const style = mount_comp().vm.fps_style
-      expect(style['--animate']).toBe(1)
-      expect(style['--slice']).toBe(1)
-      expect(style['--animate-color']).toBe('var(--accent)')
-      expect(style['--slice-color']).toBe('var(--sand)')
-    })
-
-    it('uses the muted colors when toggles are off', () => {
-      const style = mount_comp().vm.fps_style
-      expect(style['--animate']).toBe(0)
-      expect(style['--slice']).toBe(0)
-      expect(style['--animate-color']).toBe('var(--gravel)')
-      expect(style['--slice-color']).toBe('var(--rocks)')
-    })
-  })
-
-  describe('animation time tracking', () => {
-    it('schedules the next frame on mount', () => {
-      mount_comp()
-      expect(raf_callbacks.length).toBe(1)
-    })
-
-    it('cancels the frame loop on unmount', () => {
-      wrapper = shallowMount(as_fps)
-      wrapper.unmount()
-      expect(global.cancelAnimationFrame).toHaveBeenCalledWith(1)
-    })
-
-    it('holds animation_time at zero when no poster svg exists', () => {
-      const comp = mount_comp()
-      raf_callbacks.forEach(cb => cb())
-      expect(comp.vm.animation_time).toBe(0)
-      expect(raf_callbacks.length).toBe(2)
-    })
-
-    it('tracks time against an animating poster svg in view', () => {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-      svg.setAttribute('data-animate', '')
-      svg.setAttribute('itemtype', '/posters')
-      svg.getCurrentTime = () => 540
-      svg.getBoundingClientRect = () => ({ top: 50, bottom: 150 })
-      document.body.appendChild(svg)
-      mock_speed.value = 'freeze'
-      const comp = mount_comp()
-      raf_callbacks.forEach(cb => cb())
-      expect(comp.vm.animation_time).toBe(540)
-      document.body.removeChild(svg)
     })
   })
 })

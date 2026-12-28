@@ -148,6 +148,7 @@ const KEY_GROUPS = [
     ],
     commands: [
       'nav::Go_Thoughts',
+      'nav::Go_Posters',
       'nav::Go_Vault',
       'nav::Go_Terminal',
       'nav::Go_About',

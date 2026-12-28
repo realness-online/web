@@ -80,8 +80,11 @@ vi.mock('@vueuse/core', async original => ({
 }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => mock_route
+  useRoute: () => mock_route,
+  useRouter: () => ({ push: mock_push })
 }))
+
+const { mock_push } = vi.hoisted(() => ({ mock_push: vi.fn() }))
 
 const { mock_network_ids } = vi.hoisted(() => ({
   mock_network_ids: vi.fn(() => Promise.resolve([]))
@@ -839,27 +842,27 @@ describe('Thoughts', () => {
   })
 
   describe('poster wall', () => {
-    it('titles the page Thoughts and links to the posters view', async () => {
+    it('titles the page Thoughts and opens the posters view', async () => {
+      mock_push.mockClear()
       const wrapper = await settled(mount())
-      const link = wrapper.find('#thoughts > h1 > a')
-      expect(link.text()).toBe('Thoughts')
-      expect(JSON.parse(link.attributes('data-to'))).toEqual({
-        query: { posters: null }
-      })
+      const button = wrapper.find('#thoughts > h1 > button')
+      expect(button.text()).toBe('Thoughts')
+      await button.trigger('click')
+      expect(mock_push).toHaveBeenCalledWith({ query: { posters: null } })
       expect(wrapper.findComponent({ name: 'as-poster-wall' }).exists()).toBe(
         false
       )
       wrapper.unmount()
     })
 
-    it('shows the wall under ?posters and links back to Thoughts', async () => {
+    it('shows the wall under ?posters and goes back to Thoughts', async () => {
+      mock_push.mockClear()
       mock_route.query = { posters: null, other: 'kept' }
       const wrapper = await settled(mount())
-      const link = wrapper.find('#thoughts > h1 > a')
-      expect(link.text()).toBe('Posters')
-      expect(JSON.parse(link.attributes('data-to'))).toEqual({
-        query: { other: 'kept' }
-      })
+      const button = wrapper.find('#thoughts > h1 > button')
+      expect(button.text()).toBe('Posters')
+      await button.trigger('click')
+      expect(mock_push).toHaveBeenCalledWith({ query: { other: 'kept' } })
       expect(wrapper.findComponent({ name: 'as-poster-wall' }).exists()).toBe(
         true
       )
@@ -870,7 +873,7 @@ describe('Thoughts', () => {
       mock_wide.value = false
       mock_route.query = { posters: null }
       const wrapper = await settled(mount())
-      expect(wrapper.find('#thoughts > h1 > a').exists()).toBe(false)
+      expect(wrapper.find('#thoughts > h1 > button').exists()).toBe(false)
       expect(wrapper.find('#thoughts > h1').text()).toBe('Thoughts')
       expect(wrapper.findComponent({ name: 'as-poster-wall' }).exists()).toBe(
         false

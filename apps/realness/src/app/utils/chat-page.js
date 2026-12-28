@@ -175,6 +175,20 @@ const my_thoughts = async (me, limit) => {
   }
 }
 
+/**
+ * Remove one of the person's own statements by itemid.
+ * @param {string | undefined} itemid
+ * @param {string} me
+ */
+const remove_mine = async (itemid, me) => {
+  if (!itemid?.startsWith(`${me}/statements/`))
+    throw new Error('remove takes one of your own statements by itemid')
+  const { remove_statement } = await import('@/use/statements')
+  const removed = await remove_statement(/** @type {any} */ (itemid))
+  if (!removed) throw new Error(`${itemid} is not on your current page`)
+  return { removed: itemid }
+}
+
 /** How much of one match's text a query returns. */
 const MATCH_TEXT = 200
 
@@ -221,13 +235,13 @@ const query_page = (selector, limit) => {
 export const page_tool = me => ({
   name: 'page',
   description:
-    "Reach the person's Realness items, on the page or off it. thoughts lists the signed-in person's own thoughts, newest first, each with its itemid, start time, statements, and poster itemids, read from the app's store whatever the page shows. query lists what matches a CSS selector, with each match's itemid, type, label, and the start of its text; no selector lists every item on the page. read returns one item as its microdata fields; for a thought, its posters and statements. save copies the item into the person's vault, each poster whole as SVG, and returns the vault paths; a poster saves by its itemid from any page, and folder names where in the vault the files go, as in Projects/<plan>, so a plan can show them beside it. code lists the app's source files this page runs, as paths under apps/realness on the computer; selector keeps paths that contain it, as in vault or poster. Read one there to learn how the page works.",
+    "Reach the person's Realness items, on the page or off it. thoughts lists the signed-in person's own thoughts, newest first, each with its itemid, start time, statements, and poster itemids, read from the app's store whatever the page shows. query lists what matches a CSS selector, with each match's itemid, type, label, and the start of its text; no selector lists every item on the page. read returns one item as its microdata fields; for a thought, its posters and statements. save copies the item into the person's vault, each poster whole as SVG, and returns the vault paths; a poster saves by its itemid from any page, and folder names where in the vault the files go, as in Projects/<plan>, so a plan can show them beside it. remove deletes one of the person's own statements by its itemid, as read returns it; it acts at once, here in this tab. code lists the app's source files this page runs, as paths under apps/realness on the computer; selector keeps paths that contain it, as in vault or poster. Read one there to learn how the page works.",
   parameters: {
     type: 'object',
     properties: {
       action: {
         type: 'string',
-        enum: ['thoughts', 'query', 'read', 'save', 'code']
+        enum: ['thoughts', 'query', 'read', 'save', 'code', 'remove']
       },
       selector: {
         type: 'string',
@@ -241,7 +255,7 @@ export const page_tool = me => ({
       itemid: {
         type: 'string',
         description:
-          'For read and save: /+person/thoughts/<start> or /+person/posters/<created>'
+          'For read and save: /+person/thoughts/<start> or /+person/posters/<created>. For remove: /+person/statements/<created>'
       },
       folder: {
         type: 'string',
@@ -323,6 +337,7 @@ const run_page_action = (request, me, working) => {
   if (request.action === 'query') return query_page(request.selector, limit)
   if (request.action === 'save') return save_page_item(request, me, working)
   if (request.action === 'code') return page_code(request.selector)
+  if (request.action === 'remove') return remove_mine(request.itemid, me)
   return read_page_item(request.itemid)
 }
 

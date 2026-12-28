@@ -282,7 +282,7 @@ const HANDOFF_MARK = 'Earlier in this chat.'
 /**
  * Durable's transcript as chat messages. A handoff note is chat's own words
  * to itself, so it never shows as the person's.
- * @param {Array<{ role: string, text: string, thinking?: string }>} history
+ * @param {Array<{ role: string, text: string, thinking?: string, at?: number }>} history
  */
 const to_view = history =>
   history
@@ -293,9 +293,22 @@ const to_view = history =>
         ? read_contextual_message(message.text)
         : {
             text: message.text,
-            ...(message.thinking ? { thinking: message.thinking } : {})
+            ...(message.thinking ? { thinking: message.thinking } : {}),
+            ...(message.at ? { at: message.at } : {})
           })
     }))
+
+const STRAY_KEYS = /^[`~\s]*$/
+
+/**
+ * Clear a draft of only tildes and backticks: keys meant to open chat.
+ * @param {import('vue').Ref<string>} draft
+ */
+const drop_stray = draft => {
+  if (!STRAY_KEYS.test(draft.value.trim())) return false
+  draft.value = ''
+  return true
+}
 
 const explorer_turn = async ({
   message,
@@ -343,6 +356,7 @@ const explorer_turn = async ({
     })
     if (outcome.text) reply.text = outcome.text
     if (outcome.thinking) reply.thinking = outcome.thinking
+    reply.at = Date.now()
     return null
   } catch (thrown) {
     if (thrown.name !== 'TakenError')
@@ -732,7 +746,7 @@ export const use_chat = (
 
   const send = async () => {
     const message = draft.value.trim()
-    if (!message || preparing) return
+    if (drop_stray(draft) || preparing) return
     const previous_messages = new Set(messages.value)
     preparing = true
     const prepared = await prepare(message).finally(() => {

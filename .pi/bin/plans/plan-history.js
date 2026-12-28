@@ -6,7 +6,7 @@
  *
  * A moved plan names each of its paths.
  *
- *     node .pi/bin/plans/plan-history.js orgs/+realness/Projects/planning-performance/index.md vault/Projects/realness-planning-performance/index.md
+ *     node .pi/bin/plans/plan-history.js orgs/+realness/Projects/project-performance/index.md vault/Projects/realness-project-performance/index.md
  */
 import { readdirSync as readdir_sync, readFileSync as read_file_sync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'

@@ -18,7 +18,7 @@ import { turns_from } from './spend.js'
 
 const root = resolve(file_url_to_path(new URL('../../..', import.meta.url)))
 const SESSIONS = join(root, 'vault/Sessions')
-const LOG = join(root, 'orgs/+realness/Projects/planning-performance/escalations.html')
+const LOG = join(root, 'orgs/+realness/Projects/project-performance/escalations.html')
 const PACIFIC = 8 * 3_600_000
 const RESET = 10 * 3_600_000
 const MS_PER_DAY = 86_400_000

@@ -43,6 +43,16 @@ describe('explorer-brief', () => {
     expect(brief()).not.toContain('anything on the open page')
   })
 
+  it('s1: chat works in its tab first and reaches for the actor last', () => {
+    const text = brief()
+    expect(text.indexOf('Work in this tab first')).toBeLessThan(
+      text.indexOf('bash')
+    )
+    expect(text).toContain('can take a minute to start')
+    expect(text).toContain('never search files for them')
+    expect(text).toContain('remove deletes one of their statements')
+  })
+
   it('b3, r4: the room section says each message starts with the open page as microdata', () => {
     const room = explorer_sections().find(({ key }) => key === 'room').text
     expect(room).toContain('Each message starts with one HTML article')

@@ -29,7 +29,7 @@ describe('@/utils/keys-overview', () => {
     const groups = key_overview()
     const keys = id => groups.find(g => g.id === id).entries.map(e => e.key)
     expect(keys('home')).toEqual(['`', 't', 'alt-t'])
-    expect(keys('navigation')).toEqual(['1', '2', '3', '4', '5', '6'])
+    expect(keys('navigation')).toEqual(['1', '2', '3', '4', '5', '6', '0'])
   })
 
   it('reports a command with no binding instead of dropping it', () => {
@@ -47,6 +47,7 @@ describe('@/utils/keys-overview', () => {
     const navigation = key_overview().find(g => g.id === 'navigation')
     expect(navigation.entries.map(e => e.command)).toEqual([
       'nav::Go_Thoughts',
+      'nav::Go_Posters',
       'nav::Go_Vault',
       'nav::Go_Terminal',
       'nav::Go_About',

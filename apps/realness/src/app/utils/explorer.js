@@ -252,10 +252,17 @@ const lost = async error => {
 const durable = () =>
   (bundle ??= import(/* @vite-ignore */ '/pi-durable.browser.js'))
 
+const STARTING_TEXT = 'Starting an actor for you…'
+
+/** Tells the turn in progress that its first command is starting an actor. */
+let starting = () => {}
+
 const open_explorer = async (token, database, owner) => {
   const pi = await durable()
   const storage = await pi.BrowserHtmlStorage.open(database, database, owner)
-  const remote = lazy_load(create_vm_env({ getIdToken: token }))
+  const remote = lazy_load(
+    create_vm_env({ getIdToken: token }, { on_starting: () => starting() })
+  )
   let harness
   try {
     const models = pi.createModels()
@@ -464,7 +471,7 @@ const reread = async database => {
   )
   try {
     const lines = to_lines(
-      await pi.readTranscript(storage, pi.BACKGROUND_CONTEXT)
+      since_gap(await pi.readTranscript(storage, pi.BACKGROUND_CONTEXT))
     )
     if (taken) for (const follower of followers) follower(lines)
   } finally {
@@ -485,7 +492,7 @@ export const stream_partials = (on_delta, on_thinking) => {
     const message = call.value.docs?.['pi.live']?.generation?.message
     const now = {
       text: parts(message?.content ?? [], 'text'),
-      thinking: parts(message?.content ?? [], 'thinking')
+      thinking: trace_of(message?.content ?? [])
     }
     const added = key =>
       now[key].startsWith(shown[key])
@@ -514,6 +521,7 @@ const answer = async ({
   if (load) session.remote.defer(load)
   const stream = await root.watch(pi.BACKGROUND_CONTEXT)
   stream.start(stream_partials(on_delta, on_thinking))
+  starting = () => on_thinking(`\n\n${STARTING_TEXT}\n\n`)
   try {
     const submission = await root.submit(
       { type: 'input', content: text },
@@ -521,6 +529,7 @@ const answer = async ({
     )
     await submission.wait(pi.BACKGROUND_CONTEXT)
   } finally {
+    starting = () => {}
     await stream.stop()
   }
   const view = await root.watch(pi.BACKGROUND_CONTEXT)
@@ -649,6 +658,26 @@ export const fresh = person =>
     return started
   })
 
+/**
+ * The messages after the last hour of quiet: the chat a person sees. None
+ * once an hour has passed since the newest.
+ * @template {{ timestamp?: number }} M
+ * @param {M[]} messages
+ * @param {number} [now]
+ * @returns {M[]}
+ */
+const since_gap = (messages, now = Date.now()) => {
+  let start = 0
+  let last
+  messages.forEach((message, index) => {
+    if (typeof message.timestamp !== 'number') return
+    if (last !== undefined && message.timestamp - last >= GAP_MS) start = index
+    last = message.timestamp
+  })
+  if (last !== undefined && now - last >= GAP_MS) return []
+  return messages.slice(start)
+}
+
 /** @param {{ token: () => Promise<string>, user_id: string }} person */
 export const history = person => owned(() => read_history(person))
 
@@ -657,7 +686,7 @@ const read_history = async ({ token, user_id }) => {
   const session = await explorer(token, user_id)
   if (await start_fresh(session)) share()
   return to_lines(
-    await read_log(session.storage, session.pi.BACKGROUND_CONTEXT)
+    since_gap(await read_log(session.storage, session.pi.BACKGROUND_CONTEXT))
   )
 }
 
@@ -674,27 +703,60 @@ const parts = (content, type) => {
     .join('')
 }
 
+const ARGS_LIMIT = 160
+
 /**
- * User and assistant lines. Reasoning from a step with no text, such as a tool
- * call, carries forward to the next reply.
- * @param {Array<{ role: string, content: string | Array<{ type: string, text?: string, thinking?: string }> }>} messages
+ * A step's thinking and its tool calls, in order: `→ page {"action":"read"}`.
+ * @param {string | Array<{ type: string, thinking?: string, name?: string, arguments?: unknown }>} content
  */
-const to_lines = messages => {
+const trace_of = content => {
+  if (typeof content === 'string') return ''
+  return content
+    .map(part => {
+      if (part.type === 'thinking') return part.thinking ?? ''
+      if (part.type !== 'toolCall') return ''
+      const json = JSON.stringify(part.arguments ?? {})
+      const shown =
+        json.length > ARGS_LIMIT ? `${json.slice(0, ARGS_LIMIT)}…` : json
+      return `\n→ ${part.name} ${shown}\n`
+    })
+    .join('')
+}
+
+/**
+ * User and assistant lines. Reasoning and tool calls from a step with no text
+ * carry forward to the next reply.
+ * @param {Array<{ role: string, content: string | Array<{ type: string, text?: string, thinking?: string }>, toolName?: string, isError?: boolean, timestamp?: number }>} messages
+ */
+export const to_lines = messages => {
   let carried = ''
   return messages.flatMap(message => {
+    if (message.role === 'toolResult') {
+      carried += `← ${message.toolName}${message.isError ? ' failed' : ''}\n`
+      return []
+    }
     if (message.role !== 'user' && message.role !== 'assistant') return []
     const text = parts(message.content, 'text')
     if (message.role === 'user') {
       carried = ''
       return text ? [{ role: 'user', text }] : []
     }
-    const thinking = carried + parts(message.content, 'thinking')
+    const thinking = carried + trace_of(message.content)
     if (!text) {
       carried = thinking
       return []
     }
     carried = ''
-    return [{ role: 'assistant', text, ...(thinking ? { thinking } : {}) }]
+    return [
+      {
+        role: 'assistant',
+        text,
+        ...(thinking ? { thinking } : {}),
+        ...(typeof message.timestamp === 'number'
+          ? { at: message.timestamp }
+          : {})
+      }
+    ]
   })
 }
 

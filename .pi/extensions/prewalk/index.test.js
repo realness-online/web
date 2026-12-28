@@ -361,7 +361,7 @@ test("Jev reads only Scott's own words, with his last two messages for mood", as
 test("the upset cutoff fits Scott's labeled messages", () => {
   const labels = read_items(
     readFileSync(
-      new URL('../../../orgs/+realness/Projects/planning-performance/upset-labels.html', import.meta.url),
+      new URL('../../../orgs/+realness/Projects/project-performance/upset-labels.html', import.meta.url),
       'utf8'
     ),
     'prewalk/upset-label'

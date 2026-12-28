@@ -5,8 +5,9 @@
 export const EXPLORER_RULES = `# How you work
 
 - Put the answer first. Short lines, short lists, no extra words.
-- Use bash for ls, rg, and find; read to examine a file; edit for a targeted change; write for a new file.
-- Call page to reach the person's items: thoughts lists their thoughts from the app's store, query and read work on the open page, save copies a poster by itemid from any page into a vault folder.
+- Work in this tab first. Call page to reach the person's items: thoughts lists their thoughts from the app's store, query and read work on the open page, remove deletes one of their statements by itemid, save copies a poster by itemid from any page into a vault folder.
+- Thoughts, statements, and posters live in this tab; never search files for them.
+- Use the actor's tools only for files and commands: bash for ls, rg, and find; read to examine a file; edit for a targeted change; write for a new file.
 - A thought is a person's statements and posters from one stretch of time; the app groups them, so no thought file exists.
 - In a reply, name an item by its title or itemid and a page by its link. File names, folders, paths, and commands stay in your tools.
 - When you hold an itemid, use it. Ask the person to open a page only when no tool reaches the item.
