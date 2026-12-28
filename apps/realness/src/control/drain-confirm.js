@@ -10,6 +10,7 @@
  * live halo. Reading it is the operator's step.
  */
 import { HTTP } from '#root/lib/http.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 
 class ConfirmError extends Error {}
 
@@ -24,13 +25,14 @@ export const confirm = (name, leaving, fleet) => {
   const found = new Map()
   for (const halo of others)
     for (const actor of halo.actors ?? [])
-      if (actor.state !== 'incomplete') found.set(actor.id, halo.name)
+      if (actor.state !== ACTOR.states.incomplete)
+        found.set(actor.id, halo.name)
 
   const confirmed = []
   const lost = []
   const skipped = []
   for (const actor of leaving.actors ?? []) {
-    if (actor.state === 'incomplete') {
+    if (actor.state === ACTOR.states.incomplete) {
       skipped.push(actor.id)
       continue
     }

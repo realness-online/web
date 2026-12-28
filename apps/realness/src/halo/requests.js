@@ -6,6 +6,7 @@ import { write_file_durable } from './durable.js'
 import { join } from 'node:path'
 import { read_request, request_key } from '#root/src/sync/actor-request.js'
 import { MS_PER_HOUR } from '#root/lib/units.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 /* eslint-disable no-await-in-loop -- requests apply in the order they were made */
 
 const MAX_AGE_MS = MS_PER_HOUR
@@ -52,13 +53,17 @@ export class ActorRequests {
     if (!this.mirror) return []
     const did = []
     for (const actor of this.store.list()) {
-      if (actor.state !== 'running' && actor.state !== 'idle') continue
+      if (
+        actor.state !== ACTOR.states.running &&
+        actor.state !== ACTOR.states.idle
+      )
+        continue
       try {
         const file = await this.mirror.get(request_key(this.halo, actor.id))
         const request = file && read_request(file.body.toString('utf8'))
         if (!request || this.done[actor.id] === request.id) continue
         if (this.now() - Date.parse(request.requested) > MAX_AGE_MS) continue
-        if (!(request.action === 'idle' && actor.state === 'idle'))
+        if (!(request.action === 'idle' && actor.state === ACTOR.states.idle))
           await this.store.idle(actor.id, TIER[request.action])
         this.done[actor.id] = request.id
         this.#save()

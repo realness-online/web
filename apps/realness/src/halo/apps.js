@@ -17,6 +17,8 @@ import { logger } from './log.js'
 import { ID_BYTES, KIB, MS_PER_MINUTE, MS_PER_SECOND } from '#root/lib/units.js'
 /* eslint-disable no-await-in-loop -- boot polling waits between tries; checks run one app at a time */
 
+/** The state of an app the sweep gave up on. */
+export const CRASHED = 'crashed'
 const CRASH_MINUTES = 10
 const MAX_TAP_INDEX = 255
 const HEX = 16
@@ -379,7 +381,7 @@ export class AppStore {
     this.misses ??= new Map()
     const done = []
     for (const { id, kind, state, booted } of this.list()) {
-      if (kind === 'site' || state === 'crashed' || !booted) continue
+      if (kind === 'site' || state === CRASHED || !booted) continue
       const step = await this.serial(id, () => this.check(id, now)).catch(
         error => `failed: ${error.message.split('\n')[0]}`
       )
@@ -410,12 +412,12 @@ export class AppStore {
       )
       this.write({
         ...record,
-        state: 'crashed',
+        state: CRASHED,
         restarts,
         reason: tail(this.path(id, 'firecracker.log'), 5)
       })
       this.misses.delete(id)
-      return 'crashed'
+      return CRASHED
     }
     const newest = restarts.at(-1)
     const last = newest ? Date.parse(newest) : 0

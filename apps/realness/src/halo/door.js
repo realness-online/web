@@ -22,6 +22,7 @@ import {
   issue_recovery_pass
 } from '#root/src/sign-on/node/recovery-pass.js'
 import { issue_model_pass } from '#root/src/proxy/model-pass.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 /* eslint-disable no-await-in-loop -- polling waits between tries */
 
 const LINE_LIMIT_BITS = 16
@@ -61,7 +62,9 @@ const owner_box = (door, owner) => {
   const own = door.store
     .list()
     .filter(record => record.owner === owner && !loops.includes(record.id))
-  return own.find(record => record.state === 'running') ?? own[0] ?? null
+  return (
+    own.find(record => record.state === ACTOR.states.running) ?? own[0] ?? null
+  )
 }
 
 /**
@@ -242,7 +245,14 @@ const OPS = {
         const sections = source_sections(doc)
         const keys = sections.length ? sections.map(one => one.key) : ['']
         for (const key of keys) {
-          start_scout({ door, id, owner, vault, scout: page.path, source: key })
+          start_scout({
+            door,
+            id,
+            owner,
+            vault,
+            scout: page.path,
+            source: key
+          })
           started.push(`${page.path} ${key}`.trim())
         }
       }

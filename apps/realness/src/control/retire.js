@@ -10,6 +10,7 @@
  * delete comes from here, after the placement records no longer name it.
  */
 import { note, step } from './exec.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 
 class RetireError extends Error {}
 
@@ -29,7 +30,7 @@ export const retire = async (
 ) => {
   const listing = JSON.parse((await api.call('/v1/actors')) || '{}')
   const actors = listing.actors ?? []
-  const alive = actors.filter(actor => actor.state !== 'incomplete')
+  const alive = actors.filter(actor => actor.state !== ACTOR.states.incomplete)
   if (alive.length)
     throw new RetireError(
       `${name} still holds ${alive.length} actor(s): ${alive.map(actor => actor.id).join(', ')}`

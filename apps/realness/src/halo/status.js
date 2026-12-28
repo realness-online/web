@@ -9,6 +9,8 @@ import { connect } from './vsock.js'
 import { LAST_TAP as TAP_LIMIT } from './syscalls.js'
 import { KIB, MS_PER_DAY } from '#root/lib/units.js'
 import { item_html } from '#root/lib/items.js'
+import { ACTOR } from '#root/lib/actor-states.js'
+import { LOOP } from '#root/lib/loop-states.js'
 /* eslint-disable no-await-in-loop -- guests are probed one at a time to bound halo load */
 
 const GUEST_PORT = 52
@@ -174,7 +176,7 @@ export class HaloStatus {
 
   /** Running actors answer a cheap command; the rest are marked skipped. */
   async #probe_actors(actors, checked) {
-    const running = actors.filter(actor => actor.state === 'running')
+    const running = actors.filter(actor => actor.state === ACTOR.states.running)
     const start = running.length ? this.#next_probe % running.length : 0
     const chosen = Array.from(
       { length: Math.min(PROBE_LIMIT, running.length) },
@@ -285,7 +287,7 @@ export class HaloStatus {
         actors_idle: count('idle'),
         actors_stopped: count('stopped'),
         loops_running: (this.loops?.all() ?? []).filter(
-          loop => loop.status === 'running'
+          loop => loop.status === LOOP.states.running
         ).length,
         apps: apps.length,
         ...activity_fields(this.store.activity?.()),
@@ -298,7 +300,7 @@ export class HaloStatus {
         created,
         last_activity,
         probe_status:
-          state === 'running'
+          state === ACTOR.states.running
             ? (probes.get(id)?.probe_status ?? 'pending')
             : 'skipped',
         ...probes.get(id)

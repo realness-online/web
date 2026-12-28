@@ -7,6 +7,7 @@ import { PTY_PORT } from './actors.js'
 import { verify_halo_pass } from '#root/src/sign-on/node/halo-pass.js'
 import { can } from '#root/src/can/can.js'
 import * as vsock from './vsock.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 
 const HELLO_LIMIT_BITS = 16
 const DEFAULT_ROWS = 24
@@ -52,7 +53,7 @@ const running_or_shell = async (store, id) => {
     try {
       ;({ state } = store.get(id))
     } catch {}
-    if (state !== 'running') throw error
+    if (state !== ACTOR.states.running) throw error
     LOG.warn(`pty attaching to ${id}'s shell without Pi: ${error.message}`)
   }
 }

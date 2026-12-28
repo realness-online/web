@@ -1,4 +1,5 @@
 import { HTTP } from '#root/lib/http.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 
 /** A scout name a box may be handed: one argv word, no flag. */
 const SCOUT_NAME = /^[\w][\w /.-]{0,120}$/
@@ -32,7 +33,7 @@ export const halo_runner =
     }
     const { actors = [] } = await (await call('/v1/actors')).json()
     const box =
-      actors.find(actor => actor.state === 'running') ??
+      actors.find(actor => actor.state === ACTOR.states.running) ??
       actors[0] ??
       (await (await call('/v1/actors', {})).json())
     const reply = await call(`/v1/actors/${box.id}/exec`, {

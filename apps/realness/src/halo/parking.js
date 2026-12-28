@@ -5,6 +5,17 @@ import {
   lifecycle_html,
   lifecycle_key
 } from '#root/src/sync/halo-lifecycle.js'
+import { LOOP } from '#root/lib/loop-states.js'
+import { HALO_INTENT } from '#root/src/sync/halo-lifecycle.js'
+
+/** What one parking pass decided. */
+export const PARK = Object.freeze({
+  parking: 'parking',
+  busy: 'busy',
+  idle: 'idle',
+  blocked: 'blocked',
+  parked: 'parked'
+})
 
 const LOG = logger('parking')
 
@@ -73,7 +84,7 @@ export class Parker {
   async blockers() {
     return park_blockers(this.store.activity(), {
       loops_running: (this.loops?.all() ?? []).filter(
-        loop => loop.status === 'running'
+        loop => loop.status === LOOP.states.running
       ).length,
       apps_running: await this.apps_running(),
       held: this.held()
@@ -89,19 +100,19 @@ export class Parker {
 
   /** One pass. Returns what it decided, for logs and tests. */
   async check() {
-    if (this.parking) return { state: 'parking' }
+    if (this.parking) return { state: PARK.parking }
     const blockers = await this.blockers()
     if (blockers.length) {
       this.idle_since = null
-      return { state: 'busy', blockers }
+      return { state: PARK.busy, blockers }
     }
     this.idle_since ??= this.now()
     if (this.now() - (this.idle_since ?? 0) < this.after_ms)
-      return { state: 'idle' }
+      return { state: PARK.idle }
 
     this.parking = true
     try {
-      await this.#intent('stopping')
+      await this.#intent(HALO_INTENT.states.stopping)
       await this.notify()
       const parked = await this.store.park()
       const late = await this.blockers()
@@ -110,19 +121,19 @@ export class Parker {
           ? `work arrived: ${late.join(', ')}`
           : parked.reason
         this.store.reopen()
-        await this.#intent('running')
+        await this.#intent(HALO_INTENT.states.running)
         LOG.warn(`parking stopped: ${reason}`)
-        return { state: 'blocked', reason }
+        return { state: PARK.blocked, reason }
       }
-      await this.#intent('parked')
+      await this.#intent(HALO_INTENT.states.parked)
       LOG.info('parked; powering off')
       await this.poweroff()
-      return { state: 'parked' }
+      return { state: PARK.parked }
     } catch (error) {
       this.store.reopen()
       LOG.warn(`parking failed: ${error.message}`)
-      await this.#intent('running').catch(() => {})
-      return { state: 'blocked', reason: error.message }
+      await this.#intent(HALO_INTENT.states.running).catch(() => {})
+      return { state: PARK.blocked, reason: error.message }
     } finally {
       this.parking = false
       this.idle_since = null

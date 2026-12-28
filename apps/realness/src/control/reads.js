@@ -31,6 +31,8 @@ import {
 import { HTTP } from '#root/lib/http.js'
 import { read_item } from '#root/lib/items.js'
 import { ISO_DATE, ISO_MONTH, MS_PER_SECOND } from '#root/lib/units.js'
+import { ACTOR } from '#root/lib/actor-states.js'
+import { LOOP as LOOP_STATE } from '#root/lib/loop-states.js'
 /* eslint-disable no-await-in-loop -- records are read one at a time to keep the sync service quiet */
 
 const MONEY_PLACES = 4
@@ -408,8 +410,8 @@ export const request_actor = async (sync, id, action, now = Date.now()) => {
     throw new Error(`usage: realness <env> actor idle|stop <id>`)
   const [actor] = await actors(sync, id, now)
   if (
-    actor.state === 'stopped' ||
-    (action === 'idle' && actor.state === 'idle')
+    actor.state === ACTOR.states.stopped ||
+    (action === 'idle' && actor.state === ACTOR.states.idle)
   )
     return { id, halo: actor.halo, action, already: actor.state }
   const request = {
@@ -434,7 +436,10 @@ export const request_actor = async (sync, id, action, now = Date.now()) => {
 export const request_loop_stop = async (sync, id) => {
   const [loop] = await loops(sync, id)
   if (!loop) throw new Error(`no loop ${id}`)
-  if (loop.status !== 'running' && loop.status !== 'starting')
+  if (
+    loop.status !== LOOP_STATE.states.running &&
+    loop.status !== LOOP_STATE.states.starting
+  )
     return { id, already: loop.status }
   await sync.put(
     `can://loops/${id}/stop.html`,

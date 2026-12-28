@@ -37,6 +37,7 @@ import { remoteApi as remote_api } from './api.js'
 import { out_root } from '#root/lib/output.js'
 import { HTTP } from '#root/lib/http.js'
 import { confirm_text, require_homes } from './drain-confirm.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 /* eslint-disable no-await-in-loop -- actors ship one at a time so each export is proven before the next */
 
 class DrainError extends Error {}
@@ -91,7 +92,7 @@ export const drain = async (
   step('export and ship')
   const counts = { shipped: 0, skipped: 0, failed: 0 }
   for (const actor of actors) {
-    if (actor.state === 'incomplete') {
+    if (actor.state === ACTOR.states.incomplete) {
       note(`SKIP ${actor.id}: no disk (state ${actor.state})`)
       counts.skipped += 1
       continue

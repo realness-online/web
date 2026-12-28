@@ -79,6 +79,7 @@ export const halo_packages = [
 
 export const halo_files = [
   'package.json',
+  'lib/actor-states.js',
   'lib/at-most.js',
   'lib/check.sh',
   'lib/code-stamp.js',
@@ -88,6 +89,8 @@ export const halo_files = [
   'lib/path-parts.js',
   'lib/units.js',
   'lib/lines.js',
+  'lib/loop-states.js',
+  'lib/machine.js',
   'lib/output.js',
   'lib/output.sh',
   'lib/build-tree.sh',

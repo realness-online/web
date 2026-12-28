@@ -10,6 +10,7 @@ import { hostname } from 'node:os'
 import { BadRequest } from './errors.js'
 import { MIB, MS_PER_MINUTE } from '#root/lib/units.js'
 import { escape, item_html } from '#root/lib/items.js'
+import { LOOP } from '#root/lib/loop-states.js'
 /* eslint-disable no-await-in-loop -- each loop run finishes before the next starts */
 
 const MAX_RUNS = 20
@@ -51,7 +52,8 @@ export const launch_argv = (
         ...run
       ]
 }
-const LIVE = new Set(['starting', 'running'])
+/** @type {Set<string>} */
+const LIVE = new Set([LOOP.states.starting, LOOP.states.running])
 export const STOP_ARGV = ['systemctl', 'stop', 'realness-loop']
 export const BOX_STOP_ARGV = ['pkill', '-f', '/usr/local/bin/realness-loop-run']
 /** @param {string} [runtime] */
@@ -214,7 +216,7 @@ export class Loops {
       owner: parent.owner,
       depth,
       goal,
-      status: 'starting',
+      status: LOOP.states.starting,
       started: new Date().toISOString(),
       ...(once ? { once } : {}),
       ...(deadline_ms ? { deadline_ms } : {}),
@@ -234,10 +236,13 @@ export class Loops {
             .toString()
             .trim() || `exit ${exit_code}`
         )
-      loop.status = 'running'
+      loop.status = LOOP.move(loop.status, LOOP.states.running)
       this.store.begin_work(record.id, 'loop')
     } catch (error) {
-      Object.assign(loop, { status: 'failed', error: error.message })
+      Object.assign(loop, {
+        status: LOOP.move(loop.status, LOOP.states.failed),
+        error: error.message
+      })
       throw error
     } finally {
       this.#save()
@@ -328,7 +333,7 @@ export class Loops {
   async watch(now = Date.now()) {
     const stopped = []
     for (const [id, loop] of Object.entries(this.loops)) {
-      if (loop.status !== 'running') continue
+      if (loop.status !== LOOP.states.running) continue
       this.store.begin_work(id, 'loop')
       try {
         if (await this.#stop_requested(id)) {
@@ -361,7 +366,7 @@ export class Loops {
       } catch (error) {
         loop.error = error.message
       }
-      if (loop.status === 'running') await this.#publish(id)
+      if (loop.status === LOOP.states.running) await this.#publish(id)
     }
     this.#save()
     return stopped
@@ -379,7 +384,8 @@ export class Loops {
    */
   stopped(id) {
     const loop = this.loops[id]
-    if (loop?.status !== 'running') return Promise.resolve(loop?.reason)
+    if (loop?.status !== LOOP.states.running)
+      return Promise.resolve(loop?.reason)
     return new Promise(done => {
       const on_stop = (stopped_id, reason) => {
         if (stopped_id !== id) return
@@ -400,7 +406,7 @@ export class Loops {
     mkdir_sync(dirname(this.log_path(id)), { recursive: true })
     write_file_durable(this.log_path(id), Buffer.from(stdout_b64, 'base64'))
     Object.assign(loop, {
-      status: 'stopped',
+      status: LOOP.move(loop.status, LOOP.states.stopped),
       reason,
       ended: new Date().toISOString()
     })

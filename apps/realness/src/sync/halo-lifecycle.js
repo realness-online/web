@@ -1,9 +1,15 @@
 import { read_status } from './halo-status.js'
 import { MS_PER_MINUTE, MS_PER_SECOND } from '#root/lib/units.js'
 import { item_html, read_item } from '#root/lib/items.js'
+import { machine } from '#root/lib/machine.js'
 
 /** What an operator or halo intends; reports decide whether it happened. */
-const INTENTS = new Set(['starting', 'running', 'stopping', 'parked'])
+export const HALO_INTENT = machine({
+  starting: ['running'],
+  running: ['stopping', 'parked'],
+  stopping: ['running', 'parked'],
+  parked: ['starting', 'running']
+})
 
 const OPERATOR_START_MINUTES = 15
 
@@ -21,7 +27,7 @@ export const lifecycle_key = name => `halos/${name}/lifecycle.html`
  * @param {{ intent: string, at: string, until?: string, by?: string }} record
  */
 export const lifecycle_html = ({ intent, at, until = '', by = '' }) => {
-  if (!INTENTS.has(intent)) throw new Error(`unknown halo intent ${intent}`)
+  if (!HALO_INTENT.is(intent)) throw new Error(`unknown halo intent ${intent}`)
   return item_html('halo-lifecycle', { intent, at, until, by })
 }
 
@@ -35,7 +41,7 @@ export const read_lifecycle = html => {
     until: read.until ?? '',
     by: read.by ?? ''
   }
-  return INTENTS.has(values.intent) && Number.isFinite(Date.parse(values.at))
+  return HALO_INTENT.is(values.intent) && Number.isFinite(Date.parse(values.at))
     ? values
     : null
 }
@@ -72,11 +78,11 @@ export const halo_state = ({ lifecycle, checked, now, quiet_ms }) => {
   const before = lifecycle?.until ? now <= Date.parse(lifecycle.until) : false
 
   switch (lifecycle?.intent) {
-    case 'parked':
+    case HALO_INTENT.states.parked:
       return after_intent ? 'running' : 'parked'
-    case 'stopping':
+    case HALO_INTENT.states.stopping:
       return before ? 'stopping' : 'failed'
-    case 'starting':
+    case HALO_INTENT.states.starting:
       if (after_intent) return 'running'
       return before ? 'starting' : 'failed'
     default:

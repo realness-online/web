@@ -1,4 +1,5 @@
 import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from '#root/lib/units.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 
 const MEMORY_MINUTES = 15
 const EXPORT_DAYS = 7
@@ -25,24 +26,25 @@ export const next_step = (
   now = Date.now(),
   { synced = false, tight = false } = {}
 ) => {
-  if (record.state === 'incomplete') return 'remove'
+  if (record.state === ACTOR.states.incomplete) return 'remove'
   if (!record.owner) return null
   const last = Date.parse(record.last_activity ?? record.created)
   if (!Number.isFinite(last)) return null
   const age = now - last
   if (age < 0) return null
-  if (record.state === 'running' && age >= MEMORY_AFTER)
+  if (record.state === ACTOR.states.running && age >= MEMORY_AFTER)
     return tight ? 'disk' : 'memory'
   if (
     synced &&
-    record.state !== 'running' &&
+    record.state !== ACTOR.states.running &&
     age >= RETIRE_AFTER &&
     synced_since_activity(record)
   )
     return 'retire'
-  if (record.state === 'idle' && (tight || age >= DISK_AFTER)) return 'disk'
+  if (record.state === ACTOR.states.idle && (tight || age >= DISK_AFTER))
+    return 'disk'
   if (
-    record.state === 'stopped' &&
+    record.state === ACTOR.states.stopped &&
     age >= (synced ? RETIRE_AFTER : EXPORT_AFTER)
   )
     return 'export'

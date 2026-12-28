@@ -16,6 +16,7 @@ import {
 } from 'node:fs'
 import { SyncMirror } from '#root/src/halo/sync-mirror.js'
 import {
+  HALO_INTENT,
   intent_now,
   lifecycle_html,
   lifecycle_key
@@ -26,7 +27,7 @@ import * as server from '#root/src/halo/server.js'
 import { ActorStore, ACTOR_MIB } from '#root/src/halo/actors.js'
 import { BoxStore } from '#root/src/halo/box.js'
 import { AppStore } from '#root/src/halo/apps.js'
-import { Parker } from '#root/src/halo/parking.js'
+import { PARK, Parker } from '#root/src/halo/parking.js'
 import { execFile as exec_file } from 'node:child_process'
 import { promisify } from 'node:util'
 import { issue_model_pass } from '#root/src/proxy/model-pass.js'
@@ -202,7 +203,7 @@ const record_running = () =>
     ? mirror
         .put(
           lifecycle_key(halo),
-          lifecycle_html(intent_now('running', { by: halo }))
+          lifecycle_html(intent_now(HALO_INTENT.states.running, { by: halo }))
         )
         .catch(error => LOG.warn(`lifecycle record failed: ${error.message}`))
     : Promise.resolve()
@@ -251,7 +252,7 @@ const parker =
 const sweep = async () => {
   if (parker) {
     const decided = await parker.check()
-    if (decided.state === 'parked') return
+    if (decided.state === PARK.parked) return
   }
   try {
     const done = await store.sweep()

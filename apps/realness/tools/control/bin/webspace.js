@@ -70,7 +70,10 @@ import {
   admin_logout
 } from '#root/src/control/auth.js'
 import * as reads from '#root/src/control/reads.js'
-import { OPERATOR_START_MS } from '#root/src/sync/halo-lifecycle.js'
+import {
+  HALO_INTENT,
+  OPERATOR_START_MS
+} from '#root/src/sync/halo-lifecycle.js'
 import * as cloud from '#root/src/control/cloud-reads.js'
 import {
   gather,
@@ -98,6 +101,7 @@ import { sync_records } from '#root/src/gate/sync-records.js'
 import { out_path, sync_dir } from '#root/src/settings/output.js'
 import { secret_path } from '#root/src/settings/secrets.js'
 import { KIB } from '#root/lib/units.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 
 let json_output = false
 
@@ -275,7 +279,7 @@ const running_actor = async (envName, phone) => {
   const sync = await reads.reader(envName)
   const rows = await reads.actors(sync)
   const found = rows.find(
-    actor => actor.owner === phone && actor.state !== 'incomplete'
+    actor => actor.owner === phone && actor.state !== ACTOR.states.incomplete
   )
   if (!found) throw new Error(`no running actor for ${phone}`)
   return found
@@ -1014,12 +1018,12 @@ const halo_commands = {
         process.stderr.write(`halo record skipped: ${error.message}\n`)
       }
     }
-    await intent('stopping')
+    await intent(HALO_INTENT.states.stopping)
     const done = await mod.down(target, config, name, {
       mode: 'stop',
       stop_vm: flags.vm === true
     })
-    await intent('parked')
+    await intent(HALO_INTENT.states.parked)
     return done
   },
   restart: ({ config, envName, rest, target, mod }) => {

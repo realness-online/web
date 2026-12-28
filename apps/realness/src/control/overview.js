@@ -2,6 +2,7 @@ import * as reads from './reads.js'
 import * as cloud from './cloud-reads.js'
 import { reconcile_cloud, reconcile_models } from './reconcile.js'
 import { GIB, ISO_DATE } from '#root/lib/units.js'
+import { LOOP } from '#root/lib/loop-states.js'
 
 /** Each source takes { sync, config, now } and returns plain data. */
 const SOURCES = {
@@ -146,7 +147,7 @@ export const overview_text = (view, lines) => {
     )
   if (view.loops)
     out.push(
-      `loops: ${view.loops.filter(l => l.status === 'running').length} running, ${view.loops.length} total`
+      `loops: ${view.loops.filter(l => l.status === LOOP.states.running).length} running, ${view.loops.length} total`
     )
   if (view.services)
     out.push(

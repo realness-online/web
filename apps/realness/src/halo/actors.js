@@ -52,6 +52,7 @@ import {
   MS_PER_SECOND
 } from '#root/lib/units.js'
 import { stripVTControlCharacters as strip_vt } from 'node:util'
+import { ACTOR } from '#root/lib/actor-states.js'
 /* eslint-disable no-await-in-loop -- lifecycle steps run in order; warming waits for each echo */
 
 const WARM_TAIL = 600
@@ -241,7 +242,7 @@ export class Actor {
         machine_id: '',
         hostname: '',
         boot_id: '',
-        state: 'running',
+        state: ACTOR.states.running,
         owner: null,
         paths: null,
         last_activity: '',
@@ -1314,14 +1315,17 @@ export class ActorStore extends Store {
         const tight = this.free_bytes() < this.mib * MIB + GIB
         const step = next_step(record, now, { synced, tight })
         if (!step) continue
-        if (record.state === 'running' && (await this.keeps_awake(record)))
+        if (
+          record.state === ACTOR.states.running &&
+          (await this.keeps_awake(record))
+        )
           continue
         if (apply) await apply(record, step)
         else if (step === 'remove') {
           LOG.warn(`removing incomplete actor directory: ${record.dir}`)
           await this.#teardown(record)
         } else if (step === 'retire') await this.#destroy(record.id)
-        else if (step === 'memory' || record.state === 'running') {
+        else if (step === 'memory' || record.state === ACTOR.states.running) {
           await this.#final_sync(record)
           await this.#idle(record.id, step)
         } else if (step === 'export') {
@@ -1382,7 +1386,7 @@ export class ActorStore extends Store {
         `unknown idle tier '${tier}'; expected memory or disk`
       )
     const record = this.get(id)
-    if (record.state === 'running') {
+    if (record.state === ACTOR.states.running) {
       const pid = firecracker.pid_for_api_sock(record.api_sock) ?? record.pid
       await this.#flush(record)
       const api = new firecracker.Api(record.api_sock, this.api_timeout)
@@ -1467,7 +1471,7 @@ export class ActorStore extends Store {
 
   async #reload(id, progress = null) {
     const record = this.get(id)
-    if (record.state === 'running') return record
+    if (record.state === ACTOR.states.running) return record
     if (this.closed) throw new Parking('the halo is parking; try again')
     await this.check_credit(record.owner)
     const started = performance.now()
@@ -1479,7 +1483,9 @@ export class ActorStore extends Store {
     const from_memory = false
     const holder = this.list().find(
       other =>
-        other.id !== id && other.state === 'running' && other.tap === record.tap
+        other.id !== id &&
+        other.state === ACTOR.states.running &&
+        other.tap === record.tap
     )
     if (holder) {
       LOG.info(`${record.tap} is held by ${holder.id}; moving actor ${id}`)
@@ -1752,7 +1758,8 @@ export class ActorStore extends Store {
 
   async #export(id) {
     let record = this.get(id)
-    if (record.state === 'running') record = await this.#idle(id, 'disk')
+    if (record.state === ACTOR.states.running)
+      record = await this.#idle(id, 'disk')
     const disk = join(record.dir, DISK)
     if (!exists_sync(disk)) throw new Busy(`actor ${id} has no disk to export`)
     const target = join(this.exports_dir, id)
@@ -1928,10 +1935,11 @@ export class ActorStore extends Store {
       last_activity: stored.last_activity ?? stored.created ?? '',
       code: stored.code ?? null
     })
-    if (firecracker.pid_for_api_sock(record.api_sock)) record.state = 'running'
+    if (firecracker.pid_for_api_sock(record.api_sock))
+      record.state = ACTOR.states.running
     else if (exists_sync(join(dir, STATE)) && exists_sync(join(dir, MEM)))
-      record.state = 'idle'
-    else record.state = 'stopped'
+      record.state = ACTOR.states.idle
+    else record.state = ACTOR.states.stopped
     return record
   }
 
@@ -1969,7 +1977,7 @@ export class ActorStore extends Store {
             tap: '',
             pid: 0,
             dir,
-            state: 'incomplete'
+            state: ACTOR.states.incomplete
           })
         )
       }
@@ -1978,7 +1986,7 @@ export class ActorStore extends Store {
   }
 
   live_actors() {
-    return this.list().filter(record => record.state === 'running')
+    return this.list().filter(record => record.state === ACTOR.states.running)
   }
 }
 

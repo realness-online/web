@@ -1,6 +1,10 @@
 import { connect } from 'node:net'
 import { MS_PER_SECOND } from '#root/lib/units.js'
-import { WAKE_DEADLINE_MS, intent_now } from '#root/src/sync/halo-lifecycle.js'
+import {
+  HALO_INTENT,
+  WAKE_DEADLINE_MS,
+  intent_now
+} from '#root/src/sync/halo-lifecycle.js'
 
 const POLL_MS = 2 * MS_PER_SECOND
 /**
@@ -115,7 +119,9 @@ export const make_waker = ({
     began = now()
     const intent = await read_intent()
     const shared_until =
-      intent?.intent === 'starting' ? Date.parse(intent.until) : NaN
+      intent?.intent === HALO_INTENT.states.starting
+        ? Date.parse(intent.until)
+        : NaN
     let until
     /** When this instance last asked for a start; null when another instance is starting. */
     /** @type {number | null} */
@@ -124,7 +130,7 @@ export const make_waker = ({
       until = shared_until
       emit('starting', 'waiting for another wake')
     } else {
-      const record = intent_now('starting', {
+      const record = intent_now(HALO_INTENT.states.starting, {
         now: now(),
         by: 'gate',
         deadline_ms
@@ -146,7 +152,9 @@ export const make_waker = ({
       // eslint-disable-next-line no-await-in-loop -- one probe per pause
       if (await probe()) {
         // eslint-disable-next-line no-await-in-loop -- terminal write runs once after readiness
-        await write_intent(intent_now('running', { now: now(), by: 'gate' }))
+        await write_intent(
+          intent_now(HALO_INTENT.states.running, { now: now(), by: 'gate' })
+        )
         emit('complete', 'halo ready')
         return
       }

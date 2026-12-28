@@ -1,4 +1,6 @@
 import { GIB, MS_PER_HOUR, MS_PER_MINUTE, PERCENT } from '#root/lib/units.js'
+import { ACTOR } from '#root/lib/actor-states.js'
+import { LOOP } from '#root/lib/loop-states.js'
 
 const MONEY_PLACES = 4
 const pct = (free, total) =>
@@ -46,13 +48,16 @@ const halo_attention = (view, limits, now, flag) => {
       )
     for (const actor of actors) {
       const quiet_h = (now - Date.parse(actor.last_activity)) / MS_PER_HOUR
-      if (actor.state === 'running' && quiet_h >= limits.quiet_running_h)
+      if (
+        actor.state === ACTOR.states.running &&
+        quiet_h >= limits.quiet_running_h
+      )
         flag(
           'long',
           actor.id,
           `${actor.id} running, quiet ${quiet_h.toFixed(1)}h (owner ${actor.owner || '-'})`
         )
-      if (actor.state === 'incomplete')
+      if (actor.state === ACTOR.states.incomplete)
         flag(
           'incomplete',
           actor.id,
@@ -70,7 +75,9 @@ const halo_attention = (view, limits, now, flag) => {
 
 const loop_attention = (view, limits, now, flag) => {
   for (const loop of view.loops ?? []) {
-    const live = loop.status === 'running' || loop.status === 'starting'
+    const live =
+      loop.status === LOOP.states.running ||
+      loop.status === LOOP.states.starting
     if (loop.error)
       flag('loop', loop.id, `loop ${loop.id} error: ${loop.error}`)
     const minutes = (now - Date.parse(loop.started)) / MS_PER_MINUTE

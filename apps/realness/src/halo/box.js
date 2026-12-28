@@ -68,6 +68,7 @@ import {
   shipped_actor_code,
   stale_code
 } from '#root/lib/code-stamp.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 /* eslint-disable no-await-in-loop -- lifecycle steps run in order, as in actors.js; the Pi poll waits each turn */
 
 const LOG = logger('box')
@@ -1070,7 +1071,7 @@ export class BoxStore extends Store {
     await this.#runc_create(record)
     await this.runc(record.id, ['start'])
     record.pid = await this.#runc_pid(record.id)
-    record.state = 'running'
+    record.state = ACTOR.move(record.state, ACTOR.states.running)
     record.vsock_path = join(this.box_dir(record.id), 'sock-52')
     record.pty_path = join(this.box_dir(record.id), 'sock-53')
   }
@@ -1094,7 +1095,7 @@ export class BoxStore extends Store {
       owner,
       paths,
       last_activity: now_iso(),
-      state: 'stopped'
+      state: ACTOR.states.stopped
     })
     this.creating.add(id)
     try {
@@ -1295,7 +1296,7 @@ export class BoxStore extends Store {
     const stale = stale_code(record.code, this.code_now())
     if (!stale.length) return
     if (
-      record.state === 'running' &&
+      record.state === ACTOR.states.running &&
       (await sessions_busy(record, this.vsock_port).catch(() => [])).length
     )
       return
@@ -1322,7 +1323,7 @@ export class BoxStore extends Store {
     for (const name of readdir_sync(record.dir))
       if (name !== 'actor.json')
         rm_sync(join(record.dir, name), { recursive: true, force: true })
-    record.state = 'stopped'
+    record.state = ACTOR.move(record.state, ACTOR.states.stopped)
     await this.#boot(record)
     await vsock.wait_for_agent(
       record.vsock_path,
@@ -1339,17 +1340,17 @@ export class BoxStore extends Store {
   /* node:coverage disable */
   async ensure_running(id) {
     const record = this.get(id)
-    if (record.state !== 'stopped') {
+    if (record.state !== ACTOR.states.stopped) {
       const running = await this.runc(id, ['state'])
         .then(({ stdout }) => JSON.parse(stdout).status === 'running')
         .catch(() => false)
       if (!running) {
-        record.state = 'stopped'
+        record.state = ACTOR.move(record.state, ACTOR.states.stopped)
         this.#write(record)
       }
     }
     await this.#current(record)
-    if (this.get(id).state !== 'running') await this.reload(id)
+    if (this.get(id).state !== ACTOR.states.running) await this.reload(id)
     return this.get(id)
   }
 
@@ -1493,7 +1494,10 @@ export class BoxStore extends Store {
         if (this.is_busy(record.id)) continue
         const step = next_step(record, now, { synced: Boolean(this.sync_url) })
         if (!step) continue
-        if (record.state !== 'stopped' && (await this.keeps_awake(record)))
+        if (
+          record.state !== ACTOR.states.stopped &&
+          (await this.keeps_awake(record))
+        )
           continue
         if (step === 'memory') await this.#idle(record.id, 'memory')
         else if (step === 'disk') await this.#idle(record.id, 'disk')
@@ -1530,14 +1534,20 @@ export class BoxStore extends Store {
         `unknown idle tier '${tier}'; expected memory or disk`
       )
     const record = this.get(id)
-    if (record.state === 'running' || record.state === 'idle') {
+    if (
+      record.state === ACTOR.states.running ||
+      record.state === ACTOR.states.idle
+    ) {
       await this.#flush(record)
       if (tier === 'disk') {
         await this.runc(id, ['kill', 'KILL']).catch(() => {})
         await this.runc(id, ['delete', '--force']).catch(() => {})
         if (record.realness) shed_caches(record.realness)
       }
-      record.state = tier === 'disk' ? 'stopped' : 'idle'
+      record.state = ACTOR.move(
+        record.state,
+        tier === 'disk' ? ACTOR.states.stopped : ACTOR.states.idle
+      )
       this.#write(record)
     }
     this.trace(id, 'idle', { tier })
@@ -1552,15 +1562,16 @@ export class BoxStore extends Store {
   async #reload(id) {
     const record = this.get(id)
     /** Right after a hard stop the init can still look alive; only an agent that answers is a running box. */
-    const running = record.state === 'running' && (await this.#answers(record))
+    const running =
+      record.state === ACTOR.states.running && (await this.#answers(record))
     if (!running) await this.check_credit(record.owner)
     if (running) {
       await this.#start_pi(record, this.#startup(id))
       return record
     }
     record.last_activity = now_iso()
-    if (record.state === 'idle') {
-      record.state = 'running'
+    if (record.state === ACTOR.states.idle) {
+      record.state = ACTOR.move(record.state, ACTOR.states.running)
       this.#write(record)
       this.trace(id, 'reload', { from_memory: true })
       await this.#start_pi(record, this.#startup(id))
@@ -1636,8 +1647,12 @@ export class BoxStore extends Store {
     const path = join(this.volume, id, 'actor.json')
     if (!exists_sync(path)) throw new NotFound(id)
     const record = new Actor(JSON.parse(read_file_sync(path, 'utf8')))
-    if (record.state !== 'stopped' && record.pid && !alive(record.pid))
-      record.state = 'stopped'
+    if (
+      record.state !== ACTOR.states.stopped &&
+      record.pid &&
+      !alive(record.pid)
+    )
+      record.state = ACTOR.states.stopped
     return record
   }
 
@@ -1679,7 +1694,7 @@ export class BoxStore extends Store {
   }
 
   live_actors() {
-    return this.list().filter(record => record.state === 'running')
+    return this.list().filter(record => record.state === ACTOR.states.running)
   }
 
   /* node:coverage disable */

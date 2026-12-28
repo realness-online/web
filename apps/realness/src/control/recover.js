@@ -15,6 +15,7 @@
  * label; this takes that verdict as an input.
  */
 import { note, step } from './exec.js'
+import { ACTOR } from '#root/lib/actor-states.js'
 /* eslint-disable no-await-in-loop -- actors recover one at a time so a failure names its actor */
 
 class RecoverError extends Error {}
@@ -64,7 +65,7 @@ export const recover = async (
   const skipped = []
 
   for (const actor of actors) {
-    if (actor.state === 'incomplete') {
+    if (actor.state === ACTOR.states.incomplete) {
       skipped.push(actor.id)
       continue
     }

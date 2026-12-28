@@ -22,6 +22,7 @@ import { explain_halo } from '#root/src/gate/halo-status.js'
 import { read_status } from '#root/src/sync/halo-status.js'
 import { sync_records } from '#root/src/gate/sync-records.js'
 import {
+  HALO_INTENT,
   lifecycle_html,
   lifecycle_key,
   read_lifecycle
@@ -164,7 +165,9 @@ const waker = () => {
 }
 
 /** Off GCP, the local launcher records what the halo is doing; say that. */
-const unreachable = env.K_SERVICE ? undefined : () => explain_halo()
+const unreachable = env.K_SERVICE
+  ? undefined
+  : () => explain_halo(undefined, { parked: parked.last() })
 
 /** Whether the halo last recorded itself parked; a read only, never a wake. */
 const parked = (() => {
@@ -179,10 +182,12 @@ const parked = (() => {
       .catch(() => null)
     const intent = file ? read_lifecycle(file.body.toString('utf8')) : null
     const sleeping =
-      intent?.intent === 'parked' || intent?.intent === 'stopping'
+      intent?.intent === HALO_INTENT.states.parked ||
+      intent?.intent === HALO_INTENT.states.stopping
     cached = { at: Date.now(), value: sleeping }
     return cached.value
   }
+  check.last = () => cached.value
   check.reset = () => {
     cached = { at: 0, value: false }
   }

@@ -29,6 +29,8 @@ import { startup_handlers } from './startup.js'
 import * as vsock from './vsock.js'
 import { HTTP } from '#root/lib/http.js'
 import { halo_code } from '#root/lib/code-stamp.js'
+import { LOOP } from '#root/lib/loop-states.js'
+import { CRASHED } from './apps.js'
 
 const BASE64_BLOCK = 4
 const MAX_PATHS = 100
@@ -319,7 +321,7 @@ const app_target = (apps, auth, id, request) => {
     return { status: HTTP.NOT_FOUND, message: `no app ${id}` }
   if (!record.public && auth.owner(request.headers.cookie, id) !== record.owner)
     return { status: HTTP.NOT_FOUND, message: `no app ${id}` }
-  if (record.state === 'crashed')
+  if (record.state === CRASHED)
     return {
       status: HTTP.UNAVAILABLE,
       message: `${id} crashed; see its status`
@@ -510,7 +512,7 @@ const route_loops = async (loops, { actor, method, owner, path, response }) => {
     const [id, action] = path.slice('/v1/loops/'.length).split('/')
     if (action !== 'stop' || !loops.loops[id]) throw new NotFound(id)
     actor(id)
-    if (loops.loops[id].status !== 'running') {
+    if (loops.loops[id].status !== LOOP.states.running) {
       json(response, HTTP.CONFLICT, {
         error: `loop is ${loops.loops[id].status}`
       })
