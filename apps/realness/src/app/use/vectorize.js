@@ -654,7 +654,6 @@ const create_worker_handlers = ({ is_mounted, tracer, reset, run_queue }) => {
     const item_to_remove = queue_items.value.find(item => item.id === id)
     if (item_to_remove) cleanup_queue_item(item_to_remove)
     queue_items.value = queue_items.value.filter(item => item.id !== id)
-    is_processing.value = false
     current_processing.value = null
     reset()
     await run_queue()
@@ -794,7 +793,6 @@ const create_worker_handlers = ({ is_mounted, tracer, reset, run_queue }) => {
     await Queue.remove(id)
     queue_items.value = queue_items.value.filter(item => item.id !== id)
 
-    is_processing.value = false
     current_processing.value = null
 
     reset()

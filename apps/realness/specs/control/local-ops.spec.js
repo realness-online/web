@@ -16,6 +16,14 @@ it('the watch tracks production even while the local stack runs', () => {
   assert.doesNotMatch(command, /cloud: where\.local/)
 })
 
+it('halo commands learn whether the halo is local, so the gate can wake it', () => {
+  const webspace = read('../../tools/control/bin/webspace.js')
+  assert.match(
+    webspace,
+    /return handler\(\{[^}]*\blocal: halos\.kind === 'lima'/
+  )
+})
+
 /** l7: the Lima halo's intent goes to local sync under its host name, with a halo pass. */
 it('local halo intents use the Lima host name and a halo pass', () => {
   const webspace = read('../../tools/control/bin/webspace.js')

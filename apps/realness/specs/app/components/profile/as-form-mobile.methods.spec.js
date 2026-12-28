@@ -11,17 +11,8 @@ describe('as-form-mobile - Methods and Watchers', () => {
     beforeEach(async () => {
       wrapper = await shallowMount(as_form)
       await flushPromises()
-      wrapper.vm.show_code = true
+      wrapper.vm.step = 'captcha'
       await wrapper.vm.$nextTick()
-    })
-
-    it('Hides captcha div', async () => {
-      const mockElement = { scrollIntoView: vi.fn(), focus: vi.fn() }
-      global.document.querySelector = vi.fn().mockReturnValue(mockElement)
-
-      await wrapper.vm.text_human_verify_code()
-      await wrapper.vm.$nextTick()
-      expect(wrapper.vm.hide_captcha).toBe(true)
     })
 
     it('Renders verification-code input', async () => {
@@ -30,7 +21,7 @@ describe('as-form-mobile - Methods and Watchers', () => {
 
       await wrapper.vm.text_human_verify_code()
       await wrapper.vm.$nextTick()
-      expect(wrapper.vm.show_code).toBe(true)
+      expect(wrapper.vm.step).toBe('code')
     })
   })
 

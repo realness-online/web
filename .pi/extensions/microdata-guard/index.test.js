@@ -53,3 +53,9 @@ test('code that builds the JSON path before saving is blocked', () => {
     true
   )
 })
+
+test('a test file that saves a JSON fixture runs', () => {
+  const content = "writeFileSync(join(dir, 'state.json'), JSON.stringify({ a: 1 }))"
+  assert.equal(blocks('write', { path: '.pi/extensions/light-load/index.test.js', content }), false)
+  assert.equal(blocks('write', { path: 'apps/realness/specs/sync/feeds.spec.js', content }), false)
+})

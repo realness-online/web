@@ -4,6 +4,10 @@ import { basename, resolve } from 'node:path'
 const config =
   /^(package(-lock)?|tsconfig.*|jsconfig|settings|models|app|manifest|launch|extensions|keybindings|auth|components|site|mcp|config|vmconfig|pi-autoresearch|req|request|body|payload|deno|vercel|firebase|biome|renovate|composer|bower|\.[\w-]+rc|[\w.-]+\.config)\.json$/
 const data_file = /\.jsonl?$/
+const test_file = /\.(test|spec)\.[cm]?[jt]s$|(^|\/)(specs|tests?)\//
+
+/** True for test files, where JSON fixtures are fine. @param {string} path */
+export const is_test = path => test_file.test(path ?? '')
 const tool_owned = /(^|\/)(\.auto|sessions)\/|session[\w-]*\.jsonl$/
 const redirect =
   /(?:^|[;&|(\n]\s*)(?:echo|printf|cat)\b[^;&|\n]*?(?:>>?|\btee\s+(?:-a\s+)?)\s*["'"]?([^\s"';&|)]+\.jsonl?)\b/g
@@ -65,6 +69,7 @@ export default function (pi) {
     if (allowed) return undefined
     const input = event.input ?? {}
     const cwd = ctx?.cwd ?? process.cwd()
+    if (is_test(input.path)) return undefined
     const found =
       event.toolName === 'bash'
         ? json_written(input.command ?? '', cwd)

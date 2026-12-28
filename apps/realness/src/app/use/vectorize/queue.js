@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import * as Queue from '@/persistence/Queue'
 import { mutex_for } from '@/utils/algorithms'
 
@@ -8,7 +8,7 @@ import { mutex_for } from '@/utils/algorithms'
 /** Shared queue state for the vectorization pipeline */
 export const queue_items = ref(/** @type {QueueItem[]} */ ([]))
 export const current_processing = ref(/** @type {QueueItem | null} */ (null))
-export const is_processing = ref(false)
+export const is_processing = computed(() => current_processing.value !== null)
 export const completed_posters = ref(/** @type {Id[]} */ ([]))
 
 /**
@@ -118,16 +118,18 @@ export const use_queue = deps => {
     await mutex.lock()
 
     try {
+      if (current_processing.value) {
+        mutex.unlock()
+        return
+      }
       const next = await Queue.get_next()
       if (!next) {
-        is_processing.value = false
         current_processing.value = null
         unmount_workers()
         mutex.unlock()
         return
       }
 
-      is_processing.value = true
       current_processing.value = next
 
       await Queue.update(next.id, { status: 'processing' })
@@ -149,7 +151,6 @@ export const use_queue = deps => {
             status: 'error'
           }
         current_processing.value = null
-        is_processing.value = false
         mutex.unlock()
         process_queue()
         return
@@ -175,7 +176,6 @@ export const use_queue = deps => {
         // eslint-disable-next-line require-atomic-updates
         current_processing.value = null
       }
-      is_processing.value = false
       reset()
       mutex.unlock()
       process_queue()
@@ -194,7 +194,6 @@ export const use_queue = deps => {
 
     if (current_processing.value?.id === id) {
       current_processing.value = null
-      is_processing.value = false
       reset()
       await process_queue()
     }

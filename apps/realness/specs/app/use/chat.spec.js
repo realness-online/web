@@ -96,6 +96,31 @@ describe('chat watch', () => {
     chat.stop()
   })
 
+  it('clears working when it switches to an idle actor', async () => {
+    const open_stream = async function* (records) {
+      yield* records
+      await new Promise(() => {})
+    }
+    watch_chat
+      .mockResolvedValueOnce(
+        open_stream([
+          { type: 'history', messages: [] },
+          { type: 'working', on: true }
+        ])
+      )
+      .mockResolvedValueOnce(open_stream([{ type: 'history', messages: [] }]))
+    const actor = ref('actor-1')
+    const chat = use_chat(actor)
+    void chat.watch()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(chat.working.value).toBe(true)
+    actor.value = 'actor-2'
+    void chat.watch()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(chat.working.value).toBe(false)
+    chat.stop()
+  })
+
   it('d4: marks the app busy while a browser turn works, so an update waits', () => {
     const set_working = vi.fn()
     const chat = use_chat(ref('actor-1'), { set_working })

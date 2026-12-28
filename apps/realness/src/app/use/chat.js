@@ -570,6 +570,7 @@ const make_watch = ({
     let reply = null
     let failed = false
     in_flight = true
+    working.value = waiting_state.waiting.value
     try {
       const records = await watch_chat(current_user.value, actor_id, {
         signal: watching.signal

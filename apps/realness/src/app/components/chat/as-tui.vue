@@ -6,6 +6,7 @@
   import { open_terminal, load_layout, save_layout } from '@/utils/gate'
   import { use_home_view } from '@/use/home-view'
   import { use_actor_startup } from '@/use/actor-startup'
+  import { TERMINAL } from '#root/lib/terminal-states.js'
   import {
     create_startup_trace,
     startup_stages
@@ -74,7 +75,10 @@
   }
   const mounted = ref(false)
   const mount_problem = ref('')
-  const loading = ref(false)
+  const connection = ref(TERMINAL.states.idle)
+  const loading = computed(() =>
+    ['mounting', 'connecting'].includes(connection.value)
+  )
   const stage_lines = ref([])
   const record_stage = event => {
     if (event?.state !== 'complete' || !Number.isFinite(event.ms)) return
@@ -105,26 +109,24 @@
     return connection_progress.value
   })
   let left = false
-  let opening_socket = false
   let attempt_id = 0
   /** The newest connect attempt per pane; clearing it cancels them all. */
   const latest = new Map()
 
-  const set_loading = active => {
-    if (loading.value === active) return
-    loading.value = active
-    set_working(active)
+  const to = next => {
+    const was = loading.value
+    connection.value = TERMINAL.move(connection.value, next)
+    if (loading.value !== was) set_working(loading.value)
   }
 
   const connect_terminal = async (user, actor, size, session = null) => {
     if (left) throw new DOMException('Terminal cancelled', 'AbortError')
     const attempt = ++attempt_id
     latest.set(session, attempt)
-    opening_socket = true
     stage_lines.value = []
     connection_progress.value = null
     mount_problem.value = ''
-    set_loading(true)
+    to('connecting')
     /** @type {((state?: import('#root/src/harness/startup.js').StartupResult) => void) | null} */
     let finish = null
     try {
@@ -163,22 +165,19 @@
         if (left || attempt !== latest.get(session)) return
         opened = true
         finish?.()
-        opening_socket = false
-        set_loading(false)
+        to('open')
       })
       socket.addEventListener('close', () => {
         if (left || attempt !== latest.get(session)) return
         finish?.('failed')
         if (!opened) mount_problem.value = 'Terminal connection closed'
-        opening_socket = false
-        set_loading(false)
+        to(opened ? 'idle' : 'failed')
       })
       socket.addEventListener('error', () => {
         if (left || attempt !== latest.get(session)) return
         finish?.('failed')
         mount_problem.value = 'Terminal connection failed'
-        opening_socket = false
-        set_loading(false)
+        to('failed')
       })
       return socket
     } catch (error) {
@@ -186,8 +185,7 @@
       if (!left && attempt === latest.get(session)) {
         connection_progress.value ??= startup.progress.value
         mount_problem.value = error.message
-        opening_socket = false
-        set_loading(false)
+        to('failed')
       }
       throw error
     }
@@ -220,6 +218,12 @@
     terminals.clear()
   }
 
+  const cancel = () => {
+    latest.clear()
+    close_terminals()
+    to('idle')
+  }
+
   /**
    * The panes the person left open on this actor. No saved layout yet, or an
    * older halo, keeps what is shown: one pane on first open.
@@ -241,7 +245,7 @@
       return
     mounted.value = true
     mount_problem.value = ''
-    set_loading(true)
+    to('mounting')
     try {
       const user = current_user.value
       const { actor } = props
@@ -253,8 +257,9 @@
       for (const pane of panes.value) await mount_pane(mount, user, actor, pane)
     } catch (thrown) {
       mount_problem.value = `TUI: ${thrown.message}`
+      to('failed')
     } finally {
-      if (!opening_socket) set_loading(false)
+      if (connection.value === 'mounting') to('idle')
     }
   }
 
@@ -303,9 +308,7 @@
 
   const retry = () => {
     if (props.problem) return emit('retry')
-    latest.clear()
-    close_terminals()
-    opening_socket = false
+    cancel()
     mounted.value = false
     return mount_terminal()
   }
@@ -322,8 +325,7 @@
         before &&
         (before[1] !== props.actor || before[2] !== props.sleeping)
       ) {
-        latest.clear()
-        close_terminals()
+        cancel()
         tree.value = { session: null }
         focused.value = null
         mounted.value = false
@@ -358,10 +360,8 @@
     for (const command of Object.keys(PANE_COMMANDS))
       key_commands?.unregister_handler(command)
     left = true
-    latest.clear()
     startup.stop()
-    set_loading(false)
-    close_terminals()
+    cancel()
   })
 </script>
 

@@ -31,7 +31,7 @@ const wrapper_arg_options = {
   nsenter: new Set(['-t', '--target', '-S', '-G'])
 }
 const guard_reason =
-  'Blocked by python guard: this workspace runs on Node/npm and has no Python project marker. Use node instead of python, python3, pip, or venv.'
+  'Blocked by python guard: this workspace runs on Node/npm and has no Python project marker. Use node instead of python, python3, pip, or venv. To change text in a file, use the edit tool with exact oldText and newText; batch many files in one codemode script.'
 
 function is_python_command(token) {
   const base = basename(token.replace(/\\/g, '/')).toLowerCase()

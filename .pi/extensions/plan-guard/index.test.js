@@ -9,7 +9,7 @@ const start = () => {
   plan_guard({ on: (name, fn) => (handlers[name] = fn) })
   return {
     say: (text, source = 'interactive') => handlers.input({ source, text }),
-    call: (toolName, input) => handlers.tool_call({ toolName, input }),
+    call: (toolName, input, ctx) => handlers.tool_call({ toolName, input }, ctx),
     settle: (outcome = 'completed') => handlers.agent_before_settle({ outcome, entries: [] })
   }
 }
@@ -72,4 +72,20 @@ test('load words and /skill:projects count as loaded; prewalk turns them into th
     guard.say(text)
     assert.equal(guard.call('read', { path: plan }), undefined, text)
   }
+})
+
+test('a skill already in the chat history counts as loaded after a reload', () => {
+  const guard = start()
+  const message = {
+    role: 'user',
+    content: [{ type: 'text', text: '<skill name="projects" location="/r/SKILL.md">...</skill>' }]
+  }
+  const ctx = { sessionManager: { getBranch: () => [{ message }] } }
+  assert.equal(guard.call('edit', { path: plan }, ctx), undefined)
+  assert.equal(guard.call('read', { path: plan }, { sessionManager: { getBranch: () => [] } })?.block ?? false, false)
+})
+
+test('a plan with no skill in history stays blocked', () => {
+  const ctx = { sessionManager: { getBranch: () => [{ message: { role: 'user', content: 'edit the plan' } }] } }
+  assert.equal(start().call('edit', { path: plan }, ctx)?.block, true)
 })

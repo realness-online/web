@@ -2,6 +2,8 @@ const commits = /(^|[\s;&|(])git\s+(?:-[Cc]\s+\S+\s+)*(commit|push)\b/
 const asks =
   /\b(commit|push|ship|deploy|release)|\bcheck\s+(?:(?:it|this|that|these|them|everything|all|our\s+\w+)\s+)?in\b|\bsave\s+(?:our\s+|the\s+|my\s+)?progress\b/i
 const agrees = /^\s*(yes|yeah|yep|ok|okay|sure|do it|go|go ahead|please)\b/i
+const offers = /\b(commit|push)\b[^?]{0,200}\?/i
+const refuses = /^\s*(no|nope|not yet|don'?t|do not|wait|hold|stop)\b/i
 const reason = `Blocked by commit guard: commit or push only when the person asks for it. Finish the step and say what changed. Do not mention commits, pushes, or commit status unless the person asks.`
 
 /** How many of Scott's recent messages can grant a commit. */
@@ -26,7 +28,8 @@ export const ASKS_QUESTION = {
 export const commits_or_pushes = command => commits.test(command)
 
 /** True when a message allows a commit, given what the agent said last. @param {string} text @param {string} said */
-export const allows_commit = (text, said) => asks.test(text) || (agrees.test(text) && asks.test(said))
+export const allows_commit = (text, said) =>
+  asks.test(text) || (agrees.test(text) && asks.test(said)) || (offers.test(said) && !refuses.test(text))
 
 /**
  * Whether Jev reads Scott's message as asking for a commit; false with no Jev.
@@ -56,7 +59,7 @@ export default function (pi) {
   /** @type {boolean | null} */
   let judged = null
   pi.on('message_end', event => {
-    if (event.message?.role === 'assistant') said = text_of(event.message).slice(-600)
+    if (event.message?.role === 'assistant') said = text_of(event.message).slice(-1500)
   })
   pi.on('input', event => {
     if (event.source === 'extension') return

@@ -47,7 +47,8 @@ describe('as-form-mobile - Button Functionality', () => {
 
     it('Starts captcha verification when clicked', async () => {
       await button.trigger('click')
-      expect(wrapper.vm.show_captcha).toBe(true)
+      await flushPromises()
+      expect(wrapper.vm.step).toBe('captcha')
       const captcha = wrapper.find('#captcha')
       expect(captcha.exists()).toBe(true)
     })
@@ -55,7 +56,7 @@ describe('as-form-mobile - Button Functionality', () => {
     it('Is removed after click', async () => {
       expect(button.exists()).toBe(true)
       await button.trigger('click')
-      expect(wrapper.vm.show_authorize).toBe(false)
+      expect(wrapper.vm.step).not.toBe('phone')
       button = wrapper.find('#authorize')
       expect(button.exists()).toBe(false)
     })
@@ -72,7 +73,7 @@ describe('as-form-mobile - Button Functionality', () => {
       })
       await flushPromises()
       await wrapper.vm.$nextTick()
-      wrapper.vm.show_code = true
+      wrapper.vm.step = 'code'
       wrapper.vm.authorizer = { confirm: confirm_spy }
       await wrapper.vm.$nextTick()
       button = wrapper.find('#submit-verification')
@@ -88,7 +89,7 @@ describe('as-form-mobile - Button Functionality', () => {
       expect(wrapper.find('#verification-code').exists()).toBe(true)
       await button.trigger('click')
       expect(wrapper.find('#verification-code').exists()).toBe(false)
-      expect(wrapper.vm.show_code).toBe(false)
+      expect(wrapper.vm.step).not.toBe('code')
     })
 
     it('Emits an event when the user is signed on', async () => {

@@ -1074,6 +1074,7 @@ const halo_command = (halos, config, args, flags, envName) => {
   if (handler)
     return handler({
       halos,
+      local: halos.kind === 'lima',
       config,
       args,
       flags,

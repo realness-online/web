@@ -10,7 +10,9 @@ export const mjs_write = path => (/\.mjs$/.test(path ?? '') ? path : null)
 export const mjs_made = command => {
   for (const m of (command ?? '').matchAll(made)) {
     const path = m[1] ?? m[2]
-    if (path) return path
+    const rest = command.slice(m.index + m[0].length)
+    const moved = m[1] && /\b(?:mv|cp)\b/.test(m[0]) && !/^["']?\s*(?:$|[;&|)\n])/.test(rest)
+    if (path && !moved) return path
   }
   return null
 }

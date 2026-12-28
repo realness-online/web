@@ -52,7 +52,6 @@ describe('@/use/vectorize/queue', () => {
     vi.clearAllMocks()
     queue_items.value = []
     current_processing.value = null
-    is_processing.value = false
     localStorage.me = '/+14151234356'
   })
 
@@ -205,12 +204,29 @@ describe('@/use/vectorize/queue', () => {
     })
   })
 
+  describe('one run at a time', () => {
+    it('starts no second item while one is running', async () => {
+      const running = item('/+1/posters/20', { status: 'processing' })
+      queue_items.value = [running]
+      current_processing.value = running
+      Queue.get_next.mockResolvedValue(item('/+1/posters/21'))
+      const { queue, deps } = make_queue()
+
+      await queue.add_to_queue([
+        new File(['x'], 'b.png', { type: 'image/png' })
+      ])
+      await new Promise(resolve => setTimeout(resolve))
+
+      expect(deps.vectorize).not.toHaveBeenCalled()
+      expect(current_processing.value?.id).toBe(running.id)
+    })
+  })
+
   describe('remove_from_queue', () => {
     it('drops a stuck item and clears the pipeline', async () => {
       const stuck = item('/+1/posters/16', { status: 'processing' })
       queue_items.value = [stuck]
       current_processing.value = stuck
-      is_processing.value = true
       Queue.get_next.mockResolvedValue(null)
       const { queue, deps } = make_queue()
 

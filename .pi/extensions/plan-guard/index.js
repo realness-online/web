@@ -22,6 +22,14 @@ export const reads_skill = (tool, input) =>
 export const touches_plan = (tool, input) =>
   ['read', 'edit', 'write'].includes(tool) && plan_path.test(input?.path ?? '')
 
+/** True when the session history already holds the projects skill. @param {any} ctx */
+export const skill_in_history = ctx =>
+  (ctx?.sessionManager?.getBranch?.() ?? []).some(entry => {
+    const content = entry?.message?.content
+    const text = typeof content === 'string' ? content : (content ?? []).map(part => part?.text ?? '').join('\n')
+    return skill_text.test(text) || (entry?.message?.role === 'toolResult' && /^name: projects$/m.test(text))
+  })
+
 /** @param {{ on: (event: string, handler: (event: any) => any) => void }} pi */
 export default function (pi) {
   let loaded = false
@@ -34,9 +42,12 @@ export default function (pi) {
     named = names_plan(text)
     nudged = false
   })
-  pi.on('tool_call', event => {
+  pi.on('tool_call', (event, ctx) => {
     if (reads_skill(event.toolName, event.input)) loaded = true
-    else if (!loaded && touches_plan(event.toolName, event.input)) return { block: true, reason: REASON }
+    else if (!loaded && touches_plan(event.toolName, event.input)) {
+      if (skill_in_history(ctx)) loaded = true
+      else return { block: true, reason: REASON }
+    }
     return undefined
   })
   pi.on('agent_before_settle', event => {

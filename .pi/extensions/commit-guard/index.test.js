@@ -149,3 +149,17 @@ test('Jev reads recent messages before it blocks', async () => {
   assert.equal(result, undefined)
   assert.match(seen, /lock in what we have/)
 })
+
+test('any answer to a commit question that is not a no allows the commit', async () => {
+  const guard = start()
+  guard.reply('1. May I commit only my files, with this message?\n2. What happens to the other work?')
+  guard.say('everything')
+  assert.equal(await guard.blocks('git commit -m "One state list per halo machine"'), false)
+})
+
+test('a no to a commit question keeps the guard closed', async () => {
+  const guard = start()
+  guard.reply('May I commit my files?')
+  guard.say('not yet, fix the specs first')
+  assert.equal(await guard.blocks('git commit -m fix'), true)
+})

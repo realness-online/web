@@ -188,6 +188,20 @@ describe('@/components/chat/as-tui', () => {
     expect(mock_mount).toHaveBeenCalledTimes(2)
   })
 
+  it('clears working when the actor goes away mid-connect', async () => {
+    home_view.value = 'tui'
+    mock_mount.mockImplementationOnce(async (_, options) => {
+      options.open({ cols: 80, rows: 24 }).catch(() => {})
+      return { close: mock_close }
+    })
+    const pane = await open()
+    expect(set_working).toHaveBeenLastCalledWith(true)
+    await pane.setProps({ actor: null })
+    await flush_promises()
+    expect(pane.get('#tui-pane').attributes('aria-busy')).toBeUndefined()
+    expect(set_working).toHaveBeenLastCalledWith(false)
+  })
+
   it('does not open a socket after unmount during actor startup', async () => {
     home_view.value = 'tui'
     let finish

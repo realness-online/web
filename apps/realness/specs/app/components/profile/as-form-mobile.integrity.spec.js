@@ -114,6 +114,6 @@ describe('as-form-mobile - phone integrity', () => {
     await flushPromises()
 
     expect(mock_phone_integrity).toHaveBeenCalled()
-    expect(wrapper.vm.show_captcha).toBe(true)
+    expect(wrapper.vm.step).toBe('captcha')
   })
 })

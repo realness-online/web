@@ -12,9 +12,9 @@ describe('as-form-mobile - Input Validation', () => {
       wrapper = await shallowMount(as_form, {
         props: { person }
       })
-      wrapper.vm.show_code = true
-      wrapper.vm.code = '12345'
       await flushPromises()
+      wrapper.vm.step = 'code'
+      wrapper.vm.code = '12345'
       await wrapper.vm.$nextTick()
       input = wrapper.find('#verification-code')
       stub = vi.fn()

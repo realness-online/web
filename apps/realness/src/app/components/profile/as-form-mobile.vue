@@ -5,6 +5,7 @@
   import { check_phone_integrity as verify_phone_integrity } from '@/utils/phone-integrity'
   import { use_instance_capabilities } from '@/use/instance-capabilities'
   import { as_phone_number, use_me } from '@/use/people'
+  import { SIGN_ON } from '#root/lib/sign-on-states.js'
   import {
     countries,
     default_country,
@@ -24,18 +25,19 @@
   const emit = defineEmits(['signed-on', 'working'])
   const { me } = use_me()
   const { phone_integrity, probe } = use_instance_capabilities()
-  const mobile = ref(null)
   const mobile_number = ref('')
-  const working = ref(true)
+  const step = ref(SIGN_ON.states.loading)
+  const to = next => {
+    step.value = SIGN_ON.move(step.value, next)
+  }
+  const working = computed(() => !['phone', 'code'].includes(step.value))
+  const show_mobile_input = computed(() => step.value === 'phone')
+  const show_code = computed(() => step.value === 'code')
   const disabled_sign_in = ref(true)
   const code = ref(null)
   const human = ref(null)
   const authorizer = ref(null)
-  const show_authorize = ref(false)
-  const show_captcha = ref(false)
-  const hide_captcha = ref(false)
   const country_code = ref(default_country)
-  const show_code = ref(false)
   const show_countries = ref(false)
   const integrity_message = ref('')
 
@@ -43,17 +45,14 @@
     integrity_message.value = ''
   }
 
-  const restore_phone_input = () => {
-    working.value = false
-    show_authorize.value = true
-    if (mobile.value) mobile.value.disabled = false
+  const restore_phone_input = message => {
+    integrity_message.value = message
+    to('phone')
   }
 
   const country = computed(() =>
     countries.find(c => c.code === country_code.value)
   )
-
-  const show_mobile_input = computed(() => !working.value && !show_code.value)
 
   const full_phone = computed(() => {
     const code = phone_code(country_code.value)
@@ -73,69 +72,80 @@
     return is_valid
   }
 
-  const disable_input = () => {
-    if (mobile.value) mobile.value.disabled = true
-  }
-
   const on_begin_authorization = async () => {
     reset_integrity_message()
-    disable_input()
-    show_authorize.value = false
-    working.value = true
+    to('checking')
 
     await probe()
     if (phone_integrity.value) {
       const result = await verify_phone_integrity(full_phone.value)
       if (!result) {
-        integrity_message.value =
+        restore_phone_input(
           'Phone verification is unavailable. Try again in a moment.'
-        restore_phone_input()
+        )
         return
       }
       if (!result.allowed) {
-        integrity_message.value =
+        restore_phone_input(
           'Use a mobile number to sign in. Virtual and VoIP numbers are not accepted.'
-        restore_phone_input()
+        )
         return
       }
     }
 
-    show_captcha.value = true
+    to('captcha')
     await tick()
     const captcha_element = document.getElementById('captcha')
-    working.value = true
     const theme = window.matchMedia('(prefers-color-scheme: dark)').matches
       ? 'dark'
       : 'light'
     human.value = new Recaptcha(auth.value, captcha_element, {
       size: 'invisible',
       theme,
-      callback: text_human_verify_code
+      callback: text_human_verify_code,
+      'expired-callback': captcha_failed,
+      'error-callback': captcha_failed
     })
-    human.value.verify()
+    try {
+      await human.value.verify()
+    } catch {
+      captcha_failed()
+    }
+  }
+
+  const captcha_failed = () => {
+    if (step.value !== 'captcha') return
+    human.value?.clear?.()
+    human.value = null
+    restore_phone_input('We could not send a code. Try again.')
   }
 
   const text_human_verify_code = async () => {
-    working.value = false
-    show_code.value = true
-    hide_captcha.value = true
+    try {
+      authorizer.value = await sign_in(
+        auth.value,
+        full_phone.value,
+        human.value
+      )
+    } catch {
+      captcha_failed()
+      return
+    }
+    to('code')
     await tick()
-    authorizer.value = await sign_in(auth.value, full_phone.value, human.value)
     const verifier = document.querySelector('#verification-code')
     if (verifier) verifier.scrollIntoView(false)
   }
 
   const on_sign_in_with_code = async () => {
     reset_integrity_message()
-    working.value = true
-    disable_input()
-    show_code.value = false
+    to('confirming')
     try {
       await authorizer.value.confirm(code.value)
+      to('signed_on')
       emit('signed-on')
     } catch {
-      working.value = false
-      show_code.value = true
+      to('code')
       integrity_message.value = 'That code was incorrect. Please try again.'
     }
   }
@@ -186,13 +196,12 @@
   })
 
   mounted(() => {
-    working.value = false
     if (me.value?.id) {
       const raw = `+${as_phone_number(me.value.id)}`
       parse_and_apply(raw, country_code.value)
     }
 
-    show_authorize.value = true
+    to('phone')
     on_validate_mobile_number()
   })
 </script>
@@ -215,7 +224,6 @@
       </button>
       <input
         id="mobile"
-        ref="mobile"
         v-model="mobile_number"
         type="tel"
         autocomplete="tel"
@@ -238,7 +246,7 @@
       </select>
     </fieldset>
     <fieldset id="captcha" hidden />
-    <fieldset v-if="show_code && !working">
+    <fieldset v-if="show_code">
       <input
         id="verification-code"
         v-model="code"
@@ -256,7 +264,7 @@
     <icon v-if="working" name="working" />
     <menu v-else>
       <button
-        v-if="show_authorize"
+        v-if="show_mobile_input"
         id="authorize"
         :disabled="disabled_sign_in"
         @click.prevent="on_begin_authorization">
@@ -269,7 +277,7 @@
         Verify
       </button>
     </menu>
-    <p v-if="show_authorize && !working" id="consent">
+    <p v-if="show_mobile_input" id="consent">
       By continuing you agree to the
       <router-link to="/terms">Terms</router-link>
       and
