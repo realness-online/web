@@ -116,7 +116,7 @@ should not have to look it up.
 Inside a mermaid fence, ASCII only: `-` for dashes, `"` for quotes, `...` for an
 ellipsis, `-->` or `->` for an arrow. Prose keeps its wider characters.
 
-Before showing a DAG in chat, run `.pi/bin/projects/mermaid-fit.js <file>`. Pi's feed shows
+Before showing a DAG in chat, run `.pi/bin/plans/mermaid-fit.js <file>`. Pi's feed shows
 the raw fence when a diagram is wider than the pane. Show a short-label copy in
 chat until it passes; the project file keeps its labels.
 
