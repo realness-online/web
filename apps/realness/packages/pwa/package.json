@@ -30,6 +30,6 @@
     "check": "vp check"
   },
   "devDependencies": {
-    "vite-plus": "1.10.0"
+    "vite-plus": "1.12.0"
   }
 }
