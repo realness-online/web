@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.2.7 - 2026-12-31
+
 - **No more busy errors** - Archiving old posters moves one poster at a time. Before, it sent about 500 requests at once and the sync server turned other people's reads away.
 - **Faster writes** - The sync server waits 1 second between index updates instead of 1.5.
 - **Spinners settle** - Sign-on, terminal, poster queue, and chat each keep one state, so a spinner never sticks.
