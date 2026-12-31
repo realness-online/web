@@ -6,7 +6,7 @@ import {
   watch
 } from 'vue'
 
-const OVERSCROLL = 1000
+export const OVERSCROLL = 1000
 const EDGE = 1
 const ANCHOR_SLACK = 0.5
 const SIZE_SLACK = 0.01

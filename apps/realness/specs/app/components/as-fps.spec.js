@@ -89,27 +89,27 @@ describe('@/components/as-fps.vue', () => {
   const second = (seconds, top = 120) => meter.show({ seconds, top })
 
   describe('frame rate', () => {
-    it('shows a share of the screen, three digits wide', () => {
+    it('shows frames per second, three digits wide', () => {
       const comp = mount_comp()
       const number = comp.find('output[data-fps] > span').element
-      expect(comp.find('output[data-fps]').text()).toBe('0%')
+      expect(comp.find('output[data-fps]').text()).toBe('0 fps')
       second([smooth(60)], 120)
-      expect(number.textContent).toBe(' 50')
+      expect(number.textContent).toBe(' 60')
       second([smooth(9)], 120)
-      expect(number.textContent).toBe('  8')
+      expect(number.textContent).toBe('  9')
       second([smooth(60)], 60)
-      expect(number.textContent).toBe('100')
+      expect(number.textContent).toBe(' 60')
     })
 
-    it('holds at 100 from 97 percent, a dropped frame or two included', () => {
+    it('holds at the screen rate from 97 percent, a dropped frame or two included', () => {
       const comp = mount_comp()
       const number = comp.find('output[data-fps] > span').element
       const fill = comp.find('span[data-bar] > span').element
       second([{ ...smooth(117), dropped: 2 }], 120)
-      expect(number.textContent).toBe('100')
+      expect(number.textContent).toBe('120')
       expect(fill.style.transform).toBe('scaleX(1.00)')
       second([{ ...smooth(115), dropped: 4 }], 120)
-      expect(number.textContent).toBe(' 96')
+      expect(number.textContent).toBe('115')
     })
 
     it('colors by level without touching the panel style', () => {

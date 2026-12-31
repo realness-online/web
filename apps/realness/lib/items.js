@@ -1,3 +1,5 @@
+import { microdata } from './microdata.js'
+
 /**
  * Generated items with every value visible. Open one in a browser and the
  * data is on the page; microdata reads the same elements.
@@ -69,40 +71,14 @@ const rows_html = (fields, links) =>
     )
     .join('')
 
-const PROP =
-  /<(\w+)\s+itemprop="(\w+)"((?:\s+\w+="[^"]*")*)\s*\/?>(?:([^<]*)<\/\1>)?/g
-const ATTR = /(content|datetime|href|value)="([^"]*)"/
-
-/** The fields of one item's markup, from attributes where they carry the value. */
-const fields_of = body => {
-  const values = {}
-  for (const [, , name, attrs, text] of body.matchAll(PROP)) {
-    const attr = attrs.match(ATTR)
-    values[name] = unescape(attr ? attr[2] : (text ?? ''))
-  }
-  return values
-}
-
 /**
- * Every `/type` item in `html`, as `{ name: value }` in document order.
+ * Every `/type` item in `html`, in page order. One value comes back plain,
+ * repeats as a list, and an item inside an item as its own object.
  * @param {string} html
  * @param {string} type
- * @returns {Record<string, string>[]}
+ * @returns {Record<string, any>[]}
  */
-export const read_items = (html, type) => {
-  const found = []
-  const open = new RegExp(
-    `<(\\w+) itemscope(?:\\s+[\\w-]+="[^"]*")*\\s+itemtype="/${type}">`,
-    'g'
-  )
-  for (const match of String(html).matchAll(open)) {
-    const start = match.index + match[0].length
-    const end = html.indexOf(`</${match[1]}>`, start)
-    if (end === -1) continue
-    found.push(fields_of(html.slice(start, end)))
-  }
-  return found
-}
+export const read_items = (html, type) => microdata(String(html), type)
 
 /** The first `/type` item, or null. */
 export const read_item = (html, type) => read_items(html, type)[0] ?? null

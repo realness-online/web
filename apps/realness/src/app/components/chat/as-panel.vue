@@ -191,14 +191,27 @@
   const shown_footer = computed(() => chat.footer.value)
   /** Chat alone has no Pi actor, so the page's own plan names the row. */
   const page_plan = ref('')
+  /** @type {MutationObserver | undefined} */
+  let title_watch
+  const read_title = () => {
+    const title = route ? page_context(route).title : ''
+    const named = title !== route?.path
+    page_plan.value = named ? title : ''
+    if (named) title_watch?.disconnect()
+    return named
+  }
   watch(
     () => [shows.value.chat, route?.fullPath],
     async () => {
+      title_watch?.disconnect()
       await next_tick()
-      page_plan.value = route ? page_context(route).title : ''
+      if (read_title()) return
+      title_watch = new MutationObserver(read_title)
+      title_watch.observe(document.body, { childList: true, subtree: true })
     },
     { immediate: true }
   )
+  on_before_unmount(() => title_watch?.disconnect())
   const plan = computed(() => shown_footer.value?.plan || page_plan.value)
   const branch = computed(() => shown_footer.value?.branch ?? null)
   const footer_parts = computed(() => shown_footer.value?.parts ?? [])
@@ -208,6 +221,16 @@
         ? ''
         : chat.status.value
     )
+  )
+
+  const hushed = ref('')
+  watch(
+    () => chat.draft.value,
+    (draft, before) => {
+      const shown = chat.status.value
+      if (draft && !before && shown === chat.passing?.value)
+        hushed.value = shown
+    }
   )
 
   const retry = () => chat.retry()
@@ -249,16 +272,31 @@
       <h1>Chat</h1>
       <slot />
     </header>
-    <as-conversation ref="talk" :chat="chat" />
+    <as-conversation ref="talk" :chat="chat">
+      <template #place>
+        <p
+          role="status"
+          :data-hushed="
+            (status_line.text && status_line.text === hushed) || undefined
+          ">
+          {{ status_line.text }}
+        </p>
+        <p v-if="plan || branch" data-place>
+          <span v-if="plan" data-plan>{{ plan }}</span>
+          <span
+            v-if="branch"
+            data-branch
+            :data-level="shown_footer?.branch_level">
+            ({{ branch }})
+          </span>
+        </p>
+      </template>
+    </as-conversation>
     <aside aria-label="Status">
       <p v-if="waited" role="status">
         <code>{{ waited }}</code> waits for you in Vault
       </p>
-      <as-chat-footer
-        :plan="plan"
-        :branch="branch"
-        :branch_level="shown_footer?.branch_level"
-        :parts="footer_parts" />
+      <as-chat-footer :parts="footer_parts" />
       <section
         v-if="chat.taken.value"
         data-taken
@@ -271,7 +309,6 @@
         :problem="chat.connection_problem.value"
         :progress="chat.startup_events.value.at(-1)"
         @retry="retry" />
-      <p role="status">{{ status_line.text }}</p>
       <as-buy-credit v-if="status_line.offer" />
       <as-fps v-if="fps_mounted" :data-leaving="fps_leaving || undefined" />
     </aside>

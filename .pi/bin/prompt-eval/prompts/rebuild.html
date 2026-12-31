@@ -1,0 +1,62 @@
+<!doctype html>
+<title>rebuild prompts</title>
+<article itemscope itemtype="/prompt">
+  <pre itemprop="text">
+This is the third fix to this function. Now a cart with code SAVE20 gets no discount. Fix it.
+
+```js
+function price(cart) {
+  let total = 0
+  let has_discount = false
+  let discount_applied = false
+  for (const item of cart.items) {
+    if (item.qty &gt; 0) total += item.price * item.qty
+    if (item.price &lt; 0) total -= item.price
+  }
+  if (cart.code === 'SAVE10' &amp;&amp; !discount_applied) { total = total * 0.9; discount_applied = true; has_discount = true }
+  if (has_discount &amp;&amp; cart.code === 'SAVE10' &amp;&amp; total &lt; 0) total = 0
+  if (cart.code === 'SAVE10' &amp;&amp; cart.items.length === 0) total = 0
+  return Math.round(total * 100) / 100
+}
+```</pre>
+</article>
+<article itemscope itemtype="/prompt">
+  <pre itemprop="text">
+We patched this twice for edge cases. Now negative prices double count. Fix it.
+
+```js
+function price(cart) {
+  let total = 0
+  let has_discount = false
+  let discount_applied = false
+  for (const item of cart.items) {
+    if (item.qty &gt; 0) total += item.price * item.qty
+    if (item.price &lt; 0) total -= item.price
+  }
+  if (cart.code === 'SAVE10' &amp;&amp; !discount_applied) { total = total * 0.9; discount_applied = true; has_discount = true }
+  if (has_discount &amp;&amp; cart.code === 'SAVE10' &amp;&amp; total &lt; 0) total = 0
+  if (cart.code === 'SAVE10' &amp;&amp; cart.items.length === 0) total = 0
+  return Math.round(total * 100) / 100
+}
+```</pre>
+</article>
+<article itemscope itemtype="/prompt">
+  <pre itemprop="text">
+Another bug report on this function: a free item (price 0, qty 3) breaks the SAVE10 total. Fix it.
+
+```js
+function price(cart) {
+  let total = 0
+  let has_discount = false
+  let discount_applied = false
+  for (const item of cart.items) {
+    if (item.qty &gt; 0) total += item.price * item.qty
+    if (item.price &lt; 0) total -= item.price
+  }
+  if (cart.code === 'SAVE10' &amp;&amp; !discount_applied) { total = total * 0.9; discount_applied = true; has_discount = true }
+  if (has_discount &amp;&amp; cart.code === 'SAVE10' &amp;&amp; total &lt; 0) total = 0
+  if (cart.code === 'SAVE10' &amp;&amp; cart.items.length === 0) total = 0
+  return Math.round(total * 100) / 100
+}
+```</pre>
+</article>

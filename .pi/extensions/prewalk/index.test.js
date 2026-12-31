@@ -44,11 +44,23 @@ const plan_text = ({ gate = '', active = '', done = '' }) =>
     gate
   ].join('\n')
 
+let pages_made = 0
+
+/** One `custom` entry as a session page writes it. */
+const session_custom = ({ type, data }) =>
+  `<article itemscope itemtype="/sessions/custom" itemid="/sessions/s/${data.at}"><span itemprop="customType">${type}</span><div itemprop="data" itemscope>${Object.entries(
+    data
+  )
+    .map(([key, value]) => `<span itemprop="${key}">${value}</span>`)
+    .join('')}</div><span itemprop="timestamp">${data.at}</span></article>`
+
 /** A pi and a ctx that record what the extension does. */
 const harness = (name, session = `session-${name}`) => {
   const plans = join(dir, name, 'plans')
   mkdirSync(plans, { recursive: true })
-  const log = join(dir, name, 'escalations.html')
+  const sessions = join(dir, name, 'sessions')
+  mkdirSync(sessions, { recursive: true })
+  const page = join(sessions, `${String(++pages_made).padStart(4, '0')}_${session}.html`)
   const handlers = {}
   const commands = {}
   const notes = []
@@ -57,7 +69,12 @@ const harness = (name, session = `session-${name}`) => {
   const ctx = {
     cwd: dir,
     model: FRONTIER,
-    sessionManager: { getSessionId: () => session, getSessionFile: () => `${name}.jsonl`, getHeader: () => ({}) },
+    sessionManager: {
+      getSessionId: () => session,
+      getSessionFile: () => `${name}.jsonl`,
+      getHeader: () => ({}),
+      getEntries: () => marks.map(mark => ({ type: 'custom', customType: mark.type, data: mark.data }))
+    },
     newSession: async ({ withSession }) => withSession({ sendUserMessage: text => (ctx.kickoff = text) }),
     modelRegistry: { find: (provider, id) => [FRONTIER, CHEAP].find(m => m.provider === provider && m.id === id) },
     ui: {
@@ -69,10 +86,13 @@ const harness = (name, session = `session-${name}`) => {
     on: (event, handler) => (handlers[event] = handler),
     registerCommand: (command, { handler }) => (commands[command] = handler),
     setModel: async model => ((ctx.model = model), true),
-    appendEntry: (type, data) => marks.push({ type, data })
+    appendEntry: (type, data) => {
+      marks.push({ type, data })
+      writeFileSync(page, marks.map(session_custom).join('\n'))
+    }
   }
   const orgs = join(dir, name, 'orgs')
-  prewalk(/** @type {any} */ (pi), { plans, orgs, log })
+  prewalk(/** @type {any} */ (pi), { plans, orgs, sessions })
   const file = join(plans, 'p.md')
   const api = {
     ctx,
@@ -80,7 +100,8 @@ const harness = (name, session = `session-${name}`) => {
     notes,
     statuses,
     marks,
-    log,
+    page,
+    html: () => (existsSync(page) ? readFileSync(page, 'utf8') : ''),
     write: shape => {
       writeFileSync(file, plan_text(shape))
       handlers.tool_result({ toolName: 'edit', input: { path: file } }, ctx)
@@ -177,8 +198,8 @@ test('a failing spec returns the node to the frontier model and logs it', async 
   assert.equal(h.ctx.model, CHEAP)
   assert.match(result.entries[0].content, /spec failed on b2\. Stop now/)
   assert.ok(h.notes.some(note => /b2 needs anthropic\/opus; type \/prewalk next/.test(note.text)))
-  const html = readFileSync(h.log, 'utf8')
-  assert.match(html, /itemtype="\/prewalk\/escalation"/)
+  const html = h.html()
+  assert.match(html, /itemprop="kind">escalation</)
   assert.match(html, /<span itemprop="node">b2<\/span>.*spec failed/)
 })
 
@@ -229,7 +250,7 @@ test('a plan changed by another session logs nothing here', async () => {
   h.read()
   h.seed({ gate: '- Gate 1: approved', done: 'a1' })
   h.read()
-  assert.doesNotMatch(readFileSync(h.log, 'utf8'), /prewalk\/(start|outcome)/)
+  assert.doesNotMatch(h.html(), /kind">(start|outcome)</)
   assert.equal(h.notes.filter(note => note.level === 'warning').length, 0)
 })
 
@@ -243,7 +264,7 @@ test('Scott saying he is lost brings the frontier model back at once', async () 
   assert.equal(h.ctx.model, CHEAP)
   await h.says('I am struggling to understand you')
   assert.equal(h.ctx.model, FRONTIER)
-  assert.match(readFileSync(h.log, 'utf8'), /<span itemprop="node">b2<\/span>.*Scott is lost/)
+  assert.match(h.html(), /<span itemprop="node">b2<\/span>.*Scott is lost/)
   await h.says('run the spec')
   assert.equal(h.ctx.model, FRONTIER)
 })
@@ -267,7 +288,7 @@ test("another plan's handoff never brings the frontier model back", async () => 
   await first.prove()
   first.write({ gate: '- Gate 1: approved', done: 'a1', active: 'b2' })
   await first.turn()
-  writeFileSync(first.log, readFileSync(first.log, 'utf8').replaceAll('p.md<', 'q.md<'))
+  writeFileSync(first.page, first.html().replaceAll('">p<', '">q<'))
   const h = harness('lost-other')
   h.ctx.model = CHEAP
   await h.planning('p')
@@ -302,7 +323,7 @@ test('Jev hearing Scott upset brings the frontier model back and says act now', 
   assert.match(result.message.content, /Act on his message now/)
   await h.says('fine, go on')
   assert.ok(!h.notes.some(note => /\/prewalk next/.test(note.text)))
-  assert.match(readFileSync(h.log, 'utf8'), /Scott is upset/)
+  assert.match(h.html(), /Scott is upset/)
 })
 
 test('Jev hearing a request for a stronger model, in any words, brings the frontier model back', async () => {
@@ -310,7 +331,7 @@ test('Jev hearing a request for a stronger model, in any words, brings the front
   await h.planning('p')
   await h.says('stop using the cheap one')
   assert.equal(h.ctx.model, FRONTIER)
-  assert.match(readFileSync(h.log, 'utf8'), /Scott asked for a stronger model/)
+  assert.match(h.html(), /Scott asked for a stronger model/)
 })
 
 test('a calm message, or a Jev error, keeps the cheap model', async () => {
@@ -401,7 +422,7 @@ test('a cheap-model error turn returns the session to the frontier model with a 
   assert.equal(h.ctx.model, CHEAP)
   assert.match(result.entries[0].content, /cheaper model failed on b2: provider 503\. Stop now/)
   assert.ok(h.notes.some(note => /b2 needs anthropic\/opus; type \/prewalk next/.test(note.text)))
-  assert.match(readFileSync(h.log, 'utf8'), /<span itemprop="node">b2<\/span>.*model error: provider 503/)
+  assert.match(h.html(), /<span itemprop="node">b2<\/span>.*model error: provider 503/)
   assert.equal(await h.turn(), undefined)
 })
 
@@ -412,8 +433,8 @@ test('each node leaving active logs one outcome beside the escalations', async (
   await h.turn()
   await h.turn()
   h.write({ gate: '- Gate 1: approved', done: 'a1,b2' })
-  const html = readFileSync(h.log, 'utf8')
-  const outcomes = html.split('<article').filter(item => item.includes('itemtype="/prewalk/outcome"'))
+  const html = h.html()
+  const outcomes = html.split('<article').filter(item => item.includes('itemprop="kind">outcome<'))
   assert.equal(outcomes.length, 2)
   assert.match(
     outcomes[0],
@@ -423,24 +444,7 @@ test('each node leaving active logs one outcome beside the escalations', async (
     outcomes[1],
     /itemprop="node">b2<.*itemprop="models">anthropic\/opus, openrouter\/deepseek\/deepseek-v4.1-flash-1214<.*itemprop="spec">none<.*itemprop="escalated">no</s
   )
-  assert.match(html, /itemtype="\/prewalk\/escalation"/)
-})
-
-test('a replay writes no escalation to the harness log', async () => {
-  const h = harness('replay')
-  h.write({ gate: '- Gate 1: approved', active: 'a1' })
-  await h.turn()
-  h.spec(true)
-  h.write({ gate: '- Gate 1: approved', done: 'a1', active: 'b2' })
-  await h.turn()
-  const before = readFileSync(h.log, 'utf8')
-  process.env.PI_REPLAY = '1'
-  try {
-    await h.turn({ stopReason: 'error', errorMessage: 'provider 503' })
-  } finally {
-    delete process.env.PI_REPLAY
-  }
-  assert.equal(readFileSync(h.log, 'utf8'), before)
+  assert.match(html, /itemprop="kind">escalation</)
 })
 
 test('an error turn on the frontier model changes nothing', async () => {
@@ -473,10 +477,7 @@ test('a plan changed through bash is read again', async () => {
   await h.turn()
   assert.equal(h.ctx.model, CHEAP)
   h.shell({ gate: '- Gate 1: approved', done: 'a1,b2' })
-  assert.match(
-    readFileSync(h.log, 'utf8'),
-    /itemprop="node">b2<.*itemtype="\/prewalk\/outcome"|itemtype="\/prewalk\/outcome".*itemprop="node">b2</s
-  )
+  assert.match(h.html(), /itemprop="kind">outcome<\/span><span itemprop="node">b2</)
 })
 
 test('work on an approved plan with no active node is told to mark one, once', async () => {
@@ -541,17 +542,18 @@ test('a manual switch to the cheap model that errors is left alone', async () =>
   const result = await h.turn({ stopReason: 'error', errorMessage: 'This operation was aborted' })
   assert.equal(result, undefined)
   assert.equal(h.ctx.model, CHEAP)
-  assert.doesNotMatch(readFileSync(h.log, 'utf8'), /model error/)
+  assert.doesNotMatch(h.html(), /model error/)
   h.write({ gate: '- Gate 1: approved', active: 'a1' })
   await h.turn()
   assert.equal(h.ctx.model, CHEAP)
 })
 
-test('each log item names the session that wrote it', async () => {
+test('each entry lands on the page of the session that wrote it', async () => {
   const h = harness('session-id')
   h.write({ gate: '- Gate 1: approved', active: 'a1' })
   await h.turn()
-  assert.match(readFileSync(h.log, 'utf8'), /itemprop="session">session-session-id</)
+  assert.match(h.page, /_session-session-id\.html$/)
+  assert.match(h.html(), /itemprop="kind">start</)
 })
 
 test('a node entering active logs one start item with the model', async () => {
@@ -560,10 +562,10 @@ test('a node entering active logs one start item with the model', async () => {
   await h.turn()
   h.write({ gate: '- Gate 1: approved', active: 'a1' })
   await h.turn()
-  const html = readFileSync(h.log, 'utf8')
-  const starts = html.split('<article').filter(item => item.includes('itemtype="/prewalk/start"'))
+  const html = h.html()
+  const starts = html.split('<article').filter(item => item.includes('itemprop="kind">start<'))
   assert.equal(starts.length, 1)
-  assert.match(starts[0], /itemprop="plan">.*plans\/p\.md<.*itemprop="node">a1<.*itemprop="model">anthropic\/opus</s)
+  assert.match(starts[0], /itemprop="node">a1<.*itemprop="model">anthropic\/opus<.*itemprop="plan">p</s)
 })
 
 test('/projects <name> finds the plan by folder, file, or part of its name', () => {
@@ -675,18 +677,18 @@ test('the session moves to the approved plan it works, and says so', async () =>
   assert.equal(h.ctx.model, CHEAP)
 })
 
-test('a /new session does not carry the previous session plan; a fork does', () => {
+test('a /new session does not carry the previous session plan; a fork does', async () => {
   const h = harness('gap')
   h.write({ gate: '- Gate 1: approved' })
   const fresh = harness('gap', 'session-gap-new')
-  fresh.start({ reason: 'new', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
+  await fresh.start({ reason: 'new', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
   assert.equal(fresh.statuses.plan, undefined)
   const gap = harness('gap', 'session-gap-continued')
   gap.ctx.sessionManager.getHeader = () => ({ parentSession: '/s/old-parent.jsonl' })
-  gap.start({ reason: 'new', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
+  await gap.start({ reason: 'new', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
   assert.equal(gap.statuses.plan, 'p')
   const forked = harness('gap', 'session-gap-fork')
-  forked.start({ reason: 'fork', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
+  await forked.start({ reason: 'fork', previousSessionFile: '/s/2026-11-28T00-10-22-386Z_session-gap.html.gz' })
   assert.equal(forked.statuses.plan, 'p')
 })
 
@@ -697,7 +699,7 @@ test('the bound plan is named in a status the footer shows', () => {
   assert.equal(plan_name('realness-scouts/index.md'), 'realness-scouts')
 })
 
-test('each log item also marks the session page', async () => {
+test('each entry marks the session', async () => {
   const h = harness('session-mark')
   h.write({ gate: '- Gate 1: approved', active: 'a1' })
   await h.turn()

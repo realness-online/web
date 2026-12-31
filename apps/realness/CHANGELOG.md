@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **No more busy errors** - Archiving old posters moves one poster at a time. Before, it sent about 500 requests at once and the sync server turned other people's reads away.
+- **Faster writes** - The sync server waits 1 second between index updates instead of 1.5.
+- **Spinners settle** - Sign-on, terminal, poster queue, and chat each keep one state, so a spinner never sticks.
+- **Halo state** - Each halo machine keeps one state list; the gate shows sleeping when a machine is parked.
+
 ## v3.2.6 - 2026-12-27
 
 - **Poster wall** - On a wide screen, the Thoughts title opens a wall of posters only. Two tall posters share a column; a click opens one to the full column, the next opens its menu. A lone tall poster fills its column.

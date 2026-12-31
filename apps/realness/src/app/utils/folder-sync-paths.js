@@ -79,20 +79,11 @@ export const thought_folder_name = thought => {
 }
 
 /**
- * Where a thought folder lives under the sync root. The current year sits at
- * the root — that is the work you are still in the middle of, and it should be
- * one click away. Every year before it gets a folder of its own so a decade of
- * thoughts does not arrive as one unbrowsable list.
  * @param {Thought} thought
- * @param {number} [now]
- * @returns {string} `2024/03-18 Monday afternoon` or a bare folder name
+ * @returns {string} `2024/03-18 Monday afternoon`
  */
-export const thought_folder_path = (thought, now = Date.now()) => {
-  const name = thought_folder_name(thought)
-  const year = new Date(thought.started_at).getFullYear()
-  if (year === new Date(now).getFullYear()) return name
-  return `${year}/${name}`
-}
+export const thought_folder_path = thought =>
+  `${new Date(thought.started_at).getFullYear()}/${thought_folder_name(thought)}`
 
 /**
  * The note filename inside a thought folder: the folder's title, as markdown.
@@ -114,7 +105,8 @@ export const poster_file_name = (itemid, ext = 'svg') => {
   const d = new Date(created)
   const hh = String(d.getHours()).padStart(2, '0')
   const mm = String(d.getMinutes()).padStart(2, '0')
+  const ss = String(d.getSeconds()).padStart(2, '0')
   return sanitize_path_segment(
-    `${as_iso_day(created)} ${time_of_day(created)} ${hh}${mm}.${ext}`
+    `${as_iso_day(created)} ${time_of_day(created)} ${hh}${mm}${ss}.${ext}`
   )
 }

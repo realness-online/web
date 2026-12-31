@@ -6,6 +6,7 @@
 import { browser_settings } from '../../settings/environments.js'
 import { content_hash, sync_storage } from '@/utils/sync-storage'
 import { create_hash } from '@/utils/upload-processor'
+import { vault_copy } from '@/utils/vault-copy'
 
 const sync_url = (() => {
   try {
@@ -32,6 +33,16 @@ export const synced = sync_url
       base: sync_url,
       token: () => token_source(),
       me: () => localStorage.me
+    })
+  : null
+
+/** v1: the browser's copy of the vault files chat reads; null on Firebase. */
+export const vault_store = sync_url
+  ? vault_copy({
+      base: sync_url,
+      token: () => token_source(),
+      root: () => navigator.storage.getDirectory(),
+      owner: () => localStorage.me
     })
   : null
 

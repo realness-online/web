@@ -87,35 +87,38 @@ describe('@/utils/folder-sync-paths', () => {
       posters: [],
       statements: []
     })
-    const now = new Date(2026, 6, 18, 12).getTime()
-
-    it('keeps this year at the root', () => {
+    it('files this year under its own year folder', () => {
       const started = new Date(2026, 0, 4, 9).getTime()
-      expect(thought_folder_path(thought_at(started), now)).toBe(
-        '01-04 Sunday morning'
+      expect(thought_folder_path(thought_at(started))).toBe(
+        '2026/01-04 Sunday morning'
       )
     })
 
     it('files every older year under its own folder', () => {
       const started = new Date(2019, 11, 8, 8).getTime()
-      expect(thought_folder_path(thought_at(started), now)).toBe(
+      expect(thought_folder_path(thought_at(started))).toBe(
         '2019/12-08 Sunday morning'
       )
     })
 
-    it('rolls last year into a folder once the year turns', () => {
-      const started = new Date(2026, 11, 30, 9).getTime()
-      const next_year = new Date(2027, 0, 2, 12).getTime()
-      expect(thought_folder_path(thought_at(started), next_year)).toBe(
-        '2026/12-30 Wednesday morning'
-      )
+    it('keeps a late Dec 31 thought in that year by local time', () => {
+      const started = new Date(2026, 11, 31, 23, 30).getTime()
+      expect(thought_folder_path(thought_at(started))).toMatch(/^2026\/12-31 /)
     })
   })
 
-  it('names poster files by day, period, and clock time', () => {
-    const created = new Date(2026, 6, 18, 9, 30).getTime()
+  it('names poster files by day, period, and clock time to the second', () => {
+    const created = new Date(2026, 6, 18, 9, 30, 5).getTime()
     expect(poster_file_name(`${author}/posters/${created}`)).toBe(
-      '2026-07-18 morning 0930.svg'
+      '2026-07-18 morning 093005.svg'
+    )
+  })
+
+  it('gives two posters in one minute different names', () => {
+    const first = new Date(2026, 6, 18, 9, 30, 5).getTime()
+    const second = new Date(2026, 6, 18, 9, 30, 40).getTime()
+    expect(poster_file_name(`${author}/posters/${first}`)).not.toBe(
+      poster_file_name(`${author}/posters/${second}`)
     )
   })
 })

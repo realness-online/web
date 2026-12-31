@@ -136,9 +136,7 @@ describe('browser chat', () => {
       removeEventListener() {}
     }))
     const page = await open()
-    expect(page.find('form > textarea[aria-label="Message"]').exists()).toBe(
-      true
-    )
+    expect(page.find('form textarea[aria-label="Message"]').exists()).toBe(true)
     expect(page.find('section[data-terminal]').exists()).toBe(false)
     expect(page.get('#chat-panel').attributes('data-alone')).toBeDefined()
     expect(calls.some(call => call.url.includes('/pty'))).toBe(false)

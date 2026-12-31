@@ -1,12 +1,8 @@
-import {
-  ref,
-  onBeforeUnmount as on_before_unmount,
-  toValue as to_value,
-  watch
-} from 'vue'
+import { ref, toValue as to_value, watch } from 'vue'
 import { useIntersectionObserver as use_intersect } from '@vueuse/core'
 import {
   INTERSECTION_THRESHOLDS,
+  measure_rect,
   measure_visibility
 } from '@/utils/intersection'
 
@@ -36,35 +32,23 @@ export const use_poster_viewport_visibility = (element_ref, options = {}) => {
     attending.value = measured.full
   }
 
-  let raf = 0
-  const schedule_sync = () => {
-    if (raf || !intersecting.value) return
-    raf = requestAnimationFrame(() => {
-      raf = 0
-      sync()
-    })
-  }
-
   use_intersect(
     element_ref,
     entries => {
-      const visible = Boolean(entries.at(-1)?.isIntersecting)
-      intersecting.value = visible
-      if (!visible) {
+      const entry = entries.at(-1)
+      if (!entry?.isIntersecting) {
+        intersecting.value = false
         in_view.value = false
         attending.value = false
-      } else sync()
+        return
+      }
+      const measured = measure_rect(entry.boundingClientRect)
+      intersecting.value = true
+      in_view.value = measured.in_view
+      attending.value = measured.full
     },
     { threshold: INTERSECTION_THRESHOLDS }
   )
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('scroll', schedule_sync, {
-      passive: true,
-      capture: true
-    })
-    window.addEventListener('resize', schedule_sync, { passive: true })
-  }
 
   if (options.force_intersecting)
     watch(
@@ -74,14 +58,6 @@ export const use_poster_viewport_visibility = (element_ref, options = {}) => {
       },
       { immediate: true }
     )
-
-  on_before_unmount(() => {
-    if (raf) cancelAnimationFrame(raf)
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('scroll', schedule_sync, { capture: true })
-      window.removeEventListener('resize', schedule_sync)
-    }
-  })
 
   return { intersecting, in_view, attending, sync }
 }

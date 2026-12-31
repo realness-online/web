@@ -88,7 +88,7 @@ export const diff_expr = (path, head_copy) =>
  * Vim expression that opens `path` in a new tab.
  * @param {string} path
  */
-export const open_expr = path => `execute(['tabedit ' . fnameescape(${JSON.stringify(path)}), 'redraw!'])`
+export const open_expr = path => `execute(['edit ' . fnameescape(${JSON.stringify(path)}), 'redraw!'])`
 
 /**
  * Prompt text with an `@path` mention added.

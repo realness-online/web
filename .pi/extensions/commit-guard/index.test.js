@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import commit_guard from './index.js'
+import commit_guard, { TALK_NUDGE } from './index.js'
 
 const start = () => {
   const handlers = {}
@@ -8,6 +8,7 @@ const start = () => {
   return {
     reply: text => handlers.message_end({ message: { role: 'assistant', content: [{ type: 'text', text }] } }),
     say: text => handlers.input({ source: 'interactive', text }),
+    settle: () => handlers.agent_before_settle({ outcome: 'completed', entries: [] }),
     blocks: async command => Boolean(await handlers.tool_call({ toolName: 'bash', input: { command } }, {}))
   }
 }
@@ -162,4 +163,26 @@ test('a no to a commit question keeps the guard closed', async () => {
   guard.reply('May I commit my files?')
   guard.say('not yet, fix the specs first')
   assert.equal(await guard.blocks('git commit -m fix'), true)
+})
+
+test('a reply that raises commit status unasked is sent back once', () => {
+  const guard = start()
+  guard.say('the stacked posters look off on phones')
+  guard.reply('- The stacked posters work.\n- Not committed or deployed yet.')
+  assert.equal(guard.settle()?.entries[0].content, TALK_NUDGE)
+  assert.equal(guard.settle(), undefined)
+})
+
+test('commit status that a ship or build needs settles untouched', () => {
+  const guard = start()
+  guard.say('we need to rebuild our custom pi')
+  guard.reply('The fork has uncommitted work, so the build would miss it.')
+  assert.equal(guard.settle(), undefined)
+})
+
+test('commit talk after Scott asks about commits settles untouched', () => {
+  const guard = start()
+  guard.say('did you commit that?')
+  guard.reply('Not committed yet.')
+  assert.equal(guard.settle(), undefined)
 })

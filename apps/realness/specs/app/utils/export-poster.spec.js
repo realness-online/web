@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test'
 import {
   build_download_svg,
+  build_vault_svg,
   get_filename_for_poster,
   prepare_poster_svg_for_3d,
   revalidate_poster_files,
@@ -130,6 +131,85 @@ describe('@/utils/export-poster', () => {
       result.querySelector('g[data-edges]').getAttribute('data-shown')
     ).toBe('true')
     expect(result.querySelector('animate[itemprop="edges"]')).toBeNull()
+  })
+
+  describe('build_vault_svg', () => {
+    it('turns layer symbols into itemprop groups of the poster item', () => {
+      const ns = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(ns, 'svg')
+      svg.setAttribute('itemscope', '')
+      svg.setAttribute('itemid', '/+1/posters/1')
+      const use = document.createElementNS(ns, 'use')
+      use.setAttribute('itemprop', 'shadow')
+      use.setAttribute('href', '#shadows')
+      const defs = document.createElementNS(ns, 'defs')
+      const symbol = document.createElementNS(ns, 'symbol')
+      symbol.setAttribute('id', 'shadows')
+      symbol.setAttribute('itemscope', '')
+      symbol.setAttribute('itemid', '/+1/shadows/1')
+      const path = document.createElementNS(ns, 'path')
+      path.setAttribute('itemprop', 'light')
+      symbol.append(path)
+      defs.append(symbol)
+      svg.append(use, defs)
+      const result = build_vault_svg(svg)
+      expect(result.querySelector('symbol')).toBeNull()
+      expect(result.getAttribute('itemid')).toBe('/+1/posters/1')
+      expect(result.querySelectorAll('[itemid]')).toHaveLength(0)
+      const group = result.querySelector('defs > g#shadows')
+      expect(group.getAttribute('itemprop')).toBe('shadows')
+      expect(group.hasAttribute('itemscope')).toBe(true)
+      expect(
+        result.querySelector('[itemprop="shadows"] > [itemprop="light"]')
+      ).not.toBeNull()
+      expect(result.querySelector('use').hasAttribute('itemprop')).toBe(false)
+      expect(result.querySelector('use').getAttribute('href')).toBe('#shadows')
+    })
+
+    it('keeps a layer at its scale when its viewBox differs', () => {
+      const ns = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(ns, 'svg')
+      svg.setAttribute('viewBox', '0 0 512 683')
+      const defs = document.createElementNS(ns, 'defs')
+      const symbol = document.createElementNS(ns, 'symbol')
+      symbol.setAttribute('id', 'sand')
+      symbol.setAttribute('itemid', '/+1/sand/1')
+      symbol.setAttribute('viewBox', '0 0 1024 1366')
+      defs.append(symbol)
+      svg.append(defs)
+      const result = build_vault_svg(svg)
+      expect(result.querySelector('g#sand').getAttribute('transform')).toBe(
+        'translate(0 0) scale(0.5)'
+      )
+    })
+
+    it('leaves out edges and animations', () => {
+      const ns = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(ns, 'svg')
+      const edges = document.createElementNS(ns, 'g')
+      edges.setAttribute('data-edges', '')
+      edges.setAttribute('data-shown', 'true')
+      const animate = document.createElementNS(ns, 'animate')
+      animate.setAttribute('attributeName', 'd')
+      svg.append(edges, animate, document.createElementNS(ns, 'defs'))
+      document.body.append(svg)
+      const result = build_vault_svg(svg)
+      svg.remove()
+      expect(result.querySelector('[data-edges]')).toBeNull()
+      expect(result.querySelector('animate')).toBeNull()
+    })
+
+    it('writes styles from the page into the file', () => {
+      const ns = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(ns, 'svg')
+      const path = document.createElementNS(ns, 'path')
+      path.style.opacity = '0.5'
+      svg.append(path, document.createElementNS(ns, 'defs'))
+      document.body.append(svg)
+      const result = build_vault_svg(svg)
+      svg.remove()
+      expect(result.querySelector('path').getAttribute('opacity')).toBe('0.5')
+    })
   })
 
   describe('get_filename_for_poster', () => {

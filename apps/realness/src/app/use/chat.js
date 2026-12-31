@@ -60,8 +60,9 @@ const make_command_runner = ({
   const last_reply = () =>
     messages.value.findLast(message => message.sender === 'Realness')?.text
 
+  const passing = ref('')
   /** Run a command and report it; resolves false when it failed. */
-  return async command => {
+  const run = async command => {
     status.value = ''
     try {
       if (command.name === 'copy') {
@@ -69,7 +70,8 @@ const make_command_runner = ({
         if (!reply) throw new Error('No reply to copy')
         await navigator.clipboard.writeText(reply)
         status.value = 'Copied'
-        return
+        passing.value = status.value
+        return true
       }
       const user = /** @type {NonNullable<typeof current_user.value>} */ (
         current_user.value
@@ -83,12 +85,14 @@ const make_command_runner = ({
         : await run_chat_command(user, actor.value, command.name, command.args)
       if (command.name === 'new') set_messages([])
       status.value = reply_status(reply)
+      passing.value = status.value
     } catch (thrown) {
       status.value = readable_error(thrown.message)
       return false
     }
     return true
   }
+  return Object.assign(run, { passing })
 }
 
 /**
@@ -310,6 +314,44 @@ const drop_stray = draft => {
   return true
 }
 
+/**
+ * A draft sent while the last one is still on its way waits its turn; none is
+ * dropped. The person's newer typing stays in the box while each one goes.
+ * @param {{ draft: { value: string }, status: { value: string }, send_now: () => Promise<void> }} options
+ */
+const queue_sends = ({ draft, status, send_now }) => {
+  /** @type {string[]} */
+  const queued = []
+  let busy = false
+  const once = async () => {
+    busy = true
+    await send_now().finally(() => {
+      busy = false
+    })
+  }
+  const send = async () => {
+    if (busy) {
+      const message = draft.value.trim()
+      if (!message) return
+      queued.push(message)
+      draft.value = ''
+      status.value = 'Queued for after this turn'
+      return
+    }
+    await once()
+    return drain()
+  }
+  const drain = async () => {
+    if (!queued.length || busy) return
+    const typing = draft.value
+    draft.value = /** @type {string} */ (queued.shift())
+    await once()
+    if (!draft.value) draft.value = typing
+    return drain()
+  }
+  return send
+}
+
 const explorer_turn = async ({
   message,
   messages,
@@ -502,6 +544,7 @@ const create_message_preparer =
     }
     const context = page
     const sent_message = contextual_message(message, context)
+    console.info('chat page context', context, sent_message)
     if (browser)
       return explorer_turn({
         message,
@@ -701,9 +744,7 @@ export const use_chat = (
     actor,
     messages,
     status,
-    set_messages: next => {
-      messages.value = next
-    },
+    set_messages: next => (messages.value = next),
     in_browser
   })
 
@@ -742,17 +783,12 @@ export const use_chat = (
     }
   }
 
-  /** One draft in preparation at a time; Enter, return, and blur all send. */
-  let preparing = false
-
-  const send = async () => {
+  const send_now = async () => {
     const message = draft.value.trim()
-    if (drop_stray(draft) || preparing) return
+    if (drop_stray(draft)) return
+    if (taken.value) take_back_explorer()
     const previous_messages = new Set(messages.value)
-    preparing = true
-    const prepared = await prepare(message).finally(() => {
-      preparing = false
-    })
+    const prepared = await prepare(message)
     if (!prepared) return
     const { text: sent_message, load } = prepared
     draft.value = ''
@@ -775,6 +811,8 @@ export const use_chat = (
       if (!accepted && !draft.value) draft.value = message
     }
   }
+
+  const send = queue_sends({ draft, status, send_now })
 
   const retry = () => {
     startup.retry()
@@ -802,6 +840,7 @@ export const use_chat = (
   }
 
   return {
+    passing: run.passing,
     messages,
     draft,
     status,

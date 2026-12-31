@@ -1,7 +1,9 @@
 /**
  * p1: `virtual:explorer-brief` holds every skill's name, description, and place
  * in the harness, read at build time. Only their text reaches the app; the dev
- * server never opens the harness folder to the network.
+ * server never opens the harness folder to the network. o5:
+ * `virtual:explorer-texts` holds each one's text for chat, its `rooms: mac`
+ * parts cut, so chat reads a skill in the tab.
  */
 import { execFileSync as exec_file_sync } from 'node:child_process'
 import {
@@ -13,6 +15,8 @@ import { basename, join } from 'node:path'
 
 const ID = 'virtual:explorer-brief'
 const RESOLVED = `\0${ID}`
+const TEXTS = 'virtual:explorer-texts'
+const TEXTS_RESOLVED = `\0${TEXTS}`
 const HARNESS = new URL('../../../../', import.meta.url).pathname
 const SKILLS = '.pi/skills'
 
@@ -238,8 +242,25 @@ export const read_tools = (root = HARNESS) =>
 
 export const explorer_brief = ({ root = HARNESS } = {}) => ({
   name: 'explorer-brief',
-  resolveId: source => (source === ID ? RESOLVED : null),
+  resolveId: source =>
+    ({ [ID]: RESOLVED, [TEXTS]: TEXTS_RESOLVED })[source] ?? null,
   load(id) {
+    if (id === TEXTS_RESOLVED) {
+      const files = [
+        ...read_skills(root).filter(for_chat),
+        ...read_prompts(root).filter(for_chat)
+      ]
+      const texts = Object.fromEntries(
+        files.map(({ path }) => {
+          this.addWatchFile(join(root, path))
+          return [
+            path,
+            for_room(read_file_sync(join(root, path), 'utf8'), 'chat')
+          ]
+        })
+      )
+      return `export default ${JSON.stringify(texts)}`
+    }
     if (id !== RESOLVED) return null
     const skills = read_skills(root).filter(for_chat)
     for (const skill of skills) this.addWatchFile(join(root, skill.path))
@@ -252,10 +273,6 @@ export const explorer_brief = ({ root = HARNESS } = {}) => ({
         extension_rooms[extension_of(tool.extension)] ?? ['chat']
       ).includes('chat')
     )
-    this.addWatchFile(join(root, 'AGENTS.md'))
-    const person = exists_sync(join(root, 'AGENTS.md'))
-      ? for_room(read_file_sync(join(root, 'AGENTS.md'), 'utf8').trim(), 'chat')
-      : ''
-    return `export default ${JSON.stringify({ skills, prompts, tools, person })}`
+    return `export default ${JSON.stringify({ skills, prompts, tools })}`
   }
 })

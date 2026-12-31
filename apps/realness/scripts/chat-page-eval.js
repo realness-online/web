@@ -2,11 +2,15 @@ import { mkdir, writeFile as write_file } from 'node:fs/promises'
 import path from 'node:path'
 import { item_html } from '../lib/items.js'
 import { contextual_message } from '../src/app/utils/chat-context.js'
-import { EXPLORER_ROOM } from '../src/app/utils/explorer-room.js'
-import { EXPLORER_RULES } from '../src/app/utils/explorer-rules.js'
+import { readFileSync as read_file_sync } from 'node:fs'
+import { unwrap } from '../src/app/utils/unwrap.js'
 import { pi } from './chat-parts-eval.js'
 import { artifacts_dir } from './lib/artifacts.js'
 import { is_entry } from './lib/entry.js'
+
+const EXPLORER_CHAT = unwrap(
+  read_file_sync(new URL('../src/app/content/chat.md', import.meta.url), 'utf8')
+)
 
 const PRODUCER = 'openrouter/deepseek/deepseek-v4.1-flash-1017'
 const BARE = [
@@ -65,7 +69,7 @@ export const pages = [
 const QUESTION = 'What page am I on? One line: the title.'
 
 /** Chat's own rules, as the browser sends them, with tools off. */
-export const system = `${EXPLORER_ROOM}\n\n${EXPLORER_RULES}\n\nTools are off for this turn. Answer from the open page block.`
+export const system = `${EXPLORER_CHAT}\n\nTools are off for this turn. Answer from the open page block.`
 
 /** True when the reply names the page's title and no other page's title. */
 export const grade = (reply, page) => {

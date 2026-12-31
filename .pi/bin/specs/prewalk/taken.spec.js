@@ -1,25 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  cap_of,
-  local_of,
-  long_cache_saved,
-  marked_at,
-  meters_from,
-  starts_from,
-  weighted,
-  week_of
-} from '../../prewalk/taken.js'
+import { cap_of, local_of, long_cache_saved, marked_at, meters_from, weighted, week_of } from '../../prewalk/taken.js'
 
 test('a turn is weighted as the cap counts it', () => {
   assert.equal(weighted({ input: 100, output: 50, cache_read: 1000, cache_write: 40 }), 300)
-})
-
-test('prewalk takes a session at its first log entry', () => {
-  const entry = (session, at) =>
-    `<article itemscope><span itemprop="session">${session}</span><time itemprop="at" datetime="${at}"></time></article>`
-  const starts = starts_from(entry('s1', '2026-11-20T02:00:00Z') + entry('s1', '2026-11-20T01:00:00Z'))
-  assert.equal(starts.get('s1'), Date.parse('2026-11-20T01:00:00Z'))
 })
 
 test('a session page marks when prewalk took it', () => {
@@ -80,9 +64,6 @@ test('a week counts prewalk against other cheap work, credits, cold turns, prune
   mkdirSync(sessions, { recursive: true })
   t.after(() => rmSync(dir, { recursive: true, force: true }))
 
-  const log = `<article itemscope><span itemprop="session">s1</span><time datetime="2026-11-24T19:00:00Z"></time></article>`
-  writeFileSync(join(dir, 'escalations.html'), log)
-
   writeFileSync(
     join(sessions, '2026-11-24T17-00-00-000Z_s0.html'),
     turn({ model: 'claude-opus-5-5', at: '2026-11-24T17:00:00.000Z', tokens: { input: 2, read: 4000, write: 1000 } })
@@ -119,7 +100,7 @@ test('a week counts prewalk against other cheap work, credits, cold turns, prune
     turn({ model: 'claude-opus-5-5', at: '2026-11-01T00:00:00.000Z' })
   )
 
-  const weeks = taken('2026-11-20', { sessions, log: join(dir, 'escalations.html') })
+  const weeks = taken('2026-11-20', { sessions })
   const key = week_of(local_of(Date.parse('2026-11-24T18:31:00.000Z')))
   const week = weeks[key]
   assert.equal(Object.keys(weeks).length, 2)
@@ -160,7 +141,6 @@ test('a week counts switch rewrites and each upset hand-back once', async t => {
   const sessions = join(dir, 'Sessions')
   mkdirSync(sessions, { recursive: true })
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  writeFileSync(join(dir, 'escalations.html'), '')
 
   const upset = (node, at) =>
     `<article itemscope itemtype="/sessions/custom"><span itemprop="customType">prewalk</span><div itemprop="data" itemscope><span itemprop="kind">escalation</span><span itemprop="node">${node}</span><span itemprop="reason">Scott is upset</span></div><span itemprop="timestamp">${at}</span></article>`
@@ -176,7 +156,7 @@ test('a week counts switch rewrites and each upset hand-back once', async t => {
     ].join('')
   )
 
-  const week = Object.values(taken('2026-11-20', { sessions, log: join(dir, 'escalations.html') }))[0]
+  const week = Object.values(taken('2026-11-20', { sessions }))[0]
   assert.equal(week.switch_writes, 1.25 * 8000)
   assert.equal(week.upset, 1)
 })

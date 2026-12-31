@@ -31,6 +31,14 @@ agent-browser skills get core             # start here - the loop, waits, common
 agent-browser skills get core --ref <ref> # load one reference from the core table
 ```
 
+After `open`, `click`, or a `location.href` eval, wait for the page's own
+signal, never `sleep`:
+
+```bash
+agent-browser open https://haight.realness.online/
+agent-browser wait --text "Projects"      # or wait --fn "document.querySelector('main')"
+```
+
 The core guide ends with a table of references. Use
 `agent-browser skills get core --full` only when you need every reference
 at once; it is several times larger.

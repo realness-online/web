@@ -3,13 +3,15 @@ import { defineComponent, h, ref, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import { use_poster_viewport_visibility } from '@/use/poster-viewport-visibility'
 
-const { mock_measure } = vi.hoisted(() => ({
-  mock_measure: vi.fn(() => ({ intersecting: true, in_view: true }))
+const { mock_measure, mock_rect } = vi.hoisted(() => ({
+  mock_measure: vi.fn(() => ({ intersecting: true, in_view: true })),
+  mock_rect: vi.fn(() => ({ intersecting: true, in_view: true, full: true }))
 }))
 
 vi.mock('@/utils/intersection', () => ({
   INTERSECTION_THRESHOLDS: [0, 1],
-  measure_visibility: (...args) => mock_measure(...args)
+  measure_visibility: (...args) => mock_measure(...args),
+  measure_rect: (...args) => mock_rect(...args)
 }))
 
 const mounted = []
@@ -120,9 +122,29 @@ describe('@/use/poster-viewport-visibility', () => {
     expect(result.intersecting.value).toBe(true)
   })
 
-  it('schedules a re-measure on scroll', async () => {
+  it('reads visibility from the observer entry without measuring', async () => {
     const el = document.createElement('div')
-    mock_measure.mockReturnValue({ intersecting: true, in_view: true })
+    const { result } = with_setup(ref(el))
+    await nextTick()
+    const rect = { top: 0, left: 0, width: 10, height: 10 }
+    mock_rect.mockReturnValue({
+      intersecting: true,
+      in_view: true,
+      full: false
+    })
+
+    observers
+      .at(-1)
+      .callback([{ isIntersecting: true, boundingClientRect: rect }])
+
+    expect(mock_rect).toHaveBeenCalledWith(rect)
+    expect(mock_measure).not.toHaveBeenCalled()
+    expect(result.in_view.value).toBe(true)
+    expect(result.attending.value).toBe(false)
+  })
+
+  it('does not measure on scroll', async () => {
+    const el = document.createElement('div')
     const frames = []
     vi.stubGlobal('requestAnimationFrame', callback => {
       frames.push(callback)
@@ -130,41 +152,11 @@ describe('@/use/poster-viewport-visibility', () => {
     })
     const { result } = with_setup(ref(el))
     result.sync()
-    frames.length = 0
     mock_measure.mockClear()
 
     window.dispatchEvent(new Event('scroll'))
     frames.forEach(frame => frame())
 
-    expect(mock_measure).toHaveBeenCalledWith(el)
-  })
-
-  it('does not schedule a measure while the poster is off screen', () => {
-    const el = document.createElement('div')
-    const frames = []
-    vi.stubGlobal('requestAnimationFrame', callback => {
-      frames.push(callback)
-      return frames.length
-    })
-    const { wrapper } = with_setup(ref(el))
-    wrapper.unmount()
-    frames.length = 0
-
-    window.dispatchEvent(new Event('scroll'))
-
-    expect(frames).toHaveLength(0)
-  })
-
-  it('removes its listeners when the component unmounts', () => {
-    const remove = vi.spyOn(window, 'removeEventListener')
-    const { wrapper } = with_setup(ref(document.createElement('div')))
-
-    wrapper.unmount()
-
-    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), {
-      capture: true
-    })
-    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function))
-    remove.mockRestore()
+    expect(mock_measure).not.toHaveBeenCalled()
   })
 })

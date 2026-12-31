@@ -38,6 +38,8 @@ itemid: "/+16282281824/sources/1797352417375"
 created: 2026-12-15T10:00:00-08:00
 title: "Bend: a parallel language"
 source: "https://example.com/bend"
+suggested: Resources/AI/News
+confidence: 0.72
 tags:
   - "clippings"
 ---
@@ -47,10 +49,6 @@ title: "Bend: a parallel language"
 description: "A language for parallel computing."
 \`\`\`
 `
-  )
-  await storage.put(
-    `people/${A}/vault/Projects/graph-memory/clippings-sort.html`,
-    '<article><span itemprop="name">Bend: a parallel language</span><span itemprop="file">Clippings/Bend.md</span><span itemprop="folder">Resources/AI/News</span><span itemprop="confidence">0.72</span><span itemprop="kind">article</span><span itemprop="status">ask</span></article>'
   )
   server = sync_service({
     storage,

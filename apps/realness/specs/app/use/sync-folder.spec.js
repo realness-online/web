@@ -45,7 +45,7 @@ vi.mock('@/persistence/Directory', () => ({
 }))
 
 vi.mock('@/utils/export-poster', () => ({
-  build_download_svg: mock_build_download_svg,
+  build_vault_svg: mock_build_download_svg,
   revalidate_poster_files: vi.fn(() => Promise.resolve()),
   wait_for_poster_export_ready: mock_export_ready
 }))
@@ -145,6 +145,8 @@ describe('@/use/sync-folder', () => {
   let write
   /** @type {ReturnType<typeof vi.fn>} */
   let remove_entry
+  /** @type {ReturnType<typeof vi.fn>} */
+  let dir_keys
   /** @type {SVGSVGElement | null} */
   let svg_el
   /** @type {object} */
@@ -174,6 +176,7 @@ describe('@/use/sync-folder', () => {
 
     write = vi.fn(() => Promise.resolve())
     remove_entry = vi.fn(() => Promise.resolve())
+    dir_keys = vi.fn(async function* () {})
     const writable = { write, close: vi.fn(() => Promise.resolve()) }
     get_file_handle = vi.fn((name, opts) =>
       opts?.create
@@ -183,7 +186,11 @@ describe('@/use/sync-folder', () => {
         : Promise.reject(new Error('NotFoundError'))
     )
     get_directory_handle = vi.fn(() =>
-      Promise.resolve({ getFileHandle: get_file_handle })
+      Promise.resolve({
+        getFileHandle: get_file_handle,
+        removeEntry: remove_entry,
+        keys: dir_keys
+      })
     )
     folder_handle = {
       name: 'Exports',
@@ -430,12 +437,12 @@ describe('@/use/sync-folder', () => {
 
   it('skips rewrite when manifest matches and files exist on disk', async () => {
     const path = '07-18 Saturday morning — hello'
-    const key = `v2|1000|svg:true|${poster_id}|`
+    const key = `v5|1000|svg:true|${poster_id}|`
     get.mockImplementation(async k => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
       if (k === 'sync:folder-manifest')
-        return { version: 2, thoughts: { 1000: { path, key } } }
+        return { version: 5, thoughts: { 1000: { path, key } } }
       return null
     })
     get_file_handle.mockImplementation(() =>
@@ -453,6 +460,33 @@ describe('@/use/sync-folder', () => {
 
     expect(mock_build_download_svg).not.toHaveBeenCalled()
     expect(write).not.toHaveBeenCalled()
+  })
+
+  it('removes poster files the thought no longer names', async () => {
+    get.mockImplementation(async k => {
+      if (k === 'sync_folder_handle') return folder_handle
+      if (k === 'sync:folder-queue') return []
+      if (k === 'sync:folder-manifest') return { version: 2, thoughts: {} }
+      return null
+    })
+    dir_keys.mockImplementation(async function* () {
+      yield '2026-07-18 morning 0929.svg'
+      yield '2026-07-18 morning 0930.svg'
+      yield '07-18 Saturday morning — hello.md'
+    })
+    const { sync_now } = with_setup(() => use({ figure: poster_figure }), {
+      provide: { set_working }
+    })
+    await flushPromises()
+
+    await sync_now()
+    await flushPromises()
+
+    expect(remove_entry).toHaveBeenCalledWith('2026-07-18 morning 0929.svg')
+    expect(remove_entry).not.toHaveBeenCalledWith('2026-07-18 morning 0930.svg')
+    expect(remove_entry).not.toHaveBeenCalledWith(
+      '07-18 Saturday morning — hello.md'
+    )
   })
 
   it('re-exports files written by an older format version', async () => {
@@ -481,14 +515,36 @@ describe('@/use/sync-folder', () => {
     const saved = set.mock.calls.find(
       ([k]) => k === 'sync:folder-manifest'
     )?.[1]
-    expect(saved.version).toBe(2)
+    expect(saved.version).toBe(5)
+  })
+
+  it('removes the old folder when a new format moves a thought', async () => {
+    get.mockImplementation(async k => {
+      if (k === 'sync_folder_handle') return folder_handle
+      if (k === 'sync:folder-queue') return []
+      if (k === 'sync:folder-manifest')
+        return {
+          version: 2,
+          thoughts: { 1000: { path: 'old place', key: 'old key' } }
+        }
+      return null
+    })
+    const { sync_now } = with_setup(() => use({ figure: poster_figure }), {
+      provide: { set_working }
+    })
+    await flushPromises()
+
+    await sync_now()
+    await flushPromises()
+
+    expect(remove_entry).toHaveBeenCalledWith('old place', { recursive: true })
   })
 
   it('trusts files on disk when the format version matches', async () => {
     get.mockImplementation(async k => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
-      if (k === 'sync:folder-manifest') return { version: 2, thoughts: {} }
+      if (k === 'sync:folder-manifest') return { version: 5, thoughts: {} }
       return null
     })
     get_file_handle.mockImplementation(() =>
@@ -510,7 +566,7 @@ describe('@/use/sync-folder', () => {
   })
 
   it('rewrites a thought whose folder moved, content unchanged', async () => {
-    const key = `v2|1000|svg:true|${poster_id}|`
+    const key = `v5|1000|svg:true|${poster_id}|`
     get.mockImplementation(async k => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
@@ -551,7 +607,7 @@ describe('@/use/sync-folder', () => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
       if (k === 'sync:folder-manifest')
-        return { thoughts: { 1000: { path, key } } }
+        return { version: 5, thoughts: { 1000: { path, key } } }
       return null
     })
     get_directory_handle.mockRejectedValueOnce(new Error('NotFoundError'))
@@ -629,7 +685,9 @@ describe('@/use/sync-folder', () => {
     await flushPromises()
 
     expect(mock_build_download_svg).not.toHaveBeenCalled()
-    expect(write).not.toHaveBeenCalled()
+    expect(write.mock.calls.map(([blob]) => blob.type)).not.toContain(
+      'image/svg+xml'
+    )
     expect(error).toHaveBeenCalledWith(
       '[sync-folder] skipped poster',
       poster_id,
@@ -870,11 +928,15 @@ describe('@/use/sync-folder', () => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
       if (k === 'sync:folder-manifest')
-        return { version: 2, thoughts: { 999: { path, key: 'v2|999||' } } }
+        return { version: 5, thoughts: { 999: { path, key: 'v5|999||' } } }
       return null
     })
     get_directory_handle.mockImplementation(() =>
-      Promise.resolve({ getFileHandle: get_file_handle })
+      Promise.resolve({
+        getFileHandle: get_file_handle,
+        removeEntry: remove_entry,
+        keys: dir_keys
+      })
     )
     const { sync_now } = with_setup(() => use({ figure: poster_figure }), {
       provide: { set_working }
@@ -977,11 +1039,11 @@ describe('@/use/sync-folder', () => {
       if (k === 'sync:folder-queue') return []
       if (k === 'sync:folder-manifest')
         return {
-          version: 2,
+          version: 5,
           thoughts: {
             1000: {
               path,
-              key: `v2|1000|svg:true|${poster_id}|`
+              key: `v5|1000|svg:true|${poster_id}|`
             }
           }
         }
@@ -1247,7 +1309,9 @@ describe('@/use/sync-folder', () => {
     await sync_now()
     await flushPromises()
     expect(mock_figure_props.length).toBe(1)
-    expect(write).not.toHaveBeenCalled()
+    expect(write.mock.calls.map(([blob]) => blob.type)).not.toContain(
+      'text/html'
+    )
 
     await drain_folder_queue({
       force: true,
@@ -1261,7 +1325,7 @@ describe('@/use/sync-folder', () => {
     await sync_now()
     await flushPromises()
     expect(mock_figure_props.length).toBe(2)
-    expect(write).toHaveBeenCalled()
+    expect(write.mock.calls.map(([blob]) => blob.type)).toContain('text/html')
     expect(error).toHaveBeenCalledWith(
       '[sync-folder] skipped poster',
       poster_id,

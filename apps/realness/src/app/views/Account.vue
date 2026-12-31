@@ -10,7 +10,8 @@
     sync_folder_supported,
     use as use_sync_folder,
     detect_brave,
-    HISTORY_PAUSE_DETAIL
+    HISTORY_PAUSE_DETAIL,
+    folder_sync_stage
   } from '@/use/sync-folder'
   import { use_me } from '@/use/people'
   import { defineAsyncComponent as define_async_component } from 'vue'
@@ -37,6 +38,11 @@
     folder_sync_error,
     folder_sync_progress
   } = use_sync_folder({ figure: PosterFigure })
+
+  /** @param {Element | null} el */
+  const set_stage = el => {
+    folder_sync_stage.value = /** @type {HTMLElement | null} */ (el)
+  }
 
   const is_brave = ref(false)
   mounted(async () => {
@@ -135,6 +141,7 @@
               Sync now
             </button>
           </div>
+          <div :ref="set_stage" data-sync-stage />
           <p v-if="is_brave" data-hint>
             Brave disables this by default.
             <button type="button" @click="on_show_brave_help">
@@ -187,6 +194,11 @@
       padding-bottom: calc(var(--base-line) * 4);
 
       & > section[itemprop='preferences'] {
+        [data-sync-stage] {
+          margin-block: var(--base-line);
+          max-width: calc(var(--base-line) * 24);
+        }
+
         [data-row] {
           display: flex;
           align-items: center;

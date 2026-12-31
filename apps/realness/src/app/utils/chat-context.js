@@ -8,27 +8,29 @@ const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 const escape = value =>
   String(value ?? '').replace(/[&<>"]/g, char => ENTITIES[char])
 
-const page_row = (name, value) => {
+const pad = depth => '  '.repeat(depth)
+
+const page_row = (name, value, depth) => {
+  const at = pad(depth)
+  const term = `${at}<dt>${name}</dt>\n${at}`
   if (Array.isArray(value))
-    return `<dt>${name}</dt><dd itemprop="${name}" data-list>${value.map(each => `<span>${escape(each)}</span>`).join('')}</dd>`
+    return `${term}<dd itemprop="${name}" data-list>${value.map(each => `<span>${escape(each)}</span>`).join('')}</dd>`
   if (value && typeof value === 'object')
-    return `<dt>${name}</dt><dd itemprop="${name}" itemscope><dl>${Object.entries(
-      value
-    )
-      .map(([key, each]) => page_row(key, each))
-      .join('')}</dl></dd>`
-  if (value === null)
-    return `<dt>${name}</dt><dd itemprop="${name}" data-null></dd>`
+    return `${term}<dd itemprop="${name}" itemscope>\n${page_dl(value, depth + 1)}\n${at}</dd>`
+  if (value === null) return `${term}<dd itemprop="${name}" data-null></dd>`
   if (typeof value === 'number')
-    return `<dt>${name}</dt><dd itemprop="${name}" data-number>${value}</dd>`
-  return `<dt>${name}</dt><dd itemprop="${name}">${escape(value)}</dd>`
+    return `${term}<dd itemprop="${name}" data-number>${value}</dd>`
+  return `${term}<dd itemprop="${name}">${escape(value)}</dd>`
 }
+
+const page_dl = (value, depth) =>
+  `${pad(depth)}<dl>\n${Object.entries(value)
+    .map(([key, each]) => page_row(key, each, depth + 1))
+    .join('\n')}\n${pad(depth)}</dl>`
 
 /** The page as one schema.org WebPage item: title, path, and what it shows. */
 const page_html = context =>
-  `${PAGE_OPEN}><dl>${Object.entries(context)
-    .map(([name, value]) => page_row(name, value))
-    .join('')}</dl>${PAGE_CLOSE}`
+  `${PAGE_OPEN}>\n${page_dl(context, 1)}\n${PAGE_CLOSE}`
 
 /** The page block read back from its markup, or null when it is not one. */
 const read_page_html = html => {
@@ -88,13 +90,13 @@ const in_window = element => {
   )
 }
 
-/** The typed items on screen, as elements; the page tool queries them on demand. */
+/** The typed items on screen, as elements; the items tool queries them on demand. */
 const page_items = (page, on_screen) =>
   [...page.querySelectorAll('[itemscope][itemtype][itemid]:not([itemprop])')]
     .filter(element => !element.closest('form, [contenteditable]'))
     .filter(on_screen)
 
-/** The page's map: what kinds of item it holds and how many; the page tool reads them. */
+/** The page's map: what kinds of item it holds and how many; the items tool reads them. */
 const page_types = items =>
   items.reduce((counts, element) => {
     const type = element.getAttribute('itemtype') ?? ''
@@ -161,6 +163,57 @@ const named_items = (text, shown, own) => [
   )
 ]
 
+const HEADING = /^H([1-6])$/
+const BLOCKS = new Set([
+  'P',
+  'DIV',
+  'SECTION',
+  'ARTICLE',
+  'BLOCKQUOTE',
+  'FIGURE',
+  'FIGCAPTION',
+  'DL',
+  'MAIN',
+  'DETAILS',
+  'SUMMARY',
+  'HR'
+])
+
+const inline = node =>
+  [...node.childNodes].map(readable_parts).join('').replace(/\s+/g, ' ').trim()
+
+const readable_parts = node => {
+  if (node.nodeType === Node.TEXT_NODE)
+    return node.textContent.replace(/\s+/g, ' ')
+  if (node.nodeType !== Node.ELEMENT_NODE) return ''
+  const tag = node.tagName
+  const inner = () => [...node.childNodes].map(readable_parts).join('')
+  const level = HEADING.exec(tag)?.[1]
+  if (level) return `\n\n${'#'.repeat(Number(level))} ${inline(node)}\n\n`
+  if (tag === 'BR') return '\n'
+  if (tag === 'PRE') return `\n\n\`\`\`\n${node.textContent.trim()}\n\`\`\`\n\n`
+  if (tag === 'LI') return `\n- ${inline(node)}`
+  if (tag === 'UL' || tag === 'OL') return `\n${inner()}\n\n`
+  if (tag === 'TR') return `\n| ${[...node.children].map(inline).join(' | ')} |`
+  if (tag === 'TABLE') return `\n\n${inner()}\n\n`
+  if (tag === 'DT') return `\n${inline(node)}: `
+  if (tag === 'DD') return inline(node)
+  if (tag === 'CODE') return `\`${node.textContent.trim()}\``
+  if (BLOCKS.has(tag)) return `\n\n${inner()}\n\n`
+  return `${inner()} `
+}
+
+/** The page's words with their shape: headings, lists, tables and paragraphs, as markdown. */
+const readable_text = element =>
+  element
+    ? readable_parts(element)
+        .split('\n')
+        .map(line => line.replace(/ +/g, ' ').trim())
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+    : ''
+
 /** The page as a map: what it holds on screen, or its text when it holds no items. Drafts and form values never enter context. */
 export const page_context = (route, { on_screen = in_window } = {}) => {
   const page = document.querySelector('section[aria-label="Current page"]')
@@ -170,8 +223,7 @@ export const page_context = (route, { on_screen = in_window } = {}) => {
       'header, footer, nav, menu, aside, button, svg, form, input, textarea, select, [contenteditable], [hidden], [aria-hidden="true"], dialog:not([open]), script, style, .mermaid'
     )
     .forEach(element => element.remove())
-  copy?.querySelectorAll('*').forEach(element => element.append(' '))
-  const text = copy?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+  const text = readable_text(copy)
   const items = page ? page_items(page, on_screen) : []
   const types = page_types(items)
   const note = page_note(route, page)

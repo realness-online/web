@@ -4,6 +4,7 @@
   import WorkingBorder from '@/components/working-border.vue'
   import { message_html } from '@/utils/message-markdown'
   import { create_parts } from '@/utils/chat-parts'
+  import { paste_label } from '@/utils/chat-paste'
   import { matching_commands } from '@/utils/chat-commands'
   import { is_at_end, is_far_from_end } from '@/utils/chat-scroll'
   import { use_row_window } from '@/use/row-window'
@@ -66,7 +67,11 @@
       rows.push({
         index,
         message: messages[index],
-        html: html_of(index, messages[index].text)
+        html: html_of(index, messages[index].text),
+        pasted:
+          messages[index].sender === 'You'
+            ? paste_label(messages[index].text ?? '')
+            : null
       })
     return rows
   })
@@ -89,7 +94,16 @@
   const send = () => {
     at_end.value = true
     far.value = false
-    props.chat.send()
+    return props.chat.send()
+  }
+
+  /** Shift+Option+Return sends "continue" and keeps the draft. */
+  const send_continue = async event => {
+    event.preventDefault()
+    const kept = props.chat.draft.value
+    props.chat.draft.value = 'continue'
+    await send()
+    props.chat.draft.value = kept
   }
 
   const draw_parts = create_parts()
@@ -152,6 +166,16 @@
   }
 
   /** Every Thinking block opens and closes together. */
+  const start_command = () => {
+    props.chat.draft.value = '/'
+    input.value?.focus()
+  }
+
+  const choose = command => {
+    pick(command)
+    send()
+  }
+
   const thinking_open = ref(false)
   const hiding = computed(
     () =>
@@ -217,7 +241,9 @@
    * @param {FocusEvent} event
    */
   const on_leave = event => {
-    if (event.relatedTarget || !props.chat.draft.value.trim()) return
+    const draft = props.chat.draft.value.trim()
+    if (!matchMedia('(pointer: coarse)').matches) return
+    if (event.relatedTarget || !draft || draft.startsWith('/')) return
     recalled.value = null
     send()
   }
@@ -232,6 +258,7 @@
     if (event.key === 'ArrowUp') return recall(event, -1)
     if (event.key === 'ArrowDown') return recall(event, 1)
     if (event.key !== 'Enter') return
+    if (event.shiftKey && event.altKey) return send_continue(event)
     if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey)
       return (line_break = true)
     event.preventDefault()
@@ -254,7 +281,7 @@
     }"
     @scroll.passive="on_scroll">
     <li
-      v-for="{ index, message, html } in drawn"
+      v-for="{ index, message, html, pasted } in drawn"
       :key="index"
       :data-index="index"
       itemscope
@@ -263,12 +290,21 @@
       <details
         v-if="message.thinking !== undefined"
         data-thinking
+        :data-active="
+          chat.working.value && index === chat.messages.value.length - 1
+            ? ''
+            : undefined
+        "
         :open="thinking_open"
         @toggle="thinking_open = $event.target.open">
         <summary>Thinking</summary>
         <p>{{ message.thinking }}</p>
       </details>
-      <section itemprop="text" v-html="html" />
+      <details v-if="pasted" data-pasted>
+        <summary>{{ pasted }}</summary>
+        <section itemprop="text" v-html="html" />
+      </details>
+      <section v-else itemprop="text" v-html="html" />
       <as-ago
         v-if="message.at && index === chat.messages.value.length - 1"
         :at="message.at" />
@@ -302,24 +338,37 @@
     </nav>
     <menu v-if="suggestions.length" aria-label="Commands">
       <li v-for="command in suggestions" :key="command.name">
-        <button type="button" @mousedown.prevent @click="pick(command)">
+        <button type="button" @mousedown.prevent @click="choose(command)">
           <kbd>/{{ command.name }}</kbd> {{ command.description }}
         </button>
       </li>
     </menu>
-    <working-border :active="chat.working.value" />
-    <textarea
-      ref="input"
-      v-model="chat.draft.value"
-      name="message"
-      rows="1"
-      aria-label="Message"
-      enterkeyhint="send"
-      :disabled="chat.taken?.value || undefined"
-      required
-      @keydown="on_key"
-      @beforeinput="on_input"
-      @focusout="on_leave" />
+    <header v-if="$slots.place" aria-label="Where">
+      <slot name="place" />
+    </header>
+    <div data-input>
+      <working-border :active="chat.working.value" />
+      <button
+        v-if="!chat.draft.value"
+        type="button"
+        data-slash
+        aria-label="Start a command"
+        @mousedown.prevent
+        @click="start_command">
+        /
+      </button>
+      <textarea
+        ref="input"
+        v-model="chat.draft.value"
+        name="message"
+        rows="1"
+        aria-label="Message"
+        enterkeyhint="send"
+        required
+        @keydown="on_key"
+        @beforeinput="on_input"
+        @focusout="on_leave" />
+    </div>
   </form>
 </template>
 
@@ -461,11 +510,9 @@
     max-width: none;
     padding: base-line;
     position: relative;
-    & > div.working-border {
+    & > div > div.working-border {
       position: absolute;
-      inset: base-line auto base-line base-line;
-      inline-size: 'calc(100% - %s)' % (base-line * 2);
-      max-inline-size: page-width;
+      inset: 0;
       border-radius: base-line;
       padding: 2px;
       & > div {
@@ -541,12 +588,73 @@
         fill: currentColor;
       }
     }
-    & > textarea {
+    & > header[aria-label='Where'] {
+      display: flex;
+      align-items: baseline;
+      gap: base-line;
+      box-sizing: border-box;
+      max-width: page-width;
+      margin: 0 0 (base-line / 4);
+      padding-inline: base-line;
+      font-size: 0.85em;
+      line-height: base-line;
+      color: var(--muted-text);
+      & > p {
+        margin: 0;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+      }
+      & > p[role='status'] {
+        font-size: 0.9em;
+        color: var(--accent);
+        transition: opacity duration-reveal ease-reveal;
+        &[data-hushed] {
+          opacity: 0;
+        }
+      }
+    }
+    & > header > p[data-place] {
+      margin-inline-start: auto;
+      text-align: end;
+      & > [data-level='warning'] {
+        color: var(--warning);
+      }
+      & > [data-level='success'] {
+        color: var(--accent);
+      }
+    }
+    & > div[data-input] {
+      position: relative;
+      max-width: page-width;
+    }
+    & > div > button[data-slash] {
+      position: absolute;
+      z-index: 1;
+      inset-block: 0;
+      inset-inline-start: base-line * 0.25;
+      margin-block: auto;
+      inline-size: base-line * 1.5;
+      block-size: base-line * 1.5;
+      padding: 0;
+      border: round(base-line * 0.1, 2) solid var(--emphasis);
+      border-radius: 50%;
+      font-size: 1.25rem;
+      line-height: 1;
+      color: var(--muted-text);
+      background: none;
+      &:hover,
+      &:focus-visible {
+        color: var(--accent);
+      }
+    }
+    & > div > textarea {
+      display: block;
       box-sizing: border-box;
       inline-size: 100%;
       max-width: page-width;
       line-height: base-line;
       padding: (base-line / 2) base-line;
+      padding-inline-start: base-line * 2;
       border: round(base-line * 0.1, 2) solid var(--emphasis);
       border-radius: base-line;
       color: var(--text);
@@ -592,6 +700,30 @@
     }
     & > summary {
       cursor: pointer;
+      list-style: none;
+      &::-webkit-details-marker {
+        display: none;
+      }
+      &::before {
+        content: '';
+        display: inline-block;
+        inline-size: 0.45em;
+        block-size: 0.55em;
+        vertical-align: 0.05em;
+        background: currentColor;
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
+        margin-inline-end: 0.4em;
+        transition: rotate duration-reveal ease-reveal;
+      }
+    }
+    &[open] > summary::before {
+      rotate: 90deg;
+    }
+    &[data-active] > summary::before {
+      animation: chat-thinking 1.2s ease-in-out infinite;
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
     }
     & > p {
       margin: (base-line / 2) 0 0;
@@ -601,6 +733,12 @@
 </style>
 
 <style>
+  @keyframes chat-thinking {
+    50% {
+      opacity: 0.3;
+      translate: 0.15em 0;
+    }
+  }
   @keyframes chat-edge-travel {
     from {
       offset-distance: 0%;

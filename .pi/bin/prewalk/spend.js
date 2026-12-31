@@ -7,7 +7,7 @@
  *     node .pi/bin/prewalk/spend.js --file vault/Sessions/<session>.html
  *
  * A session page holds one item per turn: model, tokens, cache read, cache
- * write, and cost. Prewalk's log holds when each node entered and left `active`,
+ * write, and cost, and prewalk's entries for when each node entered and left `active`,
  * so each turn is charged to the node that was active when it ran. This is the
  * measurement b1 asks for.
  */
@@ -20,12 +20,10 @@ import {
 import { gunzipSync as gunzip_sync } from 'node:zlib'
 import { join, resolve } from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
-import { product_import } from '../lib/product.js'
+import { page_entries } from '../lib/prewalk-entries.js'
 
-const { read_items } = await product_import('items')
 const root = resolve(file_url_to_path(new URL('../../..', import.meta.url)))
 const SESSIONS = join(root, 'vault/Sessions')
-const LOG = join(root, 'orgs/+realness/Projects/project-performance/escalations.html')
 const DAYS = 7
 const MS_PER_DAY = 86_400_000
 /** Models that are the cheap tier, matched on the model id. */
@@ -101,14 +99,12 @@ export const tier_of = model => (CHEAP.test(model) ? 'cheap' : 'frontier')
 
 /**
  * Prewalk's starts and outcomes, oldest first.
- * @param {string} html
+ * @param {import('../lib/prewalk-entries.js').Entry[]} entries
  * @returns {{ kind: string, plan: string, node: string, at: string, model: string, status: string, spec: string, escalated: string }[]}
  */
-export const events_from = html =>
-  [
-    ...read_items(html, 'prewalk/start').map(fields => ({ ...fields, kind: 'start' })),
-    ...read_items(html, 'prewalk/outcome').map(fields => ({ ...fields, kind: 'outcome' }))
-  ]
+export const events_from = entries =>
+  entries
+    .filter(fields => fields.kind === 'start' || fields.kind === 'outcome')
     .map(fields => ({
       kind: fields.kind,
       plan: fields.plan ?? '',
@@ -336,7 +332,7 @@ if (process.argv[1] === file_url_to_path(import.meta.url)) {
       .replace(/\.html(\.gz)?$/, '')
     return turns_from(read_page(path)).map(turn => ({ ...turn, session }))
   })
-  const events = exists_sync(LOG) ? events_from(read_page(LOG)) : []
+  const events = events_from(paths.flatMap(page_entries))
   const charged = charge(rows, intervals_of(events))
   process.stdout.write(`Sessions since ${since}: ${paths.length}; turns: ${rows.length}\n\n`)
   process.stdout.write(`## Sessions\n\n${render(summarize(rows))}\n\n`)

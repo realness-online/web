@@ -77,7 +77,7 @@ test('adds an @ mention to the prompt', () => {
 })
 
 test('opens a file in a new tab', () => {
-  assert.equal(open_expr('/repo/a.js'), `execute(['tabedit ' . fnameescape("/repo/a.js"), 'redraw!'])`)
+  assert.equal(open_expr('/repo/a.js'), `execute(['edit ' . fnameescape("/repo/a.js"), 'redraw!'])`)
 })
 
 test('keeps HEAD copies under artifacts/files-diff', () => {

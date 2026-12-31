@@ -20,7 +20,7 @@ test('colors only the gain above 1x', () => {
 })
 
 test('outlines unused headroom only where the allowance is known', () => {
-  assert.equal(svg.match(/fill="none" stroke="#a3a3a3" stroke-dasharray="2 2"/g)?.length, 3)
+  assert.equal(svg.match(/fill="none" stroke="#a3a3a3" stroke-dasharray="2 2"/g)?.length, 2)
 })
 
 test('writes the numbers inside the bars, small and white', () => {
@@ -31,4 +31,9 @@ test('writes the numbers inside the bars, small and white', () => {
 test('keys each part with one word and escapes the title', () => {
   for (const word of ['Claude', 'Harness', 'Unused', 'DeepSeek']) assert.match(svg, new RegExp(`>${word}<`))
   assert.match(svg, />Work &amp; cost</)
+})
+
+test('draws no box when almost all of the allowance was used', () => {
+  const full = gain_chart({ itemid: '/t', title: 't', rows: [{ label: 'a', times: 2, used: 0.99, cost: 1 }] })
+  assert.doesNotMatch(full, /height="-/)
 })

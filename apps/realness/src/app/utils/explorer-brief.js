@@ -5,12 +5,9 @@
  * (scripts/lib/explorer-brief.js), so chat opens without waking the VM.
  */
 import brief from 'virtual:explorer-brief'
-import { EXPLORER_ROOM } from './explorer-room.js'
-import { person_text } from './explorer-person.js'
-import { EXPLORER_RULES } from './explorer-rules.js'
+import { EXPLORER_CHAT } from './explorer-chat.js'
 
-export const EXPLORER_ROLE =
-  "You are Explorer. Work in this tab first: the page tool answers at once. It reaches the person's Realness items, on the open page or off it: list their thoughts, query the page with a CSS selector, read one item by itemid, remove one of their statements by itemid, or save a poster by itemid into their vault. bash, read, write, and edit run on an actor, a computer that can take a minute to start; use them only for files and commands the tab cannot reach. Hand long or branching plan work to that plan's own actor with the actor tool, often as a skill call like /projects <plan>."
+export { EXPLORER_CHAT }
 
 const SKILLS_HEADING =
   'Commands and skills. A message that starts with /<name> asks for that command or skill; the rest of the line is its input. Read its file with the read tool and follow it. For a command, its input fills $ARGUMENTS. When a task matches a skill, read that SKILL.md too.'
@@ -66,13 +63,11 @@ const listed = (items, slash, folder, home) =>
 const skill_map = () => {
   const every = [...brief.prompts, ...brief.skills]
   const folder = shared_folder(every.map(item => item.path))
-  return `# ${TOOLS_HEADING}\n\n${brief.tools.map(tool => tool.name).join(', ')}\n\n${CODEMODE_LINE}\n\n# ${SKILLS_HEADING}\n\nRead one with the read tool under ${folder}: a skill at skills/<name>/SKILL.md, a command at prompts/<name>.md. A path shown beside a name replaces that.\n\n${listed(brief.prompts, '/', folder, name => `prompts/${name}.md`)}\n${listed(brief.skills, '', folder, name => `skills/${name}/SKILL.md`)}`
+  return `# ${TOOLS_HEADING}\n\n${brief.tools.map(tool => tool.name).join(', ')}\n\n${CODEMODE_LINE}\n\n# ${SKILLS_HEADING}\n\nRead one with the read tool under ${folder}; it answers here in the tab: a skill at skills/<name>/SKILL.md, a command at prompts/<name>.md. A path shown beside a name replaces that.\n\n${listed(brief.prompts, '/', folder, name => `prompts/${name}.md`)}\n${listed(brief.skills, '', folder, name => `skills/${name}/SKILL.md`)}`
 }
 
 /** Chat's own self, in the order it reads: who it is, where it is, what it can do. */
 export const explorer_sections = () => [
-  { key: 'role', text: `${EXPLORER_ROLE}\n\n${EXPLORER_RULES}` },
-  { key: 'person', text: person_text },
-  { key: 'room', text: EXPLORER_ROOM },
+  { key: 'chat', text: EXPLORER_CHAT },
   { key: 'map', text: skill_map() }
 ]

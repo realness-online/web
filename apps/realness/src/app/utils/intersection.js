@@ -107,7 +107,16 @@ export const axis_visibility = (visible_span, element_span, root_span) => {
 export const measure_visibility = element => {
   if (!element?.getBoundingClientRect)
     return { intersecting: false, in_view: false, full: false }
-  const element_rect = element.getBoundingClientRect()
+  return measure_rect(element.getBoundingClientRect())
+}
+
+/**
+ * Visibility from a rect already measured, as an IntersectionObserver entry
+ * carries, so no layout is forced.
+ * @param {DOMRectReadOnly} element_rect
+ * @returns {{ intersecting: boolean, in_view: boolean, full: boolean }}
+ */
+export const measure_rect = element_rect => {
   const root_rect = viewport_rect()
   const ratio = intersection_ratio(element_rect, root_rect)
   return {

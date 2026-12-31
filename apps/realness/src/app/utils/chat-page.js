@@ -229,11 +229,11 @@ const query_page = (selector, limit) => {
 }
 
 /**
- * Explorer's `page` tool: the same reads and saves, called in this tab.
+ * Chat's `items` tool: the same reads and saves, called in this tab.
  * @param {() => string} me
  */
 export const page_tool = me => ({
-  name: 'page',
+  name: 'items',
   description:
     "Reach the person's Realness items, on the page or off it. thoughts lists the signed-in person's own thoughts, newest first, each with its itemid, start time, statements, and poster itemids, read from the app's store whatever the page shows. query lists what matches a CSS selector, with each match's itemid, type, label, and the start of its text; no selector lists every item on the page. read returns one item as its microdata fields; for a thought, its posters and statements. save copies the item into the person's vault, each poster whole as SVG, and returns the vault paths; a poster saves by its itemid from any page, and folder names where in the vault the files go, as in Projects/<plan>, so a plan can show them beside it. remove deletes one of the person's own statements by its itemid, as read returns it; it acts at once, here in this tab. code lists the app's source files this page runs, as paths under apps/realness on the computer; selector keeps paths that contain it, as in vault or poster. Read one there to learn how the page works.",
   parameters: {

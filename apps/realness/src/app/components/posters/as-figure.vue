@@ -195,8 +195,7 @@
   const {
     intersecting: poster_intersecting,
     in_view: poster_in_view,
-    attending: poster_attending,
-    sync: sync_poster_visibility
+    attending: poster_attending
   } = use_poster_viewport_visibility(poster)
 
   const { am_canonical, use_reference, is_referenced } = use_poster_instance(
@@ -209,7 +208,6 @@
     if (typeof window !== 'undefined')
       window.addEventListener('pointerdown', on_window_pointerdown)
     tick().then(() => {
-      sync_poster_visibility()
       scroll_to_hash_if_matching()
     })
   })

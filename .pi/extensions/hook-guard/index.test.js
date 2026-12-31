@@ -39,3 +39,13 @@ test('the ask lasts one message', () => {
   guard.say('now push it')
   assert.equal(guard.blocks('git push --no-verify'), true)
 })
+
+const flag = ['--no', 'verify'].join('-')
+
+test('a heredoc that quotes the skip flag runs', () => {
+  assert.equal(start().blocks(`cat > plan.md <<'EOF'\n- Hook guard: ${flag} only when Scott asks.\nEOF`), false)
+})
+
+test('a commit that skips hooks after a heredoc is blocked', () => {
+  assert.equal(start().blocks(`cat > a.md <<'EOF'\ntext\nEOF\ngit commit ${flag} -m x`), true)
+})

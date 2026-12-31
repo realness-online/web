@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import AsConversation from '@/components/chat/as-conversation.vue'
 import { message_html } from '@/utils/message-markdown'
@@ -32,6 +32,20 @@ describe('thinking text', () => {
     )
     wrapper.unmount()
   })
+  it('marks the thinking block active only while its turn runs', async () => {
+    const working = ref(true)
+    const chat = fake_chat({
+      messages: ref([{ sender: 'Realness', text: '', thinking: 'hm' }]),
+      working
+    })
+    const wrapper = mount(AsConversation, { props: { chat } })
+    const block = () => wrapper.get('details[data-thinking]')
+    expect(block().attributes('data-active')).toBeDefined()
+    working.value = false
+    await wrapper.vm.$nextTick()
+    expect(block().attributes('data-active')).toBeUndefined()
+    wrapper.unmount()
+  })
   it('shows and hides every thinking block from one key command', async () => {
     const commands = new Map()
     const key_commands = {
@@ -57,6 +71,17 @@ describe('thinking text', () => {
     expect(details.attributes('open')).toBeUndefined()
     wrapper.unmount()
     expect(commands.has('view::Toggle_Thinking')).toBe(false)
+  })
+})
+
+describe('slash button', () => {
+  it('starts a command on an empty draft, then hides', async () => {
+    const chat = fake_chat()
+    const wrapper = mount(AsConversation, { props: { chat } })
+    await wrapper.get('button[data-slash]').trigger('click')
+    expect(chat.draft.value).toBe('/')
+    expect(wrapper.find('button[data-slash]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })
 
@@ -90,7 +115,7 @@ describe('thinking button', () => {
 })
 
 describe('conversation input', () => {
-  it('suggests commands for a slash, and a pick fills the input', async () => {
+  it('suggests commands for a slash, and a click sends the pick', async () => {
     const chat = fake_chat()
     const wrapper = mount(AsConversation, { props: { chat } })
     expect(wrapper.find('menu').exists()).toBe(false)
@@ -103,10 +128,23 @@ describe('conversation input', () => {
     ])
     await buttons[0].trigger('click')
     expect(chat.draft.value).toBe('/thinking ')
+    expect(chat.send).toHaveBeenCalledOnce()
     wrapper.unmount()
   })
 
+  it('keeps the draft on a computer when focus leaves', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const chat = fake_chat()
+    const wrapper = mount(AsConversation, { props: { chat } })
+    chat.draft.value = 'o'
+    await wrapper.get('textarea').trigger('focusout', { relatedTarget: null })
+    expect(chat.send).not.toHaveBeenCalled()
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
   it('sends when the phone keyboard closes, and keeps the draft when focus moves on', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const chat = fake_chat()
     const wrapper = mount(AsConversation, { props: { chat } })
     const field = wrapper.get('textarea')
@@ -116,10 +154,16 @@ describe('conversation input', () => {
     chat.draft.value = '  '
     await field.trigger('focusout', { relatedTarget: null })
     expect(chat.send).not.toHaveBeenCalled()
+    chat.draft.value = '/'
+    await field.trigger('focusout', { relatedTarget: null })
+    chat.draft.value = '/th'
+    await field.trigger('focusout', { relatedTarget: null })
+    expect(chat.send).not.toHaveBeenCalled()
     chat.draft.value = 'o'
     await field.trigger('focusout', { relatedTarget: null })
     expect(chat.send).toHaveBeenCalledOnce()
     wrapper.unmount()
+    vi.unstubAllGlobals()
   })
 
   it('sends from a phone return key and shows it as Send', async () => {
@@ -147,13 +191,9 @@ describe('conversation input', () => {
     wrapper.unmount()
   })
 
-  it('disables the input while another tab has the chat', async () => {
-    const taken = ref(true)
-    const chat = fake_chat({ taken, take_back: vi.fn() })
+  it('keeps the input open while another tab has the chat', async () => {
+    const chat = fake_chat({ taken: ref(true), take_back: vi.fn() })
     const wrapper = mount(AsConversation, { props: { chat } })
-    expect(wrapper.get('textarea').attributes('disabled')).toBeDefined()
-    taken.value = false
-    await wrapper.vm.$nextTick()
     expect(wrapper.get('textarea').attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })
@@ -257,6 +297,27 @@ describe('conversation input', () => {
     expect(send).not.toHaveBeenCalled()
     await box.trigger('keydown', { key: 'Enter' })
     expect(send).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('continue', () => {
+  it('sends "continue" on Shift+Option+Return and keeps the draft', async () => {
+    const draft = ref('half a thought')
+    const sent = []
+    const send = vi.fn(async () => {
+      sent.push(draft.value)
+      await Promise.resolve()
+      draft.value = ''
+    })
+    const wrapper = mount(AsConversation, {
+      props: { chat: fake_chat({ send, draft }) }
+    })
+    await wrapper
+      .find('textarea')
+      .trigger('keydown', { key: 'Enter', shiftKey: true, altKey: true })
+    await flushPromises()
+    expect(sent).toEqual(['continue'])
+    expect(draft.value).toBe('half a thought')
   })
 })
 

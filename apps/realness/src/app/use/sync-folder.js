@@ -19,7 +19,7 @@ import {
   load_directory_from_network
 } from '@/persistence/Directory'
 import {
-  build_download_svg,
+  build_vault_svg,
   revalidate_poster_files,
   wait_for_poster_export_ready
 } from '@/utils/export-poster'
@@ -66,7 +66,7 @@ const SYNC_FOLDER_MANIFEST_KEY = 'sync:folder-manifest'
  * build are rewritten instead of trusted. The version rides the content key
  * and the manifest, so stale output is never mistaken for current output.
  */
-const SYNC_FORMAT_VERSION = 2
+const SYNC_FORMAT_VERSION = 5
 const DRAIN_DEBOUNCE_MS = 400
 /** Newest-first history walk: this many thoughts per pass. */
 const HISTORY_BATCH_SIZE = 20
@@ -100,6 +100,37 @@ const folder_sync_progress = ref({
   label: '',
   detail: ''
 })
+
+/** @type {import('vue').Ref<HTMLElement | null>} */
+export const folder_sync_stage = ref(null)
+
+/** Thoughts that failed this session; only a sync the person starts retries them. */
+const failed_thoughts = new Set()
+
+export const clear_failed_thoughts = () => failed_thoughts.clear()
+
+/** @type {(() => void) | null} */
+let stage_unmount = null
+
+const poster_page_css = [
+  'html, body { margin: 0; height: 100%; }',
+  'body { display: grid; place-items: center; background: rgb(236, 235, 228); }',
+  '@media (prefers-color-scheme: dark) { body { background: rgb(44, 44, 38); } }',
+  'figure { margin: 0; display: contents; }',
+  'svg { display: block; width: 100vw; height: 100vh; }'
+].join('\n')
+
+/**
+ * One standalone page holding just the poster SVG, as vault data.
+ * @param {SVGSVGElement} svg
+ * @returns {string}
+ */
+export const poster_html = svg => {
+  const vault_svg = build_vault_svg(svg)
+  vault_svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  const markup = new XMLSerializer().serializeToString(vault_svg)
+  return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<style>${poster_page_css}</style>\n</head>\n<body>\n<figure>${markup}</figure>\n</body>\n</html>\n`
+}
 
 const clear_folder_sync_progress = () => {
   folder_sync_progress.value = {
@@ -176,11 +207,6 @@ const cancel_folder_sync = () => {
     active_run.on_cancel.clear()
   }
 }
-
-/** Thoughts that failed to fully write this session. The batch walker skips
- *  them so the history chain can finish; a user-triggered sync retries them. */
-const failed_thoughts = new Set()
-export const clear_failed_thoughts = () => failed_thoughts.clear()
 
 /**
  * Thought folders nest under a year, so every path here is `a/b`, not a name.
@@ -492,12 +518,13 @@ export const gather_thoughts = async me => {
  * Newest first. Each pass: refresh the 20 most recent if needed, then fill with
  * never-synced thoughts walking older (still newest-first among unsynced).
  * @param {Thought[]} thoughts
- * @param {Record<string, { path: string, key: string }>} manifest_thoughts
+ * @param {Record<string, { path: string, key: string, skipped?: string[] }>} manifest_thoughts
  * @returns {{ batch: Thought[], remaining_unsynced: number, library_total: number }}
  */
 const select_history_batch = (thoughts, manifest_thoughts) => {
   const sorted = [...thoughts].sort((a, b) => b.started_at - a.started_at)
   const needs_write = thought => {
+    if (failed_thoughts.has(String(thought.started_at))) return false
     const prior = manifest_thoughts[String(thought.started_at)]
     if (!prior) return true
     if (prior.path !== thought_folder_path(thought)) return true
@@ -509,7 +536,6 @@ const select_history_batch = (thoughts, manifest_thoughts) => {
   const seen = new Set()
 
   for (const thought of sorted.slice(0, HISTORY_BATCH_SIZE)) {
-    if (failed_thoughts.has(String(thought.started_at))) continue
     if (!needs_write(thought)) continue
     batch.push(thought)
     seen.add(thought.started_at)
@@ -518,17 +544,13 @@ const select_history_batch = (thoughts, manifest_thoughts) => {
   for (const thought of sorted) {
     if (batch.length >= HISTORY_BATCH_SIZE) break
     if (seen.has(thought.started_at)) continue
-    if (failed_thoughts.has(String(thought.started_at))) continue
     if (!needs_write(thought)) continue
     batch.push(thought)
     seen.add(thought.started_at)
   }
 
   const remaining_unsynced = sorted.filter(
-    thought =>
-      needs_write(thought) &&
-      !seen.has(thought.started_at) &&
-      !failed_thoughts.has(String(thought.started_at))
+    thought => needs_write(thought) && !seen.has(thought.started_at)
   ).length
 
   return { batch, remaining_unsynced, library_total: sorted.length }
@@ -562,12 +584,106 @@ const schedule_history_continuation = (remaining_unsynced, opts = {}) => {
 /**
  * @typedef {object} Thought_Sync_Session
  * @property {FileSystemDirectoryHandle} root
- * @property {Record<string, { path: string, key: string }>} manifest_thoughts
+ * @property {Record<string, { path: string, key: string, skipped?: string[] }>} manifest_thoughts
  * @property {Folder_Sync_Run} run
  * @property {Set<string>} prior_paths
  * @property {boolean} force_export
  * @property {import('vue').Component} [figure] - poster component; the caller supplies it
  */
+
+/**
+ * @param {FileSystemDirectoryHandle} thought_dir
+ * @param {Array<{ id: string }>} posters
+ */
+const remove_stale_posters = async (thought_dir, posters) => {
+  const poster_names = new Set(
+    posters.map(poster =>
+      poster_file_name(/** @type {Id} */ (poster.id), 'html')
+    )
+  )
+  const stale = []
+  for await (const name of thought_dir.keys())
+    if (/\.(svg|html)$/.test(name) && !poster_names.has(name)) stale.push(name)
+  await Promise.all(
+    stale.map(name =>
+      thought_dir
+        .removeEntry(name)
+        .catch(error =>
+          console.warn('[sync-folder] could not remove', name, error)
+        )
+    )
+  )
+}
+
+/**
+ * @param {Thought_Sync_Session} session
+ * @param {{ poster: any, poster_index: number, poster_total: number, thought_dir: FileSystemDirectoryHandle, container: HTMLElement, staged: boolean, skipped: string[] }} slot
+ */
+const sync_one_poster = async (session, slot) => {
+  const { run, force_export } = session
+  const {
+    poster,
+    poster_index,
+    poster_total,
+    thought_dir,
+    container,
+    staged,
+    skipped
+  } = slot
+  assert_run_active(run)
+  const itemid = /** @type {Id} */ (poster.id)
+  const filename = poster_file_name(itemid, 'html')
+  set_folder_sync_progress({
+    detail:
+      poster_total > 1
+        ? `Poster ${poster_index + 1} of ${poster_total}`
+        : 'Rendering poster'
+  })
+  let already_written = false
+  if (!force_export)
+    try {
+      await thought_dir.getFileHandle(filename)
+      already_written = true
+    } catch {}
+  if (already_written) return
+  await revalidate_poster_files(itemid)
+  const confirmed = await load(itemid)
+  if (!confirmed) {
+    console.warn('[sync-folder] poster unavailable; skipping', itemid)
+    set_folder_sync_progress({ detail: `Missing ${filename}` })
+    skipped.push(filename)
+    return
+  }
+  if (staged) stage_unmount?.()
+  const mounted = mount_poster(
+    itemid,
+    /** @type {import('vue').Component} */ (session.figure),
+    container,
+    run
+  )
+
+  try {
+    set_folder_sync_progress({ detail: `Waiting for ${filename}` })
+    const { svg, unmount } = await mounted
+    try {
+      assert_run_active(run)
+      await wait_for_poster_export_ready(svg, itemid)
+      assert_run_active(run)
+      set_folder_sync_progress({ detail: `Writing ${filename}` })
+      const blob = new Blob([poster_html(svg)], { type: 'text/html' })
+      await write_file(thought_dir, filename, blob)
+    } finally {
+      if (staged) stage_unmount = unmount
+      else unmount()
+    }
+  } catch (error) {
+    if (error instanceof Error && error.name === 'FolderSyncCancelled')
+      throw error
+    console.error('[sync-folder] skipped poster', itemid, error)
+    set_folder_sync_progress({ detail: `Skipped ${filename}` })
+    skipped.push(filename)
+  }
+}
 
 /**
  * @param {Thought_Sync_Session} session
@@ -576,7 +692,7 @@ const schedule_history_continuation = (remaining_unsynced, opts = {}) => {
  * @param {{ index: number, total: number }} progress
  */
 const sync_one_thought = async (session, thought, container, progress) => {
-  const { root, manifest_thoughts, run, prior_paths, force_export } = session
+  const { root, manifest_thoughts, run, prior_paths } = session
   assert_run_active(run)
   const key = thought_content_key(thought)
   const path = thought_folder_path(thought)
@@ -600,7 +716,9 @@ const sync_one_thought = async (session, thought, container, progress) => {
       await remove_path(root, prior.path)
     } catch {}
 
-  const posters = sync_svg.value ? thought.posters : []
+  const staged = container === folder_sync_stage.value
+  const all_posters = sync_svg.value ? thought.posters : []
+  const posters = staged ? all_posters.slice(0, 1) : all_posters
   if (!posters.length && !thought.statements.length) {
     if (prior?.path)
       try {
@@ -616,80 +734,36 @@ const sync_one_thought = async (session, thought, container, progress) => {
   const thought_dir = await directory_at(root, path, { create: true })
   assert_run_active(run)
 
-  if (thought.statements.length) {
-    const note_name = thought_file_name(thought)
-    set_folder_sync_progress({ detail: `Writing ${note_name}` })
-    const blob = new Blob([thought_markdown(thought)], {
-      type: 'text/markdown'
-    })
-    await write_file(thought_dir, note_name, blob)
-    try {
-      await thought_dir.removeEntry('notes.md')
-    } catch {}
-    assert_run_active(run)
-  }
+  const note_name = thought_file_name(thought)
+  set_folder_sync_progress({ detail: `Writing ${note_name}` })
+  const blob = new Blob([thought_markdown(thought)], {
+    type: 'text/markdown'
+  })
+  await write_file(thought_dir, note_name, blob)
+  try {
+    await thought_dir.removeEntry('notes.md')
+  } catch {}
+  assert_run_active(run)
 
   const poster_total = posters.length
-  let skipped = 0
-  for await (const [poster_index, poster] of posters.entries()) {
-    assert_run_active(run)
-    const itemid = /** @type {Id} */ (poster.id)
-    const filename = poster_file_name(itemid)
-    set_folder_sync_progress({
-      detail:
-        poster_total > 1
-          ? `Poster ${poster_index + 1} of ${poster_total}`
-          : 'Rendering poster'
-    })
-    let already_written = false
-    if (!force_export)
-      try {
-        await thought_dir.getFileHandle(filename)
-        already_written = true
-      } catch {}
-    if (already_written) continue
-    await revalidate_poster_files(itemid)
-    const confirmed = await load(itemid)
-    if (!confirmed) {
-      console.warn('[sync-folder] poster unavailable; skipping', itemid)
-      set_folder_sync_progress({ detail: `Missing ${filename}` })
-      skipped++
-      continue
-    }
-    const mounted = mount_poster(
-      itemid,
-      /** @type {import('vue').Component} */ (session.figure),
+  /** @type {string[]} */
+  const skipped = []
+  for await (const [poster_index, poster] of posters.entries())
+    await sync_one_poster(session, {
+      poster,
+      poster_index,
+      poster_total,
+      thought_dir,
       container,
-      run
-    )
+      staged,
+      skipped
+    })
 
-    try {
-      set_folder_sync_progress({ detail: `Waiting for ${filename}` })
-      const { svg, unmount } = await mounted
-      try {
-        assert_run_active(run)
-        await wait_for_poster_export_ready(svg, itemid)
-        assert_run_active(run)
-        set_folder_sync_progress({ detail: `Writing ${filename}` })
-        const download_svg = build_download_svg(svg)
-        const svg_string = new XMLSerializer().serializeToString(download_svg)
-        const blob = new Blob([svg_string], { type: 'image/svg+xml' })
-        await write_file(thought_dir, filename, blob)
-      } finally {
-        unmount()
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === 'FolderSyncCancelled')
-        throw error
-      console.error('[sync-folder] skipped poster', itemid, error)
-      set_folder_sync_progress({ detail: `Skipped ${filename}` })
-      skipped++
-    }
-  }
-
-  if (skipped === 0) manifest_thoughts[started_key] = { path, key }
-  else {
-    delete manifest_thoughts[started_key]
+  if (!skipped.length) {
+    if (sync_svg.value) await remove_stale_posters(thought_dir, posters)
+    manifest_thoughts[started_key] = { path, key }
+  } else {
+    manifest_thoughts[started_key] = { path, key, skipped }
     failed_thoughts.add(started_key)
   }
   run.writing_paths.delete(path)
@@ -697,7 +771,7 @@ const sync_one_thought = async (session, thought, container, progress) => {
 
 /**
  * @param {FileSystemDirectoryHandle} root
- * @param {{ path: string }} entry
+ * @param {{ path: string, skipped?: string[] }} entry
  * @param {Thought | undefined} thought
  * @returns {Promise<boolean>}
  */
@@ -706,8 +780,10 @@ const entry_on_disk = async (root, entry, thought) => {
     const dir = await directory_at(root, entry.path)
     if (!thought) return true
     const posters = sync_svg.value ? thought.posters : []
-    for await (const poster of posters)
-      await dir.getFileHandle(poster_file_name(/** @type {Id} */ (poster.id)))
+    for await (const poster of posters) {
+      const name = poster_file_name(/** @type {Id} */ (poster.id), 'html')
+      if (!entry.skipped?.includes(name)) await dir.getFileHandle(name)
+    }
     if (thought.statements.length)
       await dir.getFileHandle(thought_file_name(thought))
     return true
@@ -721,7 +797,7 @@ const entry_on_disk = async (root, entry, thought) => {
  * Heals a stale manifest after a switched folder, emptied folder, or a
  * previous run that failed part-way.
  * @param {FileSystemDirectoryHandle} root
- * @param {Record<string, { path: string, key: string }>} manifest_thoughts
+ * @param {Record<string, { path: string, key: string, skipped?: string[] }>} manifest_thoughts
  * @param {Thought[]} thoughts
  */
 const validate_manifest_on_disk = async (root, manifest_thoughts, thoughts) => {
@@ -735,7 +811,7 @@ const validate_manifest_on_disk = async (root, manifest_thoughts, thoughts) => {
 
 /**
  * @param {FileSystemDirectoryHandle} root
- * @param {Record<string, { path: string, key: string }>} manifest_thoughts
+ * @param {Record<string, { path: string, key: string, skipped?: string[] }>} manifest_thoughts
  * @param {Set<string>} keep
  */
 const remove_orphan_thoughts = async (root, manifest_thoughts, keep) => {
@@ -799,7 +875,10 @@ const run_folder_sync = async (opts = {}) => {
   })
   opts.set_working?.(true)
 
-  const containers = Array.from({ length: PARALLEL_EXPORTS }, poster_container)
+  const stage = folder_sync_stage.value
+  const containers = stage
+    ? [stage]
+    : Array.from({ length: PARALLEL_EXPORTS }, poster_container)
 
   const root = /** @type {FileSystemDirectoryHandle} */ (handle)
   const mutex = mutex_for('sync:folder')
@@ -807,12 +886,13 @@ const run_folder_sync = async (opts = {}) => {
   try {
     assert_run_active(run)
     const thoughts = await gather_thoughts(/** @type {Id} */ (me))
-    /** @type {{ version?: number, thoughts?: Record<string, { path: string, key: string }>, last_synced_at?: string }} */
+    /** @type {{ version?: number, thoughts?: Record<string, { path: string, key: string, skipped?: string[] }>, last_synced_at?: string }} */
     const manifest = (await get(SYNC_FOLDER_MANIFEST_KEY)) || { thoughts: {} }
     const manifest_version = manifest.version ?? 0
     const force_export = manifest_version !== SYNC_FORMAT_VERSION
     const manifest_thoughts = { ...manifest.thoughts }
-    await validate_manifest_on_disk(root, manifest_thoughts, thoughts)
+    if (!force_export)
+      await validate_manifest_on_disk(root, manifest_thoughts, thoughts)
     const prior_paths = new Set(
       Object.values(manifest_thoughts).map(entry => entry.path)
     )
@@ -838,7 +918,7 @@ const run_folder_sync = async (opts = {}) => {
       force_export,
       figure: opts.figure
     }
-    const pending_thoughts = batch.values()
+    const pending_thoughts = (stage ? batch.slice(0, 1) : batch).values()
     let completed = 0
     const worker = async container => {
       try {
@@ -885,7 +965,8 @@ const run_folder_sync = async (opts = {}) => {
     folder_sync_last_at.value = last_synced_at
     folder_sync_name.value = handle.name ?? folder_sync_name.value
 
-    if (remaining_unsynced > 0) {
+    if (stage) folder_sync_status.value = 'idle'
+    else if (remaining_unsynced > 0) {
       folder_sync_status.value = 'syncing'
       schedule_history_continuation(remaining_unsynced, opts)
     } else folder_sync_status.value = 'idle'
@@ -904,7 +985,7 @@ const run_folder_sync = async (opts = {}) => {
       error instanceof Error ? error.message : String(error)
     return false
   } finally {
-    for (const container of containers) container.remove()
+    if (!stage) for (const container of containers) container.remove()
     opts.set_working?.(false)
     if (!drain_timer) clear_folder_sync_progress()
     if (active_run === run) active_run = null
@@ -1054,17 +1135,14 @@ export const use = (
         return
       }
       await await_folder_sync_idle()
-      clear_failed_thoughts()
       void drain_folder_queue({ force: true, set_working, figure })
     }
   )
 
   const choose_folder = async () => {
     await choose_sync_folder()
-    if (sync_folder_pref.value) {
-      clear_failed_thoughts()
+    if (sync_folder_pref.value)
       await drain_folder_queue({ force: true, set_working, figure })
-    }
   }
 
   const sync_now = () => {

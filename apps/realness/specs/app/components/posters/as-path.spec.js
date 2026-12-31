@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils'
 import { vi } from 'vite-plus/test'
+import { nextTick } from 'vue'
 import as_path from '@/components/posters/as-path'
 
 const mock_path_element = {
@@ -35,6 +36,23 @@ describe('@/components/posters/as-path.vue', () => {
         }
       })
       expect(wrapper.element).toMatchSnapshot()
+    })
+
+    it('without measuring the path length', async () => {
+      const wrapper = shallowMount(as_path, {
+        props: {
+          itemprop: 'regular',
+          path: mock_path_element,
+          fill: '#ffffff',
+          stroke: '#000000',
+          id: 'test-path'
+        }
+      })
+      const measure = vi.fn(() => 0)
+      wrapper.element.getTotalLength = measure
+      await nextTick()
+      await nextTick()
+      expect(measure).not.toHaveBeenCalled()
     })
   })
 })

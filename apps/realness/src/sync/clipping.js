@@ -1,6 +1,6 @@
 /**
  * File one saved clipping by hand: read the waiting clippings in a vault,
- * suggest folders from the Jev sort report, and move a chosen note into
+ * suggest folders from each clipping's `suggested` front matter, and move a chosen note into
  * `Resources/<folder>/` with its tags and kind written.
  */
 import { gunzipSync as gunzip_sync } from 'node:zlib'
@@ -75,23 +75,11 @@ export const with_filing = (text, kind, tag) => {
   return `---\n${without_kind.join('\n')}\n---\n${body}`
 }
 
-/** Map a clipping's vault path to Jev's waiting suggestion. */
-export const parse_sort_page = html => {
-  const suggestions = new Map()
-  for (const block of html.match(/<article[\s\S]*?<\/article>/g) ?? []) {
-    const file = block.match(/itemprop="file">([^<]+)/)?.[1] ?? ''
-    const status = block.match(/itemprop="status">([^<]+)/)?.[1] ?? ''
-    if (!file || status !== 'ask') continue
-    suggestions.set(file, {
-      folder: block.match(/itemprop="folder">([^<]+)/)?.[1] ?? '',
-      confidence: Number(
-        block.match(/itemprop="confidence">([^<]+)/)?.[1] ?? 0
-      ),
-      kind: block.match(/itemprop="kind">([^<]+)/)?.[1] ?? ''
-    })
-  }
-  return suggestions
-}
+/** A clipping's own suggested folder and confidence, from its front matter. */
+export const suggestion_of = front => ({
+  folder: front_value(front, 'suggested'),
+  confidence: Number(front_value(front, 'confidence')) || 0
+})
 
 /** Short plain text for the review card. */
 export const clip_excerpt = text => {
@@ -151,10 +139,6 @@ const vault_key = (owner, path) => `people/${owner}/vault/${path}`
 
 /** Waiting clippings, best suggestion first, with the folders a person can pick. */
 export const waiting_clippings = async (storage, owner) => {
-  const page = await storage
-    .get(vault_key(owner, 'Projects/graph-memory/clippings-sort.html'))
-    .catch(() => null)
-  const suggestions = page ? parse_sort_page(text_of(page.body)) : new Map()
   const listed = await storage.list(`people/${owner}/vault/Clippings/`)
   const files = listed.files
     .filter(name => name.endsWith('.md'))
@@ -169,7 +153,7 @@ export const waiting_clippings = async (storage, owner) => {
         if (!found) return null
         const text = text_of(found.body)
         const { front } = split_note(text)
-        const suggestion = suggestions.get(path) ?? {}
+        const suggestion = suggestion_of(front)
         const folder = folders.includes(suggestion.folder)
           ? suggestion.folder
           : ''
@@ -191,7 +175,7 @@ export const waiting_clippings = async (storage, owner) => {
           file: path,
           folder,
           confidence: suggestion.confidence ?? 0,
-          kind: suggestion.kind || front_value(front, 'kind') || 'article'
+          kind: front_value(front, 'kind') || 'article'
         }
       })
     )

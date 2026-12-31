@@ -3,6 +3,7 @@ import { create_vm_env } from './vm-env.js'
 import { current_user } from './serverless.js'
 import { synced } from './storage-mode.js'
 import { create_vm_files } from './vm-files.js'
+import { with_vault } from './vault-files.js'
 import { read_history as read_log } from './durable-read.js'
 import { explorer_sections } from './explorer-brief.js'
 import { page_tool } from './chat-page.js'
@@ -319,7 +320,9 @@ const open_explorer = async (token, database, owner) => {
     registry.install(
       pi.defineExtension({
         name: 'explorer-self',
-        sections: sections.map(({ key, text }) => pi.section(key, () => text))
+        sections: sections.map(({ key, text }) =>
+          pi.section(key, typeof text === 'function' ? text : () => text)
+        )
       })
     )
     let files
@@ -330,11 +333,15 @@ const open_explorer = async (token, database, owner) => {
         registry,
         env: ({ cwd }) => {
           const shell = { ...remote, cwd: cwd ?? '/realness' }
-          files = vault_writes(create_vm_files(pi, shell), params =>
-            on_vault_write(params, {
-              owner: current_user.value?.phoneNumber ?? undefined,
-              store: synced
-            })
+          files = with_vault(
+            vault_writes(create_vm_files(pi, shell), params =>
+              on_vault_write(params, {
+                owner: current_user.value?.phoneNumber ?? undefined,
+                store: synced
+              })
+            ),
+            pi,
+            current_user.value?.phoneNumber
           )
           return { ...files, ...shell }
         }
@@ -678,11 +685,33 @@ const since_gap = (messages, now = Date.now()) => {
   return messages.slice(start)
 }
 
+/**
+ * A tab that only shows chat reads the log and follows the view; it takes
+ * the pen at its first turn or command.
+ * @param {string} user_id
+ */
+const read_only_history = async user_id => {
+  if (!user_id) throw new Error('Explorer needs a signed-in user')
+  const database = `${DB_NAME}-${encodeURIComponent(user_id)}`
+  const pi = await durable()
+  const storage = await pi.BrowserHtmlStorage.readOnly(
+    database,
+    database,
+    undefined
+  )
+  try {
+    return to_lines(since_gap(await read_log(storage, pi.BACKGROUND_CONTEXT)))
+  } finally {
+    await storage.close(pi.BACKGROUND_CONTEXT)
+  }
+}
+
 /** @param {{ token: () => Promise<string>, user_id: string }} person */
 export const history = person => owned(() => read_history(person))
 
 /** @param {{ token: () => Promise<string>, user_id: string }} person */
 const read_history = async ({ token, user_id }) => {
+  if (!open_now && !taken) return read_only_history(user_id)
   const session = await explorer(token, user_id)
   if (await start_fresh(session)) share()
   return to_lines(

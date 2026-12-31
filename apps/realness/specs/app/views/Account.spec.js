@@ -94,6 +94,7 @@ vi.mock('@/use/sync-folder', () => ({
   sync_folder_supported: () => mock_sync_supported(),
   detect_brave: mock_detect_brave,
   HISTORY_PAUSE_DETAIL: mock_history_pause,
+  folder_sync_stage: { value: null },
   use: () => folder_state
 }))
 

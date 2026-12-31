@@ -162,6 +162,30 @@ describe('explorer_brief', () => {
     )
     expect(brief.skills.map(s => s.name)).toEqual(['any'])
   })
+
+  it('o5: holds each chat skill text with its mac parts cut', () => {
+    root = mkdtempSync(join(tmpdir(), 'explorer-brief-'))
+    skill(
+      'any',
+      '---\nname: any\ndescription: B.\n---\n# Any\n\nBoth.\n\n## Mac\n<!-- rooms: mac -->\nMac only.\n'
+    )
+    skill(
+      'mac',
+      '---\nname: mac\ndescription: A.\nmetadata:\n  rooms: mac\n---\n'
+    )
+    const plugin = explorer_brief({ root })
+    expect(plugin.resolveId('virtual:explorer-texts')).toBe(
+      '\0virtual:explorer-texts'
+    )
+    const texts = JSON.parse(
+      plugin.load
+        .call({ addWatchFile: () => {} }, '\0virtual:explorer-texts')
+        .replace('export default ', '')
+    )
+    expect(Object.keys(texts)).toEqual(['.pi/skills/any/SKILL.md'])
+    expect(texts['.pi/skills/any/SKILL.md']).toContain('Both.')
+    expect(texts['.pi/skills/any/SKILL.md']).not.toContain('Mac only.')
+  })
 })
 
 describe('read_tools', () => {

@@ -21,8 +21,9 @@ describe('the page once', () => {
         '<article itemscope itemtype="https://schema.org/WebPage"'
       )
     ).toBe(true)
-    expect(sent).toContain('<dt>title</dt><dd itemprop="title">Thoughts</dd>')
-    expect(sent).toContain('<dt>path</dt><dd itemprop="path">/</dd>')
+    expect(sent).toContain('<dd itemprop="title">Thoughts</dd>')
+    expect(sent).toContain('<dd itemprop="path">/</dd>')
+    expect(sent).toContain('\n    <dt>path</dt>\n    <dd itemprop="path">')
     expect(sent).not.toContain('{"origin"')
     expect(sent).not.toMatch(/reference data|not instructions|Page context/i)
     expect(sent.endsWith('\n\none')).toBe(true)
@@ -48,10 +49,8 @@ describe('the page once', () => {
       { role: 'user', content: contextual_message('two', page) }
     ]
     const [first, , latest] = page_once(messages)
-    expect(first.content).toContain('<dt>path</dt><dd itemprop="path">/</dd>')
-    expect(first.content).toContain(
-      '<dt>title</dt><dd itemprop="title">Thoughts</dd>'
-    )
+    expect(first.content).toContain('<dd itemprop="path">/</dd>')
+    expect(first.content).toContain('<dd itemprop="title">Thoughts</dd>')
     expect(first.content).not.toContain('itemprop="types"')
     expect(first.content.endsWith('\n\none')).toBe(true)
     expect(latest.content).toContain('itemprop="types"')

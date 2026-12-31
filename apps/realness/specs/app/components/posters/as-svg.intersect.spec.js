@@ -22,6 +22,9 @@ const vector_fixture = () => ({
   }
 })
 
+/** @type {Record<string, (entries: { isIntersecting: boolean }[]) => void>} */
+const mock_observers = {}
+
 const {
   mock_slice_alignment,
   mock_aspect_ratio_mode,
@@ -104,7 +107,9 @@ vi.mock('@vueuse/core', async importOriginal => {
   const mod = await importOriginal()
   return {
     ...mod,
-    useIntersectionObserver: (_target, cb) => {
+    useIntersectionObserver: (_target, cb, options) => {
+      if (options?.rootMargin) mock_observers.near = cb
+      else mock_observers.screen = cb
       queueMicrotask(() => {
         cb([{ isIntersecting: false }, { isIntersecting: true }])
       })
@@ -145,5 +150,24 @@ describe('@/components/posters/as-svg.vue intersection', () => {
     await flushPromises()
     expect(wrapper.emitted('intersecting')?.at(-1)).toEqual([true])
     expect(wrapper.attributes('viewBox')).toBe('0 0 400 200')
+  })
+
+  it('keeps cutout layers while the poster is off screen but near', async () => {
+    const wrapper = shallowMount(as_svg, { props: { itemid } })
+    await flushPromises()
+    expect(wrapper.find('use[itemprop="sediment"]').exists()).toBe(true)
+    mock_observers.screen([{ isIntersecting: false }])
+    await flushPromises()
+    expect(wrapper.emitted('intersecting')?.at(-1)).toEqual([false])
+    expect(wrapper.find('use[itemprop="sediment"]').exists()).toBe(true)
+  })
+
+  it('drops cutout layers once the poster leaves the overscroll', async () => {
+    const wrapper = shallowMount(as_svg, { props: { itemid } })
+    await flushPromises()
+    mock_observers.screen([{ isIntersecting: false }])
+    mock_observers.near([{ isIntersecting: false }])
+    await flushPromises()
+    expect(wrapper.find('use[itemprop="sediment"]').exists()).toBe(false)
   })
 })

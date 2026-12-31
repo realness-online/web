@@ -263,6 +263,28 @@ describe('the browser VM environment', () => {
     vi.useRealTimers()
   })
 
+  it('wakes a sleeping halo, then runs the command', async () => {
+    let asleep = true
+    fetch.mockImplementation(async url => {
+      const path = new URL(url).pathname
+      if (path === '/v1/wake') {
+        asleep = false
+        return new Response('awake\n')
+      }
+      if (path === '/v1/startup')
+        return asleep ? reply([{ type: 'halo-sleeping' }]) : ready()
+      return reply([exit])
+    })
+    const result = await create_vm_env(user).exec('pwd', {}, context)
+    expect(result.ok).toBe(true)
+    expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      '/v1/startup',
+      '/v1/wake',
+      '/v1/startup',
+      `/v1/actors/${actor}/exec`
+    ])
+  })
+
   it('refuses an actor change before executing', async () => {
     expect(
       await create_vm_env(user, { actor: 'a-other' }).exec(

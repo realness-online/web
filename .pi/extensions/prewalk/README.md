@@ -34,7 +34,7 @@ all the same, so routing never waits on a line the agent forgot.
 Editing files on a bound plan with no active node gets one hidden reminder to mark the
 node `active`. Plan changes made through bash are read too. A node that leaves `active`
 without a passing spec raises a warning. Spec failures, model errors, and those
-warnings are logged as items in `orgs/+realness/Projects/project-performance/escalations.html`. Only the session that changed the plan logs it. Each node entering
+warnings are `prewalk` entries in the session itself, which its page in `vault/Sessions/` keeps; later sessions read the newest 300 pages for the bound plan. Only the session that changed the plan logs it. Each node entering
 `active` adds a start item with its model, so `npm run spend` can charge turns to that
 node. Each node leaving `active` adds one outcome item: status, models used, last spec
 result, and whether it escalated.

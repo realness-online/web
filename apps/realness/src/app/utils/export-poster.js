@@ -185,6 +185,103 @@ export const build_download_svg = svg_element => {
   return svg_clone
 }
 
+/**
+ * @param {SVGSVGElement} svg_element
+ * @returns {SVGSVGElement}
+ */
+export const build_vault_svg = svg_element => {
+  svg_element.getAnimations({ subtree: true }).forEach(a => a.finish())
+  bake_presentation(svg_element)
+  const figure = svg_element.closest('figure')
+  const hidden = figure?.querySelector('svg[data-poster-symbol-defs]')
+  if (hidden) bake_presentation(hidden)
+  const svg = build_download_svg(svg_element)
+  svg
+    .querySelectorAll(
+      'g[data-edges], animate, animateTransform, animateMotion, set'
+    )
+    .forEach(el => el.remove())
+  svg.querySelectorAll('symbol[itemid]').forEach(symbol => {
+    const layer = symbol.getAttribute('id')
+    if (!layer) return
+    const group = svg.ownerDocument.createElementNS(
+      'http://www.w3.org/2000/svg',
+      'g'
+    )
+    group.setAttribute('id', layer)
+    group.setAttribute('itemprop', layer)
+    group.setAttribute('itemscope', '')
+    const transform = viewbox_transform(
+      symbol.getAttribute('viewBox'),
+      svg.getAttribute('viewBox')
+    )
+    if (transform) group.setAttribute('transform', transform)
+    group.append(...symbol.childNodes)
+    symbol.replaceWith(group)
+  })
+  svg.querySelectorAll('use[itemprop]').forEach(use => {
+    use.removeAttribute('itemprop')
+  })
+  return svg
+}
+
+/**
+ * @param {string | null} from
+ * @param {string | null} to
+ * @returns {string | null}
+ */
+const viewbox_transform = (from, to) => {
+  if (!from || !to || from === to) return null
+  const [fx, fy, fw, fh] = from.split(/[\s,]+/).map(Number)
+  const [tx, ty, tw, th] = to.split(/[\s,]+/).map(Number)
+  const scale = Math.min(tw / fw, th / fh)
+  const dx = tx + (tw - fw * scale) / 2 - fx * scale
+  const dy = ty + (th - fh * scale) / 2 - fy * scale
+  return `translate(${dx} ${dy}) scale(${scale})`
+}
+
+const inherited_props = [
+  'fill',
+  'fill-opacity',
+  'fill-rule',
+  'stroke',
+  'stroke-width',
+  'stroke-opacity',
+  'stroke-dasharray',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'visibility'
+]
+
+/** @type {Record<string, string>} */
+const own_props = {
+  opacity: '1',
+  'mix-blend-mode': 'normal',
+  filter: 'none',
+  display: 'inline'
+}
+
+/**
+ * @param {Element} root
+ */
+const bake_presentation = root => {
+  const view = root.ownerDocument.defaultView
+  if (!view) return
+  root.querySelectorAll('*').forEach(el => {
+    const style = view.getComputedStyle(el)
+    const parent = el.parentElement && view.getComputedStyle(el.parentElement)
+    inherited_props.forEach(prop => {
+      const value = style.getPropertyValue(prop)
+      if (value && value !== parent?.getPropertyValue(prop))
+        el.setAttribute(prop, value)
+    })
+    Object.entries(own_props).forEach(([prop, initial]) => {
+      const value = style.getPropertyValue(prop)
+      if (value && value !== initial) el.setAttribute(prop, value)
+    })
+  })
+}
+
 const SYMBOL_WAIT_TIMEOUT_MS = 15000
 
 const cutout_layer_prefs = { boulders, rocks, gravel, sand, sediment }

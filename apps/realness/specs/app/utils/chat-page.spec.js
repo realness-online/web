@@ -223,6 +223,10 @@ describe('s2: remove', () => {
 })
 
 describe('page_tool', () => {
+  it('o6: is named items, so page means only what the person sees', () => {
+    expect(page_tool(() => '/+1').name).toBe('items')
+  })
+
   it('saves a poster from the page for Explorer', async () => {
     show_thought()
     const tool = page_tool(() => '/+1')

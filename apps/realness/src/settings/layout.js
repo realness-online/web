@@ -85,6 +85,7 @@ export const halo_files = [
   'lib/code-stamp.js',
   'lib/http.js',
   'lib/items.js',
+  'lib/microdata.js',
   'lib/plan-story.js',
   'lib/path-parts.js',
   'lib/units.js',

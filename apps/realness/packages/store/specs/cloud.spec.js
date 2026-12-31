@@ -213,6 +213,42 @@ describe('Cloud mixin', () => {
     )
   })
 
+  it('optimize archives one item at a time', async () => {
+    const store = make_store({
+      vocabulary: { ...VOCABULARY, sizes: { ...VOCABULARY.sizes, MID: 2 } }
+    })
+    const { Cloud, Storage, backend } = store
+    class Poster extends Cloud(Storage) {}
+    backend.directory
+      .mockResolvedValueOnce({
+        items: [
+          { name: '1000.html.gz' },
+          { name: '2000.html.gz' },
+          { name: '3000.html.gz' },
+          { name: '4000.html.gz' }
+        ],
+        prefixes: []
+      })
+      .mockResolvedValue({
+        items: [{ name: '3000.html.gz' }, { name: '4000.html.gz' }],
+        prefixes: []
+      })
+    const moving = new Set()
+    const items_at_once = []
+    backend.move.mockImplementation(async from => {
+      const item = from.match(/(\d+)[^/]*$/)[1]
+      moving.add(item)
+      items_at_once.push(moving.size)
+      await new Promise(resolve => setTimeout(resolve, 1))
+      moving.delete(item)
+      return true
+    })
+
+    await new Poster('/+1/posters').optimize()
+
+    expect(Math.max(...items_at_once)).toBe(1)
+  })
+
   it('optimize retries a failed batch once, then stops', async () => {
     const console_error = vi
       .spyOn(console, 'error')

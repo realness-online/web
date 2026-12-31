@@ -28,6 +28,7 @@
     geology_layers,
     has_drawable_layer
   } from '@/use/poster'
+  import { OVERSCROLL } from '@/use/row-window'
   import { use_deferred_unmount, duration_of } from '@/use/deferred-unmount'
   import {
     animate as animate_pref,
@@ -134,6 +135,8 @@
   const { query, show, tabindex, vector, intersecting, viewbox, working } =
     use_poster()
 
+  const near = ref(false)
+
   const poster_slice = computed(() => props.slice ?? false)
   const use_meet = ref(false)
 
@@ -150,17 +153,18 @@
   )
 
   const cutouts_mounted = computed(
-    () => (intersecting.value || props.pin) && cutouts_enabled.value
+    () => (near.value || props.pin) && cutouts_enabled.value
   )
 
   /**
    * The group has to outlive the mosaic switch, or turning cutouts off takes
    * the whole subtree away on the same frame and the layers inside never get
-   * to fade. Offscreen still unmounts immediately - nothing was visible.
+   * to fade. Layers stay while the poster is within the row window's
+   * overscroll, so a poster scrolled back into view keeps its layers.
    */
   const cutouts_held = computed(
     () =>
-      (intersecting.value || props.pin) &&
+      (near.value || props.pin) &&
       (cutouts_enabled.value || held_layers.value.length > 0)
   )
 
@@ -211,6 +215,7 @@
   mounted(async () => {
     document.addEventListener(POSTER_MEET_TOGGLE_ONLY, on_meet_toggle_only_doc)
     if (props.sync_poster) {
+      near.value = true
       intersecting.value = true
       emit('intersecting', true)
       vector.value = props.sync_poster
@@ -222,6 +227,13 @@
         emit('intersecting', isIntersecting)
         if (isIntersecting) show()
       })
+      use_intersect(
+        trigger,
+        entries => {
+          near.value = Boolean(entries.at(-1)?.isIntersecting)
+        },
+        { rootMargin: `${OVERSCROLL}px 0px` }
+      )
       if (props.as_avatar && !vector.value) await show()
       await tick()
       if (props.pin && !vector.value) await show()
@@ -231,6 +243,7 @@
 
   watch_effect(() => {
     if (!props.sync_poster) return
+    near.value = true
     intersecting.value = true
     emit('intersecting', true)
     vector.value = props.sync_poster

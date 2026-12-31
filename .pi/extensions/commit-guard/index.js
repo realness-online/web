@@ -44,6 +44,18 @@ export const jev_allows = async (registry, message, said) => {
   return result?.stopReason === 'stop' && result.answers.commit?.probability >= ASKS
 }
 
+const status =
+  /\b(nothing (is )?(committed|pushed)|not (yet )?(committed|pushed)|(is|are|stays?|left) uncommitted|uncommitted (changes|work|files)|(shall|should|can|may) i (commit|push|check)|want me to (commit|push|check)|(ready|ok|safe) to (commit|push)|commit (it|this|these|them|now|next)|i (can|could|will|would) (commit|push)|not (yet )?checked in)\b/i
+const task = '(ship|deploy|build|release)'
+const needs = '(needs?|only|requires?|refuses|miss|before|blocks?)'
+const task_needs = new RegExp(`\\b${task}\\w*\\b[^.]*\\b${needs}\\b|\\b${needs}\\b[^.]*\\b${task}`, 'i')
+
+export const TALK_NUDGE =
+  'Scott did not ask about commits. Rewrite your last reply without commit, push, or commit status lines. Keep everything else.'
+
+/** The line of a reply that raises commits, or null; a line that ties it to a ship or build is fine. @param {string} reply */
+export const commit_talk = reply => reply.split('\n').find(line => status.test(line) && !task_needs.test(line)) ?? null
+
 /** @param {any} message */
 const text_of = message =>
   typeof message?.content === 'string'
@@ -58,8 +70,24 @@ export default function (pi) {
   let granted = false
   /** @type {boolean | null} */
   let judged = null
+  let reply = ''
+  let nudged = false
   pi.on('message_end', event => {
-    if (event.message?.role === 'assistant') said = text_of(event.message).slice(-1500)
+    if (event.message?.role !== 'assistant') return
+    reply = text_of(event.message)
+    said = reply.slice(-1500)
+  })
+  pi.on('agent_before_settle', event => {
+    if (event.outcome !== 'completed' || nudged || recent.some(turn => asks.test(turn.message))) return undefined
+    if (!commit_talk(reply)) return undefined
+    nudged = true
+    return {
+      entries: [
+        ...event.entries,
+        { type: 'custom_message', customType: 'commit-guard', content: TALK_NUDGE, display: false }
+      ],
+      continue: true
+    }
   })
   pi.on('input', event => {
     if (event.source === 'extension') return
@@ -67,6 +95,7 @@ export default function (pi) {
     recent = [...recent, { message, said }].slice(-WINDOW)
     granted ||= allows_commit(message, said)
     judged = null
+    nudged = false
   })
   pi.on('tool_call', async (event, ctx) => {
     if (event.toolName !== 'bash' || granted) return undefined

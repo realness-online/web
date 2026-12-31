@@ -101,6 +101,16 @@ vi.mock('@/utils/audio-file', async importOriginal => {
   return { ...mod, decode_audio_files: mock_decode_audio }
 })
 
+const { mock_measure_visibility } = vi.hoisted(() => ({
+  mock_measure_visibility: vi.fn()
+}))
+
+vi.mock('@/utils/intersection', async importOriginal => {
+  const mod = await importOriginal()
+  mock_measure_visibility.mockImplementation(mod.measure_visibility)
+  return { ...mod, measure_visibility: mock_measure_visibility }
+})
+
 vi.mock('idb-keyval', () => ({
   get: vi.fn().mockResolvedValue(null),
   set: vi.fn().mockResolvedValue(undefined),
@@ -146,6 +156,7 @@ describe('@/component/posters/as-figure.vue', () => {
     mock_enable_geology.mockClear()
     mock_export_video.mockClear()
     mock_decode_audio.mockClear()
+    mock_measure_visibility.mockClear()
     mock_am_canonical.value = false
     mock_is_referenced.value = false
     mock_use_reference.value = false
@@ -164,6 +175,10 @@ describe('@/component/posters/as-figure.vue', () => {
     })
   })
   describe('Renders', () => {
+    it('without measuring its own layout on mount', async () => {
+      await flushPromises()
+      expect(mock_measure_visibility).not.toHaveBeenCalled()
+    })
     it('A poster', () => {
       expect(wrapper.element).toMatchSnapshot()
     })

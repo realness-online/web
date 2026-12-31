@@ -21,7 +21,7 @@ describe('page context', () => {
       path: '/docs#posters',
       title: 'Docs',
       person: null,
-      text: 'Docs Poster controls'
+      text: '# Docs\n\nPoster controls'
     })
   })
 
@@ -33,7 +33,7 @@ describe('page context', () => {
       path: '/',
       title: 'Thoughts',
       person: null,
-      text: 'Wednesday, October 21'
+      text: '#### Wednesday, October 21'
     })
   })
 
@@ -45,8 +45,16 @@ describe('page context', () => {
       path: '/vault',
       title: 'Plans',
       person: null,
-      text: 'Organizations Realness 20 open 1 done'
+      text: '- Organizations Realness 20 open 1 done'
     })
+  })
+
+  it('keeps headings, lists and tables readable', () => {
+    document.body.innerHTML =
+      '<section aria-label="Current page"><h2>Nodes</h2><table><tr><th>Id</th><th>Goal</th></tr><tr><td>a1</td><td>Chat knows the page</td></tr></table><ul><li>One</li><li>Two</li></ul></section>'
+    expect(page_context({ path: '/' }).text).toBe(
+      '## Nodes\n\n| Id | Goal |\n| a1 | Chat knows the page |\n\n- One\n- Two'
+    )
   })
 
   it('names the page by its article label, not its logo heading', () => {

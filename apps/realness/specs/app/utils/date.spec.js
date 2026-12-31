@@ -65,4 +65,13 @@ describe('as_ago', () => {
       'yesterday'
     ])
   })
+
+  it('as_time reuses one formatter per format', () => {
+    const made = vi.spyOn(Intl, 'DateTimeFormat')
+    const format = { hour: 'numeric' }
+    as_time(new Date('2024-01-01T14:30:00'), format)
+    as_time(new Date('2024-01-02T09:00:00'), format)
+    expect(made).toHaveBeenCalledTimes(1)
+    made.mockRestore()
+  })
 })

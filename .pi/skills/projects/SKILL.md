@@ -116,9 +116,13 @@ should not have to look it up.
 Inside a mermaid fence, ASCII only: `-` for dashes, `"` for quotes, `...` for an
 ellipsis, `-->` or `->` for an arrow. Prose keeps its wider characters.
 
+<!-- rooms: mac -->
+
 Before showing a DAG in chat, run `.pi/bin/plans/mermaid-fit.js <file>`. Pi's feed shows
 the raw fence when a diagram is wider than the pane. Show a short-label copy in
 chat until it passes; the project file keeps its labels.
+
+<!-- rooms: mac, chat -->
 
 The `classDef` lines are fixed: these four, plus `focus`, `next`, and `place` for graphics. `.pi/bin/lib/palette.js` derives them from the Realness palette. Do not invent fills.
 
@@ -195,6 +199,8 @@ Prose around a graphic:
 - Close the section on one line.
 
 ASCII only for a throwaway sketch that will never persist.
+
+<!-- rooms: mac -->
 
 `.pi/bin/plans/plan-shape.js` checks these rules and runs in `npm run check`.
 
@@ -352,22 +358,29 @@ is wrong, not the reader.
 Present the rendered DAG and order. Ask one question: is the shape right? Only
 topology counts - added, removed, or merged nodes, wrong dependencies, wrong
 order. Wait for the go before executing. Revise and re-present if wrong. Record
-the outcome as the Decisions line `- Gate 1: approved`, not a gate log. That
-line arms prewalk, which routes only the project this session is bound to and hands it
+the outcome as the Decisions line `- Gate 1: approved`, not a gate log.
+
+<!-- rooms: mac -->
+
+That line arms prewalk, which routes only the project this session is bound to and hands it
 to the cheap model once one of its nodes has finished with a passing spec.
 Until then the frontier model works the nodes, which sets the pattern. After
 that, active nodes run cheap, in this session and in later ones, because the
-passing spec is read back from `orgs/+realness/Projects/project-performance/escalations.html`. A session
+passing spec is read back from the session pages in `vault/Sessions/`. A session
 on the cheap model never switches back on its own. A failed spec, a cheap-model
 error, or a gate stops the work; Scott types `/prewalk next` for a fresh session
 on the right model, which reads the project and asks `remember` for the old
 session. Scott saying he is lost brings the frontier model back at once.
+
+<!-- rooms: mac, chat -->
 
 A gate node in the DAG opens only through the `approve_gate` tool, after Scott
 says yes, the same path as the dashboard's Approve button. It marks the gate
 done in the graph and the table and writes its Decisions line, and it refuses
 while work before the gate is open. The plan checker notes a done gate with
 no dated decision line; add one if you know when.
+
+<!-- rooms: mac -->
 
 A session binds by `/projects <name>`, an edit to the project, or a read of an
 approved project with an active node. Before the first node, check for the
@@ -457,16 +470,17 @@ Summarize what ran. Ask whether it meets the goal. Done is your call. Record
 
 ## Source
 
+<!-- rooms: mac -->
+
 - "Building an Advanced Agentic Harness" (data4sci, 2026-07-15), clipped to
   the vault at `Resources/Engineering/Tools/Building an Advanced Agentic Harness.md`.
 - "The Harness Is the Thing" - Realness's own planning article (source clipped to the vault).
 
 ## Project conventions
 
-- `plans/` is the project list; vault/Projects holds files (active), Areas holds parked.
+- vault/Projects holds files (active), Areas holds parked.
 - A project an org shares lives in `orgs/+name/Projects/`; the `vault` skill's Orgs section owns orgs. Label it by the org's short name, as in SMS.
 - Archive/Projects holds finished projects; move a project there after Gate 2. Add `archived: <date>` to its frontmatter, then run `/promote` on it.
-- A project folder with `scout.html`: read `apps/realness/docs/scouts.md` first.
 - Projects builds, Areas learns; one subject can be both. Todo's is ignored.
 - One project file per project, no companions; normally one work DAG per project.
 - A project stays one markdown file until it needs scripts to run.

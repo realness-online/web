@@ -177,7 +177,7 @@ const hidden = name => name.startsWith(INDEX)
 const UNGUARDED_TRIES = 3
 
 /** GCS takes about one write a second to one object; index pieces cool off longer. */
-const INDEX_COOL_MS = 1500
+const INDEX_COOL_MS = 1000
 
 /**
  * The hash index, kept as pages in the bucket. One change per piece runs at a

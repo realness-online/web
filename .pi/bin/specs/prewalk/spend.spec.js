@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { prewalk_entries } from '../../lib/prewalk-entries.js'
 import {
   charge,
   events_from,
@@ -83,10 +84,12 @@ test('sessions are summarized with the frontier share of cost', () => {
   assert.match(table, /Frontier share of cost: 50%\./)
 })
 
-const item = (type, fields) =>
-  `<article itemscope itemtype="/prewalk/${type}"><dl>${Object.entries(fields)
-    .map(([name, value]) => `<dt>${name}</dt><dd><span itemprop="${name}">${value}</span></dd>`)
-    .join('')}</dl></article>`
+const item = (kind, fields) =>
+  `<article itemscope itemtype="/sessions/custom" itemid="/sessions/s/${kind}"><span itemprop="customType">prewalk</span><div itemprop="data" itemscope>${Object.entries(
+    { kind, ...fields }
+  )
+    .map(([name, value]) => `<span itemprop="${name}">${value}</span>`)
+    .join('')}</div><span itemprop="timestamp">${fields.at}</span></article>`
 
 const start = (node, at, model = 'anthropic/opus') => item('start', { plan: 'plans/p.md', node, model, at })
 const outcome = (node, at, spec = 'passed') =>
@@ -99,7 +102,7 @@ test('prewalk starts and outcomes pair into node intervals', () => {
     outcome('a1', '2026-11-08T10:07:00.000Z'),
     outcome('b2', '2026-11-08T10:20:00.000Z')
   ].join('')
-  const events = events_from(html)
+  const events = events_from(prewalk_entries(html, 's'))
   assert.equal(events.length, 4)
   assert.deepEqual(
     events.map(event => event.kind),
@@ -139,7 +142,12 @@ test('a turn is charged to the node active when it ran', () => {
     }))
   ]
   const intervals = intervals_of(
-    events_from([start('a1', '2026-11-08T09:59:00.000Z'), outcome('a1', '2026-11-08T10:07:00.000Z')].join(''))
+    events_from(
+      prewalk_entries(
+        [start('a1', '2026-11-08T09:59:00.000Z'), outcome('a1', '2026-11-08T10:07:00.000Z')].join(''),
+        's'
+      )
+    )
   )
   const charged = charge(rows, intervals)
   assert.deepEqual(

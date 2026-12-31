@@ -89,7 +89,7 @@ nvim comes first; it is the editor the user runs most. `work/nvim` starts a
 server at `artifacts/nvim/server.sock` (from the harness root), the same one
 `/files` uses:
 
-`nvim --server artifacts/nvim/server.sock --remote-expr "execute(['tabedit +LINE /abs/path', 'redraw!'])"`
+`nvim --server artifacts/nvim/server.sock --remote-expr "execute(['edit +LINE /abs/path', 'redraw!'])"`
 
 No socket means nvim is closed; try Emacs next. With neither running, say so
 and stop. Never launch an editor, an app, or a server.

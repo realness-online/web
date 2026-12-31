@@ -91,7 +91,7 @@ export const gain_chart = ({ itemid, title, name = title, key = KEY, rows }) => 
       named.has(i) ? text(center, COST_TOP + spent - 5, 'middle', COLOR.text, `$${Math.round(row.cost)}`, INSIDE) : '',
       rect(x, Math.max(top, one_x), bar, floor - Math.max(top, one_x), `fill="${COLOR.alone}"`),
       top < one_x ? rect(x, top, bar, one_x - top, `fill="${i === last ? COLOR.latest : COLOR.gain}"`) : '',
-      open
+      open > 1
         ? rect(
             x + 0.5,
             top - open + 0.5,

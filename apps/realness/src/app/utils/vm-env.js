@@ -1,4 +1,4 @@
-import { gate_fetch, start_actor } from '@/utils/gate'
+import { gate_fetch, start_actor, wake_halo } from '@/utils/gate'
 import { records } from '@/utils/stream-records'
 
 const failure = (code, cause, spill_path = undefined) => ({
@@ -18,7 +18,7 @@ export const START_LIMIT_MS = 20_000
  * @param {Parameters<typeof start_actor>[0]} user
  * @param {NonNullable<Parameters<typeof start_actor>[1]>} options
  */
-const start_in_time = async (user, { signal, ...options }) => {
+const start_limited = async (user, { signal, ...options }) => {
   const limit = new AbortController()
   const timer = setTimeout(() => limit.abort(), START_LIMIT_MS)
   try {
@@ -33,6 +33,21 @@ const start_in_time = async (user, { signal, ...options }) => {
     })
   } finally {
     clearTimeout(timer)
+  }
+}
+
+/**
+ * Start the actor; a parked halo is woken first, as typing in the terminal does.
+ * @param {Parameters<typeof start_actor>[0]} user
+ * @param {NonNullable<Parameters<typeof start_actor>[1]>} options
+ */
+const start_in_time = async (user, options) => {
+  try {
+    return await start_limited(user, options)
+  } catch (cause) {
+    if (!cause.sleeping) throw cause
+    await wake_halo(user)
+    return start_limited(user, options)
   }
 }
 

@@ -18,7 +18,6 @@ import { turns_from } from './spend.js'
 
 const root = resolve(file_url_to_path(new URL('../../..', import.meta.url)))
 const SESSIONS = join(root, 'vault/Sessions')
-const LOG = join(root, 'orgs/+realness/Projects/project-performance/escalations.html')
 const PACIFIC = 8 * 3_600_000
 const RESET = 10 * 3_600_000
 const MS_PER_DAY = 86_400_000
@@ -58,21 +57,6 @@ export const week_of = local =>
   new Date(local.getTime() - ((local.getUTCDay() + 5) % 7) * MS_PER_DAY).toISOString().slice(0, 10)
 
 /**
- * When prewalk first took each session, from its log.
- * @param {string} log
- */
-export const starts_from = log => {
-  /** @type {Map<string, number>} */
-  const starts = new Map()
-  for (const [article] of log.matchAll(/<article[\s\S]*?<\/article>/g)) {
-    const session = article.match(/itemprop="session">([^<]+)</)?.[1]
-    const at = Date.parse(article.match(/datetime="([^"]+)"/)?.[1] ?? '')
-    if (session && at) starts.set(session, Math.min(at, starts.get(session) ?? at))
-  }
-  return starts
-}
-
-/**
  * When prewalk first marked a session page, or 0.
  * @param {string} html
  */
@@ -106,10 +90,9 @@ export const cap_of = highs => Object.values(highs).reduce((sum, high) => sum + 
 
 /**
  * @param {string} since
- * @param {{ sessions?: string, log?: string }} [from] where the sessions and the log are read
+ * @param {{ sessions?: string }} [from] where the session pages are read
  */
-export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
-  const starts = starts_from(read_file_sync(log, 'utf8'))
+export const taken = (since, { sessions = SESSIONS } = {}) => {
   /** @type {Record<string, { anthropic: number, prewalk: number, other: number, calls: number, codemode: number, gaps: number, turns: number, anthropic_write: number, cold_writes: number, switch_writes: number, upset: number, anthropic_read: number, anthropic_turns: number, prunes: number, cold_turns: number, saved_gap: number, saved_prewalk: number, saved_codemode: number, saved_cache: number, credits: number, deepseek_cost: number, highs: Record<string, number> }>} */
   const weeks = {}
   const all = readdir_sync(sessions)
@@ -128,7 +111,7 @@ export const taken = (since, { sessions = SESSIONS, log = LOG } = {}) => {
     const raw = read_file_sync(join(sessions, name))
     const html = (name.endsWith('.gz') ? gunzip_sync(raw) : raw).toString()
     const before = html.match(/itemprop="customType">session-gap<[\s\S]*?This session continues (\S+?),/)?.[1]
-    const took = marked_at(html) || starts.get(session) || Infinity
+    const took = marked_at(html) || Infinity
     const meters = meters_from(html)
     let gap = Boolean(before)
     /** @type {{ at: number, model: string } | null} */

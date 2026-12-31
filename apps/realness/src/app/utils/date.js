@@ -45,14 +45,26 @@ const is_same_day = (d1, d2) => {
     date1.getMonth() === date2.getMonth()
   )
 }
+
+/** @type {WeakMap<Intl.DateTimeFormatOptions, Intl.DateTimeFormat>} */
+const formatters = new WeakMap()
+
+/** @param {Intl.DateTimeFormatOptions} format */
+const formatter_for = format => {
+  let formatter = formatters.get(format)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', format)
+    formatters.set(format, formatter)
+  }
+  return formatter
+}
+
 /**
  * @param {string|Date} date
  * @param {Intl.DateTimeFormatOptions} [format]
  */
-export const as_time = (date, format = format_as_time) => {
-  const time = new Date(date)
-  return time.toLocaleString('en-US', format)
-}
+export const as_time = (date, format = format_as_time) =>
+  formatter_for(format).format(new Date(date))
 export const as_day = date => {
   let day
   if (Date.parse(date) < this_year)

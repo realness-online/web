@@ -2,12 +2,17 @@
 import { spawn } from 'node:child_process'
 import { readFileSync as read_file_sync, writeFileSync as write_file_sync } from 'node:fs'
 import { join } from 'node:path'
+import { existsSync as exists_sync } from 'node:fs'
+import { read_items } from 'realness/items'
 import { averages, base_prompt, here, make_out_dir, pi, pool, root, variants_from, write_variants } from './lib.js'
 
 const learnings = process.env.LEARNINGS === '1'
 const repeats = Number(process.env.REPEATS ?? 1)
 const set = process.env.PROMPTS ?? 'voice'
-const prompts = JSON.parse(read_file_sync(join(here, 'prompts', `${set}.json`), 'utf8'))
+const html = join(here, 'prompts', `${set}.html`)
+const prompts = exists_sync(html)
+  ? read_items(read_file_sync(html, 'utf8'), 'prompt').map(one => one.text)
+  : JSON.parse(read_file_sync(join(here, 'prompts', `${set}.json`), 'utf8'))
 const metrics = (
   process.env.METRICS ?? 'words,non_ascii,praise,preamble,headings,restate,camel,semis,comments,classes'
 ).split(',')
@@ -45,7 +50,9 @@ const score = answer => {
     acronyms: unexplained_acronyms(answer),
     hex: (code.match(/#[0-9a-f]{3,8}\b/gi) ?? []).length,
     prettier: /prettier/i.test(answer) ? 1 : 0,
-    vp: /\bvp fmt\b/.test(answer) ? 1 : 0
+    vp: /\bvp fmt\b/.test(answer) ? 1 : 0,
+    rebuild: /\b(rewrite|rebuild|rebuilt|scrap|from scratch|start over)\b/i.test(answer) ? 1 : 0,
+    bold: /\b(\d+x|order of magnitude|instead of|skip (it|them) entirely|no longer need)\b/i.test(answer) ? 1 : 0
   }
 }
 

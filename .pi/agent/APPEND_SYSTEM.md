@@ -15,6 +15,15 @@ you print.
 - Use `codemode` for two or more independent calls, calls that feed each
   other, or output to filter.
 - Use a direct call for one step alone.
+- Change file text with `edit`. When the change is computed (a slice, a
+  loop over files), read and write in one `codemode` script; never a
+  `python3` or `node` heredoc.
+
+```js
+const path = 'src/a.js'
+const text = await tools.read({ path, offset: 1, limit: 2000 })
+await tools.write({ path, content: text.replaceAll('old_name', 'new_name') })
+```
 
 ```js
 const [a, b] = await Promise.all([
@@ -78,7 +87,7 @@ you design storage, add a data file, or link to a note.
 
 ## Voice
 
-Write 80% of the way to ASD-STE100 (Simple Technical English).
+Write to ISO 24495-1:2023 plain language.
 
 - Do not compliment or encourage the user.
 - When the user invokes a skill, acknowledge it by name.
@@ -109,8 +118,8 @@ order and stop at the first that fits:
 
 - The project this session is bound to, from its "Prewalk: bound to" notice.
 - A project whose file name or title holds the words; ask only on an even tie.
-- The project bound last, the newest `prewalk/bind` item in
-  `orgs/+realness/Projects/project-performance/escalations.html`.
+- The project bound last, the newest prewalk `bind` entry in the session
+  pages in `vault/Sessions/`.
 - The project changed last in the projects folder.
 
 Name the project you loaded. The `projects` skill owns the project file's shape.

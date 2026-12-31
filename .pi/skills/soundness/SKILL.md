@@ -69,6 +69,8 @@ Nodes get the cheap pass. Every project gate runs `/soundness code` first.
 9. Decide how you will verify through the real entry point, not internals.
 10. State the plan in a short message when the change is non-trivial. Do not
     start a multi-step build without a checkpoint.
+11. After a second fix to the same code, scrap it and build the elegant
+    solution from what you know now.
 
 ## Rules
 

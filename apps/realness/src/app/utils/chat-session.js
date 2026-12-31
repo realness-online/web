@@ -85,39 +85,26 @@ const time_of = (message, at) =>
     : (message.timestamp ?? at)
 
 /**
- * One member's rows: each user and assistant message, and none of the tool calls.
+ * One member's rows: every message whole, tool calls and results included.
  * @param {Array<{ role: string, content: unknown, timestamp?: number | string }>} messages
  * @param {{ id: string, at: string, owner?: string }} details
  * @param {Function} to_line pi's `entryToHtmlLine`
  */
 export const chat_session_rows = (messages, { id, at, owner }, to_line) =>
   messages
-    .map((message, index) => ({ message, index }))
-    .filter(
-      ({ message }) => message.role === 'user' || message.role === 'assistant'
-    )
-    .map(({ message, index }) =>
+    .map((message, index) =>
       to_line(
         {
           type: 'message',
           id: `${id}-${index}`,
           timestamp: time_of(message, at),
-          message: { role: message.role, content: text_of(message.content) }
+          message: JSON.parse(JSON.stringify(message))
         },
         id,
         owner
       )
     )
     .join('\n')
-
-/** The part of a message a session keeps: its text. */
-const text_of = content =>
-  typeof content === 'string'
-    ? content
-    : (content ?? [])
-        .filter(part => part.type === 'text')
-        .map(part => part.text)
-        .join('\n')
 
 /** The whole session page: its header, then every turn so far, ending in a newline. */
 export const chat_session_text = (messages, details, to_line) =>

@@ -336,9 +336,26 @@ describe('@/components/chat/as-panel', () => {
     home_view.value = 'chat'
     const panel = open_panel({ actor: null })
     await flush_promises()
-    expect(
-      panel.get('footer[aria-label="Plan and session"] [data-plan]').text()
-    ).toBe('Pi footer in chat')
+    expect(panel.get('form[data-chat] p[data-place] [data-plan]').text()).toBe(
+      'Pi footer in chat'
+    )
+    section.remove()
+    mock_route.current = undefined
+  })
+
+  it('names the plan once a reloaded page finishes loading', async () => {
+    mock_route.current = { path: '/plan', hash: '' }
+    home_view.value = 'chat'
+    const panel = open_panel({ actor: null })
+    await flush_promises()
+    expect(panel.find('[data-plan]').exists()).toBe(false)
+    const section = document.createElement('section')
+    section.setAttribute('aria-label', 'Current page')
+    section.innerHTML = '<article aria-label="Late plan"></article>'
+    document.body.append(section)
+    await flush_promises()
+    expect(panel.get('[data-plan]').text()).toBe('Late plan')
+    panel.unmount()
     section.remove()
     mock_route.current = undefined
   })
@@ -361,8 +378,36 @@ describe('@/components/chat/as-panel', () => {
     await panel.get('textarea').setValue('Hi')
     await panel.get('form').trigger('submit')
     await flush_promises()
-    const box = panel.get('aside#chat-panel > aside')
-    expect(box.get('p[role="status"]').text()).toBe('Model connection failed')
+    expect(panel.get('form[data-chat] p[role="status"]').text()).toBe(
+      'Model connection failed'
+    )
+    await panel.get('textarea').setValue('again')
+    expect(
+      panel.get('form[data-chat] p[role="status"]').attributes('data-hushed')
+    ).toBeUndefined()
+  })
+
+  it('hides a confirmation once typing starts, and keeps it hidden', async () => {
+    home_view.value = 'chat'
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn(async () => {}) },
+      configurable: true
+    })
+    const panel = open_panel({ actor: null })
+    await flush_promises()
+    await panel.get('textarea').setValue('Hi')
+    await panel.get('form').trigger('submit')
+    await flush_promises()
+    await panel.get('textarea').setValue('/copy')
+    await panel.get('form').trigger('submit')
+    await flush_promises()
+    const status = () => panel.get('form[data-chat] p[role="status"]')
+    expect(status().text()).toBe('Copied')
+    expect(status().attributes('data-hushed')).toBeUndefined()
+    await panel.get('textarea').setValue('n')
+    expect(status().attributes('data-hushed')).toBeDefined()
+    await panel.get('textarea').setValue('')
+    expect(status().attributes('data-hushed')).toBeDefined()
   })
 
   it('a spent limit offers the credit packs in place of a pay link', async () => {
@@ -379,7 +424,7 @@ describe('@/components/chat/as-panel', () => {
     await panel.get('form').trigger('submit')
     await flush_promises()
     const box = panel.get('aside#chat-panel > aside')
-    expect(box.get('p[role="status"]').text()).toBe(
+    expect(panel.get('form[data-chat] p[role="status"]').text()).toBe(
       "Today's free model use is spent. It resets at midnight UTC."
     )
     expect(
@@ -423,9 +468,53 @@ describe('@/components/chat/as-panel', () => {
     await flush_promises()
     const box = panel.get('aside#chat-panel > aside[aria-label="Status"]')
     expect(box.get('section[data-taken] p').text()).toBe('Open in another tab')
-    expect(panel.get('textarea').attributes('disabled')).toBeDefined()
+    expect(panel.get('textarea').attributes('disabled')).toBeUndefined()
     await box.get('section[data-taken] button').trigger('click')
     expect(take_back).toHaveBeenCalledOnce()
+  })
+
+  it('queues what is sent while a reply is still coming', async () => {
+    home_view.value = 'chat'
+    let finish = () => {}
+    ask.mockClear()
+    ask.mockImplementationOnce(
+      () => new Promise(done => (finish = () => done({ text: 'One' })))
+    )
+    const panel = open_panel({ actor: null })
+    await flush_promises()
+    await panel.get('textarea').setValue('first')
+    await panel.get('form').trigger('submit')
+    await flush_promises()
+    await panel.get('textarea').setValue('second')
+    await panel.get('form').trigger('submit')
+    await flush_promises()
+    expect(panel.get('textarea').element.value).toBe('')
+    expect(panel.get('form[data-chat] p[role="status"]').text()).toBe(
+      'Queued for after this turn'
+    )
+    expect(ask).toHaveBeenCalledOnce()
+    finish()
+    await flush_promises()
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(ask.mock.calls[1][0].text).toContain('second')
+    panel.unmount()
+  })
+
+  it('takes the chat back when this tab sends', async () => {
+    home_view.value = 'chat'
+    watch_owner.mockImplementationOnce(watcher => {
+      watcher(true)
+      return () => {}
+    })
+    take_back.mockClear()
+    ask.mockClear()
+    const panel = open_panel({ actor: null })
+    await flush_promises()
+    await panel.get('textarea').setValue('still here')
+    await panel.get('form').trigger('submit')
+    await flush_promises()
+    expect(take_back).toHaveBeenCalledOnce()
+    expect(ask).toHaveBeenCalledOnce()
   })
 
   it('follows the visible viewport for a keyboard, not for browser chrome', async () => {

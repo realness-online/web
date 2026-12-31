@@ -19,7 +19,6 @@
   } from '@/utils/animation-config'
 
   const FPS_DIGITS = 3
-  const FULL = 100
   const MIN_DROP_SHARE = 0.1
   const TALL_FRAMES = 6
   const DEFAULT_TOP = 60
@@ -188,7 +187,7 @@
     const full = latest.fps >= top * FULL_SHARE
     const fps = full ? top : Math.min(top, latest.fps)
     const number = fps_number.value
-    write(number, String(Math.round((fps / top) * FULL)).padStart(FPS_DIGITS))
+    write(number, String(Math.round(fps)).padStart(FPS_DIGITS))
     const level = fps_level(fps)
     if (number.dataset.level !== level) number.dataset.level = level
     fill(fps_bar.value, fps / top)
@@ -237,7 +236,7 @@
 <template>
   <aside id="fps" :style="fps_style">
     <output data-fps @pointerenter="explain_rate"
-      ><span ref="fps_number" data-level="good"> 0</span>%</output
+      ><span ref="fps_number" data-level="good"> 0</span> fps</output
     >
     <span data-bar><span ref="fps_bar" data-fill></span></span>
     <div data-lights>

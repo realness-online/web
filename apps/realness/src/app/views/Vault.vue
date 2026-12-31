@@ -215,8 +215,13 @@
         grid-column: 2;
       }
 
-      > :is(pre, figure) {
+      > pre,
+      > figure {
         grid-column: 1 / -1;
+      }
+
+      > figure.plate {
+        grid-column: 2;
       }
 
       > table {

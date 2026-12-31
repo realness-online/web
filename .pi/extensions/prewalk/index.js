@@ -14,8 +14,9 @@
  * session's id for `remember`. A failed node stays on the frontier model across
  * sessions until it finishes. Scott saying he is lost or confused brings the
  * frontier model back at once, mid-node. Each node entering and leaving
- * `active` through this session's own change, and each escalation, is an item in
- * `orgs/+realness/Projects/project-performance/escalations.html`.
+ * `active` through this session's own change, and each escalation, is a
+ * `prewalk` entry in the session itself; later sessions read them from the
+ * session pages in `vault/Sessions/`.
  *
  * /prewalk              - status
  * /prewalk next         - fresh session on the model the plan needs
@@ -23,15 +24,18 @@
  * /prewalk off | on     - stop or resume routing this session
  */
 /** @typedef {import("@earendil-works/pi-coding-agent").ExtensionAPI} ExtensionAPI */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { bound_in_page, plan_entries } from '../../bin/lib/prewalk-entries.js'
 import { plans_path } from '../../bin/lib/harness-settings.js'
 import { approved, nodes_in } from '../../bin/lib/plan-gates.js'
 import { product_import } from '../../bin/lib/product.js'
 import { meter_of } from '../cap-meter/index.js'
 
-const { item_html, read_items } = await product_import('items')
 const root = resolve(import.meta.dirname, '../../..')
+
+/** How many of the newest session pages a bound plan's history is read from. */
+export const PAGES = 300
 
 /** Status key that names the bound plan, which the footer shows. */
 export const PLAN_KEY = 'plan'
@@ -322,17 +326,19 @@ const name_of = model => (model ? `${model.provider}/${model.id}` : '')
 
 /**
  * @param {ExtensionAPI} pi
- * @param {{ plans?: string, orgs?: string, log?: string }} [where]
+ * @param {{ plans?: string, orgs?: string, sessions?: string }} [where]
  */
 export default (
   pi,
-  {
-    plans = join(root, plans_path(root)),
-    orgs = join(root, 'orgs'),
-    log = join(root, 'orgs/+realness/Projects/project-performance/escalations.html')
-  } = {}
+  { plans = join(root, plans_path(root)), orgs = join(root, 'orgs'), sessions = join(root, 'vault/Sessions') } = {}
 ) => {
   const folders = () => plan_folders(plans, orgs)
+  /** The bound plan's name, as its `bind` entries name it. */
+  const plan_key = () => (plan ? plan_name(plan_path([...folders(), ...parked_folders(plans)], plan)) : '')
+  /** @type {import('../../bin/lib/prewalk-entries.js').Entry[]} */
+  let past = []
+  /** @type {Promise<void>} */
+  let history = Promise.resolve()
   let on = true
   let target = DEFAULT_TARGET
   /** @type {any} */
@@ -353,7 +359,7 @@ export default (
   /** @type {Map<string, Set<string>>} */
   const models = new Map()
   const verified = new Set()
-  /** Plans whose log holds a node spec that passed; the frontier keeps a plan's work until then. */
+  /** Plans whose sessions hold a node spec that passed; the frontier keeps a plan's work until then. */
   const proven = new Set()
   /** True while prewalk itself put this session on the cheap model. */
   let routed = false
@@ -385,20 +391,20 @@ export default (
    * @param {'bind' | 'start' | 'escalation' | 'outcome' | 'handoff'} kind
    * @param {Record<string, string>} fields
    */
-  const append = (ctx, kind, fields) => {
-    const at = new Date().toISOString()
-    pi.appendEntry('prewalk', { kind, ...fields, at })
-    if (process.env.PI_REPLAY) return
-    mkdirSync(dirname(log), { recursive: true })
-    appendFileSync(
-      log,
-      item_html(`prewalk/${kind}`, {
-        plan: relative(root, plan ?? ''),
-        session: session_of(ctx),
-        ...fields,
-        at
-      }).replace('itemscope', `itemscope itemid="/prewalk/${kind}s/${fields.node}/${at}"`)
-    )
+  const append = (ctx, kind, fields) =>
+    pi.appendEntry('prewalk', { kind, ...fields, plan: plan_key(), at: new Date().toISOString() })
+
+  /**
+   * Read the bound plan's entries from earlier sessions without blocking, then
+   * keep its open escalations on the frontier model.
+   */
+  const load_history = () => {
+    const key = plan_key()
+    history = plan_entries(sessions, key, PAGES).then(entries => {
+      if (key !== plan_key()) return
+      past = entries
+      for (const id of open_escalations().filter(id => state.active.includes(id))) escalated.add(id)
+    })
   }
 
   /**
@@ -406,45 +412,27 @@ export default (
    * @param {any} ctx
    */
   const frontier_of = ctx => {
-    if (frontier || !existsSync(log)) return frontier
-    const key = relative(root, plan ?? '')
-    const last = read_items(readFileSync(log, 'utf8'), 'prewalk/handoff')
-      .filter(item => item.plan === key)
-      .at(-1)
+    if (frontier) return frontier
+    const last = past.filter(item => item.kind === 'handoff').at(-1)
     if (!last?.frontier) return null
     const [provider, ...rest] = String(last.frontier).split('/')
     return ctx.modelRegistry.find(provider, rest.join('/')) ?? null
   }
 
-  /** Whether this plan's log already holds a passing spec, so a later session keeps its nodes cheap. */
+  /** Whether this plan's sessions already hold a passing spec, so a later session keeps its nodes cheap. */
   const proven_plan = () => {
-    const key = relative(root, plan ?? '')
+    const key = plan_key()
     if (proven.has(key)) return true
-    if (!existsSync(log)) return false
-    if (
-      !read_items(readFileSync(log, 'utf8'), 'prewalk/outcome').some(
-        item => item.plan === key && item.spec === 'passed'
-      )
-    )
-      return false
+    if (!past.some(item => item.kind === 'outcome' && item.spec === 'passed')) return false
     proven.add(key)
     return true
   }
 
-  /** Active nodes of the bound plan whose last log entry is a spec failure or model error. */
+  /** Active nodes of the bound plan whose last entry is a spec failure or model error. */
   const open_escalations = () => {
-    if (!existsSync(log)) return []
-    const html = readFileSync(log, 'utf8')
-    const key = relative(root, plan ?? '')
-    const items = [
-      ...read_items(html, 'prewalk/escalation').map(item => ({
-        ...item,
-        open: /^(spec failed|model error)/.test(item.reason)
-      })),
-      ...read_items(html, 'prewalk/outcome').map(item => ({ ...item, open: false }))
-    ]
-      .filter(item => item.plan === key)
-      .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+    const items = past
+      .filter(item => item.kind === 'escalation' || item.kind === 'outcome')
+      .map(item => ({ ...item, open: item.kind === 'escalation' && /^(spec failed|model error)/.test(item.reason) }))
     const open = new Set()
     for (const item of items) item.open ? open.add(item.node) : open.delete(item.node)
     return [...open]
@@ -477,7 +465,7 @@ export default (
         record(ctx, id, 'finished without a passing spec', name_of(ctx.model))
         ctx.ui.notify(`Prewalk: ${id} finished without a passing spec`, 'warning')
       }
-      if (verified.has(id)) proven.add(relative(root, plan ?? ''))
+      if (verified.has(id)) proven.add(plan_key())
       append(ctx, 'outcome', {
         node: id,
         status: blocked.includes(id) ? 'blocked' : 'done',
@@ -505,8 +493,9 @@ export default (
     plan = file
     ctx.ui.setStatus(PLAN_KEY, plan_name(plan_path([...folders(), ...parked_folders(plans)], file)))
     read_plan(ctx, own)
-    if (moved) for (const id of open_escalations().filter(id => state.active.includes(id))) escalated.add(id)
-    if (moved) append(ctx, 'bind', { node: plan_name(plan_path(folders(), file)) })
+    if (moved) past = []
+    if (moved) load_history()
+    if (moved) append(ctx, 'bind', { node: plan_key() })
     if (moved)
       ctx.ui.notify(
         `Prewalk: bound to ${plan_path(folders(), file)}${state.approved ? ' (Gate 1 approved)' : ', no Gate 1 line; a passing node approves it'}`,
@@ -520,6 +509,7 @@ export default (
       named = true
       bind(file, ctx)
     }
+    await history
     seeking = !file && /^<skill name="projects"/.test(event.prompt ?? '')
     const words = own_words(event.prompt)
     const earlier = said
@@ -623,6 +613,7 @@ export default (
   })
 
   pi.on('turn_end', async (event, ctx) => {
+    await history
     const current = name_of(ctx.model)
     for (const id of state.active) models.set(id, (models.get(id) ?? new Set()).add(current))
     if (on && routed && current === target && event.message?.stopReason === 'error') {
@@ -723,19 +714,19 @@ export default (
   })
 
   /**
-   * The plan a session last bound, read from the log.
-   * @param {string} session
+   * The plan a session last bound: this session's own entries, or an earlier session's page.
+   * @param {any} ctx
+   * @param {string} [earlier] the earlier session's id
    */
-  const bound_in = session => {
-    if (!session || !existsSync(log)) return null
-    const last = read_items(readFileSync(log, 'utf8'), 'prewalk/bind')
-      .filter(item => item.session === session)
-      .at(-1)
-    const file = last?.plan ? resolve(root, String(last.plan)) : null
-    return file && existsSync(file) ? file : null
+  const bound_in = async (ctx, earlier) => {
+    const own = (ctx.sessionManager.getEntries?.() ?? [])
+      .filter(entry => entry.type === 'custom' && entry.customType === 'prewalk' && entry.data?.kind === 'bind')
+      .at(-1)?.data?.node
+    const name = earlier ? await bound_in_page(sessions, earlier) : own
+    return name ? find_plan(name, [...folders(), ...parked_folders(plans)], true) : null
   }
 
-  pi.on('session_start', (event, ctx) => {
+  pi.on('session_start', async (event, ctx) => {
     told.clear()
     on = true
     routed = false
@@ -754,7 +745,9 @@ export default (
     const parent = ctx.sessionManager.getHeader?.()?.parentSession
     const continues = event?.reason === 'new' && Boolean(parent)
     const from = event?.previousSessionFile && (event.reason === 'fork' || continues)
-    const file = bound_in(from ? session_id_of(event.previousSessionFile) : session_of(ctx))
+    past = []
+    history = Promise.resolve()
+    const file = await bound_in(ctx, from ? session_id_of(event.previousSessionFile) : undefined)
     if (file) bind(file, ctx)
   })
 

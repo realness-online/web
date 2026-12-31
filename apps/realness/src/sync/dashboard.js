@@ -131,17 +131,7 @@ export const activity_from = (touches, plans, now) => {
   return activity
 }
 
-const entries_for = async ({ storage, owner, door }) => {
-  const entries = await door.entries()
-  const sort_page = await door.note('Projects/graph-memory/clippings-sort.html')
-  if (sort_page !== null)
-    entries.push({
-      path: 'Projects/graph-memory/clippings-sort.html',
-      text: sort_page,
-      changed: ''
-    })
-  return entries
-}
+const entries_for = ({ storage, owner, door }) => door.entries()
 
 /**
  * Org plans the person may open, from the same list the Work view reads.

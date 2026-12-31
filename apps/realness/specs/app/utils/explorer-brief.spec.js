@@ -2,34 +2,32 @@ import { readFileSync as read_file_sync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect } from 'vite-plus/test'
 import {
-  EXPLORER_ROLE,
+  EXPLORER_CHAT,
   commands,
   explorer_sections,
   skills
 } from '@/utils/explorer-brief'
-import { EXPLORER_RULES } from '@/utils/explorer-rules'
+import { unwrap } from '@/utils/unwrap'
 
 const harness = path => read_file_sync(resolve('../..', path), 'utf8')
 const brief = () =>
   explorer_sections()
-    .map(({ text }) => text)
+    .map(({ text }) => (typeof text === 'function' ? text() : text))
     .join('\n\n')
 
 describe('explorer-brief', () => {
-  it('d2: chat starts as named sections, role first', () => {
+  it('w1: chat loads one file, chat.md, then the skill map', () => {
     const sections = explorer_sections()
-    expect(sections.map(({ key }) => key)).toEqual([
-      'role',
-      'person',
-      'room',
-      'map'
-    ])
-    expect(sections[0].text.startsWith(EXPLORER_ROLE)).toBe(true)
-    expect(sections[0].text).toContain(EXPLORER_RULES)
-    expect(sections.find(({ key }) => key === 'person').text).toContain(
-      'Personal Context (Scott)'
+    expect(sections.map(({ key }) => key)).toEqual(['chat', 'map'])
+    expect(sections[0].text).toBe(
+      unwrap(read_file_sync(resolve('src/app/content/chat.md'), 'utf8'))
     )
-    expect(sections.filter(({ text }) => !text.trim())).toEqual([])
+  })
+
+  it("w1: no one's personal context reaches chat", () => {
+    expect(brief()).not.toContain('Personal Context')
+    expect(brief()).not.toContain(harness('AGENTS.md').trim().split('\n')[0])
+    expect(brief()).not.toMatch(/\bScott\b|\bhe asks\b/)
   })
 
   it('m3: chat is told to search past sessions before it answers', () => {
@@ -38,42 +36,34 @@ describe('explorer-brief', () => {
 
   it('k4: chat is told it reaches thoughts and posters off the page', () => {
     expect(brief()).toContain('on the open page or off it')
-    expect(brief()).toContain('thoughts lists their thoughts')
-    expect(brief()).toContain('When you hold an itemid, use it.')
     expect(brief()).not.toContain('anything on the open page')
   })
 
   it('s1: chat works in its tab first and reaches for the actor last', () => {
     const text = brief()
-    expect(text.indexOf('Work in this tab first')).toBeLessThan(
-      text.indexOf('bash')
-    )
+    expect(
+      text.indexOf('You can gain context via the `items` tool')
+    ).toBeLessThan(text.indexOf('bash'))
     expect(text).toContain('can take a minute to start')
-    expect(text).toContain('never search files for them')
-    expect(text).toContain('remove deletes one of their statements')
+    expect(text).toContain('live in this tab, and items reads them')
   })
 
   it('b3, r4: the room section says each message starts with the open page as microdata', () => {
-    const room = explorer_sections().find(({ key }) => key === 'room').text
+    const room = EXPLORER_CHAT
     expect(room).toContain('Each message starts with one HTML article')
     expect(room).toContain('Schema.org WebPage microdata')
     for (const part of ['person:', 'note:', 'names:'])
       expect(room).toContain(`- ${part}`)
-    expect(room).toContain('You work in two places.')
-    expect(room).toContain('Most work uses both')
     expect(room).toContain('Answer from that article first')
     expect(room).toContain('shows an image that sits in its own folder')
   })
 
-  it('p1: chat starts with its own role and rules', () => {
-    expect(brief()).toContain(EXPLORER_RULES)
+  it('p1: chat starts with its own file', () => {
+    expect(brief().startsWith(EXPLORER_CHAT)).toBe(true)
   })
 
   it('c3: chat carries its own rules, not the Mac harness rules', () => {
-    const own = explorer_sections()
-      .filter(({ key }) => key !== 'person')
-      .map(({ text }) => text)
-      .join('\n\n')
+    const own = brief()
     expect(own).not.toContain(harness('.pi/agent/APPEND_SYSTEM.md').trim())
     expect(own).not.toMatch(/work\/<project>|\bgit\b|Cursor/)
     expect(own).not.toMatch(/APPEND_SYSTEM/)
@@ -89,12 +79,18 @@ describe('explorer-brief', () => {
     expect(brief().match(/^# Skill: /gm)).toBeNull()
   })
 
+  it('o5: no skill text is pasted in; the projects skill is one listed line', () => {
+    expect(explorer_sections().map(({ key }) => key)).toEqual(['chat', 'map'])
+    expect(brief()).not.toContain('# The projects skill')
+    expect(brief()).toContain('it answers here in the tab')
+  })
+
   it('a0: chat knows every harness skill and where its SKILL.md is', () => {
     const names = skills.map(skill => skill.name)
     expect(names).toContain('projects')
     expect(names).toContain('soundness')
     expect(brief()).toContain(
-      'under /realness/.pi/: a skill at skills/<name>/SKILL.md'
+      'under /realness/.pi/; it answers here in the tab: a skill at skills/<name>/SKILL.md'
     )
     expect(brief()).toContain('- soundness: ')
     expect(skills.every(skill => skill.description)).toBe(true)

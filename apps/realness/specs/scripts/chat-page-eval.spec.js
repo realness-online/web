@@ -17,9 +17,7 @@ describe('c1: the page awareness eval', () => {
     const ask = async message => {
       asked.push(message)
       const page = pages.find(each =>
-        message.includes(
-          `<dt>title</dt><dd itemprop="title">${each.title}</dd>`
-        )
+        message.includes(`<dd itemprop="title">${each.title}</dd>`)
       )
       return `You are on ${page?.title}.`
     }

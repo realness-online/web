@@ -132,7 +132,14 @@ export const create_cloud = ({
             return results.every(success => success === true)
           }
 
-          const run_batch = () => Promise.all(to_archive.map(archive_item))
+          const run_batch = () =>
+            to_archive.reduce(
+              async (prior, timestamp) => [
+                ...(await prior),
+                await archive_item(timestamp)
+              ],
+              Promise.resolve(/** @type {boolean[]} */ ([]))
+            )
 
           let archive_results = await run_batch()
           let successfully_archived_count = archive_results.filter(

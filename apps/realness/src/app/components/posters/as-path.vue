@@ -4,8 +4,7 @@
     watchEffect as watch_effect,
     onMounted as mounted,
     computed,
-    inject,
-    nextTick as tick
+    inject
   } from 'vue'
   import { is_path } from '@/use/path'
   import { is_vector_id } from '@/use/poster'
@@ -73,7 +72,6 @@
   const d = ref(undefined)
   const stroke_opacity = ref('0.90')
   const stroke_width = ref('0.5')
-  const path_length = ref(0)
   const stroke_dasharray = {
     light: '8, 16',
     regular: '13, 21',
@@ -98,15 +96,12 @@
   use_smil_fade(fill_fade, () => fill_opacity.value)
   use_smil_fade(layer_fade, () => layer_opacity.value)
 
-  mounted(async () => {
+  mounted(() => {
     fill_color.value = props.fill
     stroke_color.value = props.stroke
     d.value = props.path.getAttribute('d')
     if (props.path.style.color) stroke_color.value = props.path.style.color
     if (props.path.style.fill) fill_color.value = props.path.style.fill
-    await tick()
-    if (path_element.value)
-      path_length.value = path_element.value.getTotalLength()
   })
   watch_effect(() => {
     d.value = props.path?.getAttribute('d')

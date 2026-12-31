@@ -51,6 +51,12 @@ declare module 'virtual:explorer-brief' {
   export default brief
 }
 
+/** o5: each chat skill and prompt's text, by harness path, its Mac parts cut. */
+declare module 'virtual:explorer-texts' {
+  const texts: Record<string, string>
+  export default texts
+}
+
 declare module 'virtual:pwa-register' {
   export interface RegisterSWOptions {
     immediate?: boolean

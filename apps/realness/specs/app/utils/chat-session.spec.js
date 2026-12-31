@@ -86,17 +86,33 @@ describe('a GUI chat session file', () => {
     expect(rows).toContain(`itemprop="timestamp">"${details.at}"<`)
   })
 
-  it('keeps tool calls out of the file', () => {
+  it('keeps tool calls and their results in the file', () => {
     const rows = chat_session_rows(
       [
-        { role: 'tool', content: 'ignored' },
-        { role: 'assistant', content: 'kept' }
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'toolCall',
+              id: 't1',
+              name: 'read',
+              arguments: { path: 'a.md' }
+            }
+          ]
+        },
+        {
+          role: 'toolResult',
+          toolCallId: 't1',
+          content: [{ type: 'text', text: 'body of a' }]
+        }
       ],
       details,
       to_line
     )
-    expect(rows).not.toContain('ignored')
-    expect(rows).toContain('kept')
+    expect(rows.split('\n')).toHaveLength(2)
+    expect(rows).toContain('a.md')
+    expect(rows).toContain('body of a')
+    expect(rows).toContain('toolResult')
   })
 
   it('ends the page with a newline, as pi reads a session member', () => {
@@ -108,7 +124,7 @@ describe('a GUI chat session file', () => {
     expect(text.endsWith('\n')).toBe(true)
   })
 
-  it('keeps a message written in parts as its text', () => {
+  it('keeps a message written in parts whole', () => {
     const rows = chat_session_rows(
       [
         {
@@ -123,7 +139,7 @@ describe('a GUI chat session file', () => {
       to_line
     )
     expect(rows).toContain('visible')
-    expect(rows).not.toContain('thinking')
+    expect(rows).toContain('hidden')
   })
 
   it('names the file by the chat id alone', () => {

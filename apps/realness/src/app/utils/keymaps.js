@@ -439,6 +439,7 @@ const preference_hint = {
   grid: 'Composition grid',
   info: 'FPS overlay',
   storytelling: 'View each poster in a fullscreen side scroll',
+  only_mine: 'Hide the phonebook',
   menu: 'Show app island',
   footer_visible: 'Page footer'
 }

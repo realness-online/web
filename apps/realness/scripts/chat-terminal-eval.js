@@ -7,12 +7,16 @@ import path from 'node:path'
 import { fileURLToPath as file_url_to_path } from 'node:url'
 import { item_html, read_items } from '../lib/items.js'
 import { contextual_message } from '../src/app/utils/chat-context.js'
-import { EXPLORER_ROOM } from '../src/app/utils/explorer-room.js'
-import { EXPLORER_RULES } from '../src/app/utils/explorer-rules.js'
+import { readFileSync as read_file_sync } from 'node:fs'
+import { unwrap } from '../src/app/utils/unwrap.js'
 import { pi, pooled } from './chat-parts-eval.js'
 import { artifacts_dir } from './lib/artifacts.js'
 import { is_entry } from './lib/entry.js'
 import { terminal_talk } from './lib/terminal-talk.js'
+
+const EXPLORER_CHAT = unwrap(
+  read_file_sync(new URL('../src/app/content/chat.md', import.meta.url), 'utf8')
+)
 
 const here = path.dirname(file_url_to_path(import.meta.url))
 const PRODUCER = 'openrouter/deepseek/deepseek-v4.1-flash-1017'
@@ -47,7 +51,7 @@ export const rooms = [
 ]
 
 /** Chat's own rules, as the browser sends them. */
-export const system = `${EXPLORER_ROOM}\n\n${EXPLORER_RULES}\n\nTools are off for this turn. Answer from the room line, as if the work were done.`
+export const system = `${EXPLORER_CHAT}\n\nTools are off for this turn. Answer from the room line, as if the work were done.`
 
 /** @param {string} message @param {string} prompt */
 const ask_producer = (message, prompt) =>

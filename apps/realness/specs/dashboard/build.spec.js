@@ -114,18 +114,13 @@ test('finished plans and waiting clippings show as work cards', () => {
     mkdirSync(join(root, 'vault/Archive/Projects'), { recursive: true })
     mkdirSync(join(root, 'vault/Clippings'), { recursive: true })
     mkdirSync(join(root, 'vault/Resources/AI'), { recursive: true })
-    mkdirSync(join(root, 'vault/Projects/graph-memory'), { recursive: true })
     writeFileSync(
       join(root, 'vault/Archive/Projects/a-plan.md'),
       '---\narchived: 2026-12-14\nitemid: "/+1/projects/1"\n---\n# A Plan\n'
     )
     writeFileSync(
       join(root, 'vault/Clippings/A Clip.md'),
-      '---\nitemid: "/+1/sources/1"\nsource: "https://example.com/a"\ntags:\n  - "clippings"\n---\n# A Clip\n'
-    )
-    writeFileSync(
-      join(root, 'vault/Projects/graph-memory/clippings-sort.html'),
-      '<article><span itemprop="name">A Clip</span><span itemprop="file">Clippings/A Clip.md</span><span itemprop="folder">Resources/AI</span><span itemprop="confidence">0.72</span><span itemprop="status">ask</span></article>'
+      '---\nitemid: "/+1/sources/1"\nsource: "https://example.com/a"\nsuggested: Resources/AI\nconfidence: 0.72\ntags:\n  - "clippings"\n---\n# A Clip\n'
     )
     assert.deepEqual(
       finished(root).map(plan => [plan.title, plan.archived, plan.itemid]),

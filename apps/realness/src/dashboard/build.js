@@ -9,7 +9,7 @@ import {
   readFileSync as read_file_sync
 } from 'node:fs'
 import { basename, join, relative } from 'node:path'
-import { parse_sort_page } from '../sync/clipping.js'
+import { split_note, suggestion_of } from '../sync/clipping.js'
 import {
   finished_plans as archived_plans,
   finished_plans_from,
@@ -114,12 +114,8 @@ export const finished = root =>
     }))
   )
 
-/** Clippings still waiting in Clippings/, with Jev's suggested folder when known. @param {{ path: string, text: string }[]} entries */
+/** Clippings still waiting in Clippings/, with each one's suggested folder when known. @param {{ path: string, text: string }[]} entries */
 export const waiting_from = entries => {
-  const sort_page = entries.find(
-    entry => entry.path === 'Projects/graph-memory/clippings-sort.html'
-  )
-  const suggestions = sort_page ? parse_sort_page(sort_page.text) : new Map()
   const known = ({ folder }) =>
     folder &&
     entries.some(
@@ -128,10 +124,10 @@ export const waiting_from = entries => {
   return kept_notes_from(entries)
     .filter(note => note.path.startsWith('Clippings/'))
     .map(note => {
-      const suggestion = suggestions.get(note.path) ?? {
-        folder: '',
-        confidence: 0
-      }
+      const suggestion = suggestion_of(
+        split_note(entries.find(entry => entry.path === note.path)?.text ?? '')
+          .front
+      )
       return {
         ...note,
         folder: known(suggestion) ? suggestion.folder : '',
@@ -143,9 +139,8 @@ export const waiting_from = entries => {
     )
 }
 
-/** Clippings still waiting in Clippings/, with Jev's suggested folder when known. @param {string} root */
+/** Clippings still waiting in Clippings/, with each one's suggested folder when known. @param {string} root */
 export const waiting_clippings = root => {
-  const page = join(root, 'vault/Projects/graph-memory/clippings-sort.html')
   const entries = [
     ...walk(join(root, 'vault/Resources')),
     ...walk(join(root, 'vault/Clippings'))
@@ -153,11 +148,6 @@ export const waiting_clippings = root => {
     path: relative(join(root, 'vault'), file).split('\\').join('/'),
     text: read_file_sync(file, 'utf8')
   }))
-  if (exists_sync(page))
-    entries.push({
-      path: 'Projects/graph-memory/clippings-sort.html',
-      text: read_file_sync(page, 'utf8')
-    })
   const dirs = [{ path: 'Resources', text: '' }]
   const scan = folder => {
     for (const entry of readdir_sync(join(root, 'vault', folder), {
