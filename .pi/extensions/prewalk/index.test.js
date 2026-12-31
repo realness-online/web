@@ -380,13 +380,7 @@ test("Jev reads only Scott's own words, with his last two messages for mood", as
 })
 
 test("the upset cutoff fits Scott's labeled messages", () => {
-  const labels = read_items(
-    readFileSync(
-      new URL('../../../orgs/+realness/Projects/project-performance/upset-labels.html', import.meta.url),
-      'utf8'
-    ),
-    'prewalk/upset-label'
-  )
+  const labels = read_items(readFileSync(new URL('upset-labels.html', import.meta.url), 'utf8'), 'prewalk/upset-label')
   assert.ok(labels.length >= 30)
   const wrong = labels.filter(label => (label.upset === 'true') !== Number(label.jev) >= UPSET)
   assert.ok(wrong.length <= labels.length / 10, `${wrong.length} of ${labels.length} wrong`)

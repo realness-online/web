@@ -139,7 +139,7 @@ const LOST = new RegExp(
   'i'
 )
 
-/** Jev's probability above which a message reads as Scott upset; fit to `upset-labels.html` beside the project-performance plan. */
+/** Jev's probability above which a message reads as Scott upset; fit to `upset-labels.html` beside this extension. */
 export const UPSET = 0.45
 
 export const UPSET_QUESTION = {
