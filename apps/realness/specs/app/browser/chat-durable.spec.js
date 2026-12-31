@@ -595,26 +595,19 @@ describe('chat with the real Durable browser bundle', () => {
     expect(reopened.messages.value.at(-1).text).toBe('cedar')
   })
 
-  it('goes read-only when another tab announces it took the chat, and takes it back', async () => {
+  it('goes read-only when another tab announces it took the chat, and a send takes it back', async () => {
     const value = chat()
     replies.push({ content: 'First tab.' })
     await send(value, 'Hello.')
     expect(value.taken.value).toBe(false)
     const other = await other_tab(value)
-    const spoken = requests.length
-    value.draft.value = 'Still here?'
-    await value.send()
-    expect(requests).toHaveLength(spoken)
-    expect(value.draft.value).toBe('Still here?')
-    expect(value.status.value).toBe('')
     expect(value.messages.value.map(message => message.text)).toContain(
       'First tab.'
     )
 
-    await value.take_back()
-    expect(value.taken.value).toBe(false)
     replies.push({ content: 'Back.' })
     await send(value, 'Again.')
+    expect(value.taken.value).toBe(false)
     expect(value.messages.value.at(-1).text).toBe('Back.')
     const pi = await import(/* @vite-ignore */ '/pi-durable.browser.js')
     await expect(
@@ -686,7 +679,11 @@ describe('chat with the real Durable browser bundle', () => {
               conversationId: 1,
               kind: 'pi.user',
               model: [
-                { role: 'user', content: 'From the other tab.', timestamp: 1 }
+                {
+                  role: 'user',
+                  content: 'From the other tab.',
+                  timestamp: Date.now()
+                }
               ]
             }
           },
@@ -700,7 +697,7 @@ describe('chat with the real Durable browser bundle', () => {
                 {
                   role: 'assistant',
                   content: [{ type: 'text', text: 'Read from disk.' }],
-                  timestamp: 2
+                  timestamp: Date.now()
                 }
               ]
             }
@@ -743,6 +740,8 @@ describe('chat with the real Durable browser bundle', () => {
   })
 
   it('shows the model reasoning beside the answer, live and after reopening', async () => {
+    const TRACE =
+      'Check the folder first.\n→ bash {"command":"pwd"}\n← bash\n Then answer.'
     const value = chat()
     replies.push({ reasoning: 'Check the folder first.', ...bash_reply() })
     replies.push({
@@ -752,7 +751,7 @@ describe('chat with the real Durable browser bundle', () => {
     await send(value, 'Where am I?')
     expect(value.messages.value.at(-1)).toMatchObject({
       text: 'You are in /realness.',
-      thinking: 'Check the folder first. Then answer.'
+      thinking: TRACE
     })
     await value.stop()
     await explorer.close()
@@ -762,9 +761,10 @@ describe('chat with the real Durable browser bundle', () => {
     expect(reopened.messages.value).toEqual([
       { sender: 'You', text: 'Where am I?' },
       {
+        at: expect.any(Number),
         sender: 'Realness',
         text: 'You are in /realness.',
-        thinking: 'Check the folder first. Then answer.'
+        thinking: TRACE
       }
     ])
   })

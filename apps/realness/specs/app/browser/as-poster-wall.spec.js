@@ -6,7 +6,10 @@ import '@/components/posters/as-figure.vue'
 import '@/components/posters/as-svg.vue'
 
 const author = '/+14151234356'
-const poster = n => ({ id: `${author}/posters/${1_700_000_000_000 + n}` })
+const HOUR = 3_600_000
+const poster = n => ({
+  id: `${author}/posters/${1_700_000_000_000 + n * HOUR + n}`
+})
 
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 const settle = async () => {
