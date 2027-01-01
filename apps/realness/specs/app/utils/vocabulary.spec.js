@@ -9,6 +9,9 @@ describe('@/utils/vocabulary', () => {
   describe('as_vocabulary_type', () => {
     it('reads the trailing segment of an absolute itemtype', () => {
       expect(as_vocabulary_type(`${VOCABULARY}/posters`)).toBe('posters')
+      expect(as_vocabulary_type('https://schema.org/VisualArtwork')).toBe(
+        'posters'
+      )
     })
 
     it('reads posters saved before the vocabulary went absolute', () => {

@@ -637,8 +637,8 @@
     <svg
       v-if="use_dom_reference"
       itemscope
-      itemprop="posters"
-      itemtype="https://realness.online/posters"
+      itemprop="hasPart"
+      itemtype="https://schema.org/VisualArtwork"
       :itemid="itemid"
       :viewBox="ref_dom_viewbox"
       :preserveAspectRatio="ref_dom_preserve_aspect_ratio"
@@ -841,7 +841,7 @@
 </template>
 
 <style lang="stylus">
-  figure:has([itemtype$='/posters']):not([itemtype]) {
+  figure:has([itemtype$='/VisualArtwork']):not([itemtype]) {
     position: relative;
     display: grid;
     overflow: hidden;
@@ -910,10 +910,10 @@
       }
     }
     @media (min-width: pad-begins) and (max-width: page-width-4k) {
-      &:has(svg[data-orientation='horizontal']):has(+ figure:has([itemtype$='/posters']):has(svg[data-orientation='horizontal'])) {
+      &:has(svg[data-orientation='horizontal']):has(+ figure:has([itemtype$='/VisualArtwork']):has(svg[data-orientation='horizontal'])) {
         grid-column-start: span 3;
       }
-      &:has(svg[data-orientation='horizontal']) + figure:has([itemtype$='/posters']):has(svg[data-orientation='horizontal']) {
+      &:has(svg[data-orientation='horizontal']) + figure:has([itemtype$='/VisualArtwork']):has(svg[data-orientation='horizontal']) {
         grid-column-start: span 3;
       }
     }
@@ -1138,7 +1138,7 @@
         border-radius: base-line;
         min-width: 0;
         max-width: page-width;
-        svg[itemtype$='/posters'] {
+        svg[itemtype$='/VisualArtwork'] {
           min-height: auto;
         }
         & > a,

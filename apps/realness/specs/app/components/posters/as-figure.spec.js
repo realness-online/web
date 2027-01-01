@@ -203,7 +203,7 @@ describe('@/component/posters/as-figure.vue', () => {
       const w = mount_ios()
       try {
         await flushPromises()
-        const svg = w.find('svg[itemtype$="/posters"]')
+        const svg = w.find('svg[itemtype$="/VisualArtwork"]')
         const label = w.find('label:has(input[data-haptic])')
         expect(svg.element.parentElement).toBe(w.element)
         expect(label.element.parentElement).toBe(w.element)
@@ -1101,7 +1101,7 @@ describe('@/component/posters/as-figure.vue', () => {
         document.body.appendChild(canonical)
 
         const ref_wrapper = await mount_reference()
-        const ref_svg = ref_wrapper.find('svg[itemtype$="/posters"]')
+        const ref_svg = ref_wrapper.find('svg[itemtype$="/VisualArtwork"]')
         expect(ref_svg.exists()).toBe(true)
         expect(ref_svg.attributes('viewBox')).toBe('0 0 40 20')
         expect(ref_svg.attributes('preserveAspectRatio')).toBe('xMidYMax slice')
@@ -1357,6 +1357,6 @@ describe('@/component/posters/as-figure event guards', () => {
     const wrapper = await mount_figure()
     wrapper.vm.on_haptic_pointer({ type: 'pointerdown' })
 
-    expect(wrapper.find('svg[itemtype$="/posters"]').exists()).toBe(true)
+    expect(wrapper.find('svg[itemtype$="/VisualArtwork"]').exists()).toBe(true)
   })
 })

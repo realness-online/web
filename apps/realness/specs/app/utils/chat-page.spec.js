@@ -64,7 +64,7 @@ const THOUGHT = '/+1/thoughts/1795991898382'
 const POSTER = '/+1/posters/1795991898382'
 
 const show_thought = () => {
-  document.body.innerHTML = `<section aria-label="Current page"><section itemscope itemtype="/thoughts" itemid="${THOUGHT}"><figure><svg itemscope itemtype="/posters" itemid="${POSTER}"></svg></figure><div itemscope itemid="/+1/statements/1795991898383"><p itemprop="statement">Cafe</p></div></section></section>`
+  document.body.innerHTML = `<section aria-label="Current page"><section itemscope itemtype="https://schema.org/CreativeWork" itemid="${THOUGHT}"><figure><svg itemscope itemtype="https://schema.org/VisualArtwork" itemid="${POSTER}"></svg></figure><div itemscope itemid="/+1/statements/1795991898383"><p itemprop="statement">Cafe</p></div></section></section>`
 }
 
 after_each(() => {
@@ -84,10 +84,13 @@ describe('chat page', () => {
     expect(answer.result.total).toBe(3)
     expect(answer.result.matches[0]).toEqual({
       id: THOUGHT,
-      type: '/thoughts',
+      type: 'https://schema.org/CreativeWork',
       text: 'Cafe'
     })
-    expect(answer.result.matches[1]).toEqual({ id: POSTER, type: '/posters' })
+    expect(answer.result.matches[1]).toEqual({
+      id: POSTER,
+      type: 'https://schema.org/VisualArtwork'
+    })
   })
 
   it('d10: query with no selector lists the page items and caps them', async () => {
@@ -157,7 +160,7 @@ describe('chat page', () => {
   })
 
   it('saves each poster whole, drawn off the page, under its own id', async () => {
-    document.body.innerHTML = `<section aria-label="Current page"><section itemscope itemtype="/thoughts" itemid="${THOUGHT}"><svg itemscope itemtype="/posters" itemid="${POSTER}"></svg><svg itemscope itemtype="/posters" itemid="/+1/posters/1795991898999"></svg></section></section>`
+    document.body.innerHTML = `<section aria-label="Current page"><section itemscope itemtype="https://schema.org/CreativeWork" itemid="${THOUGHT}"><svg itemscope itemtype="https://schema.org/VisualArtwork" itemid="${POSTER}"></svg><svg itemscope itemtype="https://schema.org/VisualArtwork" itemid="/+1/posters/1795991898999"></svg></section></section>`
     const sent = []
     const answer = JSON.parse(
       await answer_page_request(

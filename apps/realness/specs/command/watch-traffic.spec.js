@@ -47,6 +47,22 @@ it('days before the archive are unknown, not zero', () => {
   assert.ok(summary.daily.every(day => day.date >= '2026-10-14'))
 })
 
+it('daily traffic splits days at local midnight', () => {
+  const zone = process.env.TZ
+  process.env.TZ = 'America/Los_Angeles'
+  const evening = Date.parse('2027-01-01T04:00:00Z')
+  const rows = [
+    hit('2026-12-30T10:00:00Z', '9.9.9.9'),
+    hit('2026-12-31T06:00:00Z', '3.3.3.3'),
+    hit('2027-01-01T02:00:00Z', '1.1.1.1'),
+    hit('2026-12-31T09:00:00Z', '2.2.2.2')
+  ]
+  const { daily } = traffic_summary(rows, { now: evening })
+  if (zone === undefined) delete process.env.TZ
+  else process.env.TZ = zone
+  assert.deepEqual(daily.at(-1), { date: '2026-12-31', people: 2 })
+})
+
 it('traffic tile shows change, trend, and a stale archive', () => {
   const traffic = {
     people: 120,

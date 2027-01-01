@@ -71,22 +71,25 @@ describe('page context', () => {
 
   it('maps what kinds of item are on screen, without their ids or contents', () => {
     document.body.innerHTML =
-      '<section aria-label="Current page"><section itemscope role="feed"><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/0"><svg itemscope itemprop="posters" itemtype="/posters" itemid="/+1/posters/0"><meta itemprop="width" content="16"></svg><div itemscope itemprop="statements" itemid="/+1/thoughts/0"><p itemprop="statement">Cafe</p></div></section><svg itemscope itemtype="/posters" itemid="/+1/posters/1" aria-label="Poster from Sunday"></svg></section></section>'
+      '<section aria-label="Current page"><section itemscope role="feed"><section itemscope itemtype="https://schema.org/CreativeWork" itemid="/+1/thoughts/0"><svg itemscope itemprop="posters" itemtype="https://schema.org/VisualArtwork" itemid="/+1/posters/0"><meta itemprop="width" content="16"></svg><div itemscope itemprop="statements" itemid="/+1/thoughts/0"><p itemprop="statement">Cafe</p></div></section><svg itemscope itemtype="https://schema.org/VisualArtwork" itemid="/+1/posters/1" aria-label="Poster from Sunday"></svg></section></section>'
     expect(page_context({ path: '/' }, { on_screen: () => true })).toEqual({
       origin: location.origin,
       path: '/',
       title: 'Thoughts',
       person: null,
-      types: { '/thoughts': 1, '/posters': 1 }
+      types: {
+        'https://schema.org/CreativeWork': 1,
+        'https://schema.org/VisualArtwork': 1
+      }
     })
   })
 
   it('leaves items off screen out of the map', () => {
     document.body.innerHTML =
-      '<section aria-label="Current page"><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/0"></section><section itemscope itemtype="/thoughts" itemid="/+1/thoughts/1"></section></section>'
+      '<section aria-label="Current page"><section itemscope itemtype="https://schema.org/CreativeWork" itemid="/+1/thoughts/0"></section><section itemscope itemtype="https://schema.org/CreativeWork" itemid="/+1/thoughts/1"></section></section>'
     const seen = element => element.getAttribute('itemid') === '/+1/thoughts/1'
     expect(page_context({ path: '/' }, { on_screen: seen }).types).toEqual({
-      '/thoughts': 1
+      'https://schema.org/CreativeWork': 1
     })
   })
 

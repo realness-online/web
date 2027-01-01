@@ -399,6 +399,11 @@ const run_watch_command = async (
   process.once('SIGINT', () => controller.abort())
   process.once('SIGTERM', () => controller.abort())
   const records = await sync_records(state)
+  const { read_page } = await import('#root/src/files/item-log.js')
+  const { PASSES } = await import('#root/src/files/sync-check.js')
+  const { join: join_path } = await import('node:path')
+  const passes = () =>
+    read_page(join_path(state ?? state_dir(), PASSES), 'sync-pass')
   const run_watch = () =>
     watch({
       store,
@@ -406,6 +411,7 @@ const run_watch_command = async (
       ledger: ledger(store),
       named,
       records,
+      passes,
       service: service_url ?? where.url,
       cloud: cloud_sources({ store, sync: sync_traffic_cache }),
       interval_ms,

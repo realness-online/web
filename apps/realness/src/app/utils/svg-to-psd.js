@@ -2,6 +2,7 @@
 import { writePsd as write_psd } from 'ag-psd'
 import { as_layer_id, as_query_id, as_fragment_id } from '@/utils/itemid'
 import { merge_poster_hidden_symbols } from '@/utils/poster-canvas'
+import { OUTLINE, STROKE_OPACITY } from '@/utils/poster-stroke'
 
 const FOUR_K_WIDTH = 3840
 
@@ -19,6 +20,7 @@ const get_target_width = () => {
 }
 
 const CUTOUT_LAYER_NAMES = ['sediment', 'sand', 'gravel', 'rocks', 'boulders']
+const stroke_layer_names = ['light', 'regular', 'medium', 'bold']
 
 /**
  * @param {SVGSVGElement} svg_clone
@@ -157,6 +159,29 @@ const poster_raster_dimensions = (svg_element, target_width) => {
 }
 
 /**
+ * The whole poster as one picture: the layers stacked bottom to top at their
+ * opacities. Preview and Finder show only this picture, and ag-psd does not
+ * make it from the layers.
+ * @param {Array<{imageData: ImageData, opacity?: number}>} layers bottom first
+ * @param {number} width
+ * @param {number} height
+ * @returns {ImageData}
+ */
+const composite_image_data = (layers, width, height) => {
+  const canvas = new OffscreenCanvas(width, height)
+  const context = canvas.getContext('2d')
+  const sheet = new OffscreenCanvas(width, height)
+  const sheet_context = sheet.getContext('2d')
+  if (!context || !sheet_context) throw new Error('Failed to get 2d context')
+  for (const { imageData, opacity = 1 } of layers) {
+    sheet_context.putImageData(imageData, 0, 0)
+    context.globalAlpha = opacity
+    context.drawImage(sheet, 0, 0)
+  }
+  return context.getImageData(0, 0, width, height)
+}
+
+/**
  * @param {Array<{name: string, imageData: ImageData, opacity?: number}>} layers
  */
 const map_layers_to_psd_children = layers =>
@@ -168,6 +193,128 @@ const map_layers_to_psd_children = layers =>
     imageData
   }))
 
+/** The base poster drawn on screen, as it is saved. */
+const BASE_SVG = 'g[data-poster-base] > svg'
+
+/**
+ * A copy of the base, sized for the canvas, holding only the part `keep` selects.
+ * @param {SVGSVGElement} base
+ * @param {string} keep
+ * @param {number} width
+ * @param {number} height
+ * @returns {SVGSVGElement}
+ */
+const base_clone = (base, keep, width, height) => {
+  const clone = /** @type {SVGSVGElement} */ (base.cloneNode(true))
+  size_clone_to_canvas(clone, width, height)
+  clone
+    .querySelectorAll(
+      ':scope > g[itemprop="shadows"] > *, :scope > g[itemprop="layers"] > g'
+    )
+    .forEach(part => {
+      if (!part.matches(keep)) part.remove()
+    })
+  return clone
+}
+
+/** @param {string} name */
+const title = name => name.charAt(0).toUpperCase() + name.slice(1)
+
+/**
+ * Shadow layers from the base: each shade alone, at full fill.
+ * @param {SVGSVGElement} base
+ * @param {number} width
+ * @param {number} height
+ */
+const extract_base_core_layers = async (base, width, height) => {
+  const layers = []
+  for await (const name of [
+    'background',
+    'light',
+    'regular',
+    'medium',
+    'bold'
+  ]) {
+    const keep = `[data-shade="${name}"]`
+    if (!base.querySelector(`:scope > g[itemprop="shadows"] > ${keep}`))
+      continue
+    const clone = base_clone(base, keep, width, height)
+    if (name !== 'background')
+      clone.querySelector(keep)?.setAttribute('fill-opacity', '1')
+    layers.push({
+      name: title(name),
+      imageData: await raster_svg_clone_to_image_data(clone, width, height),
+      opacity: name === 'background' ? 1 : OPACITY_FOREGROUND_LAYER
+    })
+  }
+  return layers
+}
+
+/**
+ * Outline layers: each shown shade's shape, stroked as its outline on screen.
+ * @param {SVGSVGElement} svg_element
+ * @param {SVGSVGElement} base
+ * @param {number} width
+ * @param {number} height
+ */
+const extract_base_stroke_layers = async (svg_element, base, width, height) => {
+  const layers = []
+  for await (const name of stroke_layer_names) {
+    const keep = `[data-shade="${name}"]`
+    const shade = base.querySelector(`:scope > g[itemprop="shadows"] > ${keep}`)
+    if (!shade) continue
+    const outline = svg_element.querySelector(`[id="${shade.id}${OUTLINE}"]`)
+    if (
+      !outline ||
+      parseFloat(outline.getAttribute('stroke-width') || '0') === 0 ||
+      parseFloat(outline.getAttribute('stroke-opacity') || '0') === 0
+    )
+      continue
+    const clone = base_clone(base, keep, width, height)
+    const path = /** @type {Element} */ (clone.querySelector(keep))
+    path.setAttribute('fill', 'none')
+    path.removeAttribute('fill-opacity')
+    path.removeAttribute('fill-rule')
+    for (const attribute of ['stroke', 'stroke-width', 'stroke-dasharray']) {
+      const value = outline.getAttribute(attribute)
+      if (value !== null) path.setAttribute(attribute, value)
+    }
+    path.setAttribute('stroke-opacity', '1')
+    layers.push({
+      name: `${title(name)} Stroke`,
+      imageData: await raster_svg_clone_to_image_data(clone, width, height),
+      opacity: Number(STROKE_OPACITY)
+    })
+  }
+  return layers
+}
+
+/**
+ * Mosaic layers from the base: each layer alone, at full fill.
+ * @param {SVGSVGElement} base
+ * @param {number} width
+ * @param {number} height
+ */
+const extract_base_cutout_layers = async (base, width, height) => {
+  const layers = []
+  for await (const name of CUTOUT_LAYER_NAMES) {
+    const keep = `g[itemprop="${name}"]`
+    if (!base.querySelector(`:scope > g[itemprop="layers"] > ${keep}`)) continue
+    const clone = base_clone(base, keep, width, height)
+    const group = /** @type {Element} */ (clone.querySelector(keep))
+    group.setAttribute('opacity', '1')
+    group
+      .querySelectorAll('path')
+      .forEach(path => path.setAttribute('fill-opacity', '1'))
+    layers.push({
+      name: title(name),
+      imageData: await raster_svg_clone_to_image_data(clone, width, height),
+      opacity: 0.5
+    })
+  }
+  return layers
+}
+
 /**
  * Extract core layers (light, regular, medium, bold) from shadows symbol
  * @param {SVGSVGElement} svg_element - The SVG element
@@ -177,6 +324,13 @@ const map_layers_to_psd_children = layers =>
  * @returns {Promise<Array<{name: string, imageData: ImageData, opacity: number}>>}
  */
 const extract_core_layers = async (svg_element, poster_id, width, height) => {
+  const base = svg_element.querySelector(BASE_SVG)
+  if (base)
+    return extract_base_core_layers(
+      /** @type {SVGSVGElement} */ (base),
+      width,
+      height
+    )
   const layers = []
   const core_layer_names = ['background', 'light', 'regular', 'medium', 'bold']
   const shadow_layer_id = as_layer_id(poster_id, 'shadows')
@@ -232,8 +386,6 @@ const extract_core_layers = async (svg_element, poster_id, width, height) => {
   return layers
 }
 
-const stroke_layer_names = ['light', 'regular', 'medium', 'bold']
-
 /**
  * Extract stroke-only layers from shadows symbol (outline paths, no fill)
  * @param {SVGSVGElement} svg_element - The SVG element
@@ -243,6 +395,14 @@ const stroke_layer_names = ['light', 'regular', 'medium', 'bold']
  * @returns {Promise<Array<{name: string, imageData: ImageData, opacity: number}>>}
  */
 const extract_stroke_layers = async (svg_element, poster_id, width, height) => {
+  const base = svg_element.querySelector(BASE_SVG)
+  if (base)
+    return extract_base_stroke_layers(
+      svg_element,
+      /** @type {SVGSVGElement} */ (base),
+      width,
+      height
+    )
   const layers = []
   const shadow_layer_id = as_layer_id(poster_id, 'shadows')
   const shadow_fragment = as_fragment_id(shadow_layer_id)
@@ -310,6 +470,13 @@ const extract_stroke_layers = async (svg_element, poster_id, width, height) => {
  * @returns {Promise<Array<{name: string, imageData: ImageData, opacity: number}>>}
  */
 const extract_cutout_layers = async (svg_element, poster_id, width, height) => {
+  const base = svg_element.querySelector(BASE_SVG)
+  if (base)
+    return extract_base_cutout_layers(
+      /** @type {SVGSVGElement} */ (base),
+      width,
+      height
+    )
   const layers = []
 
   const svg_clone = clone_poster_svg_for_cutout_raster(
@@ -427,11 +594,16 @@ export const render_svg_layers_to_psd = async (
   const psd = {
     width,
     height,
+    imageData: composite_image_data(
+      groups.flatMap(group => group.children),
+      width,
+      height
+    ),
     children: groups
   }
 
   /** @type {ArrayBuffer} */
-  const buffer = write_psd(psd)
+  const buffer = write_psd(psd, { generateThumbnail: true })
 
   const uint8_array = new Uint8Array(buffer)
 

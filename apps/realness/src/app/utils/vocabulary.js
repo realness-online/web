@@ -8,5 +8,7 @@ export const VOCABULARY = 'https://realness.online'
  */
 export const as_vocabulary_type = itemtype => {
   if (!itemtype) return null
-  return itemtype.split('/').pop() || null
+  const name = itemtype.split('/').pop() || null
+  if (name === 'VisualArtwork') return 'posters'
+  return name
 }

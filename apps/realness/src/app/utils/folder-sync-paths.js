@@ -94,7 +94,8 @@ export const thought_folder_path = thought =>
 export const thought_file_name = thought => `${thought_folder_name(thought)}.md`
 
 /**
- * Time-based poster filename inside a thought folder.
+ * Time-based poster filename inside a thought folder, to the millisecond:
+ * a batch makes several posters in one second.
  * @param {Id} itemid
  * @param {string} [ext]
  * @returns {string}
@@ -106,7 +107,8 @@ export const poster_file_name = (itemid, ext = 'svg') => {
   const hh = String(d.getHours()).padStart(2, '0')
   const mm = String(d.getMinutes()).padStart(2, '0')
   const ss = String(d.getSeconds()).padStart(2, '0')
+  const ms = String(d.getMilliseconds()).padStart(3, '0')
   return sanitize_path_segment(
-    `${as_iso_day(created)} ${time_of_day(created)} ${hh}${mm}${ss}.${ext}`
+    `${as_iso_day(created)} ${time_of_day(created)} ${hh}${mm}${ss}.${ms}.${ext}`
   )
 }

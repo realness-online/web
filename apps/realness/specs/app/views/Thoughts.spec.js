@@ -268,7 +268,7 @@ const stubs = {
   'as-figure': {
     name: 'AsFigure',
     template:
-      '<figure class="poster-stub" tabindex="-1"><svg itemscope itemtype="/posters" :itemid="itemid"></svg></figure>',
+      '<figure class="poster-stub" tabindex="-1"><svg itemscope itemtype="https://schema.org/VisualArtwork" :itemid="itemid"></svg></figure>',
     props: [
       'itemid',
       'menu',
@@ -715,7 +715,9 @@ describe('Thoughts', () => {
     it('scrolls into storytelling mode for the poster most in view', async () => {
       const wrapper = await settled(mount())
       const page = wrapper.find('section#thoughts').element
-      const figure = page.querySelector('figure:has([itemtype$="/posters"])')
+      const figure = page.querySelector(
+        'figure:has([itemtype$="/VisualArtwork"])'
+      )
       expect(figure).toBeTruthy()
       figure.getBoundingClientRect = () => ({
         top: 100,
@@ -742,7 +744,7 @@ describe('Thoughts', () => {
 
       expect(
         document.querySelector(
-          `section[data-page][data-storytelling] figure:has([itemtype$="/posters"]) [itemid="${poster_id}"]`
+          `section[data-page][data-storytelling] figure:has([itemtype$="/VisualArtwork"]) [itemid="${poster_id}"]`
         )
       ).toBeTruthy()
       wrapper.unmount()
@@ -759,13 +761,15 @@ describe('Thoughts', () => {
       days_el.setAttribute('data-days', '')
       const article = document.createElement('article')
       const section = document.createElement('section')
-      const figure = page.querySelector('figure:has([itemtype$="/posters"])')
+      const figure = page.querySelector(
+        'figure:has([itemtype$="/VisualArtwork"])'
+      )
       section.appendChild(figure.cloneNode(true))
       article.appendChild(section)
       days_el.appendChild(article)
 
       const feed_figure = page.querySelector(
-        'figure:has([itemtype$="/posters"])'
+        'figure:has([itemtype$="/VisualArtwork"])'
       )
       const scroll_into_view = vi.fn()
       const focus = vi.fn()
@@ -795,7 +799,9 @@ describe('Thoughts', () => {
 
     it('focuses the first poster on textarea tab-next', async () => {
       const wrapper = await settled(mount())
-      const figure = wrapper.find('figure:has([itemtype$="/posters"])').element
+      const figure = wrapper.find(
+        'figure:has([itemtype$="/VisualArtwork"])'
+      ).element
       const focus = vi.fn()
       figure.focus = focus
       const event = { preventDefault: vi.fn() }

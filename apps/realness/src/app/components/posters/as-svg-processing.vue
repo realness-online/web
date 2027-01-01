@@ -79,7 +79,7 @@
 <template>
   <figure
     itemscope
-    itemtype="https://realness.online/posters"
+    itemtype="https://schema.org/VisualArtwork"
     :itemid="queue_itemid"
     :aria-busy="is_currently_processing || undefined"
     :data-orientation="landscape ? 'horizontal' : 'vertical'">
@@ -197,7 +197,7 @@
 </template>
 
 <style lang="stylus">
-  figure[itemtype$='/posters'] {
+  figure[itemtype$='/VisualArtwork'] {
     display: grid;
     grid-template-areas: "overlay";
     grid-template-rows: auto;
@@ -259,7 +259,7 @@
   }
 
   @starting-style {
-    figure[itemtype$='/posters'] > svg.icon {
+    figure[itemtype$='/VisualArtwork'] > svg.icon {
       opacity: 0;
     }
   }

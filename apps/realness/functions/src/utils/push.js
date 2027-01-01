@@ -43,7 +43,7 @@ const subscriptions = async () => {
   for (const [pattern, files] of [
     [SYNC, sync],
     [FIREBASE, firebase]
-  ])
+  ]) 
     {for (const file of files) {
       const match = pattern.exec(file.name)
       if (!match) continue

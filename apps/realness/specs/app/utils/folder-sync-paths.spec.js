@@ -107,10 +107,17 @@ describe('@/utils/folder-sync-paths', () => {
     })
   })
 
-  it('names poster files by day, period, and clock time to the second', () => {
-    const created = new Date(2026, 6, 18, 9, 30, 5).getTime()
+  it('names poster files by day, period, and clock time to the millisecond', () => {
+    const created = new Date(2026, 6, 18, 9, 30, 5, 7).getTime()
     expect(poster_file_name(`${author}/posters/${created}`)).toBe(
-      '2026-07-18 morning 093005.svg'
+      '2026-07-18 morning 093005.007.svg'
+    )
+  })
+
+  it('gives two batch posters in one second different names', () => {
+    const first = new Date(2026, 1, 14, 12, 52, 3, 411).getTime()
+    expect(poster_file_name(`${author}/posters/${first}`)).not.toBe(
+      poster_file_name(`${author}/posters/${first + 452}`)
     )
   })
 

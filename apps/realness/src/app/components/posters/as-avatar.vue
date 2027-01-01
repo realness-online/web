@@ -1,12 +1,8 @@
 <script setup>
   /** @typedef {import('@/types').Id} Id */
-  import AsSvg from '@/components/posters/as-svg'
-  import AsPosterSymbol from '@/components/posters/as-poster-symbol'
-  import { ref, computed, watch, provide } from 'vue'
-  import { useIntersectionObserver as use_intersect } from '@vueuse/core'
-  import { use_poster_instance } from '@/use/poster-instances'
-  import { poster_dom_id, poster_dom_href } from '@/use/poster-dom-reference'
-  import { load_cutout_flags } from '@/utils/geology'
+  import AsAvatarLive from '@/components/posters/as-avatar-live'
+  import { ref, watch } from 'vue'
+  import { base_image } from '@/use/base-poster'
 
   const props = defineProps({
     itemid: {
@@ -24,79 +20,51 @@
   })
   const emit = defineEmits(['show', 'click'])
 
-  const root = ref(null)
-  const el = computed(() => {
-    const node = root.value
-    if (!node) return null
-    return node.$el ?? node
-  })
-  const intersecting = ref(false)
-  use_intersect(el, entries => {
-    intersecting.value = entries.at(-1)?.isIntersecting ?? false
-  })
+  const image = ref('')
+  const failed = ref(false)
 
-  const { use_reference } = use_poster_instance(() => props.itemid, {
-    el,
-    intersecting,
-    kind: 'avatar'
-  })
-
-  const reference_href = computed(() =>
-    props.itemid ? poster_dom_href(/** @type {Id} */ (props.itemid)) : ''
+  watch(
+    () => props.itemid,
+    async (id, _, on_cleanup) => {
+      let current = true
+      on_cleanup(() => {
+        current = false
+      })
+      image.value = ''
+      failed.value = false
+      if (!id) return
+      try {
+        const url = await base_image(/** @type {Id} */ (id))
+        if (current) image.value = url
+      } catch (error) {
+        console.warn('[as-avatar] drawing the old way', id, error)
+        if (current) failed.value = true
+      }
+    },
+    { immediate: true }
   )
-  const ref_viewbox = ref('0 0 16 16')
-  const sync_reference = () => {
-    if (typeof document === 'undefined' || !props.itemid) return
-    const node = document.getElementById(
-      poster_dom_id(/** @type {Id} */ (props.itemid))
-    )
-    if (node && node.tagName === 'svg') {
-      const vb = node.getAttribute('viewBox')
-      if (vb) ref_viewbox.value = vb
-    }
-  }
-  watch(use_reference, on => {
-    if (on) sync_reference()
-  })
-
-  const vector = ref(null)
-  const shown = ref(false)
-  provide('vector', vector)
-  const on_show = async shown_vector => {
-    if (!shown_vector) return
-    vector.value = shown_vector
-    if (!vector.value.cutouts && props.itemid)
-      vector.value.cutouts = await load_cutout_flags(
-        /** @type {Id} */ (props.itemid)
-      )
-    shown.value = true
-    emit('show', shown_vector)
-  }
 </script>
 
 <template>
-  <svg
-    v-if="use_reference"
-    ref="root"
-    aria-roledescription="referenced poster"
-    role="img"
-    :aria-label="label"
-    :viewBox="ref_viewbox"
-    preserveAspectRatio="xMidYMid slice"
-    @click="emit('click', $event)">
-    <use :href="reference_href" />
-  </svg>
-  <as-svg
-    v-else
-    ref="root"
-    as_avatar
+  <as-avatar-live
+    v-if="failed"
     :itemid="itemid"
     :tabable="tabable"
-    @show="on_show"
+    :label="label"
+    @show="emit('show', $event)"
     @click="emit('click', $event)" />
-  <as-poster-symbol
-    v-if="shown && !use_reference"
-    :itemid="itemid"
-    :vector="vector"
-    :shown="shown" />
+  <svg
+    v-else
+    role="img"
+    :aria-label="label"
+    :tabindex="tabable ? 0 : undefined"
+    data-avatar
+    @click="emit('click', $event)">
+    <image
+      v-if="image"
+      :href="image"
+      width="100%"
+      height="100%"
+      preserveAspectRatio="xMidYMid slice" />
+  </svg>
 </template>

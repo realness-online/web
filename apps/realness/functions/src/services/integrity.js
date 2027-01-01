@@ -69,7 +69,7 @@ export const lookup_phone_integrity = async (phone, credentials) => {
 
   const intelligence = result.lineTypeIntelligence
 
-  if (!intelligence)
+  if (!intelligence) 
     {return {
       allowed: false,
       integrity_data: to_integrity_data(null)

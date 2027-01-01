@@ -1,5 +1,5 @@
 import { balance_key, read_balance } from '#root/src/proxy/balance.js'
-import { MS_PER_DAY } from '#root/lib/units.js'
+import { HOURS_PER_DAY, MS_PER_DAY, MS_PER_MINUTE } from '#root/lib/units.js'
 import {
   aggregate_trend,
   cache_bounds,
@@ -13,6 +13,16 @@ const DAYS = 30
 const WEEK = 7
 const WEEKS = 2
 const DATE_END = 10
+
+/**
+ * @param {string} iso
+ * @param {number} [shift]
+ */
+const local_date = (iso, shift = 0) => {
+  const at = new Date(new Date(iso).getTime() + shift)
+  const offset = at.getTimezoneOffset() * MS_PER_MINUTE
+  return new Date(at.getTime() - offset).toISOString().slice(0, DATE_END)
+}
 
 /**
  * The same readings `npm run traffic` prints, from the same aggregation:
@@ -35,9 +45,19 @@ export const traffic_summary = (
     days: WEEK,
     buckets: WEEKS
   })
-  const daily = aggregate_trend(rows, { ...shared, days: 1, buckets: DAYS })
+  const midnight = new Date(now)
+  midnight.setHours(HOURS_PER_DAY, 0, 0, 0)
+  const daily = aggregate_trend(rows, {
+    ...shared,
+    now: midnight,
+    days: 1,
+    buckets: DAYS
+  })
     .filter(day => day.covered)
-    .map(day => ({ date: day.end.slice(0, DATE_END), people: day.landed }))
+    .map(day => ({
+      date: local_date(day.end, -MS_PER_DAY / 2),
+      people: day.landed
+    }))
   return {
     people: week.landed,
     deeper: week.deeper,

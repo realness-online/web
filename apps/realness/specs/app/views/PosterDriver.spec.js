@@ -183,7 +183,7 @@ describe('@/views/PosterDriver', () => {
      */
     const poster_arrives = itemid => {
       const figure = document.createElement('figure')
-      figure.innerHTML = `<div itemtype="/posters"></div><svg id="id${itemid.replace(/[/+]/g, '')}" viewBox="0 0 800 600"></svg><svg data-poster-symbol-defs></svg>`
+      figure.innerHTML = `<div itemtype="https://schema.org/VisualArtwork"></div><svg id="id${itemid.replace(/[/+]/g, '')}" viewBox="0 0 800 600"></svg><svg data-poster-symbol-defs></svg>`
       document.body.appendChild(figure)
       return figure
     }

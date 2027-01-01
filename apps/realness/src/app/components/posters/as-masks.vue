@@ -2,13 +2,29 @@
   import { ref, computed, watch, onMounted as mounted, inject } from 'vue'
   import { as_query_id, as_fragment_id, as_layer_id } from '@/utils/itemid'
   import { collect_geology_paths } from '@/utils/geology'
+  import { POSTER_SHAPES } from '@/utils/poster-base'
   import { read_subjects } from '@/utils/subjects'
   import { shadow_layers } from '@/use/poster-morph'
+  import { DIM } from '@/utils/poster-stroke'
+  import { shadow, light, regular, medium, bold } from '@/utils/preference'
 
   const props = defineProps({
     itemid: {
       type: String,
       required: true
+    },
+    base: {
+      type: Boolean,
+      default: false
+    },
+    /** @type {import('vue').PropType<import('@/use/base-poster').Base_Shade[]>} */
+    shades: {
+      type: Array,
+      default: () => []
+    },
+    shadows_transform: {
+      type: String,
+      default: null
     }
   })
 
@@ -21,8 +37,8 @@
 
   const resolve_geometry = () => {
     const svg = root.value?.ownerSVGElement
-    const figure = svg?.closest('figure:has([itemtype$="/posters"])')
-    const symbol_defs = figure?.querySelector('svg[data-poster-symbol-defs]')
+    const figure = svg?.closest('figure:has([itemtype$="/VisualArtwork"])')
+    const symbol_defs = figure?.querySelector(POSTER_SHAPES)
     geometry.value =
       collect_geology_paths(
         symbol_defs,
@@ -73,6 +89,16 @@
   const gray = SHADOW_DIM_GRAY
   const flatten_matrix = `0 0 0 ${gray} 0  0 0 0 ${gray} 0  0 0 0 ${gray} 0  0 0 0 1 0`
 
+  const shade_prefs = { light, regular, medium, bold }
+
+  /**
+   * A copy dims the cutouts only where its shade shows, as the old `<use>`
+   * copies did by following the shade itself.
+   * @param {string} shade
+   */
+  const dim_opacity = shade =>
+    shadow.value && shade_prefs[shade]?.value ? 1 : 0
+
   const shadow_fragment = layer =>
     `#${as_query_id(as_layer_id(/** @type {import('@/types').Id} */ (props.itemid), 'shadows'))}-${layer}`
 </script>
@@ -80,6 +106,7 @@
 <template>
   <g ref="root">
     <mask
+      v-if="!base"
       :id="query('horizontal-mask')"
       maskUnits="userSpaceOnUse"
       maskContentUnits="userSpaceOnUse">
@@ -89,12 +116,14 @@
         :fill="as_url('horizontal-background')" />
     </mask>
     <mask
+      v-if="!base"
       :id="query('radial-mask')"
       maskUnits="userSpaceOnUse"
       maskContentUnits="userSpaceOnUse">
       <rect width="100%" height="100%" :fill="as_url('radial-background')" />
     </mask>
     <mask
+      v-if="!base"
       :id="query('vertical-mask')"
       maskUnits="userSpaceOnUse"
       maskContentUnits="userSpaceOnUse">
@@ -110,7 +139,22 @@
       maskUnits="userSpaceOnUse"
       maskContentUnits="userSpaceOnUse">
       <rect width="100%" height="100%" fill="#fff" />
-      <g :filter="as_url('cutout-shadow-flatten')">
+      <g
+        v-if="shades.length"
+        :filter="as_url('cutout-shadow-flatten')"
+        :transform="shadows_transform">
+        <path
+          v-for="shade in shades"
+          :key="shade.id"
+          :id="`${shade.id}${DIM}`"
+          :d="shade.d"
+          :mask="shade.mask"
+          :style="{ opacity: dim_opacity(shade.shade) }"
+          fill="#fff"
+          fill-opacity="0.9"
+          fill-rule="evenodd" />
+      </g>
+      <g v-else :filter="as_url('cutout-shadow-flatten')">
         <use
           v-for="layer in shadow_layers"
           :key="layer"
@@ -132,3 +176,9 @@
     </mask>
   </g>
 </template>
+
+<style>
+  mask[id$='cutout-shadow-dim'] path {
+    transition: opacity var(--duration-subject) var(--ease-exit);
+  }
+</style>

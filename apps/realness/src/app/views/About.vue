@@ -803,7 +803,7 @@
           }
         }
 
-        & > figure:has([itemtype$='/posters']) {
+        & > figure:has([itemtype$='/VisualArtwork']) {
           min-height: var(--poster-grid-height);
           about-enter(var(--about-hero-delay));
 
@@ -866,7 +866,7 @@
           align-items: stretch;
         }
 
-        & > figure:has([itemtype$='/posters']) {
+        & > figure:has([itemtype$='/VisualArtwork']) {
           min-height: var(--poster-grid-height);
 
           @media (min-width: pad-begins) {
@@ -978,7 +978,7 @@
           min-height: max(calc(var(--poster-grid-height) + var(--base-line) * 6), var(--about-article-copy-min-height));
         }
 
-        & > figure:has([itemtype$='/posters']) {
+        & > figure:has([itemtype$='/VisualArtwork']) {
           min-height: calc(var(--poster-grid-height) + var(--base-line) * 2);
 
           @media (min-width: pad-begins) {
@@ -1240,7 +1240,7 @@
         }
       }
 
-      & > figure:has([itemtype$='/posters']) {
+      & > figure:has([itemtype$='/VisualArtwork']) {
         grid-column: span 1;
         grid-row: span 1;
         min-height: var(--poster-grid-height);
@@ -1266,11 +1266,11 @@
             min-height: auto;
           }
 
-          &:has(svg[data-orientation='horizontal']):has(+ figure:has([itemtype$='/posters']):has(svg[data-orientation='horizontal'])) {
+          &:has(svg[data-orientation='horizontal']):has(+ figure:has([itemtype$='/VisualArtwork']):has(svg[data-orientation='horizontal'])) {
             grid-column: span 2;
           }
 
-          &:has(svg[data-orientation='horizontal']) + figure:has([itemtype$='/posters']):has(svg[data-orientation='horizontal']) {
+          &:has(svg[data-orientation='horizontal']) + figure:has([itemtype$='/VisualArtwork']):has(svg[data-orientation='horizontal']) {
             grid-column: span 2;
           }
         }

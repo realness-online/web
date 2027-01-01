@@ -265,7 +265,7 @@
     const symbol_defs = await wait_for(
       () =>
         svg
-          .closest('figure:has([itemtype$="/posters"])')
+          .closest('figure:has([itemtype$="/VisualArtwork"])')
           ?.querySelector('svg[data-poster-symbol-defs]'),
       DRAWABLE_TIMEOUT_MS
     )
@@ -324,7 +324,7 @@
       const symbol_defs = await wait_for(
         () =>
           svg
-            .closest('figure:has([itemtype$="/posters"])')
+            .closest('figure:has([itemtype$="/VisualArtwork"])')
             ?.querySelector('svg[data-poster-symbol-defs]'),
         DRAWABLE_TIMEOUT_MS
       )

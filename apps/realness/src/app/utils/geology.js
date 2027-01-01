@@ -1,7 +1,12 @@
 /** @typedef {import('@/types').Id} Id */
 
 import { get } from 'idb-keyval'
-import { as_layer_id, load_from_cache, as_created_at } from '@/utils/itemid'
+import {
+  as_layer_id,
+  as_query_id,
+  load_from_cache,
+  as_created_at
+} from '@/utils/itemid'
 import { geology_layers } from '@/use/poster'
 import {
   cutout_flags_from_html,
@@ -19,7 +24,9 @@ export const GEOLOGY_DATE = 1767138344991
  */
 export const find_geology_symbol = (symbol_defs, itemid, layer) => {
   const layer_id = as_layer_id(itemid, layer)
-  return symbol_defs.querySelector(`symbol[itemid="${layer_id}"]`)
+  return symbol_defs.querySelector(
+    `symbol[itemid="${layer_id}"], g[id="${as_query_id(layer_id)}"]`
+  )
 }
 
 /**

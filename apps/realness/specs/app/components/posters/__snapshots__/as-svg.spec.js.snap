@@ -7,9 +7,9 @@ exports[`@/components/posters/as-svg.vue > Renders > A working icon initially 1`
   data-orientation="vertical"
   id="14155550142-posters-559666932867"
   itemid="/+14155550142/posters/559666932867"
-  itemprop="posters"
+  itemprop="hasPart"
   itemscope=""
-  itemtype="https://realness.online/posters"
+  itemtype="https://schema.org/VisualArtwork"
   preserveAspectRatio="xMidYMid slice"
   role="img"
   tabindex="-1"
@@ -20,65 +20,70 @@ exports[`@/components/posters/as-svg.vue > Renders > A working icon initially 1`
       href="#14155550142-shadows-559666932867"
       itemprop="shadow"
     />
-    <rect
-      fill="url(#lightbar)"
-      height="200%"
-      id="lightbar-back"
-      style="opacity: 0; visibility: hidden;"
-      width="200%"
-      x="-11%"
-      y="0"
-    />
-    
-    <!--v-if-->
-    
-    <rect
-      fill="url(#lightbar)"
-      height="200%"
-      id="lightbar-front"
-      style="opacity: 0; visibility: hidden;"
-      width="200%"
-      x="-61%"
-      y="0"
-    />
-    <!--v-if-->
-    <!--v-if-->
-    <g
-      data-grid-overlay=""
-      data-grid-visible="false"
-      pointer-events="none"
-      transform="translate(0 0)"
-    >
-      <line
-        x1="0"
-        x2="16"
-        y1="5.333333333333333"
-        y2="5.333333333333333"
+    <g>
+      <rect
+        fill="url(#lightbar)"
+        height="200%"
+        id="lightbar-back"
+        style="opacity: 0; visibility: hidden;"
+        width="200%"
+        x="-11%"
+        y="0"
       />
-      <line
-        x1="0"
-        x2="16"
-        y1="10.666666666666666"
-        y2="10.666666666666666"
+      <!--v-if-->
+      
+      <!--v-if-->
+      
+      <rect
+        fill="url(#lightbar)"
+        height="200%"
+        id="lightbar-front"
+        style="opacity: 0; visibility: hidden;"
+        width="200%"
+        x="-61%"
+        y="0"
       />
-      <line
-        x1="5.333333333333333"
-        x2="5.333333333333333"
-        y1="0"
-        y2="16"
-      />
-      <line
-        x1="10.666666666666666"
-        x2="10.666666666666666"
-        y1="0"
-        y2="16"
-      />
+      <!--v-if-->
+      <!--v-if-->
+      <g
+        data-grid-overlay=""
+        data-grid-visible="false"
+        pointer-events="none"
+        transform="translate(0 0)"
+      >
+        <line
+          x1="0"
+          x2="16"
+          y1="5.333333333333333"
+          y2="5.333333333333333"
+        />
+        <line
+          x1="0"
+          x2="16"
+          y1="10.666666666666666"
+          y2="10.666666666666666"
+        />
+        <line
+          x1="5.333333333333333"
+          x2="5.333333333333333"
+          y1="0"
+          y2="16"
+        />
+        <line
+          x1="10.666666666666666"
+          x2="10.666666666666666"
+          y1="0"
+          y2="16"
+        />
+      </g>
     </g>
   </g>
   <defs>
     <!--v-if-->
     <as-masks-stub
+      base="false"
       itemid="/+14155550142/posters/559666932867"
+      shades=""
     />
   </defs>
   <!--v-if-->

@@ -3,6 +3,7 @@
   import { computed } from 'vue'
   import AsSymbol from '@/components/posters/as-symbol'
   import AsSymbolShadow from '@/components/posters/as-symbol-shadow'
+  import { use_base_poster } from '@/use/base-poster'
   import { as_layer_id } from '@/utils/itemid'
   import { geology_layers } from '@/use/poster'
   import { use_deferred_unmount } from '@/use/deferred-unmount'
@@ -56,10 +57,18 @@
     () => defined_layers.value,
     { steps: geology_layers.length - 1 }
   )
+
+  /** A poster drawn from its base keeps its shapes in the base SVG on screen. */
+  const { on: base_on, failed } = use_base_poster(() => props.itemid)
+  const old_way = computed(() => !base_on || failed.value)
 </script>
 
 <template>
-  <svg v-if="shown" data-poster-symbol-defs aria-hidden="true" hidden>
+  <svg
+    v-if="shown && old_way"
+    data-poster-symbol-defs
+    aria-hidden="true"
+    hidden>
     <defs>
       <as-symbol-shadow />
       <as-symbol

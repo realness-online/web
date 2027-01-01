@@ -25,7 +25,7 @@
   const MS_PER_SECOND = 1000
   const FULL_SHARE = 0.97
   const CAUSE_SECONDS = 3
-  const POSTERS = 'svg[itemtype$="/posters"]'
+  const POSTERS = 'svg[itemtype$="/VisualArtwork"]'
 
   const fps_number = ref(null)
   const fps_bar = ref(null)

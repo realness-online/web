@@ -14,6 +14,11 @@
     mosaic as mosaic_pref
   } from '@/utils/preference'
   import css_var from '@/utils/css-var'
+  import {
+    STROKE_OPACITY,
+    STROKE_WIDTH,
+    STROKE_DASH
+  } from '@/utils/poster-stroke'
   import { use_smil_fade } from '@/use/smil-fade'
 
   const FILL_OPACITY = 0.9
@@ -70,14 +75,8 @@
   const fill_color = ref(undefined)
   const stroke_color = ref(undefined)
   const d = ref(undefined)
-  const stroke_opacity = ref('0.90')
-  const stroke_width = ref('0.5')
-  const stroke_dasharray = {
-    light: '8, 16',
-    regular: '13, 21',
-    medium: '18, 26',
-    bold: '4, 32'
-  }
+  const stroke_opacity = ref(STROKE_OPACITY)
+  const stroke_width = ref(STROKE_WIDTH)
   const ink_only = computed(
     () => !shadow_pref.value && !mosaic_pref.value && stroke_pref.value
   )
@@ -85,7 +84,7 @@
     ink_only.value ? css_var('--pumice').trim() : stroke_color.value
   )
   const drawn_width = computed(() =>
-    ink_only.value ? '0.5' : stroke_width.value
+    ink_only.value ? STROKE_WIDTH : stroke_width.value
   )
   const fill_opacity = computed(() => (show_fill.value ? FILL_OPACITY : 0))
   const layer_opacity = computed(() => (props.visible ? 1 : 0))
@@ -130,7 +129,7 @@
     :stroke-opacity="show_stroke && props.visible ? stroke_opacity : 0"
     :stroke-width="show_stroke && props.visible ? drawn_width : 0"
     stroke-dashoffset="0"
-    :stroke-dasharray="stroke_dasharray[props.itemprop]">
+    :stroke-dasharray="STROKE_DASH[props.itemprop]">
     <animate
       ref="fill_fade"
       attributeName="fill-opacity"

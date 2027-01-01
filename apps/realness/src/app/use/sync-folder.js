@@ -19,8 +19,8 @@ import {
   load_directory_from_network
 } from '@/persistence/Directory'
 import {
-  build_vault_svg,
   revalidate_poster_files,
+  stored_poster_base,
   wait_for_poster_export_ready
 } from '@/utils/export-poster'
 import { mount_poster, poster_container } from '@/utils/poster-render'
@@ -66,7 +66,7 @@ const SYNC_FOLDER_MANIFEST_KEY = 'sync:folder-manifest'
  * build are rewritten instead of trusted. The version rides the content key
  * and the manifest, so stale output is never mistaken for current output.
  */
-const SYNC_FORMAT_VERSION = 5
+const SYNC_FORMAT_VERSION = 6
 const DRAIN_DEBOUNCE_MS = 400
 /** Newest-first history walk: this many thoughts per pass. */
 const HISTORY_BATCH_SIZE = 20
@@ -112,25 +112,13 @@ export const clear_failed_thoughts = () => failed_thoughts.clear()
 /** @type {(() => void) | null} */
 let stage_unmount = null
 
-const poster_page_css = [
-  'html, body { margin: 0; height: 100%; }',
-  'body { display: grid; place-items: center; background: rgb(236, 235, 228); }',
-  '@media (prefers-color-scheme: dark) { body { background: rgb(44, 44, 38); } }',
-  'figure { margin: 0; display: contents; }',
-  'svg { display: block; width: 100vw; height: 100vh; }'
-].join('\n')
-
 /**
- * One standalone page holding just the poster SVG, as vault data.
- * @param {SVGSVGElement} svg
- * @returns {string}
+ * The poster's base SVG, as vault data.
+ * @param {Id} itemid
+ * @returns {Promise<string>}
  */
-export const poster_html = svg => {
-  const vault_svg = build_vault_svg(svg)
-  vault_svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-  const markup = new XMLSerializer().serializeToString(vault_svg)
-  return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<style>${poster_page_css}</style>\n</head>\n<body>\n<figure>${markup}</figure>\n</body>\n</html>\n`
-}
+export const poster_html = async itemid =>
+  `${await stored_poster_base(itemid)}\n`
 
 const clear_folder_sync_progress = () => {
   folder_sync_progress.value = {
@@ -670,7 +658,7 @@ const sync_one_poster = async (session, slot) => {
       await wait_for_poster_export_ready(svg, itemid)
       assert_run_active(run)
       set_folder_sync_progress({ detail: `Writing ${filename}` })
-      const blob = new Blob([poster_html(svg)], { type: 'text/html' })
+      const blob = new Blob([await poster_html(itemid)], { type: 'text/html' })
       await write_file(thought_dir, filename, blob)
     } finally {
       if (staged) stage_unmount = unmount
@@ -891,8 +879,11 @@ const run_folder_sync = async (opts = {}) => {
     const manifest_version = manifest.version ?? 0
     const force_export = manifest_version !== SYNC_FORMAT_VERSION
     const manifest_thoughts = { ...manifest.thoughts }
-    if (!force_export)
-      await validate_manifest_on_disk(root, manifest_thoughts, thoughts)
+    await validate_manifest_on_disk(
+      root,
+      manifest_thoughts,
+      force_export ? [] : thoughts
+    )
     const prior_paths = new Set(
       Object.values(manifest_thoughts).map(entry => entry.path)
     )

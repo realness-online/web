@@ -72,6 +72,46 @@
     return found.sort((a, b) => newest(b) - newest(a))
   })
 
+  const order = ref(/** @type {string[]} */ ([]))
+  const dragging = ref('')
+
+  /** Thoughts in the order dragged this visit; new thoughts lead. */
+  const ordered = computed(() => {
+    if (!order.value.length) return groups.value
+    const by_key = new Map(groups.value.map(group => [group[0].id, group]))
+    const kept = new Set(order.value)
+    return [
+      ...groups.value.filter(group => !kept.has(group[0].id)),
+      ...order.value.filter(key => by_key.has(key)).map(key => by_key.get(key))
+    ]
+  })
+
+  /** @param {string} id */
+  const key_of = id =>
+    ordered.value.find(group => group.some(poster => poster.id === id))?.[0].id
+
+  /**
+   * @param {string} id
+   * @param {DragEvent} event
+   */
+  const on_drag_start = (id, event) => {
+    dragging.value = id
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+  }
+
+  /** @param {string} id */
+  const on_drop = id => {
+    const from = key_of(dragging.value)
+    const to = key_of(id)
+    dragging.value = ''
+    if (!from || !to || from === to) return
+    const keys = ordered.value.map(group => group[0].id)
+    const next = keys.filter(key => key !== from)
+    const at = next.indexOf(to) + (keys.indexOf(from) < keys.indexOf(to))
+    next.splice(at, 0, from)
+    order.value = next
+  }
+
   const gap = ref(0)
 
   const lanes = computed(() => {
@@ -213,7 +253,7 @@
    * @param {number[]} bottoms
    * @param {{ id: string }[]} [all]
    */
-  const in_pairs = (bottoms, all = groups.value.flat()) => {
+  const in_pairs = (bottoms, all = ordered.value.flat()) => {
     const places = []
     for (let i = 0; i < all.length; i++) {
       const lane = shortest(bottoms)
@@ -235,7 +275,7 @@
   const in_stacks = bottoms => {
     const stacks = new Map()
     const opened_from = new Map()
-    const all = groups.value.flatMap(group => {
+    const all = ordered.value.flatMap(group => {
       const [top] = group
       if (group.length < 2) return group
       if (unstacked.value.has(top.id)) {
@@ -389,7 +429,7 @@
   <section
     ref="wall_ref"
     data-poster-wall
-    :data-opened="opened || undefined"
+    :data-opened="opened || order.length || undefined"
     :style="{ blockSize: `${layout.height}px` }">
     <div
       v-for="place in drawn"
@@ -401,6 +441,12 @@
         inlineSize: `${place.width}px`
       }"
       :data-stack="place.stack"
+      :data-dragging="dragging === place.poster.id || undefined"
+      draggable="true"
+      @dragstart="on_drag_start(place.poster.id, $event)"
+      @dragend="dragging = ''"
+      @dragover.prevent
+      @drop.prevent="on_drop(place.poster.id)"
       @mousedown="place.from && $event.shiftKey && $event.preventDefault()"
       @click.capture="on_place_click(place, $event)">
       <div
@@ -424,7 +470,6 @@
 <style lang="stylus">
   section[data-poster-wall] {
     position: relative;
-    margin-inline: base-line;
     &[data-opened] > div {
       transition-property: inset-block-start, inset-inline-start, inline-size;
       transition-duration: 0.3s;
@@ -435,6 +480,9 @@
     }
     & > div {
       position: absolute;
+      &[data-dragging] {
+        opacity: 0.5;
+      }
       &[data-stack] {
         cursor: pointer;
         & > div[data-split] {
@@ -459,9 +507,9 @@
       & > div > * {
         margin: 0;
       }
-      & figure:has([itemtype$='/posters']):not([itemtype]),
-      & figure svg[itemtype$='/posters'],
-      & figure:has([itemtype$='/posters']) > svg[itemid] {
+      & figure:has([itemtype$='/VisualArtwork']):not([itemtype]),
+      & figure svg[itemtype$='/VisualArtwork'],
+      & figure:has([itemtype$='/VisualArtwork']) > svg[itemid] {
         min-height: 0;
         height: auto;
       }

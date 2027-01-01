@@ -59,6 +59,19 @@ const {
   }
 })
 
+const mock_base = vi.hoisted(() => ({ parts: null }))
+
+vi.mock('@/use/base-poster', async () => {
+  const { shallowRef } = await import('vue')
+  return {
+    use_base_poster: () => ({
+      on: Boolean(mock_base.parts),
+      base: shallowRef(mock_base.parts),
+      failed: shallowRef(false)
+    })
+  }
+})
+
 vi.mock('@/utils/preference', () => ({
   slice_alignment: mock_slice_alignment,
   aspect_ratio_mode: mock_aspect_ratio_mode,
@@ -384,7 +397,7 @@ describe('@/components/posters/as-svg.vue', () => {
       })
       await flushPromises()
       const cutout = wrapper.find('use[itemprop="sediment"]')
-      expect(cutout.attributes('style')).toContain('--layer-opacity: 0.8')
+      expect(cutout.attributes('style')).toContain('--layer-opacity: 0.85')
       expect(cutout.element.parentElement.getAttribute('mask')).toBe(null)
     })
   })
@@ -437,7 +450,7 @@ describe('@/components/posters/as-svg.vue', () => {
       await flushPromises()
 
       const cutout = wrapper.find('use[itemprop="sediment"]')
-      expect(cutout.attributes('style')).toContain('opacity: 0.8')
+      expect(cutout.attributes('style')).toContain('opacity: 0.85')
     })
 
     it('dims the cutouts once a shadow fill sits under them', async () => {
@@ -804,6 +817,36 @@ describe('@/components/posters/as-svg.vue', () => {
       mask_pen.active.value = true
       await with_pen.vm.$nextTick()
       expect(with_pen.find('as-mask-pen-stub').exists()).toBe(true)
+    })
+  })
+
+  describe('base poster', () => {
+    afterEach(() => {
+      mock_base.parts = null
+    })
+
+    it('draws the saved base as it is, with the effects in their own SVG on top', async () => {
+      const svg =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><defs><g id="14155550142-sand-559666932867" itemprop="sand"><path fill="#3e414c" d="M1 1h4v4z"></path></g></defs><use href="#14155550142-sand-559666932867" opacity="0.5"></use></svg>'
+      mock_base.parts = {
+        svg,
+        layers: ['sand'],
+        shades: [],
+        shadows_transform: null
+      }
+      const wrapper = shallowMount(as_svg, {
+        props: { itemid, sync_poster: vector_fixture(), pin: true }
+      })
+      await flushPromises()
+
+      const base = wrapper.find('g[data-poster-base]')
+      expect(base.element.innerHTML).toBe(svg)
+      expect(base.attributes('style')).toContain('--sand-visibility: visible')
+      const effects = wrapper.find('svg[data-poster-effects]')
+      expect(effects.attributes('viewBox')).toBe('0 0 400 200')
+      expect(effects.find('as-base-effects-stub').exists()).toBe(true)
+      expect(effects.find('#lightbar-back').exists()).toBe(true)
+      expect(wrapper.find('use[itemprop]').exists()).toBe(false)
     })
   })
 

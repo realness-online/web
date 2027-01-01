@@ -22,6 +22,10 @@ import { size_class, stack } from './watch-layout.js'
 
 const DEFAULT_WIDTH = 100
 const DEFAULT_HEIGHT = 30
+/** How often the start screen's spinner turns. */
+const SPIN_MS = 100
+/** The start screen's text width, to center it. */
+const SPLASH_WIDTH = 30
 const PANEL_WIDTH = 40
 const LABEL_SHARE = 0.35
 const PHONE_TAIL = 3
@@ -43,15 +47,16 @@ const SPEND_MAX = 16
 const DAILY_ROWS = 7
 const DAILY_MAX = 12
 const MIX_CELLS = 8
-const SYNC_FRESH_CELLS = 6
 const SYNC_OLD_MS = 3_600_000
 const SYNC_STALE_MS = 86_400_000
+const SYNC_HOURS = 24
+const SYNC_HOUR_MS = 3_600_000
+const SPARK = ' ▁▂▃▄▅▆▇█'
 const MS_PER_DAY = 86_400_000
 const MODEL_CALLS_CELLS = 6
 const MODEL_LATENCY_CELLS = 4
 const LATENCY_FAST_MS = 1000
 const LATENCY_SLOW_MS = 3000
-const DISK_CELLS = 8
 const BOX_BORDERS = 2
 const TREND_ROWS = 2
 const TREND_MAX = 8
@@ -106,7 +111,9 @@ const COLORS = {
   failed: '31',
   unknown: '90',
   border: material('clay-fill'),
-  title: material('clay-lighten')
+  title: material('clay-lighten'),
+  local_border: material('water-fill'),
+  local_title: material('water-lighten')
 }
 
 export const color_enabled = (env = process.env, stream = process.stdout) =>
@@ -564,30 +571,61 @@ const fresh_age = millis => {
 }
 
 /**
- * One row per folder: a bar for how fresh its newest sync is against the
- * stalest folder, then that age. A folder with no record keeps an empty bar.
- * @param {{ folder: string, newest?: string | null, last_sync?: string | null }[]} rows
+ * One cell per hour for the last day, taller for more files.
+ * @param {number[]} counts
+ */
+const spark = counts => {
+  const peak = Math.max(1, ...counts)
+  return counts
+    .map(count =>
+      count
+        ? SPARK[Math.max(1, Math.round((count / peak) * (SPARK.length - 1)))]
+        : '·'
+    )
+    .join('')
+}
+
+/**
+ * What the Mac's sync did: whether it checks, when a file last moved, and
+ * files each way per hour over the last day.
+ * @param {Record<string, string>[]} passes oldest first
  * @param {boolean} [on]
  * @param {number} [now]
  */
-export const sync_fresh_lines = (rows = [], on = true, now = Date.now()) => {
-  const dated = rows.map(row => {
-    const at = Date.parse(row.newest ?? row.last_sync ?? '')
-    return {
-      folder: row.folder,
-      waited: Number.isFinite(at) ? Math.max(0, now - at) : null
+export const sync_pass_lines = (passes = [], on = true, now = Date.now()) => {
+  const last = passes.at(-1)
+  if (!last) return [paint('no sync checks logged yet', 'idle', on)]
+  const checked = Math.max(0, now - Date.parse(last.at))
+  let state = 'running'
+  if (last.error || checked > SYNC_STALE_MS) state = 'failed'
+  else if (checked > SYNC_OLD_MS) state = 'idle'
+  const words = { running: 'working', idle: 'quiet', failed: 'stopped' }
+  const moved = passes.filter(pass => Number(pass.up) + Number(pass.down) > 0)
+  const last_move = moved.at(-1)
+  const day = passes.filter(pass => now - Date.parse(pass.at) < MS_PER_DAY)
+  const row = (label, key) => {
+    const counts = Array(SYNC_HOURS).fill(0)
+    for (const pass of day) {
+      const ago = Math.floor((now - Date.parse(pass.at)) / SYNC_HOUR_MS)
+      counts[SYNC_HOURS - 1 - Math.min(ago, SYNC_HOURS - 1)] += Number(
+        pass[key]
+      )
     }
-  })
-  const stalest = Math.max(1, ...dated.map(entry => entry.waited ?? 0))
-  return dated.map(({ folder, waited }) => {
-    if (waited === null)
-      return `${folder}  ${'·'.repeat(SYNC_FRESH_CELLS)} never`
-    let state = 'running'
-    if (waited > SYNC_STALE_MS) state = 'failed'
-    else if (waited > SYNC_OLD_MS) state = 'idle'
-    const bar = paint(meter(1 - waited / stalest, SYNC_FRESH_CELLS), state, on)
-    return `${folder}  ${bar} ${fresh_age(waited)}`
-  })
+    const total = counts.reduce((sum, count) => sum + count, 0)
+    return `${label}  ${spark(counts)}  ${total} files`
+  }
+  const errors = day.filter(pass => pass.error).length
+  const waiting = Number(last.waiting)
+  const last_file = last_move
+    ? fresh_age(now - Date.parse(last_move.at))
+    : 'none'
+  return [
+    `${paint(`● ${words[state]}`, state, on)}  checked ${fresh_age(checked)}  last file ${last_file}`,
+    row('to cloud', 'up'),
+    row('to Mac  ', 'down'),
+    `${paint(`waiting ${waiting}`, waiting ? 'failed' : 'unknown', on)}  ${paint(`errors ${errors}`, errors ? 'failed' : 'unknown', on)}`,
+    ...(last.error ? [paint(`error: ${last.error}`, 'failed', on)] : [])
+  ]
 }
 
 export const sync_lines = (rows = [], on = true, width = DEFAULT_WIDTH) => {
@@ -916,6 +954,51 @@ export const frame_rows = (
  * @param {boolean} [options.details]
  * @param {boolean} [options.reading] a read is in flight
  */
+const SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+
+/**
+ * The first screen, before any data: each read as it starts and ends, and
+ * how long the start has taken, so a slow start still shows it is working.
+ * @param {object} options
+ * @param {Map<string, 'reading' | 'done' | 'failed'>} options.steps
+ * @param {number} options.elapsed_ms
+ * @param {number} [options.width]
+ * @param {number} [options.height]
+ * @param {boolean} [options.on]
+ */
+export const splash = ({
+  steps,
+  elapsed_ms,
+  width = DEFAULT_WIDTH,
+  height = DEFAULT_HEIGHT,
+  on = true
+}) => {
+  const tick = Math.floor(elapsed_ms / SPIN_MS)
+  const marks = {
+    reading: paint(SPIN[tick % SPIN.length], 'running', on),
+    done: paint('✓', 'running', on),
+    failed: paint('✗', 'failed', on)
+  }
+  const seconds = Math.floor(elapsed_ms / MS_PER_SECOND)
+  const lines = [
+    paint('REALNESS SERVICE WATCH', 'title', on),
+    '',
+    `starting up  ${seconds}s`,
+    '',
+    ...(steps.size
+      ? [...steps].map(([name, state]) => `${marks[state]} ${name}`)
+      : [`${marks.reading} connecting`])
+  ]
+  const top = Math.max(0, Math.floor((height - lines.length - 2) / 3))
+  const left = ' '.repeat(Math.max(0, Math.floor((width - SPLASH_WIDTH) / 2)))
+  const body = [
+    ...Array(top).fill(''),
+    ...lines.map(line => fit(`${left}${line}`, width))
+  ]
+  while (body.length < height - 1) body.push('')
+  return `${[...body.slice(0, height - 1), '^C quit'].join('\n')}\n`
+}
+
 export const frame = ({
   snapshot,
   width = DEFAULT_WIDTH,
@@ -923,7 +1006,7 @@ export const frame = ({
   interval_ms = MS_PER_MINUTE,
   now = Date.now(),
   on = true,
-  message = null,
+  message = /** @type {string | null} */ (null),
   offset = 0,
   details = false,
   reading = false
@@ -995,6 +1078,22 @@ const quiet_tile = (box, width, on) =>
     height: box.height,
     edge: text => paint(text, 'unknown', on),
     label: text => paint(text, 'unknown', on)
+  })
+
+/**
+ * A box about this Mac, edged in water so it reads apart from the cloud.
+ * @param {{ title: string, lines: string[], height: number }} box
+ * @param {number} width
+ * @param {boolean} on
+ */
+const local_tile = (box, width, on) =>
+  panel_box({
+    title: box.title,
+    lines: box.lines,
+    width,
+    height: box.height,
+    edge: text => paint(text, 'local_border', on),
+    label: text => paint(text, 'local_title', on)
   })
 
 /** Merged daily cloud cost across billing exports, oldest first. */
@@ -1381,7 +1480,17 @@ const model_panel_lines = (cost, width, on) => {
 }
 
 /**
- * One row per cloud machine with a power meter, then retained disks.
+ * A warning when a disk has no machine, else nothing.
+ * @param {{ attached: string[] }[]} disks
+ * @param {boolean} on
+ */
+const unattached_line = (disks, on) => {
+  const loose = disks.filter(disk => !disk.attached.length).length
+  return loose ? [paint(`${loose} unattached disks`, 'idle', on)] : []
+}
+
+/**
+ * One row per cloud machine with a power meter.
  * @param {any} resources
  * @param {boolean} on
  */
@@ -1402,9 +1511,7 @@ const machine_panel = (resources, on) => {
             const up = row.status === 'RUNNING'
             return `${row.name.padEnd(name_width)} ${paint(meter(up ? 1 : 0, MACHINE_METER), up ? 'running' : 'sleeping', on)} ${paint(up ? 'running' : 'stopped', up ? 'running' : 'sleeping', on)}`
           }),
-          disks.length
-            ? `${disks.length} disks / ${disks.reduce((sum, disk) => sum + disk.size_gb, 0)} GB retained${disks.some(disk => !disk.attached.length) ? ` · ${disks.filter(disk => !disk.attached.length).length} unattached` : ''}`
-            : 'no persistent disks'
+          ...unattached_line(disks, on)
         ]
       : [paint('unavailable', 'failed', on)]
   return {
@@ -1500,23 +1607,6 @@ const service_rows = (services, inner) =>
     )
   )
 
-/** Each disk's size against the largest one, dim when nothing holds it. */
-const inventory_lines = (inventories, on = true) => {
-  const disks = inventories.flatMap(inventory => inventory.disks)
-  const largest = Math.max(1, ...disks.map(disk => disk.size_gb))
-  return inventories.flatMap(inventory => [
-    ...inventory.instances.map(row => `${row.name}  ${row.machine}`),
-    ...inventory.disks.map(row => {
-      const bar = paint(
-        meter(row.size_gb / largest, DISK_CELLS),
-        row.attached.length ? 'running' : 'unknown',
-        on
-      )
-      return `${row.name}  ${bar} ${row.size_gb} GB  ${row.attached.length ? row.attached.join(', ') : 'unattached'}`
-    })
-  ])
-}
-
 /**
  * Every dashboard box by name. Each takes the width inside its border and
  * returns its title and rows, or null when it has nothing to show. A large
@@ -1535,10 +1625,6 @@ const box_makers = (panels, on, now, tier) => {
   const forecast = projection(total, daily)
   const cloud = with_machines(panels.halos, panels.resources)
   const machines = machine_panel(panels.resources, on)
-  const inventories =
-    panels.resources?.status === 'ok'
-      ? (panels.resources.inventories ?? [])
-      : []
   const visits = panels.traffic?.daily ?? []
   const cost_days = daily.map(day => ({ date: day.date, value: day.cost }))
   const visit_days = visits.map(day => ({
@@ -1629,7 +1715,12 @@ const box_makers = (panels, on, now, tier) => {
       ...machines,
       lines: [
         ...machines.lines,
-        ...inventory_lines(inventories, on).slice(0, tier)
+        ...(panels.resources?.status === 'ok'
+          ? panels.resources.inventories.flatMap(item => item.instances)
+          : []
+        )
+          .map(row => `${row.name}  ${row.machine}`)
+          .slice(0, tier)
       ]
     }),
     'cloud-halos': inner => ({
@@ -1673,18 +1764,19 @@ const box_makers = (panels, on, now, tier) => {
       title: 'status',
       lines: status_lines(panels, inner, on)
     }),
-    sync: inner => {
+    sync: () => {
       if (!panels.sync) return null
-      const rows = panels.sync.rows ?? []
-      const [summary = '', ...problems] = sync_lines(rows, on, inner)
+      const [status, ...detail] = sync_pass_lines(
+        panels.sync.passes ?? [],
+        on,
+        now
+      )
       return {
         title: 'sync',
         lines: [
           ...error_lines(panels.sync, on),
-          summary,
-          ...(tier === Infinity
-            ? [...sync_fresh_lines(rows, on, now), ...problems]
-            : [])
+          status,
+          ...(tier === Infinity ? detail : [])
         ]
       }
     },
@@ -1719,23 +1811,17 @@ const PRIORITY = [
   'cloud-machines',
   'cloud-halos',
   'site-traffic',
+  'sync',
   'local',
   'largest-costs',
   'daily-cost',
   'daily-traffic',
-  'sync',
   'publish',
   'sign-on'
 ]
 const MONEY = ['budget', 'site-traffic', 'largest-costs']
 const DAYS = ['daily-cost', 'daily-traffic']
-const MACHINES = [
-  'cloud-health',
-  'status',
-  'local',
-  'cloud-machines',
-  'cloud-halos'
-]
+const MACHINES = ['cloud-health', 'status', 'cloud-machines', 'cloud-halos']
 /** Detail boxes: dim, so health and money read first. */
 const QUIET = new Set([
   'daily-cost',
@@ -1744,7 +1830,9 @@ const QUIET = new Set([
   'publish',
   'sign-on'
 ])
-const SERVICE = ['sync', 'publish', 'sign-on']
+const SERVICE = ['sync', 'local', 'publish', 'sign-on']
+/** Boxes about this Mac rather than the cloud. */
+const LOCAL = new Set(['local', 'sync', 'sign-on'])
 
 /**
  * The dashboard body for a medium, tall, or wide terminal.
@@ -1765,11 +1853,11 @@ const dashboard = ({ panels, width, height, on, now, size }) => {
       return box ? [{ name, ...box }] : []
     })
   const column = (boxes, wide, rows) => {
-    const drawn = stack(boxes, rows, PRIORITY).flatMap(box =>
-      QUIET.has(box.name)
-        ? quiet_tile(box, wide, on)
-        : tile(box.title, box.lines, wide, box.height, on)
-    )
+    const drawn = stack(boxes, rows, PRIORITY).flatMap(box => {
+      if (LOCAL.has(box.name)) return local_tile(box, wide, on)
+      if (QUIET.has(box.name)) return quiet_tile(box, wide, on)
+      return tile(box.title, box.lines, wide, box.height, on)
+    })
     while (drawn.length < rows) drawn.push(' '.repeat(wide))
     return drawn
   }
@@ -1796,7 +1884,7 @@ const dashboard = ({ panels, width, height, on, now, size }) => {
     ])
   }
   const left = width - side
-  const right_names = [...MACHINES, 'model', ...SERVICE]
+  const right_names = [...MACHINES, 'model', 'publish', 'sign-on']
   if (size === 'tall') {
     const [spend] = pick(['cloud-spend'], width)
     const natural = spend.lines.length + 2
@@ -1804,13 +1892,21 @@ const dashboard = ({ panels, width, height, on, now, size }) => {
     return [
       ...column([{ ...spend, max: top }], width, top),
       ...side_by_side([
-        column(pick([...MONEY, ...DAYS], left), left, height - top),
+        column(
+          pick([...MONEY, ...DAYS, 'sync', 'local'], left),
+          left,
+          height - top
+        ),
         column(pick(right_names, side), side, height - top)
       ])
     ]
   }
   return side_by_side([
-    column(pick(['cloud-spend', ...MONEY, ...DAYS], left), left, height),
+    column(
+      pick(['cloud-spend', ...MONEY, ...DAYS, 'sync', 'local'], left),
+      left,
+      height
+    ),
     column(pick(right_names, side), side, height)
   ])
 }

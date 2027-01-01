@@ -9,6 +9,7 @@
     inject
   } from 'vue'
   import { collect_geology_paths } from '@/utils/geology'
+  import { POSTER_SHAPES } from '@/utils/poster-base'
   import { geology_layers } from '@/use/poster'
   import { subject_hue } from '@/use/mask-pen'
   import { read_subjects, write_subjects } from '@/utils/subjects'
@@ -276,9 +277,9 @@
       }
 
     const figure = mask_pen_root.value?.closest(
-      'figure:has([itemtype$="/posters"])'
+      'figure:has([itemtype$="/VisualArtwork"])'
     )
-    const symbol_defs = figure?.querySelector('svg[data-poster-symbol-defs]')
+    const symbol_defs = figure?.querySelector(POSTER_SHAPES)
     const paths = collect_geology_paths(symbol_defs, props.itemid)
     paths_data.value = paths
 

@@ -35,6 +35,15 @@ describe('poster wall', () => {
     expect(wall.vm.layout.places[0].poster.id).toBe(poster(2).id)
   })
 
+  it('moves a dropped poster to where it lands, until reload', async () => {
+    const wall = open(3)
+    const ids = () => wall.vm.layout.places.map(place => place.poster.id)
+    const at = id => wall.find(`[data-poster="${id}"]`)
+    await at(poster(0).id).trigger('dragstart')
+    await at(poster(2).id).trigger('drop')
+    expect(ids()).toEqual([poster(0).id, poster(2).id, poster(1).id])
+  })
+
   it('puts each pair in the shortest lane', () => {
     const wall = open(6)
     const lanes = wall.vm.lanes

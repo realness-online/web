@@ -3,11 +3,13 @@ import {
   merge_poster_hidden_symbols,
   render_complete_poster_to_canvas
 } from '@/utils/poster-canvas'
+import { base_parts } from '@/use/base-poster'
+import { poster_base_from_html } from '@/utils/poster-base'
 
 const make_figure = ({ with_defs = true, with_symbols = true } = {}) => {
   const figure = document.createElement('figure')
   const svg_root = document.createElement('svg')
-  svg_root.setAttribute('itemtype', '/posters')
+  svg_root.setAttribute('itemtype', 'https://schema.org/VisualArtwork')
   figure.appendChild(svg_root)
   if (with_defs) svg_root.innerHTML = '<defs></defs>'
   if (with_symbols) {
@@ -28,7 +30,7 @@ describe('@/utils/poster-canvas merge_poster_hidden_symbols', () => {
 
   it('returns early when the element is not inside a poster figure', () => {
     const svg_root = document.createElement('svg')
-    svg_root.setAttribute('itemtype', '/posters')
+    svg_root.setAttribute('itemtype', 'https://schema.org/VisualArtwork')
     document.body.appendChild(svg_root)
     const include = vi.fn()
     merge_poster_hidden_symbols(svg_root, svg_root, include)
@@ -66,6 +68,42 @@ describe('@/utils/poster-canvas merge_poster_hidden_symbols', () => {
     const defs = svg_root.querySelector('defs')
     const added = [...defs.querySelectorAll('symbol')].map(s => s.id)
     expect(added).toEqual(['sym-b'])
+  })
+})
+
+describe('@/utils/poster-canvas base shapes', () => {
+  const id = '/+15555550100/posters/1800000000000'
+  const poster = `<svg itemscope="" itemtype="https://realness.online/posters" itemid="${id}" viewBox="0 0 512 683"></svg>`
+  const shadows = `<symbol itemid="/+15555550100/shadows/1800000000000" itemscope="" itemtype="https://realness.online/shadows" viewbox="0 0 512 683"><path itemprop="bold" d="M0 0h10v10z"></path></symbol>`
+
+  it('copies the base shapes as the symbols exports and 3D read', () => {
+    const figure = document.createElement('figure')
+    const live = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    live.setAttribute('itemtype', 'https://schema.org/VisualArtwork')
+    live.setAttribute('itemid', id)
+    const parts = base_parts(poster_base_from_html(id, { poster, shadows }))
+    const [bold] = parts.shades
+    live.innerHTML = `<g data-poster-base>${parts.svg}</g><svg data-poster-effects><g data-outlines><path id="${bold.id}-outline" stroke="url(#paint)" stroke-width="0.5" stroke-dasharray="4, 32"></path></g></svg>`
+    figure.append(live)
+    document.body.append(figure)
+    const clone = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    clone.innerHTML = '<defs></defs>'
+
+    merge_poster_hidden_symbols(clone, live, () => true)
+
+    const symbol = clone.querySelector(':scope > defs > symbol')
+    expect(symbol.id).toBe('15555550100-shadows-1800000000000')
+    expect(symbol.getAttribute('itemid')).toBe(
+      '/+15555550100/shadows/1800000000000'
+    )
+    expect(
+      [...symbol.children].map(child => child.getAttribute('itemprop'))
+    ).toEqual(['background', 'bold'])
+    const shade = symbol.querySelector('[itemprop="bold"]')
+    expect(shade.getAttribute('stroke')).toBe('url(#paint)')
+    expect(shade.getAttribute('stroke-dasharray')).toBe('4, 32')
+    expect(clone.querySelectorAll(':scope > defs > mask')).toHaveLength(3)
+    figure.remove()
   })
 })
 

@@ -22,6 +22,7 @@ import {
   paced_store,
   sync_paused
 } from '#root/src/files/controls.js'
+import { append_item } from '#root/src/files/item-log.js'
 import { mac_door } from '#root/src/files/mac-door.js'
 import { local_owner } from '#root/src/files/target.js'
 import { find_root, use_harness_state } from '#root/src/harness/harness.js'
@@ -29,6 +30,9 @@ import { person_settings } from '#root/src/settings/environments.js'
 import { orgs_of } from '#root/src/sync/orgs.js'
 
 export const SEEN = 'sync-seen.html'
+
+/** One `sync-pass` item per check, kept in the state folder. */
+export const PASSES = 'sync-passes.html.gz'
 
 /** @param {string | null | undefined} html */
 export const read_seen = html => {
@@ -188,7 +192,7 @@ export const edited_folders = async (root, since, now = Date.now()) => {
  *   root: string, store: any, phone: string, record: string, trash: string,
  *   read_seen_page?: () => Promise<string | null>,
  *   save_seen?: (html: string) => Promise<unknown>,
- *   door?: (pass: any) => Promise<{ pulled?: { pulled?: string[] }, admitted?: { moved?: string[], waiting?: string[] } }>,
+ *   door?: (pass: any) => Promise<{ pulled?: { pulled?: string[], pushed?: string[] }, admitted?: { moved?: string[], waiting?: string[] } }>,
  *   on_start?: (folders: string[]) => unknown,
  *   edited?: (since: string) => string[] | Promise<string[]>,
  *   now?: () => Date
@@ -227,7 +231,8 @@ export const turn_check = async ({
   const waiting = admitted.waiting?.length ?? 0
   await save_seen?.(seen_html(page, started))
   const moved = (pulled?.pulled?.length ?? 0) + (admitted.moved?.length ?? 0)
-  return { page, folders, waiting, moved }
+  const up = pulled?.pushed?.length ?? 0
+  return { page, folders, waiting, moved, up }
 }
 
 /** The one line a turn starts with, or null when nothing arrived or waits. */
@@ -242,7 +247,7 @@ export const turn_line = ({ page, waiting, moved }) =>
  * the Mac's door. Returns the line the turn starts with, or null.
  * @param {{
  *   root?: string, phone?: string, store?: any,
- *   door?: (pass: any) => Promise<{ pulled?: { pulled?: string[] }, admitted?: { moved?: string[], waiting?: string[] } }>,
+ *   door?: (pass: any) => Promise<{ pulled?: { pulled?: string[], pushed?: string[] }, admitted?: { moved?: string[], waiting?: string[] } }>,
  *   read?: (file: string) => Promise<string>,
  *   write?: (file: string, html: string) => Promise<unknown>,
  *   on_start?: (folders: string[]) => unknown
@@ -273,6 +278,14 @@ export const turn_at = async ({
       { kib: await load_limit(state) }
     )
   const seen_file = join(state, SEEN)
+  const log = fields =>
+    append_item(join(state, PASSES), 'sync-pass', {
+      at: new Date().toISOString(),
+      up: 0,
+      down: 0,
+      waiting: 0,
+      ...fields
+    })
   const result = await turn_check({
     root,
     store: active_store,
@@ -284,6 +297,12 @@ export const turn_at = async ({
     door,
     on_start,
     edited: since => edited_folders(root, since)
+  }).catch(async error => {
+    await log({ error: error.message })
+    throw error
   })
+  await log(
+    result ? { up: result.up, down: result.moved, waiting: result.waiting } : {}
+  )
   return result ? turn_line(result) : null
 }

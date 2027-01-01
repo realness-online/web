@@ -65,6 +65,11 @@ const as_shadow_path = name => {
   return path
 }
 
+/** @param {import('@vue/test-utils').DOMWrapper<Element>} animation */
+const is_shape_morph = animation =>
+  animation.attributes('attributename') === 'd' &&
+  !/-(outline|dim)$/.test(animation.attributes('href') ?? '')
+
 describe('@/component/posters/as-animation.vue', () => {
   beforeEach(() => {
     raf_callbacks.clear()
@@ -283,11 +288,42 @@ describe('@/component/posters/as-animation.vue', () => {
     await flushPromises()
     await nextTick()
 
-    expect(
-      wrapper
-        .findAll('animate')
-        .filter(animation => animation.attributes('attributename') === 'd')
-    ).toHaveLength(4)
+    expect(wrapper.findAll('animate').filter(is_shape_morph)).toHaveLength(4)
+  })
+
+  it('moves each outline and mask copy with the shape it follows', async () => {
+    animate.value = true
+    morph.value = true
+    const wrapper = mount(as_animation, {
+      props: {
+        id: poster_id,
+        svg: as_svg(),
+        paused: false,
+        in_view: true,
+        vector: {}
+      }
+    })
+    await flushPromises()
+    await nextTick()
+
+    const leaves = wrapper
+      .findAll('animate')
+      .filter(animation => animation.attributes('attributename') === 'd')
+    const shapes = leaves.filter(is_shape_morph)
+    for (const follower of ['-outline', '-dim']) {
+      const copies = leaves.filter(leaf =>
+        leaf.attributes('href').endsWith(follower)
+      )
+      expect(copies).toHaveLength(4)
+      copies.forEach((copy, index) => {
+        expect(copy.attributes('href')).toBe(
+          `${shapes[index].attributes('href')}${follower}`
+        )
+        expect(copy.attributes('values')).toBe(
+          shapes[index].attributes('values')
+        )
+      })
+    }
   })
 
   it('primes the shadow to morph own shape before it ever moves, so nothing pops at the start', async () => {
@@ -363,21 +399,13 @@ describe('@/component/posters/as-animation.vue', () => {
       morph.value = false
       await nextTick()
 
-      expect(
-        wrapper
-          .findAll('animate')
-          .filter(animation => animation.attributes('attributename') === 'd')
-      ).toHaveLength(4)
+      expect(wrapper.findAll('animate').filter(is_shape_morph)).toHaveLength(4)
       expect(light.getAttribute('d')).toBe('L0')
 
       vi.runAllTimers()
       await nextTick()
 
-      expect(
-        wrapper
-          .findAll('animate')
-          .filter(animation => animation.attributes('attributename') === 'd')
-      ).toHaveLength(0)
+      expect(wrapper.findAll('animate').filter(is_shape_morph)).toHaveLength(0)
       expect(light.getAttribute('d')).toBe('RAW_LIGHT')
     } finally {
       light.remove()
@@ -408,19 +436,11 @@ describe('@/component/posters/as-animation.vue', () => {
 
     vi.advanceTimersByTime(4999)
     await nextTick()
-    expect(
-      wrapper
-        .findAll('animate')
-        .filter(animation => animation.attributes('attributename') === 'd')
-    ).toHaveLength(4)
+    expect(wrapper.findAll('animate').filter(is_shape_morph)).toHaveLength(4)
 
     vi.advanceTimersByTime(1)
     await nextTick()
-    expect(
-      wrapper
-        .findAll('animate')
-        .filter(animation => animation.attributes('attributename') === 'd')
-    ).toHaveLength(0)
+    expect(wrapper.findAll('animate').filter(is_shape_morph)).toHaveLength(0)
   })
 
   it('glides a capped layer home with a CSS transition instead of freezing mid-breath', async () => {
@@ -451,9 +471,7 @@ describe('@/component/posters/as-animation.vue', () => {
       expect(bold.style.transition).toContain('5s')
       expect(bold.getAttribute('d')).toBe('L3')
 
-      const morphs = wrapper
-        .findAll('animate')
-        .filter(animation => animation.attributes('attributename') === 'd')
+      const morphs = wrapper.findAll('animate').filter(is_shape_morph)
       const light = morphs.find(animation =>
         animation.attributes('href').endsWith('-light')
       )
@@ -481,9 +499,7 @@ describe('@/component/posters/as-animation.vue', () => {
     vi.runAllTimers()
     await nextTick()
 
-    const morphs = wrapper
-      .findAll('animate')
-      .filter(animation => animation.attributes('attributename') === 'd')
+    const morphs = wrapper.findAll('animate').filter(is_shape_morph)
     expect(morphs.length).toBe(4)
 
     const light = morphs[0]
@@ -591,16 +607,12 @@ describe('@/component/posters/as-animation.vue', () => {
 
     morph.value = false
     await nextTick()
-    const still_morphing = wrapper
-      .findAll('animate')
-      .filter(animation => animation.attributes('attributename') === 'd')
+    const still_morphing = wrapper.findAll('animate').filter(is_shape_morph)
     expect(still_morphing.length).toBe(4)
 
     vi.runAllTimers()
     await nextTick()
-    const after = wrapper
-      .findAll('animate')
-      .filter(animation => animation.attributes('attributename') === 'd')
+    const after = wrapper.findAll('animate').filter(is_shape_morph)
     expect(after.length).toBe(0)
   })
 

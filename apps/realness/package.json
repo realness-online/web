@@ -141,6 +141,7 @@
     "og:candidates": "node tools/cli/bin/realness.js frontend build --env production && CHROME_PATH=\"${CHROME_PATH:-/Applications/Brave Browser.app/Contents/MacOS/Brave Browser}\" node scripts/generate-og-candidates.js",
     "og:pick": "node scripts/pick-og.js",
     "poster": "node scripts/render-poster.js",
+    "poster:migration": "TZ=America/Los_Angeles node --import ./server/sync/bin/app-alias.js server/sync/bin/poster-migration.js",
     "eval:chat-parts": "node scripts/chat-parts-eval.js",
     "eval:chat-terminal": "node scripts/chat-terminal-eval.js",
     "eval:chat-page": "node scripts/chat-page-eval.js",

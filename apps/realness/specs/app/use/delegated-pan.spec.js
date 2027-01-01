@@ -19,7 +19,7 @@ const setup = ({ can_pan = () => true, max_pan = () => 100 } = {}) => {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const svg = document.createElement('svg')
-  svg.setAttribute('itemtype', '/posters')
+  svg.setAttribute('itemtype', 'https://schema.org/VisualArtwork')
   container.appendChild(svg)
 
   const get_can_pan = vi.fn(can_pan)

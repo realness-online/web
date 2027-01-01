@@ -218,7 +218,7 @@ describe('@/components/as-fps.vue', () => {
   describe('animation bar', () => {
     const poster = (time, shown) => {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-      svg.setAttribute('itemtype', '/posters')
+      svg.setAttribute('itemtype', 'https://schema.org/VisualArtwork')
       svg.setAttribute('data-animate', '')
       if (shown) svg.dataset.shown = ''
       svg.getCurrentTime = () => time

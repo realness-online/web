@@ -6,7 +6,8 @@ import {
   frame,
   frame_rows,
   interval_for,
-  read_key
+  read_key,
+  splash
 } from './watch-terminal.js'
 import { MS_PER_MINUTE } from '#root/lib/units.js'
 /* eslint-disable no-await-in-loop -- the watch loop draws one frame, then waits for a key */
@@ -17,6 +18,9 @@ const DEFAULT_ROWS = 30
 const SCROLL_STEP = 5
 
 const DEFAULT_INTERVAL_MS = 60_000
+const TICK_MS = 100
+export const SCREEN_ENTER = '\x1b[?1049h\x1b[?25l'
+export const SCREEN_LEAVE = '\x1b[?25h\x1b[?1049l'
 
 /**
  * Overwrite the previous frame from the top-left. Each line is erased before
@@ -58,10 +62,12 @@ const key_action = key => {
  * @param {{ spent: (phone: string) => Promise<import('#root/src/command/watch-health.js').Spend> } | null} [options.ledger]
  * @param {string[]} [options.named]
  * @param {object} [options.records]
+ * @param {() => Promise<Record<string, string>[]>} [options.passes]
  * @param {string | null} [options.service]
  * @param {{ billing: () => Promise<object>, services: () => Promise<object>, resources?: () => Promise<object> } | null} [options.cloud]
  * @param {number} [options.quiet_ms]
  * @param {number} [options.interval_ms]
+ * @param {number} [options.tick_ms] how often the start screen redraws
  * @param {NodeJS.WriteStream & { fd: 1 }} [options.stdout]
  * @param {NodeJS.ReadStream & { fd: 0 }} [options.stdin]
  * @param {AbortSignal | null} [options.signal]
@@ -75,9 +81,11 @@ export const watch = async ({
   ledger,
   named = [],
   records = {},
+  passes,
   service = null,
   cloud = null,
   quiet_ms = QUIET_MS,
+  tick_ms = TICK_MS,
   interval_ms = DEFAULT_INTERVAL_MS,
   stdout = process.stdout,
   stdin = process.stdin,
@@ -86,6 +94,14 @@ export const watch = async ({
   clear = true
 } = {}) => {
   const on = color_enabled(process.env, stdout)
+  /** @type {Map<string, 'reading' | 'done' | 'failed'>} */
+  const steps = new Map()
+  const started = Date.now()
+  /** @param {string} name @param {'reading' | 'done' | 'failed'} state */
+  const on_step = (name, state) => {
+    steps.set(name, state)
+    if (!snapshot) draw()
+  }
   const read_snapshot =
     read ??
     (() => {
@@ -97,9 +113,11 @@ export const watch = async ({
         ledger,
         named,
         records,
+        passes,
         service,
         cloud,
-        quiet_ms
+        quiet_ms,
+        on_step
       })
     })
   let interval = interval_ms
@@ -114,6 +132,17 @@ export const watch = async ({
   const draw = () => {
     const columns = stdout.columns ?? DEFAULT_COLUMNS
     const rows = stdout.rows ?? DEFAULT_ROWS
+    if (!snapshot && !message) {
+      const text = splash({
+        steps,
+        elapsed_ms: Date.now() - started,
+        width: columns,
+        height: rows,
+        on
+      })
+      stdout.write(clear ? in_place(text) : text)
+      return
+    }
     offset = Math.min(
       offset,
       Math.max(
@@ -135,6 +164,7 @@ export const watch = async ({
     })
     stdout.write(clear ? in_place(text) : text)
   }
+  if (clear) stdout.write(SCREEN_ENTER)
   const stop_resize = on_resize(stdout, draw)
 
   const once = async () => {
@@ -150,7 +180,24 @@ export const watch = async ({
     draw()
   }
 
-  await once()
+  /**
+   * Moves through the frame for a view key.
+   * @param {string | null} key
+   * @returns {boolean} whether the key was a view key
+   */
+  const view_key = key => {
+    if (key === 'd') {
+      details = !details
+      offset = 0
+    } else if (key === 'j' || key === 'k')
+      offset = Math.max(0, offset + (key === 'j' ? SCROLL_STEP : -SCROLL_STEP))
+    else return false
+    draw()
+    return true
+  }
+
+  const ticker = setInterval(() => !snapshot && draw(), tick_ms)
+  await once().finally(() => clearInterval(ticker))
   while (!signal?.aborted) {
     const waiting = new AbortController()
     const combined = signal
@@ -165,17 +212,7 @@ export const watch = async ({
     ]).finally(() => waiting.abort())
     const action = key_action(key)
     if (signal?.aborted || action) break
-    if (key === 'd') {
-      details = !details
-      offset = 0
-      draw()
-      continue
-    }
-    if (key === 'j' || key === 'k') {
-      offset = Math.max(0, offset + (key === 'j' ? SCROLL_STEP : -SCROLL_STEP))
-      draw()
-      continue
-    }
+    if (view_key(key)) continue
     if (key !== null)
       interval = interval_for(key.trim().toLowerCase(), interval)
     await once()
@@ -183,6 +220,6 @@ export const watch = async ({
   stop_resize()
   if (stdin.setRawMode) stdin.setRawMode(false)
   stdin.pause?.()
-  if (clear) stdout.write('\x1b[2J\x1b[H')
+  if (clear) stdout.write(SCREEN_LEAVE)
   return snapshot
 }

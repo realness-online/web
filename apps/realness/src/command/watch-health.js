@@ -222,8 +222,16 @@ export const newest_session = names => {
   return stamps.at(-1) ?? null
 }
 
-/** Sync: each folder's listing, plus what the last `realness sync` in this harness did. */
-const sync_panel = async ({ store, who, records = {} }) => {
+/**
+ * Sync: each folder's listing, plus the logged checks of the Mac's sync.
+ * @param {{ store: any, who: any, records?: Record<string, any>, passes?: () => Promise<Record<string, string>[]> }} options
+ */
+const sync_panel = async ({
+  store,
+  who,
+  records = {},
+  passes = () => Promise.resolve([])
+}) => {
   const saved = Object.keys(records)
   const folders = saved.length
     ? [...new Set(saved)]
@@ -246,7 +254,7 @@ const sync_panel = async ({ store, who, records = {} }) => {
       state: (record && 'running') || (listed && 'idle') || 'quiet'
     })
   }
-  return { rows, who: who?.phone ?? null }
+  return { rows, passes: await passes(), who: who?.phone ?? null }
 }
 
 /** Sign-on: whether a token exists and what it names. No call of its own. */
@@ -295,12 +303,14 @@ const publish_panel = async ({ store, people }) => {
  * @param {{ spent: (phone: string) => Promise<Spend>, report?: (day: string) => Promise<ModelReport> }} options.ledger
  * @param {string[]} [options.named]
  * @param {object} [options.records]
+ * @param {() => Promise<Record<string, string>[]>} [options.passes]
  * @param {string | null} [options.service]
  * @param {number} [options.quiet_ms]
  * @param {number} [options.now]
  * @param {() => string} [options.at]
  * @param {{ billing: () => Promise<object>, services: () => Promise<object>, resources?: () => Promise<object>, traffic?: () => Promise<object>, plans?: () => Promise<object> } | null} [options.cloud]
  * @param {(url: string) => Promise<{ status?: number, body: string } | null>} [options.request]
+ * @param {(name: string, state: 'reading' | 'done' | 'failed') => void} [options.on_step]
  */
 export const health_snapshot = async ({
   store,
@@ -308,61 +318,66 @@ export const health_snapshot = async ({
   ledger,
   named = [],
   records = {},
+  passes = () => Promise.resolve([]),
   service = null,
   quiet_ms = QUIET_AFTER_MS,
   now = Date.now(),
   at = () => new Date(now).toISOString(),
   cloud = null,
-  request = local_request
+  request = local_request,
+  on_step = () => {}
 }) => {
   const who = who_from(token)
   const people = people_for(who, named)
+  /** @param {string} name @param {() => any} read */
+  const step = async (name, read) => {
+    on_step(name, 'reading')
+    const result = await attempt(read, at)
+    on_step(name, result.status === 'ok' ? 'done' : 'failed')
+    return result
+  }
   const panels = /** @type {Record<string, unknown>} */ ({
-    halos: await attempt(() => halos_panel({ store, now, quiet_ms }), at),
-    local: await attempt(() => local_halo_panel(request), at),
-    local_services: await attempt(() => local_services_panel(request), at),
-    cost: await attempt(() => cost_panel({ store, people, ledger, named }), at),
-    sync: await attempt(() => sync_panel({ store, who, records }), at),
-    sign_on: await attempt(() => sign_on_panel({ who, service }), at),
-    publish: await attempt(() => publish_panel({ store, people }), at)
+    halos: await step('halos', () => halos_panel({ store, now, quiet_ms })),
+    local: await step('this Mac', () => local_halo_panel(request)),
+    local_services: await step('local services', () =>
+      local_services_panel(request)
+    ),
+    cost: await step('costs', () =>
+      cost_panel({ store, people, ledger, named })
+    ),
+    sync: await step('sync', () => sync_panel({ store, who, records, passes })),
+    sign_on: await step('sign-on', () => sign_on_panel({ who, service })),
+    publish: await step('publish', () => publish_panel({ store, people }))
   })
   const [billing, services, resources] = await Promise.all([
-    attempt(
-      () =>
-        cloud
-          ? cloud.billing()
-          : Promise.reject(new Error('cloud billing unavailable')),
-      at
+    step('cloud bill', () =>
+      cloud
+        ? cloud.billing()
+        : Promise.reject(new Error('cloud billing unavailable'))
     ),
-    attempt(
-      () =>
-        cloud
-          ? cloud.services()
-          : Promise.reject(new Error('cloud service status unavailable')),
-      at
+    step('cloud services', () =>
+      cloud
+        ? cloud.services()
+        : Promise.reject(new Error('cloud service status unavailable'))
     ),
-    attempt(
-      () =>
-        cloud?.resources
-          ? cloud.resources()
-          : Promise.reject(new Error('cloud machine status unavailable')),
-      at
+    step('cloud machines', () =>
+      cloud?.resources
+        ? cloud.resources()
+        : Promise.reject(new Error('cloud machine status unavailable'))
     )
   ])
   panels.billing = billing
   panels.services = services
   panels.resources = resources
   if (ledger?.report)
-    panels.model = await attempt(
-      () =>
-        model_panel({
-          ledger,
-          day: new Date(now).toISOString().slice(0, ISO_DATE)
-        }),
-      at
+    panels.model = await step('model calls', () =>
+      model_panel({
+        ledger,
+        day: new Date(now).toISOString().slice(0, ISO_DATE)
+      })
     )
-  if (cloud?.traffic) panels.traffic = await attempt(cloud.traffic, at)
-  if (cloud?.plans) panels.plans = await attempt(cloud.plans, at)
+  if (cloud?.traffic) panels.traffic = await step('site traffic', cloud.traffic)
+  if (cloud?.plans) panels.plans = await step('plans', cloud.plans)
   return { checked: new Date(now).toISOString(), who, people, panels }
 }
 

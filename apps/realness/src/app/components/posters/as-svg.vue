@@ -1,4 +1,5 @@
 <script setup>
+  /* eslint-disable vue/no-v-html */
   import AsMasks from '@/components/posters/as-masks'
   import AsGradients from '@/components/posters/as-gradients'
   import AsAnimation from '@/components/posters/as-animation'
@@ -9,6 +10,7 @@
     watchEffect as watch_effect,
     onMounted as mounted,
     onUnmounted as unmounted,
+    onBeforeUnmount as before_unmount,
     nextTick as tick,
     ref,
     watch,
@@ -65,7 +67,9 @@
     camera_bounds
   } from '@/use/poster-aspect'
   import { report_camera_reach } from '@/use/camera'
-  import { is_symbol_ready } from '@/use/symbol-ready'
+  import { is_symbol_ready, report_symbol_ready } from '@/use/symbol-ready'
+  import AsBaseEffects from '@/components/posters/as-base-effects'
+  import { use_base_poster } from '@/use/base-poster'
   const props = defineProps({
     itemid: {
       type: String,
@@ -169,6 +173,12 @@
   )
 
   const layer_from_target = el => {
+    if (el?.closest?.('g[data-poster-base] g[itemprop="shadows"]'))
+      return 'shadow'
+    const base_layer = el?.closest?.(
+      'g[data-poster-base] g[itemprop="layers"] > g[itemprop]'
+    )
+    if (base_layer) return base_layer.getAttribute('itemprop')
     const use_el = el?.closest?.('use[itemprop]')
     if (!use_el) return null
     const prop = use_el.getAttribute('itemprop')
@@ -486,7 +496,7 @@
 
   const CUTOUT_REST_OPACITY = 0.5
   const CUTOUT_MORPH_OPACITY = 0.7
-  const CUTOUT_SOLO_OPACITY = 0.8
+  const CUTOUT_SOLO_OPACITY = 0.85
   const CUTOUT_STROKE_OPACITY = 0.65
   const OPACITY_FULL = 1
   const OPACITY_HIDDEN = 0
@@ -499,6 +509,15 @@
    * early the moment a preference flips.
    */
   const morphing = computed(() => Boolean(as_animation.value?.morph_active))
+
+  /**
+   * With animation on, a still stroke looks heavier than a moving one, so the
+   * outlines wait, hidden, until their animation runs.
+   */
+  const strokes_waiting = computed(
+    () =>
+      animate_pref.value && stroke.value && !as_animation.value?.strokes_running
+  )
 
   /** Surface the real morph-gate state (as-animation's `morph_active`, wind-down included) */
   const as_animation = ref(null)
@@ -649,6 +668,56 @@
       : undefined
   )
 
+  const { base } = use_base_poster(() => props.itemid)
+  /** @type {import('vue').Ref<SVGGElement | null>} */
+  const base_root = ref(null)
+
+  /** @type {string[]} */
+  let reported = []
+  const release_base = () => {
+    for (const id of reported) report_symbol_ready(id, false)
+    reported = []
+  }
+  watch(
+    [base, base_root],
+    ([parts, root]) => {
+      release_base()
+      if (!parts || !root) return
+      reported = parts.layers.map(layer =>
+        as_layer_id(/** @type {import('@/types').Id} */ (props.itemid), layer)
+      )
+      for (const id of reported) report_symbol_ready(id, true)
+    },
+    { flush: 'post' }
+  )
+  before_unmount(release_base)
+
+  const base_style = computed(() => {
+    /** @type {Record<string, string | number>} */
+    const style = { '--layer-mask': cutout_group_mask.value ?? 'none' }
+    for (const layer of geology_layers) {
+      const { style: layer_style } = layer_data.value[layer]
+      style[`--${layer}-opacity`] = layer_style['--layer-opacity']
+      style[`--${layer}-visibility`] = layer_style.visibility
+      style[`--${layer}-delay`] = layer_delays.value[layer]
+    }
+    return style
+  })
+
+  /** The effects' own SVG over the base, or a plain group when the poster draws the old way. */
+  const effects_attributes = computed(() => {
+    if (!base.value) return {}
+    const { x, y, width, height } = viewbox_rect.value
+    return {
+      'data-poster-effects': '',
+      viewBox: viewbox.value,
+      x,
+      y,
+      width,
+      height
+    }
+  })
+
   const shadow_fragment = computed(() => {
     if (!props.itemid) return ''
     const layer_id = as_layer_id(
@@ -686,8 +755,8 @@
     ref="trigger"
     :id="query()"
     itemscope
-    itemprop="posters"
-    itemtype="https://realness.online/posters"
+    itemprop="hasPart"
+    itemtype="https://schema.org/VisualArtwork"
     :itemid="itemid"
     :viewBox="viewbox"
     :preserveAspectRatio="aspect_ratio"
@@ -714,75 +783,95 @@
     @contextmenu="on_contextmenu"
     @selectstart.prevent>
     <g :style="pan_style">
-      <use itemprop="shadow" :href="shadow_fragment" />
-      <rect
-        id="lightbar-back"
-        fill="url(#lightbar)"
-        x="-11%"
-        y="0"
-        width="200%"
-        height="200%"
-        :style="lightbar_back_style" />
-
-      <slot>
-        <g v-if="cutouts_held" :mask="cutout_group_mask">
-          <use
-            v-for="layer in held_layers"
-            :key="layer"
-            :itemprop="layer"
-            :href="layer_data[layer].fragment"
-            :style="[
-              layer_data[layer].style,
-              { '--layer-delay': layer_delays[layer] }
-            ]" />
-        </g>
-      </slot>
-
-      <rect
-        id="lightbar-front"
-        fill="url(#lightbar)"
-        x="-61%"
-        y="0"
-        width="200%"
-        height="200%"
-        :style="lightbar_front_style" />
-      <as-edges
-        v-if="edge_fragments.length"
-        :itemid="itemid"
-        :fragments="edge_fragments"
-        :shown="edges"
-        :paints="edge_paints" />
-      <as-mask-pen v-if="mask_pen_active && cutouts_mounted" :itemid="itemid" />
       <g
-        data-grid-overlay
-        :data-grid-visible="grid_visible ? 'true' : 'false'"
-        pointer-events="none"
-        :transform="`translate(${viewbox_rect.x} ${viewbox_rect.y})`">
-        <line
-          x1="0"
-          :y1="viewbox_rect.height / 3"
-          :x2="viewbox_rect.width"
-          :y2="viewbox_rect.height / 3" />
-        <line
-          x1="0"
-          :y1="(viewbox_rect.height * 2) / 3"
-          :x2="viewbox_rect.width"
-          :y2="(viewbox_rect.height * 2) / 3" />
-        <line
-          :x1="viewbox_rect.width / 3"
-          y1="0"
-          :x2="viewbox_rect.width / 3"
-          :y2="viewbox_rect.height" />
-        <line
-          :x1="(viewbox_rect.width * 2) / 3"
-          y1="0"
-          :x2="(viewbox_rect.width * 2) / 3"
-          :y2="viewbox_rect.height" />
-      </g>
+        v-if="base"
+        ref="base_root"
+        data-poster-base
+        :style="base_style"
+        v-html="base.svg" />
+      <use v-else itemprop="shadow" :href="shadow_fragment" />
+      <component :is="base ? 'svg' : 'g'" v-bind="effects_attributes">
+        <rect
+          id="lightbar-back"
+          fill="url(#lightbar)"
+          x="-11%"
+          y="0"
+          width="200%"
+          height="200%"
+          :style="lightbar_back_style" />
+        <as-base-effects
+          v-if="base && base_root"
+          :base="base"
+          :root="base_root"
+          :waiting="strokes_waiting" />
+        <slot v-if="!base">
+          <g v-if="cutouts_held" :mask="cutout_group_mask">
+            <use
+              v-for="layer in held_layers"
+              :key="layer"
+              :itemprop="layer"
+              :href="layer_data[layer].fragment"
+              :style="[
+                layer_data[layer].style,
+                { '--layer-delay': layer_delays[layer] }
+              ]" />
+          </g>
+        </slot>
+        <rect
+          id="lightbar-front"
+          fill="url(#lightbar)"
+          x="-61%"
+          y="0"
+          width="200%"
+          height="200%"
+          :style="lightbar_front_style" />
+        <as-edges
+          v-if="edge_fragments.length"
+          :itemid="itemid"
+          :fragments="edge_fragments"
+          :shown="edges"
+          :paints="edge_paints" />
+        <as-mask-pen
+          v-if="mask_pen_active && cutouts_mounted"
+          :itemid="itemid" />
+        <g
+          data-grid-overlay
+          :data-grid-visible="grid_visible ? 'true' : 'false'"
+          pointer-events="none"
+          :transform="`translate(${viewbox_rect.x} ${viewbox_rect.y})`">
+          <line
+            x1="0"
+            :y1="viewbox_rect.height / 3"
+            :x2="viewbox_rect.width"
+            :y2="viewbox_rect.height / 3" />
+          <line
+            x1="0"
+            :y1="(viewbox_rect.height * 2) / 3"
+            :x2="viewbox_rect.width"
+            :y2="(viewbox_rect.height * 2) / 3" />
+          <line
+            :x1="viewbox_rect.width / 3"
+            y1="0"
+            :x2="viewbox_rect.width / 3"
+            :y2="viewbox_rect.height" />
+          <line
+            :x1="(viewbox_rect.width * 2) / 3"
+            y1="0"
+            :x2="(viewbox_rect.width * 2) / 3"
+            :y2="viewbox_rect.height" />
+        </g>
+      </component>
     </g>
     <defs>
-      <as-gradients v-if="valid_vector" :vector="valid_vector" />
-      <as-masks :itemid="itemid" />
+      <as-gradients
+        v-if="valid_vector"
+        :vector="valid_vector"
+        :base="Boolean(base)" />
+      <as-masks
+        :itemid="itemid"
+        :base="Boolean(base)"
+        :shades="base?.shades ?? []"
+        :shadows_transform="base?.shadows_transform ?? null" />
     </defs>
     <as-animation
       ref="as_animation"
@@ -806,7 +895,7 @@
     }
   }
 
-  svg[itemtype$='/posters'] {
+  svg[itemtype$='/VisualArtwork'] {
     display: block;
     min-height: 512px;
     height: 100%;
@@ -821,6 +910,7 @@
     }
     border-radius: calc(var(--base-line) * 0.03);
     transition:
+      background-color duration-subject ease-exit,
       transform 0.4s ease-in-out,
       aspect-ratio 0.4s cubic-bezier(0.22, 1, 0.36, 1),
       min-height 0.4s cubic-bezier(0.22, 1, 0.36, 1),
@@ -895,6 +985,45 @@
     &[data-held-layer='shadow'] use[itemprop='shadow'] {
       opacity: 0.85;
     }
+    & g[data-poster-base] g[itemprop='sediment'],
+    & g[data-poster-base] g[itemprop='sand'],
+    & g[data-poster-base] g[itemprop='gravel'],
+    & g[data-poster-base] g[itemprop='rocks'],
+    & g[data-poster-base] g[itemprop='boulders'] {
+      transition:
+        filter duration-subject ease-settle,
+        opacity duration-subject ease-exit,
+        visibility duration-subject ease-exit;
+      &:hover {
+        transition: filter 0.33s ease;
+        filter: saturate(113%) brightness(108%);
+      }
+      &:active {
+        filter: saturate(166%) brightness(130%);
+      }
+    }
+    &[data-mask-pen-mode] g[data-poster-base] > svg > g {
+      pointer-events: none;
+    }
+    &[data-held-layer='shadow'] g[data-poster-base] g[itemprop='shadows'] {
+      opacity: 0.85;
+    }
+    & g[data-poster-base] g[itemprop='layers'] {
+      mask: unquote('var(--layer-mask, none)');
+    }
+    & svg[data-poster-effects] {
+      overflow: visible;
+    }
+    for layer in sediment sand gravel rocks boulders {
+      & g[data-poster-base] g[itemprop={'"' + layer + '"'}] {
+        opacity: unquote('var(--' + layer + '-opacity, 0.5)');
+        visibility: unquote('var(--' + layer + '-visibility, visible)');
+        stagger(unquote('var(--' + layer + '-delay, 0s)'));
+      }
+      &[data-held-layer={'"' + layer + '"'}] g[data-poster-base] g[itemprop={'"' + layer + '"'}] {
+        filter: saturate(166%) brightness(130%);
+      }
+    }
 
     & g[data-grid-overlay] {
       opacity: 1;
@@ -917,21 +1046,21 @@
   }
 
   @starting-style {
-    svg[itemtype$='/posters'] rect#lightbar-back,
-    svg[itemtype$='/posters'] rect#lightbar-front,
-    svg[itemtype$='/posters'] > rect:first-of-type,
-    svg[itemtype$='/posters'] symbol path[itemprop],
-    svg[itemtype$='/posters'] symbol rect[itemprop='background'] {
+    svg[itemtype$='/VisualArtwork'] rect#lightbar-back,
+    svg[itemtype$='/VisualArtwork'] rect#lightbar-front,
+    svg[itemtype$='/VisualArtwork'] > rect:first-of-type,
+    svg[itemtype$='/VisualArtwork'] symbol path[itemprop],
+    svg[itemtype$='/VisualArtwork'] symbol rect[itemprop='background'] {
       opacity: 0;
     }
   }
 
   @starting-style {
-    svg[itemtype$='/posters'] use[itemprop='sediment'],
-    svg[itemtype$='/posters'] use[itemprop='sand'],
-    svg[itemtype$='/posters'] use[itemprop='gravel'],
-    svg[itemtype$='/posters'] use[itemprop='rocks'],
-    svg[itemtype$='/posters'] use[itemprop='boulders'] {
+    svg[itemtype$='/VisualArtwork'] use[itemprop='sediment'],
+    svg[itemtype$='/VisualArtwork'] use[itemprop='sand'],
+    svg[itemtype$='/VisualArtwork'] use[itemprop='gravel'],
+    svg[itemtype$='/VisualArtwork'] use[itemprop='rocks'],
+    svg[itemtype$='/VisualArtwork'] use[itemprop='boulders'] {
       opacity: 0;
     }
   }

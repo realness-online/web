@@ -1,7 +1,7 @@
 /** @typedef {import('@/types').Id} Id */
 
 import { get, set, keys, del } from 'idb-keyval'
-import { as_created_at, as_author, load } from '@/utils/itemid'
+import { as_created_at, as_author, load, load_from_cache } from '@/utils/itemid'
 import { mutex_for } from '@/utils/algorithms'
 import { is_sync_index_missing } from '@/utils/sync-file'
 import { as_day_time_of_day_for_filename } from '@/utils/date'
@@ -11,10 +11,15 @@ import {
   parse_css_oklch_string
 } from '@/utils/color-converters'
 import { css_color_to_color } from '@/utils/colors'
-import { merge_poster_hidden_symbols } from '@/utils/poster-canvas'
+import {
+  base_group_as_symbol,
+  merge_poster_hidden_symbols
+} from '@/utils/poster-canvas'
 import { as_layer_id } from '@/utils/itemid'
 import { geology_layers } from '@/use/poster'
 import { find_geology_symbol, load_cutout_flags } from '@/utils/geology'
+import { is_inline_poster_html } from '@/utils/poster-format'
+import { poster_base_from_html, POSTER_SHAPES } from '@/utils/poster-base'
 import {
   mosaic,
   boulders,
@@ -186,99 +191,28 @@ export const build_download_svg = svg_element => {
 }
 
 /**
- * @param {SVGSVGElement} svg_element
- * @returns {SVGSVGElement}
+ * The base SVG for a poster, drawn from its stored files.
+ * @param {Id} itemid
+ * @returns {Promise<string>}
  */
-export const build_vault_svg = svg_element => {
-  svg_element.getAnimations({ subtree: true }).forEach(a => a.finish())
-  bake_presentation(svg_element)
-  const figure = svg_element.closest('figure')
-  const hidden = figure?.querySelector('svg[data-poster-symbol-defs]')
-  if (hidden) bake_presentation(hidden)
-  const svg = build_download_svg(svg_element)
-  svg
-    .querySelectorAll(
-      'g[data-edges], animate, animateTransform, animateMotion, set'
+export const stored_poster_base = async itemid => {
+  /** @param {Id} id */
+  const html_of = async id =>
+    (await get(id)) || (await load_from_cache(id)).html
+  const poster = await html_of(itemid)
+  if (is_inline_poster_html(poster))
+    return poster_base_from_html(itemid, { poster })
+  const [shadows, ...layers] = await Promise.all(
+    ['shadows', ...geology_layers].map(layer =>
+      html_of(as_layer_id(itemid, layer))
     )
-    .forEach(el => el.remove())
-  svg.querySelectorAll('symbol[itemid]').forEach(symbol => {
-    const layer = symbol.getAttribute('id')
-    if (!layer) return
-    const group = svg.ownerDocument.createElementNS(
-      'http://www.w3.org/2000/svg',
-      'g'
+  )
+  return poster_base_from_html(itemid, {
+    poster,
+    shadows,
+    layers: Object.fromEntries(
+      geology_layers.map((layer, index) => [layer, layers[index]])
     )
-    group.setAttribute('id', layer)
-    group.setAttribute('itemprop', layer)
-    group.setAttribute('itemscope', '')
-    const transform = viewbox_transform(
-      symbol.getAttribute('viewBox'),
-      svg.getAttribute('viewBox')
-    )
-    if (transform) group.setAttribute('transform', transform)
-    group.append(...symbol.childNodes)
-    symbol.replaceWith(group)
-  })
-  svg.querySelectorAll('use[itemprop]').forEach(use => {
-    use.removeAttribute('itemprop')
-  })
-  return svg
-}
-
-/**
- * @param {string | null} from
- * @param {string | null} to
- * @returns {string | null}
- */
-const viewbox_transform = (from, to) => {
-  if (!from || !to || from === to) return null
-  const [fx, fy, fw, fh] = from.split(/[\s,]+/).map(Number)
-  const [tx, ty, tw, th] = to.split(/[\s,]+/).map(Number)
-  const scale = Math.min(tw / fw, th / fh)
-  const dx = tx + (tw - fw * scale) / 2 - fx * scale
-  const dy = ty + (th - fh * scale) / 2 - fy * scale
-  return `translate(${dx} ${dy}) scale(${scale})`
-}
-
-const inherited_props = [
-  'fill',
-  'fill-opacity',
-  'fill-rule',
-  'stroke',
-  'stroke-width',
-  'stroke-opacity',
-  'stroke-dasharray',
-  'stroke-linecap',
-  'stroke-linejoin',
-  'visibility'
-]
-
-/** @type {Record<string, string>} */
-const own_props = {
-  opacity: '1',
-  'mix-blend-mode': 'normal',
-  filter: 'none',
-  display: 'inline'
-}
-
-/**
- * @param {Element} root
- */
-const bake_presentation = root => {
-  const view = root.ownerDocument.defaultView
-  if (!view) return
-  root.querySelectorAll('*').forEach(el => {
-    const style = view.getComputedStyle(el)
-    const parent = el.parentElement && view.getComputedStyle(el.parentElement)
-    inherited_props.forEach(prop => {
-      const value = style.getPropertyValue(prop)
-      if (value && value !== parent?.getPropertyValue(prop))
-        el.setAttribute(prop, value)
-    })
-    Object.entries(own_props).forEach(([prop, initial]) => {
-      const value = style.getPropertyValue(prop)
-      if (value && value !== initial) el.setAttribute(prop, value)
-    })
   })
 }
 
@@ -422,8 +356,8 @@ const wait_for_poster_symbols = async (symbol_defs, itemid) => {
  */
 const find_symbol_defs = svg_el =>
   svg_el
-    .closest('figure:has([itemtype$="/posters"])')
-    ?.querySelector('svg[data-poster-symbol-defs]')
+    .closest('figure:has([itemtype$="/VisualArtwork"])')
+    ?.querySelector(POSTER_SHAPES)
 
 /**
  * Waits for the poster's companion symbol defs (cutouts, shadow background)
@@ -467,7 +401,10 @@ export const prepare_poster_svg_for_3d = async (
   for (const layer of geology_layers) {
     const symbol = find_geology_symbol(symbol_defs, itemid, layer)
     if (!symbol) continue
-    const symbol_clone = /** @type {Element} */ (symbol.cloneNode(true))
+    const symbol_clone =
+      symbol.localName === 'g'
+        ? base_group_as_symbol(symbol, itemid)
+        : /** @type {Element} */ (symbol.cloneNode(true))
     symbol_clone.setAttribute('id', layer)
     defs.appendChild(symbol_clone)
   }

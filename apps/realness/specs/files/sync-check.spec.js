@@ -14,7 +14,10 @@ import { store_of } from '#root/src/can/store.js'
 import { SYNC_HASH } from '#root/src/can/marks.js'
 import { item_html } from '#root/lib/items.js'
 import { members_html } from '#root/src/can/members.js'
+import { state_dir } from '#root/src/files/client.js'
+import { read_page as read_log } from '#root/src/files/item-log.js'
 import {
+  PASSES,
   SEEN,
   changed,
   changed_folders,
@@ -22,6 +25,7 @@ import {
   read_page,
   read_seen,
   seen_html,
+  turn_at,
   turn_check,
   turn_line
 } from '#root/src/files/sync-check.js'
@@ -312,4 +316,27 @@ it('file dates name the org folders saved since the last run', async () => {
   assert.deepEqual(await edited_folders(root, '2026-06-01T00:00:00.000Z'), [
     'orgs/+fam/data/new'
   ])
+})
+
+it('each turn logs a sync-pass with files each way, and a failure', async () => {
+  const { store, put_page } = buckets()
+  const root = mkdtemp_sync(join(tmpdir(), 'sync-turn-'))
+  dirs.push(root)
+  await put_page({ vault: 'v1', quarantine: '' })
+  const door = async () => ({
+    pulled: { pushed: ['a', 'b'], pulled: ['c'] },
+    admitted: { moved: [], waiting: ['d'] }
+  })
+  const passes = () => read_log(join(state_dir(root), PASSES), 'sync-pass')
+  await turn_at({ root, phone: A, store, door, write: async () => {} })
+  const [first] = await passes()
+  assert.deepEqual([first.up, first.down, first.waiting], ['2', '1', '1'])
+  const broken = async () => {
+    throw new Error('store down')
+  }
+  await assert.rejects(
+    turn_at({ root, phone: A, store, door: broken, write: async () => {} }),
+    /store down/
+  )
+  assert.equal((await passes()).at(-1).error, 'store down')
 })

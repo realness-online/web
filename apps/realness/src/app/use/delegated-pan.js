@@ -45,10 +45,12 @@ export const use_delegated_pan = container_ref => {
 
   const find_target = element => {
     const svg =
-      element.closest?.('svg[itemtype$="/posters"]') ||
+      element.closest?.('svg[itemtype$="/VisualArtwork"]') ||
       element
         .closest?.('label:has(> input[data-haptic])')
-        ?.parentElement?.querySelector(':scope > svg[itemtype$="/posters"]')
+        ?.parentElement?.querySelector(
+          ':scope > svg[itemtype$="/VisualArtwork"]'
+        )
     if (!svg || !pan_targets.has(svg)) return null
     return svg
   }

@@ -6,7 +6,7 @@ import { get, set, keys } from 'idb-keyval'
 const {
   mock_as_directory,
   mock_build_local_directory,
-  mock_build_download_svg,
+  mock_stored_base,
   mock_export_ready,
   mock_list,
   mock_list_history_page,
@@ -21,7 +21,7 @@ const {
 } = vi.hoisted(() => ({
   mock_as_directory: vi.fn(),
   mock_build_local_directory: vi.fn(),
-  mock_build_download_svg: vi.fn(el => el),
+  mock_stored_base: vi.fn(() => Promise.resolve('<svg></svg>')),
   mock_export_ready: vi.fn(() => Promise.resolve()),
   mock_list: vi.fn(() => Promise.resolve([])),
   mock_list_history_page: vi.fn(() => Promise.resolve([])),
@@ -45,8 +45,8 @@ vi.mock('@/persistence/Directory', () => ({
 }))
 
 vi.mock('@/utils/export-poster', () => ({
-  build_vault_svg: mock_build_download_svg,
   revalidate_poster_files: vi.fn(() => Promise.resolve()),
+  stored_poster_base: mock_stored_base,
   wait_for_poster_export_ready: mock_export_ready
 }))
 
@@ -216,7 +216,7 @@ describe('@/use/sync-folder', () => {
     svg_el.innerHTML = '<use href="#regular"></use><path d="M0 0"></path>'
     const figure = document.createElement('figure')
     const poster_root = document.createElement('svg')
-    poster_root.setAttribute('itemtype', '/posters')
+    poster_root.setAttribute('itemtype', 'https://schema.org/VisualArtwork')
     const defs_svg = document.createElementNS(
       'http://www.w3.org/2000/svg',
       'svg'
@@ -303,7 +303,7 @@ describe('@/use/sync-folder', () => {
     )
     expect(set_working).toHaveBeenCalledWith(true)
     expect(set_working).toHaveBeenCalledWith(false)
-    expect(mock_build_download_svg).toHaveBeenCalled()
+    expect(mock_stored_base).toHaveBeenCalled()
   })
 
   it('writes one titled note for a thought, with one frontmatter block', async () => {
@@ -413,7 +413,7 @@ describe('@/use/sync-folder', () => {
         create: true
       }
     )
-    expect(mock_build_download_svg).not.toHaveBeenCalled()
+    expect(mock_stored_base).not.toHaveBeenCalled()
   })
 
   it('skips posters that cannot be confirmed instead of waiting to timeout', async () => {
@@ -427,7 +427,7 @@ describe('@/use/sync-folder', () => {
     await sync_now()
     await flushPromises()
 
-    expect(mock_build_download_svg).not.toHaveBeenCalled()
+    expect(mock_stored_base).not.toHaveBeenCalled()
     expect(mock_figure_props.length).toBe(0)
     expect(warn).toHaveBeenCalledWith(
       '[sync-folder] poster unavailable; skipping',
@@ -437,12 +437,12 @@ describe('@/use/sync-folder', () => {
 
   it('skips rewrite when manifest matches and files exist on disk', async () => {
     const path = '07-18 Saturday morning — hello'
-    const key = `v5|1000|svg:true|${poster_id}|`
+    const key = `v6|1000|svg:true|${poster_id}|`
     get.mockImplementation(async k => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
       if (k === 'sync:folder-manifest')
-        return { version: 5, thoughts: { 1000: { path, key } } }
+        return { version: 6, thoughts: { 1000: { path, key } } }
       return null
     })
     get_file_handle.mockImplementation(() =>
@@ -458,7 +458,7 @@ describe('@/use/sync-folder', () => {
     await sync_now()
     await flushPromises()
 
-    expect(mock_build_download_svg).not.toHaveBeenCalled()
+    expect(mock_stored_base).not.toHaveBeenCalled()
     expect(write).not.toHaveBeenCalled()
   })
 
@@ -511,11 +511,11 @@ describe('@/use/sync-folder', () => {
     await sync_now()
     await flushPromises()
 
-    expect(mock_build_download_svg).toHaveBeenCalled()
+    expect(mock_stored_base).toHaveBeenCalled()
     const saved = set.mock.calls.find(
       ([k]) => k === 'sync:folder-manifest'
     )?.[1]
-    expect(saved.version).toBe(5)
+    expect(saved.version).toBe(6)
   })
 
   it('removes the old folder when a new format moves a thought', async () => {
@@ -544,7 +544,7 @@ describe('@/use/sync-folder', () => {
     get.mockImplementation(async k => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
-      if (k === 'sync:folder-manifest') return { version: 5, thoughts: {} }
+      if (k === 'sync:folder-manifest') return { version: 6, thoughts: {} }
       return null
     })
     get_file_handle.mockImplementation(() =>
@@ -562,11 +562,11 @@ describe('@/use/sync-folder', () => {
     await sync_now()
     await flushPromises()
 
-    expect(mock_build_download_svg).not.toHaveBeenCalled()
+    expect(mock_stored_base).not.toHaveBeenCalled()
   })
 
   it('rewrites a thought whose folder moved, content unchanged', async () => {
-    const key = `v5|1000|svg:true|${poster_id}|`
+    const key = `v6|1000|svg:true|${poster_id}|`
     get.mockImplementation(async k => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
@@ -607,7 +607,7 @@ describe('@/use/sync-folder', () => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
       if (k === 'sync:folder-manifest')
-        return { version: 5, thoughts: { 1000: { path, key } } }
+        return { version: 6, thoughts: { 1000: { path, key } } }
       return null
     })
     get_directory_handle.mockRejectedValueOnce(new Error('NotFoundError'))
@@ -623,7 +623,29 @@ describe('@/use/sync-folder', () => {
       '2026-07-18 morning 0930.svg',
       { create: true }
     )
-    expect(mock_build_download_svg).toHaveBeenCalled()
+    expect(mock_stored_base).toHaveBeenCalled()
+  })
+
+  it('resyncs a missing folder while older thoughts still wait', async () => {
+    const path = '07-18 Saturday morning — hello'
+    const key = `v6|1000|svg:true|${poster_id}|`
+    get.mockImplementation(async k => {
+      if (k === 'sync_folder_handle') return folder_handle
+      if (k === 'sync:folder-queue') return []
+      if (k === 'sync:folder-manifest')
+        return { version: 0, thoughts: { 1000: { path, key } } }
+      return null
+    })
+    get_directory_handle.mockRejectedValueOnce(new Error('NotFoundError'))
+    const { sync_now } = with_setup(() => use({ figure: poster_figure }), {
+      provide: { set_working }
+    })
+    await flushPromises()
+
+    await sync_now()
+    await flushPromises()
+
+    expect(mock_stored_base).toHaveBeenCalled()
   })
 
   it('enqueue drains into a reconcile when the pref is on', async () => {
@@ -684,7 +706,7 @@ describe('@/use/sync-folder', () => {
     await sync_now()
     await flushPromises()
 
-    expect(mock_build_download_svg).not.toHaveBeenCalled()
+    expect(mock_stored_base).not.toHaveBeenCalled()
     expect(write.mock.calls.map(([blob]) => blob.type)).not.toContain(
       'image/svg+xml'
     )
@@ -928,7 +950,7 @@ describe('@/use/sync-folder', () => {
       if (k === 'sync_folder_handle') return folder_handle
       if (k === 'sync:folder-queue') return []
       if (k === 'sync:folder-manifest')
-        return { version: 5, thoughts: { 999: { path, key: 'v5|999||' } } }
+        return { version: 6, thoughts: { 999: { path, key: 'v6|999||' } } }
       return null
     })
     get_directory_handle.mockImplementation(() =>
@@ -1039,11 +1061,11 @@ describe('@/use/sync-folder', () => {
       if (k === 'sync:folder-queue') return []
       if (k === 'sync:folder-manifest')
         return {
-          version: 5,
+          version: 6,
           thoughts: {
             1000: {
               path,
-              key: `v5|1000|svg:true|${poster_id}|`
+              key: `v6|1000|svg:true|${poster_id}|`
             }
           }
         }
@@ -1061,7 +1083,7 @@ describe('@/use/sync-folder', () => {
     await flushPromises()
 
     expect(write).not.toHaveBeenCalled()
-    expect(mock_build_download_svg).not.toHaveBeenCalled()
+    expect(mock_stored_base).not.toHaveBeenCalled()
   })
 
   it('sorts the newest thought first in the batch', async () => {

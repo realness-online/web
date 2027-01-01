@@ -85,7 +85,11 @@ const make_poster = ({ with_cutouts = true } = {}) => {
   return svg
 }
 
+/** Each draw onto a stub canvas, as the opacity it was drawn at. */
+const drawn_alphas = []
+
 const raster_stubs = () => {
+  drawn_alphas.length = 0
   class StubCanvas {
     constructor(width, height) {
       this.width = width
@@ -93,7 +97,11 @@ const raster_stubs = () => {
     }
     getContext() {
       return {
-        drawImage: vi.fn(),
+        globalAlpha: 1,
+        putImageData: vi.fn(),
+        drawImage(source) {
+          if (source instanceof StubCanvas) drawn_alphas.push(this.globalAlpha)
+        },
         getImageData: vi.fn((_x, _y, width, height) => ({
           data: new Uint8ClampedArray(width * height * 4),
           width,
@@ -245,6 +253,90 @@ describe('@/utils/svg-to-psd', () => {
         poster,
         expect.any(Function)
       )
+    })
+
+    it('draws each layer from the base poster on screen, one part at a time', async () => {
+      const drawn = []
+      global.XMLSerializer = class {
+        serializeToString(node) {
+          drawn.push(node)
+          return '<svg></svg>'
+        }
+      }
+      const q = shadow_query_id
+      document.body.innerHTML = `
+        <svg viewBox="0 0 100 50">
+          <g data-poster-base>
+            <svg viewBox="0 0 100 50">
+              <defs><linearGradient id="paint" /></defs>
+              <g itemprop="shadows">
+                <rect id="${q}-background" data-shade="background" fill-opacity="1" />
+                <path id="${q}-light" data-shade="light" d="M0 0h1" fill-opacity="0.9" fill-rule="evenodd" />
+                <path id="${q}-bold" data-shade="bold" d="M0 0h2" fill-opacity="0.9" fill-rule="evenodd" />
+              </g>
+              <g itemprop="layers">
+                <g itemprop="sand" opacity="0.5"><path d="M0 0h3" fill-opacity="0.5" /></g>
+              </g>
+            </svg>
+          </g>
+          <svg data-poster-effects>
+            <g data-outlines>
+              <path id="${q}-light-outline" stroke="url(#paint)" stroke-width="0.5" stroke-opacity="0.60" stroke-dasharray="8, 16" />
+              <path id="${q}-bold-outline" stroke="url(#paint)" stroke-width="0" stroke-opacity="0" />
+            </g>
+          </svg>
+        </svg>`
+      const poster = document.body.querySelector('svg')
+
+      await render_svg_layers_to_psd(poster, poster_id)
+
+      const psd = mock_write_psd.mock.calls[0][0]
+      expect(
+        psd.children.map(group => [
+          group.name,
+          group.children.map(layer => layer.name)
+        ])
+      ).toEqual([
+        ['Shadows', ['Background', 'Light', 'Bold']],
+        ['Stroke', ['Light Stroke']],
+        ['Mosaic', ['Sand']]
+      ])
+      expect(mock_merge_symbols).not.toHaveBeenCalled()
+      const parts = drawn.map(svg =>
+        [...svg.querySelectorAll('[data-shade], g[itemprop="sand"]')].map(
+          part =>
+            part.getAttribute('data-shade') ?? part.getAttribute('itemprop')
+        )
+      )
+      expect(parts).toEqual([
+        ['background'],
+        ['light'],
+        ['bold'],
+        ['sand'],
+        ['light']
+      ])
+      expect(drawn[1].querySelector('path').getAttribute('fill-opacity')).toBe(
+        '1'
+      )
+      expect(
+        drawn[3].querySelector('g[itemprop="sand"]').getAttribute('opacity')
+      ).toBe('1')
+      const stroke = drawn[4].querySelector('path')
+      expect(stroke.getAttribute('fill')).toBe('none')
+      expect(stroke.getAttribute('stroke')).toBe('url(#paint)')
+      expect(stroke.getAttribute('stroke-dasharray')).toBe('8, 16')
+      expect(drawn[4].querySelector('defs linearGradient')).not.toBeNull()
+    })
+
+    it('carries the whole poster as one picture, for Preview and Finder', async () => {
+      await render_svg_layers_to_psd(make_poster(), poster_id)
+
+      const [psd, options] = mock_write_psd.mock.calls[0]
+      const layers = psd.children.flatMap(group => group.children)
+      expect(psd.imageData.width).toBe(psd.width)
+      expect(psd.imageData.height).toBe(psd.height)
+      expect(drawn_alphas).toEqual(layers.map(layer => layer.opacity))
+      expect(options).toEqual({ generateThumbnail: true })
     })
 
     it('refuses to export a poster with nothing to draw', async () => {

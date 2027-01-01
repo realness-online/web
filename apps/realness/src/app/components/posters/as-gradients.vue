@@ -11,6 +11,10 @@
       type: Object,
       required: true,
       validator: is_vector
+    },
+    base: {
+      type: Boolean,
+      default: false
     }
   })
   const { background, light, regular, medium, bold } = shadow_luminosity
@@ -68,7 +72,10 @@
     <stop offset="100%" stop-color="#000" stop-opacity="0.6" />
   </radialGradient>
   <g>
-    <radialGradient :id="query('radial')" gradientUnits="userSpaceOnUse">
+    <radialGradient
+      v-if="!base"
+      :id="query('radial')"
+      gradientUnits="userSpaceOnUse">
       <stop
         v-for="stop in radial"
         :key="stop.offset"
@@ -77,6 +84,7 @@
         :offset="`${stop.offset}%`" />
     </radialGradient>
     <radialGradient
+      v-if="!base"
       :id="query('radial-background')"
       gradientUnits="userSpaceOnUse">
       <as-stops
@@ -101,6 +109,7 @@
   </g>
   <g>
     <linearGradient
+      v-if="!base"
       :id="query('vertical')"
       gradientUnits="userSpaceOnUse"
       x1="0"
@@ -115,6 +124,7 @@
         :offset="`${stop.offset}%`" />
     </linearGradient>
     <linearGradient
+      v-if="!base"
       :id="query('vertical-background')"
       gradientUnits="userSpaceOnUse"
       x1="0"
@@ -124,6 +134,7 @@
       <as-stops :luminosity="background" :stops="vertical" />
     </linearGradient>
     <linearGradient
+      v-if="!base"
       :id="query('vertical-light')"
       gradientUnits="userSpaceOnUse"
       x1="0"
@@ -142,6 +153,7 @@
       <as-stops :luminosity="regular" :stops="vertical" />
     </linearGradient>
     <linearGradient
+      v-if="!base"
       :id="query('vertical-medium')"
       gradientUnits="userSpaceOnUse"
       x1="0"
@@ -150,12 +162,19 @@
       y2="100%">
       <as-stops :luminosity="medium" :stops="vertical" />
     </linearGradient>
-    <linearGradient :id="query('vertical-bold')" x1="0" x2="0" y1="0" y2="100%">
+    <linearGradient
+      v-if="!base"
+      :id="query('vertical-bold')"
+      x1="0"
+      x2="0"
+      y1="0"
+      y2="100%">
       <as-stops :luminosity="bold" :stops="vertical" />
     </linearGradient>
   </g>
   <g>
     <linearGradient
+      v-if="!base"
       :id="query('horizontal')"
       x1="0"
       x2="100%"
@@ -170,6 +189,7 @@
         :offset="`${stop.offset}%`" />
     </linearGradient>
     <linearGradient
+      v-if="!base"
       :id="query('horizontal-background')"
       gradientUnits="userSpaceOnUse"
       x1="0"
@@ -188,6 +208,7 @@
       <as-stops :luminosity="light" :stops="horizontal" />
     </linearGradient>
     <linearGradient
+      v-if="!base"
       :id="query('horizontal-regular')"
       gradientUnits="userSpaceOnUse"
       x1="0"

@@ -71,7 +71,7 @@ describe('@/components/posters/as-svg-processing', () => {
     const wrapper = mount()
     expect(
       wrapper
-        .find("figure[itemtype$='/posters']")
+        .find("figure[itemtype$='/VisualArtwork']")
         .attributes('data-orientation')
     ).toBe('horizontal')
   })
@@ -82,7 +82,7 @@ describe('@/components/posters/as-svg-processing', () => {
     })
     expect(
       wrapper
-        .find("figure[itemtype$='/posters']")
+        .find("figure[itemtype$='/VisualArtwork']")
         .attributes('data-orientation')
     ).toBe('vertical')
   })

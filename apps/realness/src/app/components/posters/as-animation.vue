@@ -14,6 +14,12 @@
     onUnmounted as unmounted
   } from 'vue'
   import { as_fragment_id, as_layer_id } from '@/utils/itemid'
+  import {
+    STROKE_OPACITY as static_stroke_opacity,
+    STROKE_WIDTH as static_stroke_width,
+    FOLLOWERS,
+    OUTLINE
+  } from '@/utils/poster-stroke'
   import { is_vector_id, is_svg_valid } from '@/use/poster'
   import {
     stroke,
@@ -218,9 +224,36 @@
       .filter(Boolean)
   })
 
-  const static_stroke_opacity = '0.90'
+  /** Each morph leaf for the base shape and every copy that follows it. */
+  const morph_leaves = computed(() =>
+    morph_animations.value.flatMap(layer => [
+      layer,
+      ...FOLLOWERS.map(follower => ({
+        ...layer,
+        href: `${layer.href}${follower}`
+      }))
+    ])
+  )
+
+  /**
+   * A shade and the copies that follow its shape.
+   * @param {string} name
+   * @returns {HTMLElement[]}
+   */
+  const shade_targets = name => {
+    if (typeof document === 'undefined') return []
+    const id = fragment(name).slice(1)
+    return /** @type {HTMLElement[]} */ (
+      [
+        document.getElementById(id),
+        ...FOLLOWERS.map(follower =>
+          document.getElementById(`${id}${follower}`)
+        )
+      ].filter(Boolean)
+    )
+  }
+
   const static_fill_opacity = '0.90'
-  const static_stroke_width = '0.5'
 
   const EDGE_FLOW_TIERS = [0, 1, 2, 3]
   const EDGE_FLOW_SECONDS = 24
@@ -270,7 +303,7 @@
   /**
    * Chromium skips redrawing `<use>` copies when an `<animate href>` changes
    * the original, but redraws them for an `<animate>` inside it. So the
-   * stroke leaves are teleported into the shadow symbol's paths.
+   * stroke leaves are teleported into the outlines over the base shades.
    * @type {import('vue').ShallowRef<Record<string, Element>>}
    */
   const stroke_targets = shallow_ref({})
@@ -281,9 +314,11 @@
     const defs = props.svg
       .closest?.('figure')
       ?.querySelector('svg[data-poster-symbol-defs]')
-    if (!defs) return found
     STROKE_LAYERS.forEach(({ name }) => {
-      const target = defs.querySelector(`[id="${fragment(name).slice(1)}"]`)
+      const id = fragment(name).slice(1)
+      const target =
+        props.svg.querySelector?.(`[id="${id}${OUTLINE}"]`) ??
+        defs?.querySelector(`[id="${id}"]`)
       if (target) found[name] = target
     })
     return found
@@ -637,23 +672,27 @@
    * @param {string} to_shape
    * @param {SVGAnimateElement | null} leaf
    */
-  const settle_layer = (name, from_shape, to_shape, leaf) => {
-    const target = document.getElementById(fragment(name).slice(1))
-    if (!target) return
-    target.style.transition = 'none'
-    target.setAttribute('d', from_shape)
-    if (leaf && typeof leaf.endElementAt === 'function') leaf.endElementAt(0)
-    target.getBoundingClientRect()
-    target.style.transition = `d ${WIND_DOWN_CAP}s ${as_css_bezier(MORPH_RETURN_SPLINE)}`
-    target.setAttribute('d', to_shape)
+  const settle_layer = (name, from_shape, to_shape, leaves) => {
+    const targets = shade_targets(name)
+    if (!targets.length) return
+    for (const target of targets) {
+      target.style.transition = 'none'
+      target.setAttribute('d', from_shape)
+    }
+    for (const leaf of leaves)
+      if (typeof leaf.endElementAt === 'function') leaf.endElementAt(0)
+    for (const target of targets) {
+      target.getBoundingClientRect()
+      target.style.transition = `d ${WIND_DOWN_CAP}s ${as_css_bezier(MORPH_RETURN_SPLINE)}`
+      target.setAttribute('d', to_shape)
+    }
   }
 
   /** A stray transition from an interrupted settle should not affect the next prime or SMIL take-over */
   const clear_settle_transitions = () => {
     if (typeof document === 'undefined') return
     shadow_layers.forEach(name => {
-      const target = document.getElementById(fragment(name).slice(1))
-      if (target) target.style.transition = ''
+      for (const target of shade_targets(name)) target.style.transition = ''
     })
   }
 
@@ -675,16 +714,23 @@
       const dur = duration_seconds(morph_base_duration(index, order.length - 1))
       if (!dur) return
       const remaining = dur - (elapsed % dur)
-      const leaf = morph_group.value.querySelector(`[href="${fragment(name)}"]`)
+      const leaves = [
+        ...morph_group.value.querySelectorAll(
+          [fragment(name), ...FOLLOWERS.map(f => `${fragment(name)}${f}`)]
+            .map(href => `[href="${href}"]`)
+            .join(', ')
+        )
+      ]
       if (remaining > WIND_DOWN_CAP) {
         const own = layers?.[index]
         const partner = layers?.[order[1]]
-        if (own && partner) settle_layer(name, partner, own, leaf)
+        if (own && partner) settle_layer(name, partner, own, leaves)
         longest = Math.max(longest, WIND_DOWN_CAP)
         return
       }
-      if (leaf && typeof leaf.endElementAt === 'function')
-        leaf.endElementAt(remaining)
+      for (const leaf of leaves)
+        if (typeof leaf.endElementAt === 'function')
+          leaf.endElementAt(remaining)
       longest = Math.max(longest, remaining)
     })
     if (longest) elements_ended = true
@@ -782,9 +828,8 @@
       shadow_layers.forEach((name, index) => {
         const value = shapes?.[index] || originals[index]
         if (!value) return
-        document
-          .getElementById(fragment(name).slice(1))
-          ?.setAttribute('d', value)
+        for (const target of shade_targets(name))
+          target.setAttribute('d', value)
       })
     },
     { immediate: true }
@@ -832,15 +877,15 @@
     if (morph_wind_down_timer) clearTimeout(morph_wind_down_timer)
   })
 
-  defineExpose({ morph_active })
+  defineExpose({ morph_active, strokes_running })
 </script>
 
 <template>
   <animate ref="timeline" itemprop="timeline" :key="generation">
     <animate v-if="morph_animations.length" ref="morph_group" itemprop="morph">
       <animate
-        v-for="layer in morph_animations"
-        :key="layer.name"
+        v-for="layer in morph_leaves"
+        :key="layer.href"
         :href="layer.href"
         attributeName="d"
         repeatCount="indefinite"

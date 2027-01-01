@@ -90,6 +90,7 @@
     update_statement
   } = use_statements()
   provide('update_statement', update_statement)
+  provide('base-poster', true)
   const {
     for_person: posters_for_person,
     poster_shown,
@@ -256,7 +257,7 @@
     let best_score = -Infinity
     const mid = window.innerHeight / 2
     for (const figure of root.querySelectorAll(
-      'figure:has([itemtype$="/posters"])'
+      'figure:has([itemtype$="/VisualArtwork"])'
     )) {
       if (!(figure instanceof HTMLElement)) continue
       const rect = figure.getBoundingClientRect()
@@ -283,7 +284,7 @@
     const active = document.activeElement
     const focused =
       active instanceof HTMLElement
-        ? active.closest('figure:has([itemtype$="/posters"])')
+        ? active.closest('figure:has([itemtype$="/VisualArtwork"])')
         : null
     if (focused instanceof HTMLElement && root.contains(focused)) {
       const itemid = poster_itemid_from_figure(focused)
@@ -298,7 +299,9 @@
     for (const section of scroll_container.querySelectorAll(
       ':scope > section'
     )) {
-      const figure = section.querySelector('figure:has([itemtype$="/posters"])')
+      const figure = section.querySelector(
+        'figure:has([itemtype$="/VisualArtwork"])'
+      )
       if (!(figure instanceof HTMLElement)) continue
       const rect = section.getBoundingClientRect()
       if (rect.right < container_rect.left || rect.left > container_rect.right)
@@ -326,7 +329,7 @@
     const active = document.activeElement
     const focused =
       active instanceof HTMLElement
-        ? active.closest('figure:has([itemtype$="/posters"])')
+        ? active.closest('figure:has([itemtype$="/VisualArtwork"])')
         : null
     if (focused instanceof HTMLElement && root.contains(focused)) {
       const itemid = poster_itemid_from_figure(focused)
@@ -344,8 +347,10 @@
     if (!root || !itemid) return
     const escaped = CSS.escape(itemid)
     const figure = root
-      .querySelector(`figure:has([itemtype$='/posters']) [itemid="${escaped}"]`)
-      ?.closest('figure:has([itemtype$="/posters"])')
+      .querySelector(
+        `figure:has([itemtype$='/VisualArtwork']) [itemid="${escaped}"]`
+      )
+      ?.closest('figure:has([itemtype$="/VisualArtwork"])')
     if (!(figure instanceof HTMLElement)) return
     figure.scrollIntoView({ block: 'center', behavior })
     figure.focus()
@@ -359,7 +364,7 @@
     if (!itemid) return
     const escaped = CSS.escape(itemid)
     const figure = document.querySelector(
-      `section[data-page][data-storytelling] figure:has([itemtype$='/posters']) [itemid="${escaped}"]`
+      `section[data-page][data-storytelling] figure:has([itemtype$='/VisualArtwork']) [itemid="${escaped}"]`
     )
     const section = figure?.closest('section')
     scroll_storytelling_to_section(section, behavior)
@@ -368,7 +373,7 @@
   /** @param {Event} e */
   const focus_first_poster = e => {
     const first = statements_ref.value?.querySelector(
-      'figure:has([itemtype$="/posters"])'
+      'figure:has([itemtype$="/VisualArtwork"])'
     )
     if (!(first instanceof HTMLElement)) return
     e.preventDefault()
@@ -599,13 +604,12 @@
       :posters="posters"
       :statements="statements"
       :storytelling="storytelling"
-      itemscope
       @focusin="on_focus">
       <section
         v-for="thought in thoughts"
         :key="thought.itemid"
         itemscope
-        itemtype="/thoughts"
+        itemtype="https://schema.org/CreativeWork"
         :itemid="thought.itemid"
         data-thought-group>
         <header>
@@ -670,7 +674,7 @@
       grid-gap: base-line;
       padding: 0 base-line;
       margin-bottom: base-line;
-      & > figure[itemtype$='/posters'][aria-busy] {
+      & > figure[itemtype$='/VisualArtwork'][aria-busy] {
         grid-column: 1 / -1;
       }
     }
@@ -697,14 +701,14 @@
         padding-left: base-line;
         padding-right: base-line;
       }
-      &[role='feed'] > article figure:has([itemtype$='/posters']),
-      &[role='feed'] [data-band] > article figure:has([itemtype$='/posters']) {
+      &[role='feed'] > article figure:has([itemtype$='/VisualArtwork']),
+      &[role='feed'] [data-band] > article figure:has([itemtype$='/VisualArtwork']) {
         border-radius: 0;
       }
       &[role='feed'] > article,
       &[role='feed'] [data-band] > article {
         @media (prefers-color-scheme: dark) {
-          & > header h4, figure:has([itemtype$='/posters']) > svg[data-icon='background'] {
+          & > header h4, figure:has([itemtype$='/VisualArtwork']) > svg[data-icon='background'] {
             color: var(--accent);
           }
         }

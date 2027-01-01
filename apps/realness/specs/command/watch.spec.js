@@ -31,7 +31,8 @@ import {
   halo_panel_lines,
   mix_bar,
   model_bar_rows,
-  sync_fresh_lines,
+  splash,
+  sync_pass_lines,
   with_machines,
   interval_for,
   panel,
@@ -39,7 +40,12 @@ import {
   spend_chart,
   sync_lines
 } from '../../src/command/watch-terminal.js'
-import { in_place, watch } from '../../src/command/watch-loop.js'
+import {
+  in_place,
+  SCREEN_ENTER,
+  SCREEN_LEAVE,
+  watch
+} from '../../src/command/watch-loop.js'
 import { size_class, stack } from '../../src/command/watch-layout.js'
 import { sync_records } from '../../src/command/command.js'
 
@@ -882,7 +888,7 @@ it('main view shows charts and cloud power state without diagnostic noise', () =
   assert.doesNotMatch(text, /behind/)
   assert.match(text, /Compute Engine \$36.32 █/)
   assert.match(text, /chat-ui +\S+ running/)
-  assert.match(text, /20 GB retained/)
+  assert.doesNotMatch(text, /GB retained|boot/)
   for (const noise of [
     'realness.billing.export',
     'practice/',
@@ -1091,6 +1097,8 @@ it('the loop draws a first frame, refreshes on the interval, and stops', async (
   })
   await loop
   assert.ok(reads >= 2)
+  assert.equal(written[0], SCREEN_ENTER)
+  assert.equal(written.at(-1), SCREEN_LEAVE)
   assert.ok(
     written.filter(text => text.includes('REALNESS SERVICE WATCH')).length >= 2
   )
@@ -1407,7 +1415,7 @@ it('a short dashboard drops the local tile rather than overflow the window', () 
     height: 18,
     on: false
   })
-  assert.doesNotMatch(text, /╭─ local /)
+  assert.ok(text.trimEnd().split('\n').length <= 18)
   assert.match(local_panel_lines(panels.local, false, 200)[1], /no actors yet/)
   const no_seed = {
     status: 'ok',
@@ -1600,7 +1608,7 @@ it('a large terminal shows the details as boxes and offers no second page', () =
   })
   assert.match(large, /╭─ model /)
   assert.match(large, /╭─ cloud-machines /)
-  assert.match(large, /No local sync record: practice\//)
+  assert.match(large, /no sync checks logged yet/)
   assert.doesNotMatch(large, /d details|d costs|BILLING DETAILS/)
   const medium = layout_rows(120, 40)
   assert.match(medium.controls, /d details/)
@@ -1799,7 +1807,7 @@ it('a growing box shows more of its own data and stops at its cap', () => {
     assert.ok(!text.split('\n').some(blank_body))
 })
 
-it('a halo draws its actor mix and a disk draws its size', () => {
+it('a halo draws its actor mix and cloud machines name only loose disks', () => {
   const halos = {
     status: 'ok',
     rows: [
@@ -1840,8 +1848,8 @@ it('a halo draws its actor mix and a disk draws its size', () => {
     on: false,
     now: layout_now
   })
-  assert.match(text, /boot {2}████████ 20 GB {2}chat-ui/)
-  assert.match(text, /old {2}████···· 10 GB {2}unattached/)
+  assert.doesNotMatch(text, /20 GB|boot/)
+  assert.match(text, /1 unattached disks/)
 })
 
 it('a model row draws its calls and its latency', () => {
@@ -1897,45 +1905,59 @@ it('a model row draws its calls and its latency', () => {
   )
 })
 
-it('a sync row draws how fresh its last sync is', () => {
-  const rows = [
-    {
-      folder: 'vault/',
-      listing: true,
-      newest: new Date(layout_now - 60_000).toISOString()
-    },
-    {
-      folder: 'practice/',
-      listing: true,
-      newest: new Date(layout_now - 3 * 86_400_000).toISOString()
-    },
-    { folder: 'archive/', listing: true, last_sync: null }
+it('the sync box says if sync works and how many files moved each way', () => {
+  const ago = minutes => new Date(layout_now - minutes * 60_000).toISOString()
+  const passes = [
+    { at: ago(30 * 60), up: '9', down: '9', waiting: '0' },
+    { at: ago(125), up: '4', down: '0', waiting: '0' },
+    { at: ago(5), up: '2', down: '1', waiting: '0' },
+    { at: ago(1), up: '0', down: '0', waiting: '3' }
   ]
-  const plain = sync_fresh_lines(rows, false, layout_now)
-  assert.match(plain[0], /^vault\/ {2}██████ 1m ago$/)
-  assert.match(plain[1], /^practice\/ {2}······ 3d ago$/)
-  assert.match(plain[2], /^archive\/ {2}······ never$/)
-  const colored = sync_fresh_lines(rows, true, layout_now)
-  assert.match(colored[0], /\x1b\[32m██████\x1b\[0m 1m ago/)
-  assert.match(colored[1], /\x1b\[31m······\x1b\[0m 3d ago/)
-  const text = frame({
-    snapshot: { panels: { sync: { status: 'ok', rows } } },
+  const plain = sync_pass_lines(passes, false, layout_now)
+  assert.equal(plain[0], '● working  checked 1m ago  last file 5m ago')
+  assert.equal(plain[1], `to cloud  ${'·'.repeat(21)}█·▄  6 files`)
+  assert.equal(plain[2], `to Mac    ${'·'.repeat(23)}█  1 files`)
+  assert.equal(plain[3], 'waiting 3  errors 0')
+  const stopped = sync_pass_lines(
+    [
+      ...passes,
+      { at: ago(0), up: '0', down: '0', waiting: '0', error: 'store down' }
+    ],
+    false,
+    layout_now
+  )
+  assert.match(stopped[0], /^● stopped/)
+  assert.equal(stopped.at(-1), 'error: store down')
+  assert.equal(
+    sync_pass_lines(
+      [{ at: ago(3 * 60), up: '0', down: '0', waiting: '0' }],
+      false,
+      layout_now
+    )[0].split('  ')[0],
+    '● quiet'
+  )
+  const colored = sync_pass_lines(passes, true, layout_now)
+  assert.match(colored[0], /\x1b\[32m● working\x1b\[0m/)
+  assert.match(colored[3], /\x1b\[31mwaiting 3\x1b\[0m/)
+  const snapshot = { panels: { sync: { status: 'ok', rows: [], passes } } }
+  const large = frame({
+    snapshot,
     width: 160,
     height: 100,
     on: false,
     now: layout_now
   })
-  assert.match(text, /╭─ sync /)
-  assert.match(text, /vault\/ {2}██████ 1m ago/)
-  assert.match(text, /No local sync record: archive\//)
+  assert.match(large, /╭─ sync /)
+  assert.match(large, /to cloud {2}\S{24} {2}6 files/)
   const medium = frame({
-    snapshot: { panels: { sync: { status: 'ok', rows } } },
+    snapshot,
     width: 120,
     height: 40,
     on: false,
     now: layout_now
   })
-  assert.doesNotMatch(medium, /1m ago/)
+  assert.match(medium, /● working/)
+  assert.doesNotMatch(medium, /to cloud/)
 })
 
 it('a medium screen gets one detail row per box', () => {
@@ -2024,10 +2046,10 @@ it('a medium screen gets one detail row per box', () => {
   assert.equal(count(medium, 'e2-small'), 0)
   assert.equal(count(medium, 'model mod\\d '), 1)
   assert.match(medium, /calls 10 calls {2}0 errors/)
-  assert.equal(count(medium, 'vault/'), 0)
+  assert.equal(count(medium, 'no sync checks'), 1)
   assert.equal(count(large, 'svc-'), 3)
   assert.equal(count(large, 'model mod\\d '), 3)
-  assert.equal(count(large, 'vault/'), 1)
+  assert.equal(count(large, 'no sync checks'), 1)
 })
 
 it('health and money read first; detail boxes sit quiet', () => {
@@ -2049,8 +2071,12 @@ it('health and money read first; detail boxes sit quiet', () => {
     [300, 80]
   ]) {
     const plain = draw(width, height, false)
-    const order = ['cloud-health', 'status', 'local'].map(name =>
+    const order = ['cloud-health', 'status'].map(name =>
       plain.indexOf(`╭─ ${name} `)
+    )
+    assert.ok(
+      plain.indexOf('╭─ sync ') < plain.indexOf('╭─ local '),
+      `local below sync ${width}x${height}`
     )
     assert.ok(
       order.every(at => at > 0),
@@ -2063,8 +2089,18 @@ it('health and money read first; detail boxes sit quiet', () => {
     const colored = draw(width, height, true)
     const dim = '\x1b[90m'
     const clay = '\x1b[38;2;163;65;69m'
-    for (const name of ['sync', 'publish', 'daily-cost'])
+    for (const name of ['publish', 'daily-cost'].filter(name =>
+      plain.includes(`╭─ ${name}`)
+    ))
       assert.ok(colored.includes(`${dim}╭─ \x1b[0m${dim}${name}`), name)
+    const water = /\x1b\[38;2;[\d;]+m╭─ \x1b\[0m\x1b\[38;2;[\d;]+m(local|sync)/g
+    const local_edges = [...colored.matchAll(water)]
+    assert.deepEqual(
+      local_edges.map(found => found[1]).sort(),
+      ['local', 'sync'],
+      `${width}x${height}`
+    )
+    for (const found of local_edges) assert.ok(!found[0].startsWith(clay))
     for (const name of ['cloud-health', 'budget', 'status'])
       assert.ok(colored.includes(`${clay}╭─ \x1b[0m`), name)
     assert.ok(!colored.includes(`${dim}╭─ \x1b[0m${dim}cloud-health`))
@@ -2267,6 +2303,30 @@ it('the loop shows a read in flight before the read returns', async () => {
   })
   await loop
   assert.equal(reads, 1)
-  assert.match(written[0], /reading/)
-  assert.doesNotMatch(written.at(-1), /reading/)
+  assert.match(written[1], /starting up/)
+  assert.doesNotMatch(written.at(-2), /reading/)
+})
+
+it('the start screen lists each read and the seconds so far', () => {
+  const steps = new Map([
+    ['halos', 'done'],
+    ['costs', 'failed'],
+    ['sync', 'reading']
+  ])
+  const text = splash({
+    steps,
+    elapsed_ms: 12_300,
+    width: 80,
+    height: 20,
+    on: false
+  })
+  assert.equal(text.split('\n').length - 1, 20)
+  assert.match(text, /starting up {2}12s/)
+  assert.match(text, /✓ halos/)
+  assert.match(text, /✗ costs/)
+  assert.match(text, /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] sync/)
+  assert.match(
+    splash({ steps: new Map(), elapsed_ms: 0, on: false }),
+    /connecting/
+  )
 })

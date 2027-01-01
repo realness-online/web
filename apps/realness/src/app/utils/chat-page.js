@@ -19,6 +19,8 @@ const QUERY_LIMIT = 20
 
 const CODE_LIMIT = 150
 
+const THOUGHT = 'https://schema.org/CreativeWork'
+
 /** @type {Map<string, Promise<string[]>>} */
 const chunk_sources = new Map()
 
@@ -43,7 +45,7 @@ const thought_of = element => ({
   type: 'thoughts',
   posters: [
     ...new Set(
-      [...element.querySelectorAll('[itemtype$="/posters"][itemid]')].map(
+      [...element.querySelectorAll('[itemtype$="/VisualArtwork"][itemid]')].map(
         poster => poster.getAttribute('itemid')
       )
     )
@@ -60,8 +62,7 @@ const thought_of = element => ({
 const read_page_item = itemid => {
   const element = element_of(itemid)
   if (!element) throw new Error(`${itemid} is not on the page`)
-  if (element.getAttribute('itemtype') === '/thoughts')
-    return thought_of(element)
+  if (element.getAttribute('itemtype') === THOUGHT) return thought_of(element)
   return plain(
     get_item(
       /** @type {any} */ (element.parentElement ?? page()),
@@ -134,12 +135,12 @@ const save_page_item = async (
     return { saved: [await save_poster(itemid, vault, working)] }
   const element = element_of(itemid)
   if (!element) throw new Error(`${itemid} is not on the page`)
-  if (element.getAttribute('itemtype') === '/thoughts') {
+  if (element.getAttribute('itemtype') === THOUGHT) {
     const into = folder
       ? vault
       : `${vault}/${thought_folder(thought_of(element))}`
     const posters = [
-      ...element.querySelectorAll('svg[itemtype$="/posters"][itemid]')
+      ...element.querySelectorAll('svg[itemtype$="/VisualArtwork"][itemid]')
     ]
     const saved = []
     for (const svg of posters)
@@ -246,7 +247,7 @@ export const page_tool = me => ({
       selector: {
         type: 'string',
         description:
-          'For query: a CSS selector, as in [itemtype$="/thoughts"] or article[aria-label]. For code: a word the path contains'
+          'For query: a CSS selector, as in [itemtype$="/CreativeWork"] or article[aria-label]. For code: a word the path contains'
       },
       limit: {
         type: 'number',
