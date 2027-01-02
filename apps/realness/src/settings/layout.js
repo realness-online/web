@@ -92,11 +92,13 @@ export const halo_files = [
   'lib/lines.js',
   'lib/loop-states.js',
   'lib/machine.js',
+  'lib/oklch.js',
   'lib/output.js',
   'lib/output.sh',
   'lib/build-tree.sh',
   'lib/carried-itemid.js',
   'lib/release.js',
+  'lib/voice.js',
   'lib/websocket.js',
   'tools/control/webspace.config.js'
 ]

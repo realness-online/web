@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { it } from 'node:test'
 import {
   actor_folders,
+  halo_files,
   project_root,
   product_paths,
   service_folders
@@ -245,5 +246,16 @@ it('local sync uses the iCloud store when it exists', async () => {
     assert.equal(sync_dir({ HOME: home, SYNC_DIR: '/x/y' }), '/x/y')
   } finally {
     await rm(home, { recursive: true, force: true })
+  }
+})
+
+it('a halo carries every lib file the package exports', () => {
+  const { exports: entries } = JSON.parse(
+    read_file_sync(join(project_root, 'package.json'), 'utf8')
+  )
+  for (const entry of Object.values(entries)) {
+    const target = typeof entry === 'string' ? entry : entry.node
+    if (target?.startsWith('./lib/'))
+      assert.ok(halo_files.includes(target.slice(2)), target)
   }
 })
