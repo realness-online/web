@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Posters live in the vault** - Every page loads a poster from its file in your vault. A new poster saves into its thought's folder.
+- **Blog posters by itemid** - An article names its poster by itemid. The blog reads it from sync, and the published build copies it in.
+- **Drag makes room** - While you drag a poster, the wall opens a gap where it will land.
+
 ## v3.2.7 - 2026-12-31
 
 - **No more busy errors** - Archiving old posters moves one poster at a time. Before, it sent about 500 requests at once and the sync server turned other people's reads away.
