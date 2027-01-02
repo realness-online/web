@@ -25,7 +25,6 @@ import { get_item } from '@/utils/item'
 import { LAYERS, layer_by_size } from '@/utils/layer-by-size'
 
 import * as Queue from '@/persistence/Queue'
-import { Poster, Cutout, Shadow } from '@/persistence/Storage'
 import { get, set } from 'idb-keyval'
 
 import { use_workers } from './vectorize/workers'
@@ -343,13 +342,12 @@ export const save_poster = async (
     }
   }
 
-  const save_promises = []
-
   const shadow_el = find_layer_element(shadow_id)
-  if (shadow_el) save_promises.push(new Shadow(shadow_id).save(shadow_el))
-  else
+  if (!shadow_el)
     console.warn(`[save_poster] Could not find shadow element for ${shadow_id}`)
 
+  /** @type {Record<string, string | null>} */
+  const layers = {}
   geology_layers.forEach(layer => {
     const layer_id = as_layer_id(id, layer)
     const layer_el = find_layer_element(layer_id)
@@ -359,16 +357,22 @@ export const save_poster = async (
       )
       return
     }
-    if (!layer_el.innerHTML.trim()) return
-    save_promises.push(new Cutout(layer_id).save(layer_el))
+    if (layer_el.innerHTML.trim()) layers[layer] = layer_el.outerHTML
   })
 
-  await Promise.all(save_promises)
+  const { poster_base_from_html } = await import('@/utils/poster-base')
+  const file = `${poster_base_from_html(id, {
+    poster: poster_element.outerHTML,
+    shadows: shadow_el?.outerHTML ?? null,
+    layers
+  })}\n`
 
-  await new Poster(id).save(poster_element)
-
-  const directory_path = as_directory_id(id)
-  await new Poster(/** @type {Id} */ (directory_path)).optimize()
+  const { save_poster_to_vault } = await import('@/utils/poster-vault')
+  const { default_poster_vault } = await import('@/use/poster-vault')
+  await save_poster_to_vault(id, {
+    ...default_poster_vault(),
+    html: () => Promise.resolve(file)
+  })
 }
 
 /**

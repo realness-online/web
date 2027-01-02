@@ -5,12 +5,6 @@ exports[`Profile > renders profile view 1`] = `
   data-page=""
   id="profile"
 >
-  <header>
-    <logo-as-link-stub />
-    <icon-stub
-      name="nothing"
-    />
-  </header>
   <as-figure-stub
     display="page"
     editable="false"

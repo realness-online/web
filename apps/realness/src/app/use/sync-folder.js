@@ -39,7 +39,7 @@ import {
   thought_file_name,
   poster_file_name
 } from '@/utils/folder-sync-paths'
-import { sync_folder as sync_folder_pref, sync_svg } from '@/utils/preference'
+import { sync_folder as sync_folder_pref } from '@/utils/preference'
 import { mutex_for } from '@/utils/algorithms'
 
 export const sync_folder_supported = () =>
@@ -193,6 +193,9 @@ const cancel_folder_sync = () => {
     active_run.cancelled = true
     for (const on_cancel of active_run.on_cancel) on_cancel()
     active_run.on_cancel.clear()
+  } else {
+    folder_sync_status.value = 'idle'
+    clear_folder_sync_progress()
   }
 }
 
@@ -283,7 +286,7 @@ const thought_content_key = thought => {
   const texts = thought.statements
     .map(s => `${s.id}:${s.statement ?? ''}`)
     .join('|')
-  return `v${SYNC_FORMAT_VERSION}|${thought.started_at}|svg:${sync_svg.value}|${poster_ids}|${texts}`
+  return `v${SYNC_FORMAT_VERSION}|${thought.started_at}|${poster_ids}|${texts}`
 }
 
 /**
@@ -585,9 +588,7 @@ const schedule_history_continuation = (remaining_unsynced, opts = {}) => {
  */
 const remove_stale_posters = async (thought_dir, posters) => {
   const poster_names = new Set(
-    posters.map(poster =>
-      poster_file_name(/** @type {Id} */ (poster.id), 'html')
-    )
+    posters.map(poster => poster_file_name(/** @type {Id} */ (poster.id)))
   )
   const stale = []
   for await (const name of thought_dir.keys())
@@ -620,7 +621,7 @@ const sync_one_poster = async (session, slot) => {
   } = slot
   assert_run_active(run)
   const itemid = /** @type {Id} */ (poster.id)
-  const filename = poster_file_name(itemid, 'html')
+  const filename = poster_file_name(itemid)
   set_folder_sync_progress({
     detail:
       poster_total > 1
@@ -705,7 +706,7 @@ const sync_one_thought = async (session, thought, container, progress) => {
     } catch {}
 
   const staged = container === folder_sync_stage.value
-  const all_posters = sync_svg.value ? thought.posters : []
+  const all_posters = thought.posters
   const posters = staged ? all_posters.slice(0, 1) : all_posters
   if (!posters.length && !thought.statements.length) {
     if (prior?.path)
@@ -748,7 +749,7 @@ const sync_one_thought = async (session, thought, container, progress) => {
     })
 
   if (!skipped.length) {
-    if (sync_svg.value) await remove_stale_posters(thought_dir, posters)
+    await remove_stale_posters(thought_dir, posters)
     manifest_thoughts[started_key] = { path, key }
   } else {
     manifest_thoughts[started_key] = { path, key, skipped }
@@ -767,9 +768,9 @@ const entry_on_disk = async (root, entry, thought) => {
   try {
     const dir = await directory_at(root, entry.path)
     if (!thought) return true
-    const posters = sync_svg.value ? thought.posters : []
+    const { posters } = thought
     for await (const poster of posters) {
-      const name = poster_file_name(/** @type {Id} */ (poster.id), 'html')
+      const name = poster_file_name(/** @type {Id} */ (poster.id))
       if (!entry.skipped?.includes(name)) await dir.getFileHandle(name)
     }
     if (thought.statements.length)
@@ -820,7 +821,7 @@ const remove_orphan_thoughts = async (root, manifest_thoughts, keep) => {
  * @returns {Promise<boolean>}
  */
 const run_folder_sync = async (opts = {}) => {
-  if (sync_svg.value && !opts.figure)
+  if (!opts.figure)
     throw new Error('sync-folder needs a poster figure to export svg')
   if (!sync_folder_pref.value) {
     console.warn('[sync-folder] abort: sync_folder preference is off')
@@ -1023,7 +1024,7 @@ export const drain_folder_queue = async (given = {}) => {
   if (drain_inflight) return drain_inflight
   const opts =
     !given.figure && known_figure ? { ...given, figure: known_figure } : given
-  if (sync_svg.value && !opts.figure) {
+  if (!opts.figure) {
     console.warn('[sync-folder] drain deferred: no poster figure yet')
     return
   }

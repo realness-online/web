@@ -57,7 +57,7 @@ it('a frame is plain text until colour is asked for', () => {
   assert.doesNotMatch(plain, /\u001b\[/)
   assert.match(
     local_frame([section()], { url: 'http://x', on: true }),
-    /\u001b\[32m/
+    /\u001b\[38;2;116;185;185m/
   )
 })
 

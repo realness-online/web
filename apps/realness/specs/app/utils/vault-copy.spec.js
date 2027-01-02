@@ -231,3 +231,33 @@ describe('the browser vault copy', () => {
     await expect(folder.getFileHandle('plan.md')).rejects.toThrow()
   })
 })
+
+describe('n3: files of any person, by storage key', () => {
+  it("reads another person's file by its key and keeps it under people/", async () => {
+    const urls = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        urls.push(`${init?.method} ${url}`)
+        return reply('<svg></svg>', 'v1')
+      })
+    )
+    const copy = make('/+1555')
+    const key = 'people/+1666/vault/Thoughts/2027/a.html'
+    expect(await copy.read_key(key)).toBe('<svg></svg>')
+    expect(urls).toEqual([
+      'GET https://sync.test/people/%2B1666/vault/Thoughts/2027/a.html'
+    ])
+    expect((await copy.held()).get(key)).toBe('v1')
+  })
+
+  it("maps a key in the owner's own vault to its place at the root", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply('mine', 'v2'))
+    )
+    const copy = make('/+1555')
+    await copy.read_key('people/+1555/vault/Thoughts/b.html')
+    expect((await copy.held()).get('Thoughts/b.html')).toBe('v2')
+  })
+})

@@ -8,6 +8,10 @@ import { article_body } from '#root/tools/publish/renderer/src/templates/article
 import { index_body } from '#root/tools/publish/renderer/src/templates/index.js'
 import { read_articles, read_note } from '@/utils/vault-items'
 import { read_frontmatter } from '#root/src/sync/frontmatter.js'
+import {
+  is_poster_itemid,
+  poster_name
+} from '#root/tools/publish/renderer/src/poster-name.js'
 
 /** The published blog's poster address, served from the vault instead. */
 const POSTER_SRC = 'src="/posters/'
@@ -127,11 +131,9 @@ const page_of = async (url, token) => {
  * @returns {Promise<Sizes>}
  */
 const sizes_of = async names => {
-  const wanted = /** @type {string[]} */ (
-    [...new Set(names)].filter(
-      name => typeof name === 'string' && /^[\w.-]+\.svg$/.test(name)
-    )
-  )
+  const wanted = /** @type {string[]} */ ([
+    ...new Set(names.filter(is_poster_itemid).map(poster_name))
+  ])
   const svgs = await Promise.all(
     wanted.map(name =>
       fetch(`/v1/poster/${encodeURIComponent(name)}`)

@@ -36,3 +36,11 @@ test('writing a new .py file is blocked', async () => {
 test('checking for Python runs', async () => {
   assert.equal(await blocks('which python3'), false)
 })
+
+test('PYTHON_GUARD_ALLOW=1 lets Python run', async () => {
+  assert.equal(await blocks('PYTHON_GUARD_ALLOW=1 python3 -m pip install mako'), false)
+})
+
+test('PYTHON_GUARD_ALLOW=0 still blocks', async () => {
+  assert.equal(await blocks('PYTHON_GUARD_ALLOW=0 python3 -c "print(1)"'), true)
+})

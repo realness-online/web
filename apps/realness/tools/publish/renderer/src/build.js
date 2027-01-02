@@ -12,6 +12,7 @@ import { create_images } from './images.js'
 import { create_templates } from './templates.js'
 import { create_pages } from './pages.js'
 import { escape_html } from './text.js'
+import { poster_name } from './poster-name.js'
 
 const markdown_files = async directory => {
   const entries = await readdir(directory, { withFileTypes: true })
@@ -41,7 +42,8 @@ const PLANS_ONLY = new Set([
  */
 const engine_file = (engine_static, site, watch) => path => {
   const file = relative(engine_static, path)
-  if (file.startsWith('posters/')) return file === `posters/${site.poster}`
+  if (file.startsWith('posters/'))
+    return file === `posters/${poster_name(site.poster ?? '')}`
   if (PLANS_ONLY.has(file)) return site.type === 'projects'
   if (file === 'scripts/live-reload.js') return watch
   return true

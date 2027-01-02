@@ -31,7 +31,14 @@ const wrapper_arg_options = {
   nsenter: new Set(['-t', '--target', '-S', '-G'])
 }
 const guard_reason =
-  'Blocked by python guard: this workspace runs on Node/npm and has no Python project marker. Use node instead of python, python3, pip, or venv. To change text in a file, use the edit tool with exact oldText and newText; batch many files in one codemode script.'
+  'Blocked by python guard: this workspace runs on Node/npm and has no Python project marker. Use node instead of python, python3, pip, or venv. To change text in a file, use the edit tool with exact oldText and newText; batch many files in one codemode script. Prefix the command with PYTHON_GUARD_ALLOW=1 when Python is needed.'
+const allow_pattern = /^PYTHON_GUARD_ALLOW=(1|true|yes)$/i
+
+/** True when a command opts out of the guard with PYTHON_GUARD_ALLOW=1. @param {string} command */
+export function python_allowed(command) {
+  if (typeof command !== 'string' || command.length === 0) return false
+  return tokenize_shell(command).some(token => token.type === 'word' && allow_pattern.test(token.value))
+}
 
 function is_python_command(token) {
   const base = basename(token.replace(/\\/g, '/')).toLowerCase()
@@ -360,6 +367,7 @@ export default function (pi) {
     if (!is_bash_tool(event.toolName)) return undefined
     const command = event.input && typeof event.input.command === 'string' ? event.input.command : ''
     const dir = python_dir(command, ctx.cwd)
+    if (python_allowed(command)) return undefined
     if (!dir) return undefined
     if (await has_python_marker(dir)) return undefined
     blocked_ids.add(event.toolCallId)
@@ -382,7 +390,7 @@ export default function (pi) {
     const marker_by_cwd = new Map()
     const violations = []
     for (const [id, command] of candidates) {
-      if (warned_ids.has(id)) continue
+      if (warned_ids.has(id) || python_allowed(command)) continue
       const dir = python_dir(command, ctx.cwd)
       if (!dir) continue
       let has_marker = marker_by_cwd.get(dir)

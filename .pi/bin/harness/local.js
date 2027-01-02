@@ -119,14 +119,25 @@ if (args[0] === '--help') {
   process.on('SIGTERM', abort)
   process.on('SIGHUP', abort)
   let cleanup
+  let watching = false
+  let late_error
   try {
     cleanup = await start_local(plan.services, {
       signal: controller.signal,
-      changed: service =>
-        process.stdout.write(`${service.name}: ${service.state}${service.reused ? ' (already running)' : ''}\n`)
+      later: ['halo'],
+      changed: service => {
+        if (!watching)
+          process.stdout.write(`${service.name}: ${service.state}${service.reused ? ' (already running)' : ''}\n`)
+      }
+    })
+    cleanup.later.catch(error => {
+      late_error = error
+      abort()
     })
     process.stdout.write(`${plan.url}\n`)
+    watching = true
     await watch_screen(plan.services[0].cwd, controller.signal)
+    if (late_error) throw late_error
   } catch (error) {
     if (error.name !== 'AbortError') {
       process.stderr.write(`${error.message}\n`)

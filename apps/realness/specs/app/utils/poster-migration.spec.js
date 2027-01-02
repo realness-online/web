@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { plan_person, people, statements_in } from '@/utils/poster-migration'
+import {
+  plan_person,
+  people,
+  statements_in,
+  poster_file
+} from '@/utils/poster-migration'
+import { poster_base_from_html } from '@/utils/poster-base'
 import {
   thought_folder_path,
   poster_file_name
@@ -68,6 +74,34 @@ describe('@/utils/poster-migration', () => {
     })
     expect(plan.orphans).toEqual([`${NEW + 9}-rocks.html.gz`])
     expect(plan.unknown).toEqual([])
+  })
+
+  it('writes each poster as the base the app saves, its layers found wherever they sit', async () => {
+    const root = `people/${A}`
+    const sand = `<symbol viewbox="0 0 10 10" itemid="/${A}/sand/${NEW}" itemscope="" itemtype="https://realness.online/cutouts"><path fill="#3e414c" d="M1 1h4v4z"></path></symbol>`
+    const files = {
+      [`${root}/posters/${NEW}.html.gz`]: split(NEW),
+      [`${root}/posters/1700000000000/${NEW}-sand.html.gz`]: sand,
+      [`${root}/posters/${OLD}.html.gz`]: `<svg itemid="/${A}/posters/${OLD}" viewBox="0 0 4 4"><path itemprop="bold" d="M0 0h1v1z"></path></svg>`
+    }
+    const storage = store(files)
+    const { posters } = await plan_person(storage, A)
+    const by_id = Object.fromEntries(posters.map(p => [p.itemid, p]))
+
+    const fresh = await poster_file(storage, by_id[`/${A}/posters/${NEW}`])
+    expect(fresh).toBe(
+      `${poster_base_from_html(`/${A}/posters/${NEW}`, {
+        poster: split(NEW),
+        shadows: null,
+        layers: { sand }
+      })}\n`
+    )
+    expect(fresh).toContain('itemprop="sand"')
+
+    const old = await poster_file(storage, by_id[`/${A}/posters/${OLD}`])
+    expect(old).toBe(
+      `${poster_base_from_html(`/${A}/posters/${OLD}`, { poster: files[`${root}/posters/${OLD}.html.gz`] })}\n`
+    )
   })
 
   it('gives two batch posters in one second their own paths', async () => {

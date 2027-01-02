@@ -2,7 +2,12 @@
 /** @typedef {import('@/types').Poster} Poster */
 
 import { get } from 'idb-keyval'
-import { as_layer_id, load_from_cache, as_created_at } from '@/utils/itemid'
+import {
+  as_layer_id,
+  load_from_cache,
+  as_created_at,
+  vault_html
+} from '@/utils/itemid'
 import { get_item } from '@/utils/item'
 import { is_inline_poster_html } from '@/utils/poster-format'
 
@@ -59,7 +64,7 @@ export const load_shadow_into_vector = async (vector, poster_id) => {
   }
 
   const shadow_id = as_layer_id(poster_id, 'shadows')
-  let shadow_html = await get(shadow_id)
+  let shadow_html = (await vault_html(shadow_id)) ?? (await get(shadow_id))
   if (!shadow_html) {
     const { item, html } = await load_from_cache(shadow_id)
     if (item)

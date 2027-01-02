@@ -95,6 +95,16 @@ describe('@/utils/poster-base', () => {
     ).toMatch(/^oklch/)
   })
 
+  it('names the poster by where it is stored, whatever its file says', () => {
+    const misnamed = poster_html.replace(
+      `itemid="${id}"`,
+      'itemid="/+15555550100/posters/undefined"'
+    )
+    const svg = parse(poster_base_from_html(id, { poster: misnamed }))
+    expect(svg.getAttribute('itemid')).toBe(id)
+    expect(svg.outerHTML).not.toContain('undefined')
+  })
+
   it('fits one viewBox in another, centered', () => {
     expect(viewbox_transform('0 0 100 100', '0 0 100 100')).toBeUndefined()
     expect(viewbox_transform('0 0 50 50', '0 0 100 200')).toBe(

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { mount } from '@vue/test-utils'
 import { page } from 'vitest/browser'
+import * as fc from 'fast-check'
 import AsPosterWall from '@/components/as-poster-wall.vue'
 import '@/components/posters/as-figure.vue'
 import '@/components/posters/as-svg.vue'
@@ -115,6 +116,61 @@ describe('poster wall in the page', () => {
     const lane = Math.max(...widths)
     expect(Math.min(...widths) / lane).toBeGreaterThan(0.98)
   })
+
+  it('keeps every poster once, with no overlap and the page still, over random real drags', async () => {
+    await page.viewport(1200, 800)
+    const count = 6
+    const drag = fc
+      .record({ from: fc.nat(count - 1), to: fc.nat(count - 1) })
+      .filter(step => step.from !== step.to)
+    await fc.assert(
+      fc.asyncProperty(fc.array(drag, { maxLength: 6 }), async steps => {
+        await open(count)
+        const top = scrollY
+        const at = n =>
+          document.querySelector(`[data-poster="${poster(n).id}"]`)
+        for (const { from, to } of steps) {
+          const data = new DataTransfer()
+          const fire = (element, type) =>
+            element.dispatchEvent(
+              new DragEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                dataTransfer: data
+              })
+            )
+          fire(at(from), 'dragstart')
+          await frame()
+          fire(at(to), 'dragover')
+          await settle()
+          fire(at(to), 'drop')
+          fire(at(from), 'dragend')
+          await settle()
+        }
+        const ids = wrapper.vm.layout.places.map(place => place.poster.id)
+        expect([...ids].sort()).toEqual(
+          Array.from({ length: count }, (_, n) => poster(n).id).sort()
+        )
+        const boxes = [...document.querySelectorAll('[data-poster]')].map(e =>
+          e.getBoundingClientRect()
+        )
+        for (const a of boxes)
+          for (const b of boxes)
+            if (a !== b)
+              expect(
+                a.left < b.right - 1 &&
+                  b.left < a.right - 1 &&
+                  a.top < b.bottom - 1 &&
+                  b.top < a.bottom - 1
+              ).toBe(false)
+        expect(scrollY).toBe(top)
+        wrapper.unmount()
+        wrapper = undefined
+        document.body.innerHTML = ''
+      }),
+      { numRuns: 15 }
+    )
+  }, 120000)
 
   it('uses new room when its box widens without a window resize', async () => {
     await page.viewport(1400, 800)

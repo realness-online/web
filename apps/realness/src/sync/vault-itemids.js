@@ -41,6 +41,15 @@ const itemid_entries = text => {
 }
 
 /**
+ * The itemid on a poster file's root `<svg>`, or null.
+ * @param {string} text
+ */
+const poster_itemid = text =>
+  /<svg\b[^>]*\bitemid="([^"]+)"/.exec(text)?.[1] ?? null
+
+const POSTER = /^Thoughts\/.+\.html$/
+
+/**
  * Notes read through the itemid page: one note, or none when the page is
  * missing the itemid or the note there no longer carries it.
  * @param {{ source: import('./vault-source.js').VaultSource, cache: { read: () => Promise<Map<string, string> | null>, write: (entries: { itemid: string, path: string }[]) => Promise<void> } }} config
@@ -65,6 +74,35 @@ export const held_notes = ({ source, cache }) => ({
     if (!text || read_frontmatter(text).data.itemid !== value) return null
     return { path, title: note_title(path), text }
   },
+  /**
+   * The poster file one itemid names. A miss reads every poster under
+   * `Thoughts/` once and writes the page again.
+   * @param {string} value
+   * @returns {Promise<{ path: string, text: string } | null>}
+   */
+  async poster(value) {
+    const listed = (await cache.read()) ?? new Map()
+    const path = listed.get(value)
+    const text = path ? await source.read(path) : null
+    if (path && text && poster_itemid(text) === value) return { path, text }
+    const found = []
+    /** @type {{ path: string, text: string } | null} */
+    let match = null
+    for (const near of Object.keys(await source.list('Thoughts'))) {
+      if (!POSTER.test(near)) continue
+      // eslint-disable-next-line no-await-in-loop -- one poster in memory at a time
+      const body = await source.read(near)
+      const itemid = body ? poster_itemid(body) : null
+      if (!itemid) continue
+      found.push({ itemid, path: near })
+      if (itemid === value && body) match = { path: near, text: body }
+    }
+    const notes = [...listed]
+      .filter(([, near]) => !POSTER.test(near))
+      .map(([itemid, near]) => ({ itemid, path: near }))
+    await cache.write([...notes, ...found])
+    return match
+  },
   /** @param {import('node:sqlite').DatabaseSync} db */
   async keep(db) {
     const entries = db
@@ -75,7 +113,10 @@ export const held_notes = ({ source, cache }) => ({
         itemid: String(read_frontmatter(String(row.text)).data.itemid ?? '')
       }))
       .filter(({ itemid }) => itemid)
-    await cache.write(entries)
+    const posters = [...((await cache.read()) ?? [])]
+      .filter(([, path]) => POSTER.test(path))
+      .map(([itemid, path]) => ({ itemid, path }))
+    await cache.write([...entries, ...posters])
   }
 })
 

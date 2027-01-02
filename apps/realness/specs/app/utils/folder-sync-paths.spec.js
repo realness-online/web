@@ -110,7 +110,7 @@ describe('@/utils/folder-sync-paths', () => {
   it('names poster files by day, period, and clock time to the millisecond', () => {
     const created = new Date(2026, 6, 18, 9, 30, 5, 7).getTime()
     expect(poster_file_name(`${author}/posters/${created}`)).toBe(
-      '2026-07-18 morning 093005.007.svg'
+      '2026-07-18 morning 093005.007.html'
     )
   })
 

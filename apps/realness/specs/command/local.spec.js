@@ -195,6 +195,28 @@ it('a slow halo does not hold the other services back', async () => {
   ])
 })
 
+it('a later halo lets start return before it is ready, then reports it', async () => {
+  const { services, options } = fixture()
+  let halo_ready = false
+  const probe = options.probe
+  options.probe = async service =>
+    service.name === 'halo'
+      ? { running: true, ready: halo_ready }
+      : probe(service)
+  options.pause = () => new Promise(resolve => setTimeout(resolve, 1))
+  setTimeout(() => (halo_ready = true), 50)
+  const cleanup = await start_local(services, { ...options, later: ['halo'] })
+  const halo = services.find(service => service.name === 'halo')
+  assert.equal(halo.state, 'starting')
+  assert.equal(
+    services.find(service => service.name === 'frontend').state,
+    'running'
+  )
+  await cleanup.later
+  assert.equal(halo.state, 'running')
+  await cleanup()
+})
+
 it('a halo building its template may take longer than the other services', async () => {
   const { services, options } = fixture()
   let clock = 0

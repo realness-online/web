@@ -59,16 +59,11 @@
   )
 
   /** A poster drawn from its base keeps its shapes in the base SVG on screen. */
-  const { on: base_on, failed } = use_base_poster(() => props.itemid)
-  const old_way = computed(() => !base_on || failed.value)
+  const { failed } = use_base_poster(() => props.itemid)
 </script>
 
 <template>
-  <svg
-    v-if="shown && old_way"
-    data-poster-symbol-defs
-    aria-hidden="true"
-    hidden>
+  <svg v-if="shown && failed" data-poster-symbol-defs aria-hidden="true" hidden>
     <defs>
       <as-symbol-shadow />
       <as-symbol

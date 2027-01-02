@@ -5,7 +5,8 @@ import {
   as_layer_id,
   as_query_id,
   load_from_cache,
-  as_created_at
+  as_created_at,
+  vault_html
 } from '@/utils/itemid'
 import { geology_layers } from '@/use/poster'
 import {
@@ -62,7 +63,7 @@ export const load_cutout_flags = async itemid => {
   const created = as_created_at(itemid)
   if (created && created <= GEOLOGY_DATE) return {}
 
-  let poster_html = await get(itemid)
+  let poster_html = (await vault_html(itemid)) ?? (await get(itemid))
   if (!poster_html) {
     const { html } = await load_from_cache(itemid)
     if (html) poster_html = html
@@ -75,7 +76,7 @@ export const load_cutout_flags = async itemid => {
   await Promise.all(
     geology_layers.map(async layer => {
       const layer_id = as_layer_id(itemid, layer)
-      const html_string = await get(layer_id)
+      const html_string = (await vault_html(layer_id)) ?? (await get(layer_id))
       if (layer_html_has_content(html_string)) {
         cutouts[layer] = true
         return

@@ -18,6 +18,14 @@ const { prefs } = vi.hoisted(() => {
 
 vi.mock('@/utils/preference', () => prefs)
 
+const { base_failed } = vi.hoisted(() => ({
+  base_failed: { value: true, __v_isRef: true }
+}))
+
+vi.mock('@/use/base-poster', () => ({
+  use_base_poster: () => ({ base: { value: null }, failed: base_failed })
+}))
+
 vi.mock('@/utils/itemid', () => ({
   as_layer_id: (poster_id, layer) => `${poster_id}/${layer}`
 }))
@@ -50,6 +58,13 @@ describe('@/components/posters/as-poster-symbol', () => {
     prefs.gravel.value = false
     prefs.sand.value = false
     prefs.sediment.value = false
+    base_failed.value = true
+  })
+
+  it('leaves the layers to the base when the base draws', () => {
+    base_failed.value = false
+    const wrapper = mount()
+    expect(wrapper.find('svg[data-poster-symbol-defs]').exists()).toBe(false)
   })
 
   it('renders nothing when not shown', () => {

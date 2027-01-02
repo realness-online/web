@@ -1,7 +1,8 @@
 <script setup>
   import icon from '@/components/icon'
   import AsAvatar from '@/components/posters/as-avatar'
-  import AsProfileChip from '@/components/posters/as-profile-chip'
+  // fallow-ignore-next-line circular-dependency -- a profile shows its poster, a poster its profile
+  import PosterAsFigure from '@/components/posters/as-figure'
   import AsAddress from '@/components/profile/as-address'
   import AsMessenger from '@/components/profile/as-messenger'
   import { useRouter as use_router } from 'vue-router'
@@ -75,14 +76,21 @@
     <icon v-else name="silhouette" />
     <span>{{ person.name }}</span>
   </router-link>
-  <template v-else-if="display === 'page'">
-    <as-profile-chip
-      v-if="person.avatar || display_itemid"
-      :person="person"
-      display="label"
-      :poster_itemid="display_itemid" />
-    <icon v-else name="silhouette" />
-  </template>
+  <div v-else-if="display === 'page' && person.avatar">
+    <poster-as-figure
+      :itemid="person.avatar"
+      :menu="!is_me"
+      :menu_always_visible="!is_me"
+      pin
+      @show="on_poster_hero_show">
+      <menu v-if="!is_me">
+        <as-messenger :itemid="person.id" />
+      </menu>
+    </poster-as-figure>
+  </div>
+  <div v-else-if="display === 'page'">
+    <icon name="silhouette" />
+  </div>
   <figure v-if="display === 'phonebook'" :data-display="display">
     <as-avatar
       v-if="person.avatar"

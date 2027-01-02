@@ -97,7 +97,6 @@ export const footer_visible = storage('footer_visible', true)
 
 export const advanced = storage('advanced', false)
 export const sync_folder = storage('sync_folder', false)
-export const sync_svg = storage('sync_svg', true)
 export const notifications = storage('notifications', false)
 /** Visits so far, counted once per sign-in; the notification prompt waits for the third. */
 export const visits = storage('visits', 0)
@@ -165,7 +164,6 @@ export const reset_preferences = () => {
   footer_visible.value = true
   advanced.value = false
   sync_folder.value = false
-  sync_svg.value = true
   notifications.value = false
   notifications_prompted.value = false
   visits.value = 0

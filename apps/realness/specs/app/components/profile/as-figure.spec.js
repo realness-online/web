@@ -3,6 +3,7 @@ import { get } from 'idb-keyval'
 import { vi } from 'vite-plus/test'
 import { ref } from 'vue'
 import as_figure from '@/components/profile/as-figure'
+import poster_figure from '@/components/posters/as-figure'
 
 Object.defineProperty(window, 'localStorage', {
   value: {
@@ -89,6 +90,17 @@ describe('@/component/profile/as-figure.vue', () => {
       expect(link.exists()).toBe(true)
       expect(link.find('span').text()).toBe('Scott Fryxell')
       expect(link.attributes('href')).toBe(person.id)
+    })
+    it('fills the profile page with the avatar poster', () => {
+      const avatar = '/+16282281823/posters/123'
+      wrapper = shallowMount(as_figure, {
+        props: { person: { ...person, avatar }, display: 'page' },
+        global: { stubs: { icon: true, 'as-messenger': true } }
+      })
+      const hero = wrapper.findComponent(poster_figure)
+      expect(hero.exists()).toBe(true)
+      expect(hero.props('itemid')).toBe(avatar)
+      expect(hero.props('pin')).toBe(true)
     })
     it('renders avatar in label when person has avatar', () => {
       const person_with_avatar = {

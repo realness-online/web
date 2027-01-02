@@ -622,6 +622,7 @@ const stop_local = async (child, service) => {
  * @param {() => number} [options.now]
  * @param {(service: LocalService) => void} [options.changed]
  * @param {(service: LocalService) => Promise<void>} [options.take_over]
+ * @param {string[]} [options.later]
  */
 export const start_local = async (
   services,
@@ -633,7 +634,8 @@ export const start_local = async (
     pause = delay,
     now = Date.now,
     changed = () => {},
-    take_over = service => stop_holder(service, pause)
+    take_over = service => stop_holder(service, pause),
+    later = []
   } = {}
 ) => {
   const owned = []
@@ -682,18 +684,23 @@ export const start_local = async (
       }
       if (service.name === 'sync') await wait_ready(service)
     }
+    const waits = services
+      .filter(service => service.name !== 'sync')
+      .map(service => ({ service, ready: wait_ready(service) }))
+    const slow = waits.filter(wait => later.includes(wait.service.name))
+    for (const wait of slow) wait.ready.catch(() => {})
     await Promise.all(
-      services
-        .filter(service => service.name !== 'sync')
-        .map(service => wait_ready(service))
+      waits.filter(wait => !slow.includes(wait)).map(wait => wait.ready)
     )
-    return async () => {
+    const done = async () => {
       const transient = owned.filter(
         item => !item.bootstrap || !item.service.exited
       )
       for (const { child, service } of transient.toReversed())
         await stop(child, service)
     }
+    done.later = Promise.all(slow.map(wait => wait.ready))
+    return done
   } catch (error) {
     await cleanup()
     throw error

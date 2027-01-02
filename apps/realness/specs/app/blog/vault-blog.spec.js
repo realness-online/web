@@ -20,11 +20,14 @@ ${img ? `img: ${img}\n` : ''}${extra}---
 Body of ${title}.
 `
 
-const SIZES = { 'p.svg': { width: 300, height: 200 } }
+const SIZES = { '20.svg': { width: 300, height: 200 } }
 const older = () =>
   render_note('Areas/Blog/2026/older.md', note('Older', '2026-01-01'))
 const newer = () =>
-  render_note('Areas/Blog/2026/newer.md', note('Newer', '2026-02-01', 'p.svg'))
+  render_note(
+    'Areas/Blog/2026/newer.md',
+    note('Newer', '2026-02-01', '/+1555/posters/20')
+  )
 const secret = () =>
   render_note(
     'Areas/Blog/2026/secret.md',
@@ -53,7 +56,7 @@ describe('@/blog/vault-blog', () => {
     )
     expect(html).toMatch(/<h1 itemprop="headline">Newer<\/h1>/)
     expect(html).toMatch(
-      /<img src="\/v1\/poster\/p.svg" width="300" height="200"/
+      /<img src="\/v1\/poster\/20.svg" width="300" height="200"/
     )
     expect(html).toMatch(/<section itemprop="articleBody">[\s\S]*Body of Newer/)
     expect(html).toMatch(/<a class="back-link" href="\/blog"/)

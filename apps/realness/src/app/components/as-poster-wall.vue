@@ -74,15 +74,20 @@
 
   const order = ref(/** @type {string[]} */ ([]))
   const dragging = ref('')
+  const preview = ref(/** @type {string[] | null} */ (null))
+  const SETTLE = 300
+  let hovered = ''
+  let settled_at = 0
 
   /** Thoughts in the order dragged this visit; new thoughts lead. */
   const ordered = computed(() => {
-    if (!order.value.length) return groups.value
+    const keys = preview.value ?? order.value
+    if (!keys.length) return groups.value
     const by_key = new Map(groups.value.map(group => [group[0].id, group]))
-    const kept = new Set(order.value)
+    const kept = new Set(keys)
     return [
       ...groups.value.filter(group => !kept.has(group[0].id)),
-      ...order.value.filter(key => by_key.has(key)).map(key => by_key.get(key))
+      ...keys.filter(key => by_key.has(key)).map(key => by_key.get(key))
     ]
   })
 
@@ -99,17 +104,36 @@
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
   }
 
-  /** @param {string} id */
-  const on_drop = id => {
+  /**
+   * The wall makes room under the pointer while a poster is dragged, so
+   * the drop lands where the gap shows.
+   * @param {string} id
+   */
+  const on_drag_over = id => {
+    if (performance.now() < settled_at) return
     const from = key_of(dragging.value)
     const to = key_of(id)
-    dragging.value = ''
-    if (!from || !to || from === to) return
+    if (!from || !to || to === hovered) return
+    hovered = to
+    if (from === to) return
     const keys = ordered.value.map(group => group[0].id)
     const next = keys.filter(key => key !== from)
     const at = next.indexOf(to) + (keys.indexOf(from) < keys.indexOf(to))
     next.splice(at, 0, from)
-    order.value = next
+    preview.value = next
+    settled_at = performance.now() + SETTLE
+  }
+
+  const on_drop = () => {
+    if (preview.value) order.value = preview.value
+    on_drag_end()
+  }
+
+  const on_drag_end = () => {
+    hovered = ''
+    settled_at = 0
+    dragging.value = ''
+    preview.value = null
   }
 
   const gap = ref(0)
@@ -429,7 +453,7 @@
   <section
     ref="wall_ref"
     data-poster-wall
-    :data-opened="opened || order.length || undefined"
+    :data-opened="opened || order.length || dragging || undefined"
     :style="{ blockSize: `${layout.height}px` }">
     <div
       v-for="place in drawn"
@@ -444,9 +468,9 @@
       :data-dragging="dragging === place.poster.id || undefined"
       draggable="true"
       @dragstart="on_drag_start(place.poster.id, $event)"
-      @dragend="dragging = ''"
-      @dragover.prevent
-      @drop.prevent="on_drop(place.poster.id)"
+      @dragend="on_drag_end"
+      @dragover.prevent="on_drag_over(place.poster.id)"
+      @drop.prevent="on_drop"
       @mousedown="place.from && $event.shiftKey && $event.preventDefault()"
       @click.capture="on_place_click(place, $event)">
       <div

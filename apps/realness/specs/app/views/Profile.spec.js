@@ -128,7 +128,9 @@ describe('Profile', () => {
   describe('Component Structure', () => {
     it('renders with correct structure', () => {
       expect(wrapper.find('section#profile').exists()).toBe(true)
-      expect(wrapper.find('header').exists()).toBe(true)
+    })
+    it('leaves the home link to the site nav', () => {
+      expect(wrapper.find('section#profile > header').exists()).toBe(false)
     })
   })
 

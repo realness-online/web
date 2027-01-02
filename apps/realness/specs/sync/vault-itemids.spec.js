@@ -100,3 +100,95 @@ it('a note that moved falls back to the index and the page is written again', as
     await rm(root, { recursive: true, force: true })
   }
 })
+
+const poster = id =>
+  `<link rel="stylesheet" href="https://realness.online/style.css">\n<svg xmlns="http://www.w3.org/2000/svg" itemscope="" itemtype="https://realness.online/posters" itemid="/${OWNER}/posters/${id}"><defs></defs></svg>\n`
+
+it('a poster is found by its itemid, before and after its thought is renamed', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'itemids-'))
+  try {
+    const storage = store_of(disk(root))
+    const itemid = `/${OWNER}/posters/1767138344991`
+    const before =
+      'Thoughts/2025/12-30 Tuesday afternoon/2025-12-30 afternoon 154544.991.html'
+    const after =
+      'Thoughts/2025/12-30 Tuesday afternoon — Rain/2025-12-30 afternoon 154544.991.html'
+    await storage.put(`${VAULT}${before}`, poster(1767138344991))
+    await storage.put(
+      `${VAULT}Thoughts/2025/12-30 Tuesday afternoon/2025-12-30 afternoon 154801.392.html`,
+      poster(1767138481392)
+    )
+    await storage.put(`${VAULT}Projects/p0.md`, note(1, 'Plan'))
+
+    const first = await door_of(storage, counting(storage)).poster_file({
+      itemid
+    })
+    assert.equal(first?.path, before)
+    assert.equal(first?.storage, `${VAULT}${before}`)
+
+    const warm = counting(storage)
+    assert.equal(
+      (await door_of(storage, warm).poster_file({ itemid }))?.path,
+      before
+    )
+    assert.equal(warm.seen.notes, 1, 'a fresh server reads one poster')
+
+    const text = (await storage.get(`${VAULT}${before}`)).body.toString('utf8')
+    await storage.delete(`${VAULT}${before}`)
+    await storage.put(`${VAULT}${after}`, text)
+    assert.equal(
+      (await door_of(storage, counting(storage)).poster_file({ itemid }))?.path,
+      after
+    )
+
+    const note_after = counting(storage)
+    assert.equal(
+      (
+        await door_of(storage, note_after).shared({
+          itemid: `/${OWNER}/projects/1`
+        })
+      )?.path,
+      'Projects/p0.md'
+    )
+    assert.equal(
+      (await door_of(storage, counting(storage)).poster_file({ itemid }))?.path,
+      after,
+      'a note index build keeps the poster entries'
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('an itemid no poster carries finds nothing', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'itemids-'))
+  try {
+    const storage = store_of(disk(root))
+    assert.equal(
+      await door_of(storage, counting(storage)).poster_file({
+        itemid: `/${OWNER}/posters/1`
+      }),
+      null
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('b2: the blog reads an owner poster as bare SVG, by its created time', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'itemids-'))
+  try {
+    const storage = store_of(disk(root))
+    await storage.put(
+      `${VAULT}Thoughts/2025/12-30 Tuesday afternoon/2025-12-30 afternoon 154544.991.html`,
+      poster(1767138344991)
+    )
+    const door = door_of(storage, counting(storage))
+    const svg = await door.poster('1767138344991.svg')
+    assert.match(svg ?? '', /^<svg /)
+    assert.equal(await door.poster('1767138344992.svg'), null)
+    assert.equal(await door.poster('../1767138344991.svg'), null)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

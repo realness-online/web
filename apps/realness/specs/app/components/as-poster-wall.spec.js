@@ -40,8 +40,32 @@ describe('poster wall', () => {
     const ids = () => wall.vm.layout.places.map(place => place.poster.id)
     const at = id => wall.find(`[data-poster="${id}"]`)
     await at(poster(0).id).trigger('dragstart')
-    await at(poster(2).id).trigger('drop')
+    await at(poster(2).id).trigger('dragover')
     expect(ids()).toEqual([poster(0).id, poster(2).id, poster(1).id])
+    await at(poster(0).id).trigger('drop')
+    expect(ids()).toEqual([poster(0).id, poster(2).id, poster(1).id])
+  })
+
+  it('holds still while the posters slide, so the wall cannot bounce', async () => {
+    const wall = open(3)
+    const ids = () => wall.vm.layout.places.map(place => place.poster.id)
+    const at = id => wall.find(`[data-poster="${id}"]`)
+    await at(poster(0).id).trigger('dragstart')
+    await at(poster(2).id).trigger('dragover')
+    const moved = ids()
+    await at(poster(1).id).trigger('dragover')
+    expect(ids()).toEqual(moved)
+  })
+
+  it('puts the poster back when the drag is let go off the wall', async () => {
+    const wall = open(3)
+    const ids = () => wall.vm.layout.places.map(place => place.poster.id)
+    const at = id => wall.find(`[data-poster="${id}"]`)
+    const before = ids()
+    await at(poster(0).id).trigger('dragstart')
+    await at(poster(2).id).trigger('dragover')
+    await at(poster(0).id).trigger('dragend')
+    expect(ids()).toEqual(before)
   })
 
   it('puts each pair in the shortest lane', () => {
@@ -137,6 +161,21 @@ describe('poster wall', () => {
       expect(still()).toHaveLength(2)
       await wall.find('[data-stack]').trigger('click')
       expect(wall.findAll('i[data-still="true"]')).toHaveLength(0)
+    })
+
+    it('moves once across the posters of an opened thought', async () => {
+      const wall = stacked()
+      const ids = () => wall.vm.layout.places.map(place => place.poster.id)
+      const at = id => wall.find(`[data-poster="${id}"]`)
+      const now = vi.spyOn(performance, 'now').mockReturnValue(0)
+      await wall.find('[data-stack]').trigger('click')
+      await at(poster(3).id).trigger('dragstart')
+      await at(poster(0).id).trigger('dragover')
+      const moved = ids()
+      now.mockReturnValue(1000)
+      await at(poster(1).id).trigger('dragover')
+      expect(ids()).toEqual(moved)
+      now.mockRestore()
     })
 
     it('opens a clicked stack all the way', async () => {

@@ -13,6 +13,7 @@ vi.mock('@/utils/poster-canvas', () => ({
 }))
 
 vi.mock('@/utils/itemid', () => ({
+  vault_html: vi.fn(async () => null),
   as_query_id: vi.fn(id => id.substring(2).replace('/', '-').replace('/', '-')),
   as_created_at: vi.fn(() => 1720119797893),
   as_author: vi.fn(id => `/${String(id).split('/')[1]}`),

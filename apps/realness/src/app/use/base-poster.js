@@ -2,7 +2,7 @@
 
 /** @typedef {import('@/types').Id} Id */
 
-import { inject, shallowRef as shallow_ref, watch } from 'vue'
+import { shallowRef as shallow_ref, watch } from 'vue'
 import { stored_poster_base } from '@/utils/export-poster'
 import { geology_layers } from '@/use/poster'
 
@@ -80,17 +80,14 @@ export const base_parts = svg => {
 }
 
 /**
- * The base poster for one itemid, when the page draws posters from their base.
- * `on` is false where no page asked for it; `failed` is true when the stored
- * files could not make a base, and the poster draws the old way.
+ * The base poster for one itemid. `failed` is true when the stored files
+ * could not make a base, and the poster draws the old way.
  * @param {() => string | undefined} itemid
  */
 export const use_base_poster = itemid => {
-  const on = inject('base-poster', false)
   /** @type {import('vue').ShallowRef<Base_Parts | null>} */
   const base = shallow_ref(null)
   const failed = shallow_ref(false)
-  if (!on) return { on, base, failed }
   let token = 0
   watch(
     itemid,
@@ -109,5 +106,5 @@ export const use_base_poster = itemid => {
     },
     { immediate: true }
   )
-  return { on, base, failed }
+  return { base, failed }
 }

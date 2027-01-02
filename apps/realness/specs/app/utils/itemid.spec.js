@@ -1113,6 +1113,29 @@ describe('@/utils/itemid', () => {
 
       expect(fetch).toHaveBeenCalled()
     })
+
+    it('n3: keeps a poster and its layers out of IndexedDB', async () => {
+      get.mockImplementation(key =>
+        key === 'sync:index' ? Promise.resolve({}) : Promise.resolve(directory)
+      )
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Map([['Content-Encoding', 'gzip']]),
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(0))
+      })
+      set.mockClear()
+      const poster = '/+14155550142/posters/1737178477987'
+      const shadows = '/+14155550142/shadows/1737178477987'
+      const statements = '/+14155550142/statements/1737178477987'
+      await load_from_network(/** @type {import('@/types').Id} */ (poster))
+      await load_from_network(/** @type {import('@/types').Id} */ (shadows))
+      await load_from_network(/** @type {import('@/types').Id} */ (statements))
+      const stored = set.mock.calls.map(([key]) => key)
+      expect(stored).not.toContain(poster)
+      expect(stored).not.toContain(shadows)
+      expect(stored).toContain(statements)
+    })
   })
 
   describe('list function error handling', () => {

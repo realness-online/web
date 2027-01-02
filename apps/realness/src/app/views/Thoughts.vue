@@ -90,7 +90,6 @@
     update_statement
   } = use_statements()
   provide('update_statement', update_statement)
-  provide('base-poster', true)
   const {
     for_person: posters_for_person,
     poster_shown,
@@ -199,6 +198,9 @@
     posters.value = posters.value.filter(item => to_remove.id !== item.id)
     const poster = new Poster(to_remove.id)
     await poster.delete()
+    const { delete_poster_from_vault } = await import('@/utils/poster-vault')
+    const { default_poster_vault } = await import('@/use/poster-vault')
+    await delete_poster_from_vault(to_remove.id, default_poster_vault())
   }
 
   const on_cancel_remove = () => {

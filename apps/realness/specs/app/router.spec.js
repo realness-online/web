@@ -36,6 +36,12 @@ describe('@/router', () => {
     expect(router.currentRoute.value.fullPath).toBe('/vault/+1555/projects/2')
   })
 
+  it('opens a person at their own address, on their profile', async () => {
+    await router.push('/+1555')
+    expect(router.currentRoute.value.fullPath).toBe('/+1555')
+    expect(router.currentRoute.value.params.phone_number).toBe('+1555')
+  })
+
   it('makes /sign-on a page of its own', () => {
     expect(route_for('/sign-on').component).toBeTypeOf('function')
     expect(route_for('/sign-on').redirect).toBeUndefined()

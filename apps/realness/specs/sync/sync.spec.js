@@ -48,6 +48,7 @@ before(async () => {
         }
       ],
       articles: () => [],
+      poster_file: async () => null,
       shared: ({ itemid }) =>
         ['/+1555/projects/1', '/+1555/projects/2'].includes(itemid)
           ? {

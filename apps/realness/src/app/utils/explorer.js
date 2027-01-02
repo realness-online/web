@@ -5,7 +5,8 @@ import { synced } from './storage-mode.js'
 import { create_vm_files } from './vm-files.js'
 import { with_vault } from './vault-files.js'
 import { read_history as read_log } from './durable-read.js'
-import { explorer_sections } from './explorer-brief.js'
+import { EXPLORER_CHAT, explorer_sections } from './explorer-brief.js'
+import { voiced } from './chat-voice.js'
 import { page_tool } from './chat-page.js'
 import { actor_tool } from './chat-actor.js'
 import { pi_tools } from './chat-pi-tools.js'
@@ -317,11 +318,16 @@ const open_explorer = async (token, database, owner) => {
       })
     )
     const sections = explorer_sections()
+    const voice = voiced(EXPLORER_CHAT, {
+      owner: () => current_user.value?.phoneNumber ?? undefined,
+      store: synced
+    })
+    await voice.ready
     registry.install(
       pi.defineExtension({
         name: 'explorer-self',
         sections: sections.map(({ key, text }) =>
-          pi.section(key, typeof text === 'function' ? text : () => text)
+          pi.section(key, key === 'chat' ? voice.text : () => text)
         )
       })
     )

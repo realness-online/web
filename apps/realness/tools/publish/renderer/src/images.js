@@ -7,6 +7,7 @@ import {
 } from 'node:fs/promises'
 import { join } from 'node:path'
 import { OG_HEIGHT, OG_WIDTH } from './og.js'
+import { poster_name } from './poster-name.js'
 
 /** @typedef {ReturnType<typeof create_images>} Images */
 
@@ -52,7 +53,9 @@ export const create_images = default_poster => {
     /** Cache the pending render too: parallel articles share one raster operation. @param {string} [img] */
     raster_og_image(img) {
       const chosen = img || default_poster
-      const name = /\.html$/i.test(chosen) ? default_poster : chosen
+      const name = poster_name(
+        /\.html$/i.test(chosen) ? default_poster : chosen
+      )
       if (!og_images.has(name)) og_images.set(name, render_image(name))
       return og_images.get(name)
     },

@@ -20,6 +20,7 @@ vi.mock('idb-keyval', () => ({
 }))
 
 vi.mock('@/utils/itemid', () => ({
+  vault_html: vi.fn(async () => null),
   load_from_cache: mock_load_from_cache
 }))
 
@@ -121,6 +122,7 @@ describe('@/components/posters/as-symbol', () => {
     })
 
     const wrapper = shallowMount(AsSymbol, { props: { itemid: shared } })
+    await flushPromises()
     wrapper.unmount()
     land(symbol_html)
     await flushPromises()

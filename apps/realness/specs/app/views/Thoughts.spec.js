@@ -89,6 +89,10 @@ const { mock_push } = vi.hoisted(() => ({ mock_push: vi.fn() }))
 const { mock_network_ids } = vi.hoisted(() => ({
   mock_network_ids: vi.fn(() => Promise.resolve([]))
 }))
+vi.mock('@/utils/poster-vault', () => ({
+  delete_poster_from_vault: vi.fn(async () => {})
+}))
+
 vi.mock('@/utils/network', () => ({
   network_ids: mock_network_ids,
   is_network_member: () => false

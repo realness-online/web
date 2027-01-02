@@ -400,7 +400,7 @@ export const poster_base_from_html = (itemid, files) => {
   const shadows_id = as_layer_id(itemid, 'shadows')
   const shadows = files.shadows ? get_item(files.shadows, shadows_id) : null
   const shadows_element = stored_element(files.shadows, shadows_id)
-  const merged = { ...poster }
+  const merged = { ...poster, id: itemid }
   if (shadows)
     for (const prop of ['background', ...SHADES])
       if (shadows[prop]) merged[prop] = shadows[prop]

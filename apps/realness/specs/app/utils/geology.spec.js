@@ -11,6 +11,7 @@ import {
 vi.mock('idb-keyval', () => ({ get: vi.fn() }))
 
 vi.mock('@/utils/itemid', () => ({
+  vault_html: vi.fn(async () => null),
   as_query_id: vi.fn(id => id.substring(2).replace('/', '-').replace('/', '-')),
   load_from_cache: vi.fn(async () => ({ item: null, html: null })),
   as_layer_id: vi.fn((itemid, layer) => `/+1/${layer}/9`),

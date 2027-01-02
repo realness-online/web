@@ -65,7 +65,6 @@ vi.mock('@/use/base-poster', async () => {
   const { shallowRef } = await import('vue')
   return {
     use_base_poster: () => ({
-      on: Boolean(mock_base.parts),
       base: shallowRef(mock_base.parts),
       failed: shallowRef(false)
     })

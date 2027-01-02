@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test'
 import { defineComponent } from 'vue'
+import { save_poster_to_vault } from '@/utils/poster-vault'
 import { mount } from '@vue/test-utils'
 
 import {
@@ -58,6 +59,26 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({
     push: vi.fn()
   })
+}))
+
+/** The vault file save_poster wrote last. */
+const saved_file = async () =>
+  vi.mocked(save_poster_to_vault).mock.calls.at(-1)[1].html()
+
+vi.mock('@/utils/poster-base', () => ({
+  poster_base_from_html: (id, { layers }) => {
+    const names = Object.keys(layers)
+    const groups = names.map(name => `<g itemprop="${name}"></g>`).join('')
+    return `<svg itemid="${id}">${names.length ? `<g itemprop="layers">${groups}</g>` : ''}</svg>`
+  }
+}))
+
+vi.mock('@/utils/poster-vault', () => ({
+  save_poster_to_vault: vi.fn().mockResolvedValue('')
+}))
+
+vi.mock('@/use/poster-vault', () => ({
+  default_poster_vault: vi.fn(() => ({}))
 }))
 
 vi.mock('@/persistence/Queue', () => ({
@@ -487,7 +508,10 @@ describe('vectorize composable', () => {
           }
         })
 
-        expect(mock_poster_constructor).toHaveBeenCalledWith(itemid)
+        expect(vi.mocked(save_poster_to_vault)).toHaveBeenCalledWith(
+          itemid,
+          expect.anything()
+        )
         expect(Queue.remove).toHaveBeenCalledWith(itemid)
         expect(vectorize_instance.is_processing.value).toBe(false)
         expect(vectorize_instance.current_processing.value).toBeNull()
@@ -1120,15 +1144,11 @@ describe('exported utilities', () => {
 
       await save_poster(id)
 
-      expect(mock_shadow_constructor).toHaveBeenCalledWith(
-        '/user/shadows/1234567890'
-      )
-      expect(mock_cutout_constructor).toHaveBeenCalledWith(
-        '/user/sediment/1234567890'
-      )
-      expect(mock_cutout_constructor).toHaveBeenCalledWith(
-        '/user/sand/1234567890'
-      )
+      const file = await saved_file()
+      expect(file).toMatch(/itemprop="sediment"/)
+      expect(file).toMatch(/itemprop="sand"/)
+      expect(mock_cutout_constructor).not.toHaveBeenCalled()
+      expect(mock_shadow_constructor).not.toHaveBeenCalled()
     })
 
     it('does not save a cutout layer whose symbol is empty', async () => {
@@ -1138,7 +1158,7 @@ describe('exported utilities', () => {
 
       await save_poster('/user/posters/1234567890')
 
-      expect(mock_cutout_constructor).not.toHaveBeenCalled()
+      expect(await saved_file()).not.toMatch(/itemprop="layers"/)
     })
 
     it('warns and stops when the poster element is missing', async () => {
@@ -1180,9 +1200,7 @@ describe('exported utilities', () => {
 
       await save_poster('/user/posters/1234567890', poster, cutouts)
 
-      expect(mock_cutout_constructor).toHaveBeenCalledWith(
-        '/user/sediment/1234567890'
-      )
+      expect(await saved_file()).toMatch(/itemprop="sediment"/)
     })
   })
 })

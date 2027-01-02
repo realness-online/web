@@ -1,4 +1,5 @@
 import { format_date, escape_html } from '../text.js'
+import { poster_name } from '../poster-name.js'
 
 const RATIO_DIGITS = 4
 
@@ -17,7 +18,7 @@ export const poster =
    * @param {{close_href?: string, pick?: boolean}} [options]
    */
   (data, title, heading = 'h2', href = null, options = {}) => {
-    const size = data.img ? poster_sizes[data.img] : undefined
+    const size = data.img ? poster_sizes[poster_name(data.img)] : undefined
     const ratio = size ? (size.width / size.height).toFixed(RATIO_DIGITS) : null
     const focus = data.focus ? `; --focus: ${data.focus}` : ''
     const figure_style = ratio
@@ -34,7 +35,7 @@ export const poster =
       : ''
     const media = data.img?.endsWith('.html')
       ? `<iframe src="/${escape_html(data.img)}" title="${escape_html(title)}" loading="lazy"></iframe>`
-      : `<img src="/posters/${escape_html(data.img)}"${img_attrs} alt="" loading="lazy">`
+      : `<img src="/posters/${escape_html(poster_name(data.img ?? ''))}"${img_attrs} alt="" loading="lazy">`
     const close = options.close_href
       ? `<a class="back-link" href="${escape_html(options.close_href)}" aria-label="${escape_html(site.back_label || 'Back to articles')}">x</a>`
       : ''

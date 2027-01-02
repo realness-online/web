@@ -196,6 +196,9 @@ export const build_download_svg = svg_element => {
  * @returns {Promise<string>}
  */
 export const stored_poster_base = async itemid => {
+  const { vault_poster } = await import('@/utils/storage-mode')
+  const held = vault_poster ? await vault_poster(itemid) : null
+  if (held) return held.slice(Math.max(held.indexOf('<svg'), 0))
   /** @param {Id} id */
   const html_of = async id =>
     (await get(id)) || (await load_from_cache(id)).html

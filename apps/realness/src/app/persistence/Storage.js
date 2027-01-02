@@ -19,17 +19,17 @@ export { History } from '@/persistence/History'
 /**
  * @extends {Storage}
  */
-export class Poster extends Folder(Large(Cloud(Storage))) {}
+export class Poster extends Folder(Large(Storage)) {}
 
 /**
  * @extends {Storage}
  */
-export class Cutout extends Folder(Large(Cloud(Storage))) {}
+export class Cutout extends Folder(Large(Storage)) {}
 
 /**
  * @extends {Storage}
  */
-export class Shadow extends Folder(Large(Cloud(Storage))) {}
+export class Shadow extends Folder(Large(Storage)) {}
 
 /**
  * @extends {Storage}

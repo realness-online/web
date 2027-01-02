@@ -13,7 +13,6 @@ const {
   mock_load,
   mock_thoughts_for_author,
   mock_folder_path,
-  mock_sync_svg,
   mock_sync_folder_pref,
   mock_figure_props,
   mock_figure_show,
@@ -28,7 +27,6 @@ const {
   mock_load: vi.fn(() => Promise.resolve(null)),
   mock_thoughts_for_author: vi.fn(() => []),
   mock_folder_path: vi.fn(() => '07-18 Saturday morning — hello'),
-  mock_sync_svg: { value: true },
   mock_sync_folder_pref: (() => {
     const { ref } = require('vue')
     return ref(true)
@@ -75,7 +73,6 @@ vi.mock('@/utils/folder-sync-paths', () => ({
 }))
 
 vi.mock('@/utils/preference', () => ({
-  sync_svg: mock_sync_svg,
   sync_folder: mock_sync_folder_pref
 }))
 
@@ -155,7 +152,6 @@ describe('@/use/sync-folder', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     clear_failed_thoughts()
-    mock_sync_svg.value = true
     mock_sync_folder_pref.value = true
     mock_figure_props.length = 0
     mock_figure_show.value = true
@@ -388,32 +384,6 @@ describe('@/use/sync-folder', () => {
     await flushPromises()
 
     expect(mock_figure_props[0]).toMatchObject({ pin: true, menu: false })
-  })
-
-  it('skips posters when sync_svg is off but still writes notes', async () => {
-    mock_sync_svg.value = false
-    mock_thoughts_for_author.mockReturnValueOnce([
-      {
-        author_id: me,
-        started_at: 1000,
-        posters: [{ id: poster_id, type: 'posters' }],
-        statements: [{ id: `${me}/statements/1001`, statement: 'hi' }]
-      }
-    ])
-    const { sync_now } = with_setup(() => use({ figure: poster_figure }), {
-      provide: { set_working }
-    })
-    await flushPromises()
-
-    await sync_now()
-
-    expect(get_file_handle).toHaveBeenCalledWith(
-      '07-18 Saturday morning — hello.md',
-      {
-        create: true
-      }
-    )
-    expect(mock_stored_base).not.toHaveBeenCalled()
   })
 
   it('skips posters that cannot be confirmed instead of waiting to timeout', async () => {
@@ -1353,6 +1323,16 @@ describe('@/use/sync-folder', () => {
       poster_id,
       expect.any(Error)
     )
+  })
+
+  it('cancel during the pause between batches leaves the folder idle', async () => {
+    const { cancel_folder_sync, folder_sync_status } = with_setup(() =>
+      use({ figure: poster_figure })
+    )
+    await flushPromises()
+    folder_sync_status.value = 'syncing'
+    cancel_folder_sync()
+    expect(folder_sync_status.value).toBe('idle')
   })
 
   it('turning the preference off cancels the run, clears the queue, and stops', async () => {

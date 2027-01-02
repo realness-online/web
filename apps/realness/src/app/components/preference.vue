@@ -86,9 +86,6 @@
 
     if (props.name === 'shadow' && new_state) preferences.enable_shadow_layers()
 
-    if (props.name === 'sync_folder' && new_state)
-      preferences.sync_svg.value = true
-
     if (props.name === 'morph' && new_state) preferences.animate.value = true
 
     if (props.name === 'drama') {

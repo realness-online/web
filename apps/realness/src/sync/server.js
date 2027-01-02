@@ -1147,6 +1147,31 @@ const org_hits = async (storage, phone, q, limit, org_doors) => {
 }
 
 /**
+ * `v1/vault/artifacts?folder=` lists a folder; `?path=` reads one file.
+ * @param {ReturnType<typeof import('./vault.js').vault_door>} vault
+ * @param {URLSearchParams} query
+ */
+const artifacts_page = async (vault, query) => {
+  const wanted = query.get('path')
+  if (wanted === null)
+    return files_html(await vault.artifacts(query.get('folder') ?? ''))
+  const file = await vault.artifact(wanted)
+  if (file === null) throw new Status(HTTP.NOT_FOUND)
+  return note_html(file)
+}
+
+/**
+ * n1: `v1/vault/poster?itemid=` names the file that holds one poster.
+ * @param {ReturnType<typeof import('./vault.js').vault_door>} vault
+ * @param {URLSearchParams} query
+ */
+const poster_page = async (vault, query) => {
+  const file = await vault.poster_file({ itemid: query.get('itemid') })
+  if (file === null) throw new Status(HTTP.NOT_FOUND)
+  return note_html(file)
+}
+
+/**
  * vlt1: `v1/vault/search?q=&limit=` ranks notes; `v1/vault/note?path=` reads
  * one. Anything else, or a note that is not there, is a 404.
  * @param {ReturnType<typeof import('./vault.js').vault_door>} vault
@@ -1194,8 +1219,8 @@ const answer_vault = async (
     }
     if (text === null) throw new Status(HTTP.NOT_FOUND)
     page = note_html({ path: wanted, text })
-  } else if (path === 'v1/vault/projects')
-    page = plans_html(await vault.plans())
+  } else if (path === 'v1/vault/poster') page = await poster_page(vault, query)
+  else if (path === 'v1/vault/projects') page = plans_html(await vault.plans())
   else if (path === 'v1/vault/plan') {
     const plan = await vault.plan(query.get('path'))
     if (plan === null) throw new Status(HTTP.NOT_FOUND)
@@ -1203,16 +1228,9 @@ const answer_vault = async (
   } else if (path === 'v1/vault/articles')
     page = articles_html(await vault.articles())
   else if (path === 'v1/vault/pages') page = pages_html(await vault.pages())
-  else if (path === 'v1/vault/artifacts') {
-    const wanted = query.get('path')
-    if (wanted === null)
-      page = files_html(await vault.artifacts(query.get('folder') ?? ''))
-    else {
-      const file = await vault.artifact(wanted)
-      if (file === null) throw new Status(HTTP.NOT_FOUND)
-      page = note_html(file)
-    }
-  } else throw new Status(HTTP.NOT_FOUND)
+  else if (path === 'v1/vault/artifacts')
+    page = await artifacts_page(vault, query)
+  else throw new Status(HTTP.NOT_FOUND)
   response.writeHead(HTTP.OK, { 'content-type': 'text/html; charset=utf-8' })
   response.end(page)
 }
@@ -1455,6 +1473,25 @@ const server_timing = steps =>
     .join(', ')
 
 /**
+ * n3: a poster's vault file, by itemid, in the shape `note_html` writes.
+ * @param {ReturnType<typeof import('./vault.js').vault_door>} vault
+ * @param {string | null} itemid
+ */
+const poster_item = async (vault, itemid) => {
+  const file = await vault.poster_file({ itemid })
+  if (!file) return null
+  return { ...file, title: '', itemid, layout: '', created: '' }
+}
+
+/**
+ * A note by itemid, else a poster.
+ * @param {ReturnType<typeof import('./vault.js').vault_door>} vault
+ * @param {string | null} itemid
+ */
+const door_item = async (vault, itemid) =>
+  (await vault.shared({ itemid })) ?? (await poster_item(vault, itemid))
+
+/**
  * x9: one note, by itemid, opened only where `can` allows it.
  * @param {{ door_for: (phone: string | undefined) => ReturnType<typeof import('./vault.js').vault_door> | null, storage: SyncStorage, rights: { grants: (owner: string) => Promise<{ grants: object[] }> }, graph?: ReturnType<typeof plan_graph>, request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse, who: Caller | null, log?: (...args: any[]) => void }} call
  */
@@ -1525,7 +1562,7 @@ const answer_item = async ({
   }
   if (!found) {
     const vault = door_for(/^\/(\+\d+)\//.exec(itemid ?? '')?.[1])
-    found = vault ? await vault.shared({ itemid }) : null
+    found = vault ? await door_item(vault, itemid) : null
     if (!found) {
       const shared = await org_note(
         storage,

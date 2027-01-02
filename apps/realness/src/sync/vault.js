@@ -13,7 +13,7 @@ import { is_plan_path, plan_listed, plan_summary } from './vault-plans.js'
 import { blog_page } from './blog-pages.js'
 import { project_root } from '#root/src/settings/layout.js'
 import { harness_root } from '#root/src/harness/settings.js'
-import { diagram_svg, poster_svg } from './vault-posters.js'
+import { diagram_svg, owner_poster } from './vault-posters.js'
 import { vault_notes } from './vault-notes.js'
 import { held_notes, itemid_lookup } from './vault-itemids.js'
 
@@ -336,12 +336,12 @@ export const vault_door = ({
         : Promise.resolve(null)
     },
     /**
-     * One blog poster's SVG, or null when the vault has no such poster.
+     * One of the owner's posters, as `<created>.svg`, or null.
      * @param {unknown} name
      * @returns {Promise<string | null>}
      */
     poster(name) {
-      return dir ? poster_svg(dir, name) : Promise.resolve(null)
+      return owner_poster(held, owner, name)
     },
     /**
      * One blog diagram's SVG, or null when the vault has no such diagram.
@@ -411,6 +411,17 @@ export const vault_door = ({
         type: found.type,
         body
       }
+    },
+    /**
+     * The poster file one itemid names, with the storage path `can` decides on.
+     * @param {{ itemid?: unknown }} query
+     * @returns {Promise<{ path: string, storage: string, text: string } | null>}
+     */
+    async poster_file({ itemid }) {
+      const value = typeof itemid === 'string' ? itemid : ''
+      const found = value && held ? await held.poster(value) : null
+      if (!found) return null
+      return { ...found, storage: `people/${owner}/vault/${found.path}` }
     },
     /**
      * The note one itemid names, with the storage path `can` decides on. There

@@ -191,7 +191,7 @@ export const load_from_network = async itemid => {
   if (typeof localStorage !== 'undefined' && itemid === storage_me()) {
     localStorage.setItem(itemid, html)
     await del(itemid)
-  } else await set(itemid, html)
+  } else if (!is_poster_file(itemid)) await set(itemid, html)
   return item_from_html(html, itemid)
 }
 
@@ -210,6 +210,30 @@ export const load_from_cache = async itemid => {
 }
 
 /**
+ * A poster, its shadows, or one of its layers: files IndexedDB no longer holds.
+ * @param {Id} itemid
+ */
+const is_poster_file = itemid =>
+  Boolean(as_poster_id(itemid)) || as_type(itemid) === 'posters'
+
+/**
+ * n3: a poster, its shadows, or a layer, rebuilt from the poster's vault file.
+ * @param {Id} itemid
+ * @returns {Promise<string | null>}
+ */
+export const vault_html = async itemid => {
+  if (!is_poster_file(itemid)) return null
+  const poster = as_poster_id(itemid) ?? itemid
+  const { vault_poster } = await import('@/utils/storage-mode')
+  if (!vault_poster) return null
+  const svg = await vault_poster(poster).catch(() => null)
+  if (!svg) return null
+  // fallow-ignore-next-line circular-dependency -- read only when a poster is asked for
+  const { html_from_base } = await import('@/utils/poster-from-base')
+  return html_from_base(svg, itemid)
+}
+
+/**
  * Reads of an item already on their way. A poster's figure and its symbols
  * ask for the same layers at once; they share the one request, and each
  * still parses its own item. Settled reads leave, so a later call asks again.
@@ -224,8 +248,12 @@ const reading = new Map()
 const shared_html = itemid => {
   const pending = reading.get(itemid)
   if (pending) return pending
-  const read = fetch_item(itemid)
-    .then(response => (response ? as_html(response) : null))
+  const read = vault_html(itemid)
+    .then(async held => {
+      if (held) return held
+      const response = await fetch_item(itemid)
+      return response ? as_html(response) : null
+    })
     .finally(() => reading.delete(itemid))
   reading.set(itemid, read)
   return read
@@ -253,6 +281,8 @@ export const load = async (itemid, me = storage_me()) => {
       }
     }
   }
+  const held = await vault_html(itemid)
+  if (held) return item_from_html(held, itemid)
   if (itemid !== me) {
     const result = await get(itemid)
     item = await item_from_html(result, itemid)

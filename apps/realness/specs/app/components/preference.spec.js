@@ -101,15 +101,6 @@ describe('@/components/preference', () => {
     expect(preferences.drama_front.value).toBe(true)
   })
 
-  it('turns sync_svg on when sync_folder is enabled', async () => {
-    preferences.sync_folder.value = false
-    preferences.sync_svg.value = false
-    const wrapper = mount({ name: 'sync_folder' })
-    await wrapper.find('input').setValue(true)
-    expect(preferences.sync_folder.value).toBe(true)
-    expect(preferences.sync_svg.value).toBe(true)
-  })
-
   it('drops the label and keys when unlabeled, keeping an accessible name', () => {
     const wrapper = mount({
       name: 'animate',

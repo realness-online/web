@@ -24,7 +24,14 @@ export const vault_copy = ({ base, token, root, owner = () => '' }) => {
   const address = place =>
     `${base.replace(/\/$/, '')}/${place.split('/').map(encodeURIComponent).join('/')}`
   const source = place =>
-    owner_id() ? `people/${owner_id()}/vault/${place}` : place
+    owner_id() && !place.startsWith('people/')
+      ? `people/${owner_id()}/vault/${place}`
+      : place
+  /** A storage key as a place: the owner's own vault sits at the root, any other person's under `people/`. */
+  const place_of = key => {
+    const own = `people/${owner_id()}/vault/`
+    return owner_id() && key.startsWith(own) ? key.slice(own.length) : key
+  }
 
   const call = async (method, place, headers = {}, body = undefined) => {
     const bearer = await token()
@@ -168,5 +175,12 @@ export const vault_copy = ({ base, token, root, owner = () => '' }) => {
     }
   }
 
-  return { read, write, changed, held: versions }
+  return {
+    read,
+    write,
+    changed,
+    held: versions,
+    read_key: key => read(place_of(key)),
+    forget_key: key => forget(place_of(key))
+  }
 }

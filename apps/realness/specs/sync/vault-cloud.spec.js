@@ -388,3 +388,31 @@ it('m2: a member searches and reads org notes; a stranger sees none', async () =
     )
   )
 })
+
+it('n3: a poster opens by itemid for anyone only while a Thoughts grant shares it', async () => {
+  const D = '+15555550103'
+  const poster = `/${D}/posters/1798822800000`
+  await storage.put(
+    `people/${D}/vault/Thoughts/2027/01-01 Friday evening/2027-01-01 evening 180000.000.html`,
+    `<svg itemid="${poster}" itemscope itemtype="https://schema.org/VisualArtwork"></svg>\n`
+  )
+  const id = encodeURIComponent(poster)
+  const mine = await call('GET', `v1/vault/item?itemid=${id}`, {
+    headers: as(D)
+  })
+  assert.equal(mine.status, 200)
+  const file = read_item(await mine.text(), 'note')
+  assert.equal(
+    file.path,
+    'Thoughts/2027/01-01 Friday evening/2027-01-01 evening 180000.000.html'
+  )
+  assert.match(file.text, /VisualArtwork/)
+  const private_read = await call('GET', `v1/vault/item?itemid=${id}`)
+  assert.equal(private_read.status, 404)
+  await storage.put(
+    `people/${D}/rights.html`,
+    `<ul><li itemscope itemtype="https://schema.org/DigitalDocumentPermission"><data itemprop="grantee" value="commons"></data><a itemprop="permissionType" href="https://schema.org/ReadPermission">read</a><a itemprop="about" href="/${D}/vault/Thoughts/">thoughts</a></li></ul>`
+  )
+  const shared = await call('GET', `v1/vault/item?itemid=${id}`)
+  assert.equal(shared.status, 200)
+})

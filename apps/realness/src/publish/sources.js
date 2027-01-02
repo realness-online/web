@@ -14,6 +14,7 @@
  *     pages    [{ id, path, files: [{ from, path }] }]  full HTML and its selected files
  */
 import { randomBytes as random_bytes } from 'node:crypto'
+import { existsSync as exists_sync } from 'node:fs'
 import {
   lstat,
   mkdir,
@@ -36,6 +37,12 @@ import {
 import { ID_BYTES } from '#root/lib/units.js'
 import { unsafe_part } from '#root/lib/path-parts.js'
 import { carried_itemid } from '#root/lib/carried-itemid.js'
+import {
+  is_poster_itemid,
+  poster_name
+} from '#root/tools/publish/renderer/src/poster-name.js'
+
+const IMG = /^img:\s*"?([^"\n]+)"?/m
 /* eslint-disable no-await-in-loop -- sources are read one at a time to bound open files */
 
 const FRONT_MATTER_OPEN = '---\n'.length
@@ -292,6 +299,25 @@ export const blog_articles = items =>
     }))
 
 /**
+ * The posters a blog shows by itemid: each article's `img` and the site's own.
+ * @param {string} app_dir
+ * @param {{ file: string }[]} sources
+ * @returns {Promise<string[]>}
+ */
+export const blog_posters = async (app_dir, sources) => {
+  const site = join(app_dir, 'site.json')
+  const own = exists_sync(site)
+    ? JSON.parse(await read_file(site, 'utf8')).poster
+    : null
+  const imgs = await Promise.all(
+    sources.map(
+      async source => (await head(source.file)).match(IMG)?.[1]?.trim() ?? null
+    )
+  )
+  return [...new Set([own, ...imgs].filter(is_poster_itemid))]
+}
+
+/**
  * One app's items, found in the vault by itemid. A route appears once; an item
  * must exist and be readable.
  */
@@ -327,6 +353,13 @@ export const app_sources = async app_dir => {
     })
   }
   const assets = []
+  const listed = new Set(app.assets.map(selection => selection.id))
+  if (app.type === 'blog')
+    for (const id of await blog_posters(app_dir, sources))
+      if (!listed.has(id)) {
+        listed.add(id)
+        app.assets.push({ id, path: `posters/${poster_name(id)}` })
+      }
   for (const selection of app.assets) {
     relative_path(selection.path)
     if (selection.from !== undefined) relative_path(selection.from)

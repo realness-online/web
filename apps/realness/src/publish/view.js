@@ -28,6 +28,8 @@ import { promisify } from 'node:util'
 import { createRequire as create_require } from 'node:module'
 import { app_sources } from './sources.js'
 import { write_palette } from './palette.js'
+import { poster_name } from '#root/tools/publish/renderer/src/poster-name.js'
+import { without_top_block } from '#root/src/files/preview-styles.js'
 import { product_paths } from '#root/src/settings/layout.js'
 import { MIB } from '#root/lib/units.js'
 /* eslint-disable no-await-in-loop -- copies run in order so later overlays win */
@@ -369,7 +371,12 @@ const stage_app = async ({
   for (const asset of assets) {
     const target = join(output, 'static', asset.path)
     await mkdir(dirname(target), { recursive: true })
-    await cp(asset.file, target)
+    if (asset.file.endsWith('.html') && target.endsWith('.svg'))
+      await write_file(
+        target,
+        without_top_block(await read_file(asset.file, 'utf8'))
+      )
+    else await cp(asset.file, target)
   }
   const copied = new Set()
   for (const page of pages)
@@ -388,8 +395,8 @@ const stage_app = async ({
     }
 
   if (app.palette) await write_palette(join(output, 'static'), app.palette)
-  const poster = join(output, 'static/posters', site.poster)
-  const fallback = join(example, 'static/posters', site.poster)
+  const poster = join(output, 'static/posters', poster_name(site.poster))
+  const fallback = join(example, 'static/posters', poster_name(site.poster))
   if (!exists_sync(poster) && exists_sync(fallback)) await cp(fallback, poster)
   if (loose) await fill_posters(app, app_dir, sources, output)
   if (exists_sync(join(app_dir, 'pages')))

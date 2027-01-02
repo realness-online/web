@@ -5,6 +5,7 @@
   import AsFieldsetPricing from '@/components/account/as-fieldset-pricing'
   import AsFieldsetCredit from '@/components/account/as-fieldset-credit'
   import NameAsForm from '@/components/profile/as-form-name'
+  import ProfileAsFigure from '@/components/profile/as-figure'
   import Preference from '@/components/preference'
   import {
     sync_folder_supported,
@@ -15,7 +16,7 @@
   } from '@/use/sync-folder'
   import { use_me } from '@/use/people'
   import { defineAsyncComponent as define_async_component } from 'vue'
-  import { current_user } from '@/utils/serverless'
+  import { current_user, me } from '@/utils/serverless'
   import { sign_off } from '@/utils/serverless-auth'
   import { advanced } from '@/utils/preference'
   import { ref, computed, onMounted as mounted } from 'vue'
@@ -36,7 +37,8 @@
     folder_sync_status,
     folder_sync_last_at,
     folder_sync_error,
-    folder_sync_progress
+    folder_sync_progress,
+    cancel_folder_sync
   } = use_sync_folder({ figure: PosterFigure })
 
   /** @param {Element | null} el */
@@ -48,6 +50,15 @@
   mounted(async () => {
     if (!sync_folder_supported_value) is_brave.value = await detect_brave()
   })
+
+  /** @param {Date} when */
+  const synced_when = when =>
+    when.toDateString() === new Date().toDateString()
+      ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      : when.toLocaleString([], {
+          dateStyle: 'medium',
+          timeStyle: 'short'
+        })
 
   const sync_status_label = computed(() => {
     if (folder_sync_status.value === 'syncing') {
@@ -68,7 +79,7 @@
     if (folder_sync_last_at.value) {
       const when = new Date(folder_sync_last_at.value)
       if (!Number.isNaN(when.getTime()))
-        return `Last synced ${when.toLocaleString()}`
+        return `Last synced ${synced_when(when)}`
     }
     return 'Mirror your thoughts to a folder'
   })
@@ -93,8 +104,6 @@
 <template>
   <section id="account" data-page>
     <div>
-      <name-as-form />
-
       <section itemprop="preferences">
         <as-fieldset-credit v-if="signed_in" />
         <as-fieldset-pricing v-if="signed_in" />
@@ -102,10 +111,16 @@
         <as-fieldset-notifications v-if="signed_in" />
       </section>
 
+      <name-as-form />
+
       <footer v-if="auth_resolved">
         <fieldset>
           <div>
-            <h4>{{ signed_in ? 'Signed in' : 'Account' }}</h4>
+            <profile-as-figure
+              v-if="signed_in && me"
+              :person="me"
+              display="label" />
+            <h4 v-else>Account</h4>
             <button
               v-if="signed_in"
               type="button"
@@ -126,15 +141,24 @@
           label="Sync folder"
           :disabled="!sync_folder_supported_value">
           <div data-row>
-            <p>{{ sync_status_label }}</p>
+            <strong v-if="sync_folder_name">{{ sync_folder_name }}</strong>
             <button
               type="button"
               :disabled="!sync_folder_supported_value"
-              :data-synced="sync_folder_name || undefined"
               @click="choose_folder">
-              {{ sync_folder_name || 'Choose folder' }}
+              {{ sync_folder_name ? 'Change folder' : 'Choose folder' }}
+            </button>
+          </div>
+          <div data-row>
+            <p>{{ sync_status_label }}</p>
+            <button
+              v-if="folder_sync_status === 'syncing'"
+              type="button"
+              @click="cancel_folder_sync">
+              Cancel
             </button>
             <button
+              v-else
               type="button"
               :disabled="!sync_folder_supported_value || !sync_folder_name"
               @click="sync_now">
@@ -151,11 +175,6 @@
           <p v-else-if="!sync_folder_supported_value" data-hint>
             Not supported in this browser.
           </p>
-          <preference
-            compact
-            name="sync_svg"
-            label="SVG"
-            :disabled="!sync_folder_supported_value" />
         </preference>
         <as-fieldset-wipe />
       </section>
@@ -195,8 +214,14 @@
 
       & > section[itemprop='preferences'] {
         [data-sync-stage] {
-          margin-block: var(--base-line);
+          margin: var(--base-line) auto;
           max-width: calc(var(--base-line) * 24);
+          border-radius: calc(var(--base-line) * 0.5);
+          overflow: hidden;
+
+          &:empty {
+            display: none;
+          }
         }
 
         [data-row] {
@@ -205,17 +230,18 @@
           flex-wrap: wrap;
           gap: calc(var(--base-line) * 0.5);
 
-          & > p {
+          & > p,
+          & > strong {
             margin: 0;
             flex: 1 1 auto;
           }
 
           & > button {
             margin-inline-start: 0;
+          }
 
-            &[data-synced] {
-              color: var(--accent);
-            }
+          & + [data-row] {
+            margin-block-start: calc(var(--base-line) * 0.5);
           }
         }
 

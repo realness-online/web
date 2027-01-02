@@ -123,7 +123,7 @@ const routes = [
         : true
   },
   {
-    path: '/:itemid(\\+.*)',
+    path: '/:itemid(\\+[^/]+/.+)',
     redirect: to => ({
       path: `/vault/${to.params.itemid.replace(/\/+$/, '')}`
     })

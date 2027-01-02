@@ -40,6 +40,7 @@
     },
     "./publish/sources": "./src/publish/sources.js",
     "./items": "./lib/items.js",
+    "./voice": "./lib/voice.js",
     "./can": "./src/can/index.js",
     "./sync/clipping": {
       "browser": null,
@@ -223,6 +224,7 @@
     "fake-indexeddb": "6.2.5",
     "fallow": "3.56.0",
     "fallow-type-aware": "3.56.0",
+    "fast-check": "5.0.1",
     "happy-dom": "21.0.4",
     "jsdoc": "4.0.5",
     "playwright": "1.64.1",

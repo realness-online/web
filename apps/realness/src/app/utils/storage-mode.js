@@ -7,6 +7,7 @@ import { browser_settings } from '../../settings/environments.js'
 import { content_hash, sync_storage } from '@/utils/sync-storage'
 import { create_hash } from '@/utils/upload-processor'
 import { vault_copy } from '@/utils/vault-copy'
+import { poster_copy } from '@/utils/poster-copy'
 
 const sync_url = (() => {
   try {
@@ -44,6 +45,11 @@ export const vault_store = sync_url
       root: () => navigator.storage.getDirectory(),
       owner: () => localStorage.me
     })
+  : null
+
+/** n3: a poster's vault file by itemid, through `vault_store`; null on Firebase. */
+export const vault_poster = vault_store
+  ? poster_copy({ copy: vault_store, token: () => token_source() })
   : null
 
 /**

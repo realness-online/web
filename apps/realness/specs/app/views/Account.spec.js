@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test'
 import { shallowMount, flushPromises } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
 import Account from '@/views/Account.vue'
+import ProfileAsFigure from '@/components/profile/as-figure'
 import { sign_off } from '@/utils/serverless-auth'
 import { advanced } from '@/utils/preference'
 
@@ -174,6 +175,19 @@ describe('Account', () => {
     ).toBeTruthy()
   })
 
+  it('shows who is signed in, linked to their profile', () => {
+    const wrapper = mount()
+    const who = wrapper.findComponent(ProfileAsFigure)
+    expect(who.props('person')).toEqual(mock_me.value)
+    expect(who.props('display')).toBe('label')
+  })
+
+  it('puts the name field right above who is signed in', () => {
+    const wrapper = mount()
+    const name = wrapper.find('.name-as-form-stub').element
+    expect(name.nextElementSibling?.tagName).toBe('FOOTER')
+  })
+
   it('shows the name field when signed in', () => {
     const wrapper = mount()
     expect(wrapper.find('.name-as-form-stub').exists()).toBe(true)
@@ -306,6 +320,22 @@ describe('Account', () => {
     expect(wrapper.find('[data-row] p').text()).toContain('Last synced')
   })
 
+  it('gives only the time for a sync earlier today', () => {
+    const today = new Date()
+    today.setHours(9, 5, 0, 0)
+    folder_state.folder_sync_last_at.value = today.toISOString()
+    const { wrapper } = mount_with_folder()
+    const label = wrapper.find('[data-row] p').text()
+    expect(label).toContain('9:05')
+    expect(label).not.toContain(String(today.getFullYear()))
+  })
+
+  it('gives the date for an older sync', () => {
+    folder_state.folder_sync_last_at.value = '2026-07-18T09:30:00.000Z'
+    const { wrapper } = mount_with_folder()
+    expect(wrapper.find('[data-row] p').text()).toContain('2026')
+  })
+
   it('ignores an unreadable last-sync time', () => {
     folder_state.folder_sync_last_at.value = 'not a date'
     const { wrapper } = mount_with_folder()
@@ -318,7 +348,7 @@ describe('Account', () => {
     const { wrapper } = mount_with_folder()
     const buttons = wrapper.findAll('[data-row] button')
     expect(buttons[0].text()).toBe('Choose folder')
-    expect(buttons[0].attributes('data-synced')).toBeUndefined()
+    expect(wrapper.find('[data-row] strong').exists()).toBe(false)
     expect(buttons[1].attributes('disabled')).toBeDefined()
   })
 
@@ -340,12 +370,23 @@ describe('Account', () => {
     expect(folder.sync_now).toHaveBeenCalled()
   })
 
+  it('offers Cancel in place of Sync now while syncing', async () => {
+    folder_state.sync_folder_name.value = 'Exports'
+    folder_state.folder_sync_status.value = 'syncing'
+    const { wrapper, folder } = mount_with_folder()
+    const button = wrapper.findAll('[data-row] button')[1]
+    expect(button.text()).toBe('Cancel')
+    await button.trigger('click')
+    expect(folder.cancel_folder_sync).toHaveBeenCalled()
+    expect(folder.sync_now).not.toHaveBeenCalled()
+  })
+
   it('marks a chosen folder and enables sync', () => {
     folder_state.sync_folder_name.value = 'Exports'
     const { wrapper } = mount_with_folder()
     const buttons = wrapper.findAll('[data-row] button')
-    expect(buttons[0].text()).toBe('Exports')
-    expect(buttons[0].attributes('data-synced')).toBe('Exports')
+    expect(wrapper.find('[data-row] strong').text()).toBe('Exports')
+    expect(buttons[0].text()).toBe('Change folder')
     expect(buttons[1].attributes('disabled')).toBeUndefined()
   })
 
@@ -409,7 +450,7 @@ describe('Account', () => {
     expect(dialog.element.close).toHaveBeenCalled()
   })
 
-  it('nests the SVG preference inside sync folder', () => {
+  it('offers no switch to leave posters out of the sync folder', () => {
     const wrapper = shallowMount(Account, {
       global: {
         stubs: {
@@ -425,6 +466,6 @@ describe('Account', () => {
     const nested = sync_folder
       .findAllComponents({ name: 'Preference' })
       .find(c => c.props('name') === 'sync_svg')
-    expect(nested).toBeTruthy()
+    expect(nested).toBeUndefined()
   })
 })

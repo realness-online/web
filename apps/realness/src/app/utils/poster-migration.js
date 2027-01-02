@@ -14,6 +14,7 @@ import {
   is_split_poster_html,
   layer_html_has_content
 } from '@/utils/poster-format'
+import { poster_base_from_html } from '@/utils/poster-base'
 
 const CONCURRENCY = 16
 const LAYERS = ['shadows', ...geology_layers]
@@ -56,7 +57,7 @@ export const statements_in = html =>
  * @param {(item: T) => Promise<R>} work
  * @returns {Promise<R[]>}
  */
-const pool = async (list, work) => {
+export const pool = async (list, work) => {
   const out = Array.from({ length: list.length })
   let next = 0
   const worker = async () => {
@@ -100,6 +101,7 @@ const layers_named = (html, itemid) => [
  *   status: 'new' | 'present' | 'clash' | 'no-thought'
  *   missing: string[]
  *   empty: string[]
+ *   layers: Record<string, string>
  * }} Poster_Plan
  */
 
@@ -186,7 +188,21 @@ export const plan_person = async (storage, person) => {
       })
     }
     if (path) taken.set(path, (taken.get(path) ?? 0) + 1)
-    return { person, itemid, source, path, missing, empty }
+    /** @type {Record<string, string>} */
+    const layer_sources = {}
+    for (const layer of LAYERS) {
+      const file = layers.get(`${created}-${layer}`)
+      if (file) layer_sources[layer] = `${root}/posters/${file}`
+    }
+    return {
+      person,
+      itemid,
+      source,
+      path,
+      missing,
+      empty,
+      layers: layer_sources
+    }
   })
 
   /** @param {string | null} path */
@@ -202,6 +218,32 @@ export const plan_person = async (storage, person) => {
     orphans,
     unknown
   }
+}
+
+/**
+ * The vault file for one planned poster: the base SVG from its stored files,
+ * as the app's folder sync writes it.
+ * @param {{ get: Function }} storage
+ * @param {Poster_Plan} poster
+ * @returns {Promise<string>}
+ */
+export const poster_file = async (storage, poster) => {
+  const html = await read(storage, poster.source)
+  if (!html) throw new Error(`${poster.source} is empty`)
+  if (!is_split_poster_html(html))
+    return `${poster_base_from_html(poster.itemid, { poster: html })}\n`
+  /** @param {string} layer */
+  const layer_html = layer =>
+    poster.layers[layer] ? read(storage, poster.layers[layer]) : null
+  const [shadows, ...bodies] = await Promise.all(LAYERS.map(layer_html))
+  const base = poster_base_from_html(poster.itemid, {
+    poster: html,
+    shadows,
+    layers: Object.fromEntries(
+      geology_layers.map((layer, at) => [layer, bodies[at]])
+    )
+  })
+  return `${base}\n`
 }
 
 /**

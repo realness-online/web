@@ -183,15 +183,31 @@ it('health lights cover halo, sync, proxy, and gate with words', async () => {
     }
   }
   const [plain] = health_lights(panels, false)
-  assert.equal(plain, '● halo quiet  ● sync ok  ● proxy down  ● gate ?')
+  assert.equal(plain, '◐ halo quiet  ● sync ok  ✕ proxy down  ? gate ?')
   assert.equal(
     health_lights(panels, false, 32)[0],
     'halo quiet sync ok proxy down gate ?'
   )
   const [colored] = health_lights(panels, true)
-  assert.match(colored, /\x1b\[31m●\x1b\[0m proxy/)
+  assert.match(colored, /\x1b\[38;2;237;139;139m✕\x1b\[0m proxy/)
+  assert.match(colored, /\x1b\[38;2;116;185;185m●\x1b\[0m sync/)
   assert.doesNotMatch(colored.replace(/\x1b\[[0-9;]*m/g, ''), /quiet|ok|down/)
   assert.equal(health_lights(panels, true).length, 1)
+})
+
+it('the key names every light shape once, in its own box', async () => {
+  const { key_lines } = await import('#root/src/command/watch-terminal.js')
+  assert.deepEqual(key_lines(80, false), [
+    '● up  ◐ quiet  ○ asleep  ✕ down  ? no report'
+  ])
+  assert.equal(key_lines(20, false).length > 1, true)
+  const text = frame({
+    snapshot: { panels: {} },
+    width: 160,
+    height: 60,
+    on: false
+  })
+  assert.equal(text.match(/╭─ key /g)?.length, 1)
 })
 
 it('budget panel lines show cost and budget with projection', async () => {

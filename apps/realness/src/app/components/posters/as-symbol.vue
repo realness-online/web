@@ -8,7 +8,7 @@
     watch
   } from 'vue'
   import { report_symbol_ready } from '@/use/symbol-ready'
-  import { load_from_cache } from '@/utils/itemid'
+  import { load_from_cache, vault_html } from '@/utils/itemid'
   import { hydrate } from '@/utils/item'
   import { get } from 'idb-keyval'
 
@@ -42,7 +42,8 @@
   const load_symbol = async () => {
     const token = ++load_token.value
     const itemid_at_start = props.itemid
-    let html_string = await get(itemid_at_start)
+    let html_string =
+      (await vault_html(itemid_at_start)) ?? (await get(itemid_at_start))
     if (!html_string) {
       const { html } = await load_from_cache(itemid_at_start)
       if (!html) return

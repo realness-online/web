@@ -13,6 +13,7 @@
 import { halo_pass_secret } from '#root/src/sign-on/node/halo-secret.js'
 import { vault_door } from '#root/src/sync/vault.js'
 import { disk_source } from '#root/src/sync/vault-source.js'
+import { itemid_cache } from '#root/src/sync/vault-itemids.js'
 import { google_certs } from '#root/src/can/index.js'
 import { disk } from '#root/src/can/disk.js'
 import { create_gcs, gcloud_token, metadata_token } from '#root/src/can/gcs.js'
@@ -195,6 +196,7 @@ sync_service({
       ? vault_door({
           source: disk_source(vault_dir),
           owner: vault_owner,
+          cache: itemid_cache({ storage, owner: vault_owner }),
           dir: vault_dir,
           artifacts: artifacts_dir
         })

@@ -1,10 +1,8 @@
 <script setup>
   import AsDays from '@/components/as-days'
-  import LogoAsLink from '@/components/logo-as-link'
   import AsFigure from '@/components/profile/as-figure'
   import ThoughtAsArticle from '@/components/thoughts/as-article'
   import PosterAsFigure from '@/components/posters/as-figure'
-  import icon from '@/components/icon'
 
   import { use as use_statements } from '@/use/statements'
   import { use_posters } from '@/use/poster'
@@ -80,10 +78,6 @@
 
 <template>
   <section id="profile" data-page>
-    <header>
-      <logo-as-link />
-      <icon name="nothing" />
-    </header>
     <as-figure
       v-if="person"
       display="page"
@@ -115,18 +109,7 @@
 <style lang="stylus">
   section#profile {
     padding: 0;
-    & > header {
-      height: 0;
-      padding: 0;
-      & > a {
-        -webkit-tap-highlight-color: var(--accent);
-        z-index: 2;
-        top: safe_inset(top);
-        left: base-line;
-        position: absolute;
-      }
-    }
-    & > header + div {
+    & > div {
       position: relative;
       overflow: hidden;
       max-height: 100dvh;
@@ -215,6 +198,7 @@
       }
     }
     & > section[data-days] {
+      margin-block-start: base-line * 2;
       padding-left: 0;
       padding-right: 0;
       &[role='feed'] > article > header {
@@ -254,6 +238,18 @@
           }
         }
       }
+    }
+  }
+  nav[itemtype$='/SiteNavigationElement']:has(+ section#profile > div > figure) {
+    position: relative;
+    z-index: 2;
+    frosted-glass();
+    background-color: unquote('color-mix(in oklch, var(--background) 85%, transparent)');
+    @media (prefers-color-scheme: dark) {
+      background-color: unquote('color-mix(in oklch, var(--background) 50%, transparent)');
+    }
+    & + section#profile > div {
+      margin-block-start: calc(-1 * (env(safe-area-inset-top, 0px) + var(--header-size)));
     }
   }
 </style>

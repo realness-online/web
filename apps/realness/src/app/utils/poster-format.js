@@ -14,7 +14,7 @@ export const is_split_poster_html = html =>
 /**
  * Inline posters embed shadow paths in the main poster file.
  * @param {string | null | undefined} html
- * @returns {boolean}
+ * @returns {html is string}
  */
 export const is_inline_poster_html = html =>
   typeof html === 'string' && !is_split_poster_html(html)

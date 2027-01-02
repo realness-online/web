@@ -517,8 +517,8 @@ it("halo lines carry each state's own color when color is on", () => {
     ],
     true
   )
-  assert.match(lines[0], /\x1b\[35m/)
-  assert.match(lines[1], /\x1b\[32m/)
+  assert.match(lines[0], /\x1b\[38;2;223;173;109m/)
+  assert.match(lines[1], /\x1b\[38;2;116;185;185m/)
 })
 
 it('daily spend reaches the frame through the ledger and health snapshot', async () => {
@@ -887,7 +887,8 @@ it('main view shows charts and cloud power state without diagnostic noise', () =
   assert.match(text, /month \$37.11/)
   assert.doesNotMatch(text, /behind/)
   assert.match(text, /Compute Engine \$36.32 █/)
-  assert.match(text, /chat-ui +\S+ running/)
+  assert.equal(text.match(/chat-ui/g).length, 1)
+  assert.match(text, /chat-ui {2}running/)
   assert.doesNotMatch(text, /GB retained|boot/)
   for (const noise of [
     'realness.billing.export',
@@ -1345,7 +1346,7 @@ it('a tall dashboard gives the local halo its own tile', () => {
   })
   assert.match(text, /╭─ local /)
   assert.match(text, /127\.0\.0\.1:18080/)
-  assert.match(text, /local: halo up at 127\.0\.0\.1:18080/)
+  assert.equal(text.match(/127\.0\.0\.1:18080/g).length, 1)
   assert.match(text, /cloud: 0 services ready/)
 })
 
@@ -1657,7 +1658,6 @@ it('each thing has one name and one box', () => {
     'local',
     'cloud-health',
     'cloud-machines',
-    'cloud-halos',
     'status',
     'sync',
     'publish',
@@ -1665,6 +1665,7 @@ it('each thing has one name and one box', () => {
   ]
   for (const name of names)
     assert.equal(text.match(new RegExp(`╭─ ${name} `, 'g'))?.length, 1, name)
+  assert.doesNotMatch(text, /╭─ cloud-halos /)
   for (const gone of [
     'model-spend',
     'model-calls',
@@ -1676,8 +1677,10 @@ it('each thing has one name and one box', () => {
     'cloud-services'
   ])
     assert.doesNotMatch(text, new RegExp(gone))
-  assert.match(text, /n2-standard-4/)
-  assert.match(text, /realness-sync {2}ready/)
+  assert.equal(text.match(/chat-ui/g).length, 1)
+  assert.doesNotMatch(text, /n2-standard-4/)
+  assert.doesNotMatch(text, /realness-sync/)
+  assert.match(text, /● sync ok/)
   assert.match(text, /model sonnet {2}██████ 12 calls/)
   assert.doesNotMatch(text, /cloud: model calls/)
 })
@@ -1825,7 +1828,10 @@ it('a halo draws its actor mix and cloud machines name only loose disks', () => 
   assert.match(lines[1], /^██▓▓▓▓·· {2}mem .*disk /)
   assert.match(lines[2], /^parked {2}parked {2}6m ago$/)
   assert.equal(mix_bar({ running: 0, idle: 0, stopped: 0 }, 4, false), '····')
-  assert.equal(mix_bar({ running: 3 }, 4, true), '\x1b[32m████\x1b[0m')
+  assert.equal(
+    mix_bar({ running: 3 }, 4, true),
+    '\x1b[38;2;116;185;185m████\x1b[0m'
+  )
   const panels = {
     resources: {
       status: 'ok',
@@ -1891,10 +1897,10 @@ it('a model row draws its calls and its latency', () => {
     on: true,
     now: layout_now
   })
-  assert.match(colored, /\x1b\[32m██████\x1b\[0m 6 calls/)
-  assert.match(colored, /\x1b\[31m████\x1b\[0m 4000ms/)
-  assert.match(colored, /\x1b\[33m██··\x1b\[0m 2000ms/)
-  assert.match(colored, /\x1b\[32m▏···\x1b\[0m 100ms/)
+  assert.match(colored, /\x1b\[38;2;116;185;185m██████\x1b\[0m 6 calls/)
+  assert.match(colored, /\x1b\[38;2;237;139;139m████\x1b\[0m 4000ms/)
+  assert.match(colored, /\x1b\[38;2;223;173;109m██··\x1b\[0m 2000ms/)
+  assert.match(colored, /\x1b\[38;2;116;185;185m▏···\x1b\[0m 100ms/)
   const rows = model_bar_rows('model', panels.model.by_model, 60, false)
   assert.match(rows[0], /^model mod0 +██████ 6 calls ████ 4000ms$/)
   assert.match(rows[1], /^model mod1 +███··· 3 calls 1 err ██·· 2000ms$/)
@@ -1937,8 +1943,8 @@ it('the sync box says if sync works and how many files moved each way', () => {
     '● quiet'
   )
   const colored = sync_pass_lines(passes, true, layout_now)
-  assert.match(colored[0], /\x1b\[32m● working\x1b\[0m/)
-  assert.match(colored[3], /\x1b\[31mwaiting 3\x1b\[0m/)
+  assert.match(colored[0], /\x1b\[38;2;116;185;185m● working\x1b\[0m/)
+  assert.match(colored[3], /\x1b\[38;2;237;139;139mwaiting 3\x1b\[0m/)
   const snapshot = { panels: { sync: { status: 'ok', rows: [], passes } } }
   const large = frame({
     snapshot,
@@ -2042,7 +2048,7 @@ it('a medium screen gets one detail row per box', () => {
   })
   assert.equal(size_class(120, 50), 'medium')
   assert.equal(count(medium, 'svc-'), 1)
-  assert.equal(count(medium, 'n2-standard-4'), 1)
+  assert.equal(count(medium, 'n2-standard-4'), 0)
   assert.equal(count(medium, 'e2-small'), 0)
   assert.equal(count(medium, 'model mod\\d '), 1)
   assert.match(medium, /calls 10 calls {2}0 errors/)

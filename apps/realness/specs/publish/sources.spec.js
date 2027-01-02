@@ -424,3 +424,22 @@ it('f4: a blog finds its articles under Areas/Blog, at their file names', async 
     await rm(root, { recursive: true, force: true })
   }
 })
+
+it('b2: a blog copies each article poster it names by itemid', async () => {
+  const poster = `${author}/posters/1767138344991`
+  const root = await vault_at('blog-posters', {
+    'Areas/Blog/a.md': `---\nitemid: '${author}/articles/1'\nimg: "${poster}"\n---\n# a\n`,
+    'Thoughts/2025/a.html': `<svg itemid="${poster}"></svg>\n`
+  })
+  try {
+    await blog_at(root, [])
+    const { assets } = await app_sources(join(root, 'apps', 'blog'))
+    assert.deepEqual(
+      assets.map(({ id, path }) => ({ id, path })),
+      [{ id: poster, path: 'posters/1767138344991.svg' }]
+    )
+    assert.equal(assets[0].file.endsWith('Thoughts/2025/a.html'), true)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

@@ -100,21 +100,62 @@ const material = name => {
   return `38;2;${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), HEX)).join(';')}`
 }
 
+const UP = material('water-lighten')
+const BUSY = material('ochre')
+const ASLEEP = material('graphite-lighten')
 const COLORS = {
-  running: '32',
-  sleeping: '34',
-  parked: '34',
-  starting: '33',
-  stopping: '33',
-  idle: '33',
-  quiet: '35',
-  failed: '31',
+  running: UP,
+  sleeping: ASLEEP,
+  parked: ASLEEP,
+  starting: BUSY,
+  stopping: BUSY,
+  idle: BUSY,
+  quiet: BUSY,
+  failed: material('clay-lighten'),
   unknown: '90',
   border: material('clay-fill'),
   title: material('clay-lighten'),
   local_border: material('water-fill'),
   local_title: material('water-lighten')
 }
+
+/** What each light means, in the order a state gets worse. */
+const KEY = [
+  ['running', 'up'],
+  ['idle', 'quiet'],
+  ['sleeping', 'asleep'],
+  ['failed', 'down'],
+  ['unknown', 'no report']
+]
+
+/**
+ * The legend for the health lights, wrapped to the box.
+ * @param {number} width
+ * @param {boolean} on
+ */
+export const key_lines = (width, on) =>
+  pack(
+    KEY.map(([state, word]) => `${light(state, on)} ${word}`),
+    width,
+    '  '
+  )
+
+/** Health light shapes, so a state reads without its color. */
+const LIGHTS = {
+  running: '●',
+  idle: '◐',
+  quiet: '◐',
+  sleeping: '○',
+  failed: '✕',
+  unknown: '?'
+}
+
+/**
+ * A health light: its shape, in its state color.
+ * @param {string} state
+ * @param {boolean} on
+ */
+const light = (state, on) => paint(LIGHTS[state] ?? LIGHTS.unknown, state, on)
 
 export const color_enabled = (env = process.env, stream = process.stdout) =>
   env.NO_COLOR !== '1' && stream.isTTY !== false && env.TERM !== 'dumb'
@@ -807,9 +848,7 @@ export const local_light_lines = (panels, on = true) => {
   return [
     lights
       .map(([name, state]) =>
-        on
-          ? `${paint(LIGHT, state, on)} ${name}`
-          : `${name} ${LIGHT_WORDS[state]}`
+        on ? `${light(state, on)} ${name}` : `${name} ${LIGHT_WORDS[state]}`
       )
       .join('  ')
   ]
@@ -850,11 +889,6 @@ const status_lines = (panels, width, on) => {
   const at_home = []
   if (panels.local && !local)
     at_home.push({ text: 'halo did not answer - see details', state: 'failed' })
-  if (local)
-    at_home.push({
-      text: `halo up at ${new URL(local.url).host}`,
-      state: 'running'
-    })
   if (panels.sync?.status === 'failed')
     at_home.push({ text: 'sync read failed - see details', state: 'failed' })
   else
@@ -868,22 +902,6 @@ const status_lines = (panels, width, on) => {
           `newest synced session: ${new Date(row.newest).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`
         )
   const status = [...cloud_service_lines(panels)]
-  const running = new Set(
-    (panels.resources?.inventories ?? []).flatMap(inventory =>
-      inventory.instances
-        .filter(row => row.status === 'RUNNING')
-        .map(row => row.name)
-    )
-  )
-  /** Words that say the halo is down; a machine that is up contradicts them. */
-  const DOWN_WORDS = new Set(['parked', 'quiet', 'unknown'])
-
-  for (const row of panels.halos?.rows ?? [])
-    if (running.has(row.name) && DOWN_WORDS.has(row.state))
-      status.push({
-        text: `${row.name}: cloud machine running, agent report missing`,
-        state: 'idle'
-      })
   if (panels.cost?.status === 'failed')
     status.push('model cost unavailable - see details')
   if (panels.model?.status === 'failed')
@@ -1269,7 +1287,6 @@ const tokens = count => {
   return String(count ?? 0)
 }
 
-const LIGHT = '●'
 const PERCENT = 100
 const STALE_TRAFFIC_MS = 86_400_000
 const SERVICES = ['sync', 'proxy', 'gate']
@@ -1324,11 +1341,9 @@ export const health_lights = (panels, on = true, width = DEFAULT_WIDTH) => {
     ['halo', halo_light(panels.halos)],
     ...SERVICES.map(name => [name, service_light(panels.services, name)])
   ]
-  const lit = lights.map(
-    ([name, state]) => `${paint(LIGHT, state, on)} ${name}`
-  )
+  const lit = lights.map(([name, state]) => `${light(state, on)} ${name}`)
   const said = lights.map(
-    ([name, state]) => `${LIGHT} ${name} ${LIGHT_WORDS[state]}`
+    ([name, state]) => `${light(state, false)} ${name} ${LIGHT_WORDS[state]}`
   )
   const bare = lights.map(([name, state]) => `${name} ${LIGHT_WORDS[state]}`)
   const variants = on
@@ -1490,11 +1505,15 @@ const unattached_line = (disks, on) => {
 }
 
 /**
- * One row per cloud machine with a power meter.
+ * Each cloud machine once: its halo report when it has one, else its power.
  * @param {any} resources
  * @param {boolean} on
+ * @param {any} [halos]
+ * @param {number} [width]
  */
-const machine_panel = (resources, on) => {
+const machine_panel = (resources, on, halos = null, width = Infinity) => {
+  const reported = halos?.rows ?? []
+  const named = new Set(reported.map(row => row.name))
   const inventories =
     resources?.status === 'ok' ? (resources.inventories ?? []) : []
   const instances = inventories.flatMap(item => item.instances)
@@ -1507,13 +1526,19 @@ const machine_panel = (resources, on) => {
   const machine_lines =
     resources?.status === 'ok'
       ? [
-          ...instances.map(row => {
-            const up = row.status === 'RUNNING'
-            return `${row.name.padEnd(name_width)} ${paint(meter(up ? 1 : 0, MACHINE_METER), up ? 'running' : 'sleeping', on)} ${paint(up ? 'running' : 'stopped', up ? 'running' : 'sleeping', on)}`
-          }),
+          ...instances
+            .filter(row => !named.has(row.name))
+            .map(row => {
+              const up = row.status === 'RUNNING'
+              return `${row.name.padEnd(name_width)} ${paint(meter(up ? 1 : 0, MACHINE_METER), up ? 'running' : 'sleeping', on)} ${paint(up ? 'running' : 'stopped', up ? 'running' : 'sleeping', on)}`
+            }),
+          ...(reported.length ? halo_panel_lines(halos, on, width) : []),
           ...unattached_line(disks, on)
         ]
-      : [paint('unavailable', 'failed', on)]
+      : [
+          paint('unavailable', 'failed', on),
+          ...(reported.length ? halo_panel_lines(halos, on, width) : [])
+        ]
   return {
     title: instances.length
       ? `cloud-machines  ${running}/${instances.length} running`
@@ -1530,8 +1555,7 @@ const machine_panel = (resources, on) => {
 const right_natural = (panels, on) =>
   widest([
     ...health_lights(panels, on, Infinity),
-    ...machine_panel(panels.resources, on).lines,
-    ...halo_panel_lines(panels.halos, on, Infinity),
+    ...machine_panel(panels.resources, on, panels.halos).lines,
     ...local_panel_lines(local_of(panels), on, Infinity),
     ...local_service_lines(panels.local_services, on),
     model_panel_lines(panels.cost, Infinity, on)[0]
@@ -1600,12 +1624,11 @@ const day_bars = (days, label, width, on, count = DAILY_ROWS) => {
 }
 
 const service_rows = (services, inner) =>
-  services.flatMap(row =>
-    wrap(
-      `${row.name}  ${service_state(row, 'missing')}${row.project ? `  ${row.project}` : ''}`,
-      inner
+  services
+    .filter(row => !SERVICES.some(name => row.name.endsWith(`-${name}`)))
+    .flatMap(row =>
+      wrap(`${row.name}  ${service_state(row, 'missing')}`, inner)
     )
-  )
 
 /**
  * Every dashboard box by name. Each takes the width inside its border and
@@ -1624,7 +1647,6 @@ const box_makers = (panels, on, now, tier) => {
   const total = exports.reduce((sum, bill) => sum + bill.total, 0)
   const forecast = projection(total, daily)
   const cloud = with_machines(panels.halos, panels.resources)
-  const machines = machine_panel(panels.resources, on)
   const visits = panels.traffic?.daily ?? []
   const cost_days = daily.map(day => ({ date: day.date, value: day.cost }))
   const visit_days = visits.map(day => ({
@@ -1711,22 +1733,8 @@ const box_makers = (panels, on, now, tier) => {
         ...service_rows(panels.services?.rows ?? [], inner).slice(0, tier)
       ]
     }),
-    'cloud-machines': () => ({
-      ...machines,
-      lines: [
-        ...machines.lines,
-        ...(panels.resources?.status === 'ok'
-          ? panels.resources.inventories.flatMap(item => item.instances)
-          : []
-        )
-          .map(row => `${row.name}  ${row.machine}`)
-          .slice(0, tier)
-      ]
-    }),
-    'cloud-halos': inner => ({
-      title: `cloud-halos  ${(cloud?.rows ?? []).length}`,
-      lines: halo_panel_lines(cloud, on, inner)
-    }),
+    'cloud-machines': inner =>
+      machine_panel(panels.resources, on, cloud, inner),
     model: inner => {
       const model_box = limit => {
         const calls = panels.model?.totals?.calls
@@ -1797,7 +1805,8 @@ const box_makers = (panels, on, now, tier) => {
               sign_on_lines(panels.sign_on)
             )
           }
-        : null
+        : null,
+    key: inner => ({ title: 'key', lines: key_lines(inner, on) })
   }
 }
 
@@ -1809,7 +1818,6 @@ const PRIORITY = [
   'status',
   'model',
   'cloud-machines',
-  'cloud-halos',
   'site-traffic',
   'sync',
   'local',
@@ -1817,11 +1825,12 @@ const PRIORITY = [
   'daily-cost',
   'daily-traffic',
   'publish',
-  'sign-on'
+  'sign-on',
+  'key'
 ]
 const MONEY = ['budget', 'site-traffic', 'largest-costs']
 const DAYS = ['daily-cost', 'daily-traffic']
-const MACHINES = ['cloud-health', 'status', 'cloud-machines', 'cloud-halos']
+const MACHINES = ['cloud-health', 'status', 'cloud-machines']
 /** Detail boxes: dim, so health and money read first. */
 const QUIET = new Set([
   'daily-cost',
@@ -1880,11 +1889,11 @@ const dashboard = ({ panels, width, height, on, now, size }) => {
         middle,
         height
       ),
-      column(pick(MACHINES, right), right, height)
+      column(pick([...MACHINES, 'key'], right), right, height)
     ])
   }
   const left = width - side
-  const right_names = [...MACHINES, 'model', 'publish', 'sign-on']
+  const right_names = [...MACHINES, 'model', 'publish', 'sign-on', 'key']
   if (size === 'tall') {
     const [spend] = pick(['cloud-spend'], width)
     const natural = spend.lines.length + 2
