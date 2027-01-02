@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3.2.8 - 2027-01-02
+
 - **Posters live in the vault** - Every page loads a poster from its file in your vault. A new poster saves into its thought's folder.
 - **Blog posters by itemid** - An article names its poster by itemid. The blog reads it from sync, and the published build copies it in.
 - **Drag makes room** - While you drag a poster, the wall opens a gap where it will land.
